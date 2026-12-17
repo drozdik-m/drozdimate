@@ -1,0 +1,2 @@
+﻿
+:r .\EnvironmentCheck.sql
