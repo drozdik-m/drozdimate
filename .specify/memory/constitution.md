@@ -148,7 +148,7 @@ Inside each project, code is grouped by module, then by aggregate:
 | Routing | TanStack Router, code-based route tree in `src/app/router` |
 | Server state | TanStack Query |
 | API client | `openapi-typescript` generated types + `openapi-fetch` client |
-| Forms | React Hook Form with Zod schemas (`@hookform/resolvers/zod`) |
+| Forms | TanStack Form with Zod schemas (Standard Schema, no resolver package) |
 | Headless components | Base UI (https://base-ui.com), styled in-house |
 | Styling | SCSS with CSS Modules (`*.module.scss`); no Tailwind, no CSS-in-JS |
 | Component workshop | Storybook (React + Vite) with the a11y addon |
@@ -674,10 +674,18 @@ src/
 
 ### Forms and client validation
 
-- Forms use React Hook Form with a Zod schema per form. Limits in the schema match the server's
-  `*Limits` constants; the server remains authoritative.
-- Server validation errors are mapped back onto fields by property name, with a form-level message
-  for the rest.
+- Forms use TanStack Form with a Zod schema per form, passed directly as the form's validator.
+  Limits in the schema match the server's `*Limits` constants; the server remains authoritative.
+- One `useAppForm` hook, built with `createFormHook` in `src/lib/forms`, binds the
+  `components/ui` field components (text field, checkbox, switch, select, ...). Feature forms use
+  `useAppForm` and its bound fields; they do not wire value, change and error props by hand.
+- Field components render label, description, error and ARIA state through Base UI `Field` parts.
+  TanStack Form owns values, touched state and validation.
+- Default values are fully typed; field names are never built from strings at runtime.
+- Async field validation (for example uniqueness checks) uses the built-in debounce, and the
+  server still re-validates on submit.
+- Server validation errors (problem details) are returned from the submit handler as field errors
+  by property name, with a form-level message for the rest.
 - Submit buttons are disabled and show progress while a mutation is pending, to prevent duplicate
   submissions.
 
@@ -794,4 +802,4 @@ Constitution Check for every plan:
   principle, explains why, and the user approves it.
 - Reviews (human or `/code-review`) check changes against these principles.
 
-**Version**: 1.1.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-17
+**Version**: 1.2.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-17
