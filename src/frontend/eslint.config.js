@@ -1,12 +1,14 @@
 import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
+import jsxA11y from 'eslint-plugin-jsx-a11y-x';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
+import storybook from 'eslint-plugin-storybook';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores(['dist']),
+  globalIgnores(['dist', 'storybook-static']),
   {
     extends: [js.configs.recommended, tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],
@@ -18,6 +20,7 @@ export default defineConfig(
       'react-refresh': reactRefresh,
     },
     rules: {
+      '@typescript-eslint/no-explicit-any': 'error',
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
       'react-refresh/only-export-components': [
@@ -26,4 +29,16 @@ export default defineConfig(
       ],
     },
   },
+  {
+    extends: [jsxA11y.configs.recommended],
+    files: ['**/*.tsx'],
+    rules: {
+      // A scrollable region must be focusable so keyboard users can scroll it (axe scrollable-region-focusable)
+      'jsx-a11y-x/no-noninteractive-tabindex': [
+        'error',
+        { tags: [], roles: ['tabpanel', 'region'], allowExpressionValues: true },
+      ],
+    },
+  },
+  storybook.configs['flat/recommended'],
 );

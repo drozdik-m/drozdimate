@@ -1,0 +1,7 @@
+/// Rules for users who ask for less motion. Durations already drop to 0ms through the tokens;
+/// use this for motion that is not a transition, such as a looping animation.
+@mixin reduced-motion {
+  @media (prefers-reduced-motion: reduce) {
+    @content;
+  }
+}

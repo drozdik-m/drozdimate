@@ -1,0 +1,37 @@
+import { Meta, Unstyled } from '@storybook/addon-docs/blocks';
+import { BorderShadow } from './blocks/BorderShadow';
+
+<Meta title="Foundations/Borders & Shadows" />
+
+# Borders & Shadows
+
+One border width and one hard shadow, used the same way everywhere.
+
+<Unstyled>
+  <BorderShadow />
+</Unstyled>
+
+## Interaction pattern
+
+`brutal-interactive` gives every pressable surface the same four states:
+
+- **Rest**: shadow at `--shadow-offset`, or `--shadow-offset-sm` on compact controls.
+- **Hover**: a half-press. The element moves halfway towards its shadow, and the shadow shrinks
+  to half. Only on devices with real hover.
+- **Active**: the element moves by the full offset and the shadow drops to zero, so it sits
+  pressed into its shadow.
+- **Disabled**: no movement, no shadow, disabled colors and a not-allowed cursor.
+
+Focus is separate: `focus-ring` draws an ink outline `--focus-width` wide, `--focus-offset` away
+from the border, on `:focus-visible` only. While the ring shows, the hard shadow fades out, so the
+two never overlap. Text fields use a thinner ring, `--border-width` wide.
+
+The element's hit area covers its resting box and its shadow and does not move, so the pointer
+cursor, hover and press stay steady while the element moves under the pointer.
+
+Two controls are exceptions. A text input does not move: hover grows its shadow, and on focus
+the shadow fades out so the focus ring stands alone. A text link has no border to press, so it
+shows the highlight background, with rounded corners, while pressed.
+
+In forced-colors mode, borders and outlines stay and the hard shadows disappear, so no state
+depends on the shadow alone.

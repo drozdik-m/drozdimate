@@ -1,0 +1,50 @@
+// Light theme: maps every semantic role to a palette token (data-model.md "Semantic color tokens").
+// A later theme copies this block under its own [data-theme] selector and sets the same names.
+// light.test.ts checks the set of names and every contrast pair.
+
+:root,
+[data-theme='light'] {
+  --color-bg: var(--palette-paper-50);
+  --color-surface: var(--palette-paper-0);
+  --color-surface-sunken: var(--palette-paper-100);
+  --color-text: var(--palette-ink-900);
+  --color-text-muted: var(--palette-ink-600);
+  --color-text-placeholder: var(--palette-ink-500);
+  --color-text-inverse: var(--palette-paper-50);
+  --color-border: var(--palette-ink-900);
+  --color-border-subtle: var(--palette-ink-300);
+  --color-shadow: var(--palette-ink-900);
+  --color-focus: var(--palette-ink-900);
+  --color-focus-bg: var(--palette-yellow-300);
+  --color-primary: var(--palette-red-600);
+  --color-primary-hover: var(--palette-red-700);
+  --color-primary-active: var(--palette-red-800);
+  --color-on-primary: var(--palette-paper-0);
+  --color-secondary: var(--palette-paper-0);
+  --color-secondary-hover: var(--palette-yellow-300);
+  --color-on-secondary: var(--palette-ink-900);
+  --color-ghost-hover: var(--palette-yellow-200);
+  --color-highlight: var(--palette-yellow-300);
+  --color-on-highlight: var(--palette-ink-900);
+  --color-link: var(--palette-red-700);
+  --color-link-hover: var(--palette-red-800);
+  --color-control-checked: var(--palette-ink-900);
+  --color-on-control-checked: var(--palette-paper-0);
+  --color-control-thumb: var(--palette-ink-900);
+  --color-danger: var(--palette-red-700);
+  --color-danger-surface: var(--palette-red-50);
+  --color-danger-surface-hover: var(--palette-red-100);
+  --color-on-danger-surface: var(--palette-red-800);
+  --color-success: var(--palette-green-700);
+  --color-success-surface: var(--palette-green-100);
+  --color-success-on-surface: var(--palette-green-800);
+  --color-warning: var(--palette-orange-700);
+  --color-warning-surface: var(--palette-orange-100);
+  --color-warning-on-surface: var(--palette-orange-800);
+  --color-info: var(--palette-blue-700);
+  --color-info-surface: var(--palette-blue-100);
+  --color-info-on-surface: var(--palette-blue-800);
+  --color-disabled-surface: var(--palette-paper-100);
+  --color-disabled-border: var(--palette-ink-400);
+  --color-disabled-text: var(--palette-ink-400);
+}

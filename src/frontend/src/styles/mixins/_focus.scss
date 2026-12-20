@@ -1,0 +1,8 @@
+/// Ink outline on keyboard focus. The offset leaves a gap of page color between ring and border.
+/// $width defaults to --focus-width; text fields pass the thinner --border-width.
+@mixin focus-ring($offset: var(--focus-offset), $width: var(--focus-width)) {
+  &:focus-visible {
+    outline: $width solid var(--color-focus);
+    outline-offset: $offset;
+  }
+}

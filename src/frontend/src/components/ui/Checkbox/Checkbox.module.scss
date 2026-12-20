@@ -1,0 +1,80 @@
+@use 'mixins' as *;
+
+// Converted from research/base-ui-baseline/checkbox.module.css (research R-05).
+// Differences from the baseline: a 1.5rem box (the WCAG 2.2 AA target of 24 pixels on its own),
+// label text that wraps, and an icon drawn in currentcolor so it survives forced colors.
+
+.Label {
+  display: flex;
+  gap: var(--space-3);
+  align-items: start;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-normal);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+
+  &[data-disabled] {
+    color: var(--color-disabled-text);
+    cursor: not-allowed;
+  }
+}
+
+// Only the box moves on hover and press; hovering the label text leaves it alone
+.Checkbox {
+  @include brutal-surface(sm, none);
+  @include brutal-interactive(sm);
+  @include focus-ring;
+
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--checkbox-size);
+  block-size: var(--checkbox-size);
+  padding: 0;
+  margin: 0;
+
+  &[data-checked],
+  &[data-indeterminate] {
+    background-color: var(--color-control-checked);
+  }
+
+  &[data-invalid] {
+    border-color: var(--color-danger);
+  }
+
+  // Keeps a disabled checked box readable as checked
+  &[data-disabled][data-checked],
+  &[data-disabled][data-indeterminate] {
+    background-color: var(--color-disabled-border);
+  }
+}
+
+.Indicator {
+  display: flex;
+  color: var(--color-on-control-checked);
+
+  &[data-unchecked] {
+    display: none;
+  }
+
+  svg {
+    inline-size: var(--icon-size-sm);
+    block-size: var(--icon-size-sm);
+  }
+}
+
+.Text {
+  min-inline-size: 0;
+
+  // The shadow lowers the control's visual center by half its offset; the text follows it
+  padding-block-start: calc(var(--shadow-offset-sm) / 2);
+}
+
+// A little more room between the row and its description or error
+.Message {
+  margin-block-start: var(--space-1);
+}

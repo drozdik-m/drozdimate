@@ -1,0 +1,133 @@
+@use 'sass:list';
+@use 'sass:map';
+
+// Neo-Brutalist building blocks (research R-06, contracts/styles.md "Mixins").
+// Components never write box-shadow themselves; brutal-shadow composes every hard shadow.
+
+$_offsets: (
+  sm: var(--shadow-offset-sm),
+  md: var(--shadow-offset),
+);
+$_radii: (none, sm);
+
+@function _offset($offset, $mixin) {
+  @if not map.has-key($_offsets, $offset) {
+    @error '#{$mixin}: $offset must be sm or md, got `#{$offset}`.';
+  }
+
+  @return map.get($_offsets, $offset);
+}
+
+/// Hard ink shadow without blur.
+/// $offset: sm | md | none. $half halves the offset (the hover half-press). $inset: danger adds an inner danger ring.
+@mixin brutal-shadow($offset: md, $half: false, $inset: null) {
+  @if $inset != null and $inset != danger {
+    @error 'brutal-shadow: $inset must be null or danger, got `#{$inset}`.';
+  }
+
+  $layers: ();
+
+  @if $inset == danger {
+    $layers: list.append($layers, inset 0 0 0 var(--border-width) var(--color-danger), $separator: comma);
+  }
+
+  @if $offset != none {
+    $distance: _offset($offset, 'brutal-shadow');
+
+    @if $half {
+      $distance: calc(#{$distance} / 2);
+    }
+
+    $layers: list.append($layers, $distance $distance 0 0 var(--color-shadow), $separator: comma);
+  }
+
+  @if list.length($layers) == 0 {
+    box-shadow: none;
+  } @else {
+    box-shadow: $layers;
+  }
+}
+
+/// Bordered surface with a hard shadow.
+/// $offset: sm | md. $radius: none | sm.
+@mixin brutal-surface($offset: md, $radius: sm) {
+  @if $offset == none {
+    @error 'brutal-surface: $offset must be sm or md, got `none`.';
+  }
+
+  @if not list.index($_radii, $radius) {
+    @error 'brutal-surface: $radius must be none or sm, got `#{$radius}`.';
+  }
+
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-#{$radius});
+  background-color: var(--color-surface);
+
+  @include brutal-shadow($offset);
+}
+
+/// Hover presses the element halfway into its shadow, active presses it all the way, disabled lies flat.
+/// $offset must match the brutal-surface offset of the same element.
+@mixin brutal-interactive($offset: md) {
+  $distance: _offset($offset, 'brutal-interactive');
+  $half: calc(#{$distance} / 2);
+
+  // Absolute insets start at the padding box, so the hit area's offsets add the border
+  $edge: calc(-1 * var(--border-width));
+  $far-edge: calc(-1 * (var(--border-width) + #{$distance}));
+
+  position: relative;
+  transition-property: transform, box-shadow, background-color, border-color, color;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--easing-standard);
+
+  // Hit area: the resting box plus its shadow. It moves against the element, so it stays put on
+  // the page; the pointer cursor, hover and press then hold while the element moves
+  &::before {
+    position: absolute;
+    inset: $edge $far-edge $far-edge $edge;
+    content: '';
+    transition-property: transform;
+    transition-duration: var(--duration-fast);
+    transition-timing-function: var(--easing-standard);
+  }
+
+  // Touch devices keep hover styles after a tap, so the half-press only applies where hover is real
+  @media (hover: hover) {
+    &:hover:not([data-disabled], :disabled) {
+      transform: translate($half, $half);
+
+      @include brutal-shadow($offset, $half: true);
+    }
+
+    &:hover:not([data-disabled], :disabled)::before {
+      transform: translate(calc(-1 * #{$half}), calc(-1 * #{$half}));
+    }
+  }
+
+  &:active:not([data-disabled], :disabled) {
+    transform: translate($distance, $distance);
+
+    @include brutal-shadow(none);
+  }
+
+  &:active:not([data-disabled], :disabled)::before {
+    transform: translate(calc(-1 * #{$distance}), calc(-1 * #{$distance}));
+  }
+
+  // The shadow fades out on keyboard focus, so it does not collide with the focus ring
+  &:focus-visible:not([data-disabled], :disabled) {
+    @include brutal-shadow(none);
+  }
+
+  &[data-disabled],
+  &:disabled {
+    transform: none;
+    border-color: var(--color-disabled-border);
+    background-color: var(--color-disabled-surface);
+    color: var(--color-disabled-text);
+    cursor: not-allowed;
+
+    @include brutal-shadow(none);
+  }
+}

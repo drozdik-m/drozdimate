@@ -1,0 +1,71 @@
+@use 'mixins' as *;
+
+.Root {
+  display: grid;
+  gap: var(--space-6);
+
+  // Room for the hard shadows before the next docs heading
+  padding-block-end: var(--space-5);
+}
+
+.Values {
+  display: grid;
+  gap: var(--space-1);
+  padding: 0;
+  font-size: var(--font-size-sm);
+  list-style: none;
+}
+
+.Tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+  gap: var(--space-6);
+  padding: 0;
+  list-style: none;
+}
+
+.Tile {
+  @include brutal-surface;
+
+  display: grid;
+  gap: var(--space-1);
+  place-content: center;
+  min-block-size: var(--space-8);
+  padding: var(--space-4);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  text-align: center;
+}
+
+// The rest tile is a real control, so it also shows the live hover, press and focus states
+.live {
+  @include brutal-interactive;
+  @include focus-ring;
+
+  inline-size: 100%;
+  cursor: pointer;
+}
+
+// Static renderings of the other states, as brutal-interactive and focus-ring draw them
+.hover {
+  transform: translate(calc(var(--shadow-offset) / 2), calc(var(--shadow-offset) / 2));
+
+  @include brutal-shadow(md, $half: true);
+}
+
+.pressed {
+  transform: translate(var(--shadow-offset), var(--shadow-offset));
+
+  @include brutal-shadow(none);
+}
+
+.focus {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+
+.Caption {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-muted);
+}

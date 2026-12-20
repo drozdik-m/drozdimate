@@ -1,0 +1,183 @@
+@use 'mixins' as *;
+
+// Converted from research/base-ui-baseline/button.module.css (research R-05).
+// Shared by Button, IconButton and ButtonLink.
+// Differences from the baseline: inline-flex instead of flex, so buttons sit in a line of text
+// or a row without a wrapper, and long labels wrap instead of nowrap (spec Edge Cases).
+
+.Button {
+  @include brutal-surface;
+  @include brutal-interactive;
+  @include focus-ring;
+
+  // Size classes set these; the md values are the fallback
+  --button-height: var(--control-height-md);
+  --button-icon: var(--icon-size-md);
+
+  box-sizing: border-box;
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: center;
+  max-inline-size: 100%;
+  min-block-size: var(--button-height);
+  padding: var(--space-1) var(--space-4);
+  margin: 0;
+  font-family: inherit;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  color: var(--color-text);
+  text-align: center;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  user-select: none;
+
+  &[aria-busy='true'] {
+    cursor: progress;
+  }
+}
+
+// Variants
+
+.primary {
+  color: var(--color-on-primary);
+  background-color: var(--color-primary);
+
+  @media (hover: hover) {
+    &:hover:not([data-disabled], :disabled) {
+      background-color: var(--color-primary-hover);
+    }
+  }
+
+  &:active:not([data-disabled], :disabled) {
+    background-color: var(--color-primary-active);
+  }
+}
+
+.secondary {
+  color: var(--color-on-secondary);
+  background-color: var(--color-secondary);
+
+  @media (hover: hover) {
+    &:hover:not([data-disabled], :disabled) {
+      background-color: var(--color-secondary-hover);
+    }
+  }
+}
+
+// The transparent border keeps the size equal to the other variants
+.ghost {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+
+  @media (hover: hover) {
+    &:hover:not([data-disabled], :disabled) {
+      background-color: var(--color-ghost-hover);
+      border-color: var(--color-border);
+    }
+  }
+
+  &:active:not([data-disabled], :disabled) {
+    background-color: var(--color-ghost-hover);
+    border-color: var(--color-border);
+  }
+}
+
+// Outlined, never filled red: danger differs from primary by fill, icon and wording, not color alone
+.danger {
+  color: var(--color-danger);
+  background-color: var(--color-surface);
+  border-color: var(--color-danger);
+
+  @media (hover: hover) {
+    &:hover:not([data-disabled], :disabled) {
+      background-color: var(--color-danger-surface);
+    }
+  }
+
+  &:active:not([data-disabled], :disabled) {
+    background-color: var(--color-danger-surface-hover);
+  }
+}
+
+// Sizes
+
+.sm {
+  --button-height: var(--control-height-sm);
+  --button-icon: var(--icon-size-sm);
+
+  padding-inline: var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.md {
+  --button-height: var(--control-height-md);
+  --button-icon: var(--icon-size-md);
+}
+
+.lg {
+  --button-height: var(--control-height-lg);
+  --button-icon: var(--icon-size-lg);
+
+  padding-inline: var(--space-5);
+  font-size: var(--font-size-lg);
+}
+
+// Layout
+
+.fullWidth {
+  display: flex;
+  inline-size: 100%;
+}
+
+// IconButton: as wide as it is tall
+.square {
+  inline-size: var(--button-height);
+  padding: 0;
+}
+
+// Parts
+
+.Label {
+  min-inline-size: 0;
+}
+
+.Icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  inline-size: var(--button-icon);
+  block-size: var(--button-icon);
+
+  svg {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+}
+
+// ButtonLink's external-link arrow, a step smaller than the label icons
+.external {
+  inline-size: var(--icon-size-sm);
+  block-size: var(--icon-size-sm);
+}
+
+// About a second per turn at the default scale; there is no spinner token
+.spinner {
+  animation: button-spin calc(var(--duration-slow) * 4) linear infinite;
+
+  @include reduced-motion {
+    animation: none;
+  }
+}
+
+.srOnly {
+  @include visually-hidden;
+}
+
+@keyframes button-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}

@@ -1,0 +1,55 @@
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-snug);
+  letter-spacing: var(--letter-spacing-tight);
+  overflow-wrap: break-word;
+}
+
+h1,
+h2 {
+  line-height: var(--line-height-tight);
+}
+
+h1 {
+  font-size: var(--font-size-3xl);
+}
+
+h2 {
+  font-size: var(--font-size-2xl);
+}
+
+h3 {
+  font-size: var(--font-size-xl);
+}
+
+h4 {
+  font-size: var(--font-size-lg);
+}
+
+h5,
+h6 {
+  font-size: var(--font-size-md);
+}
+
+p {
+  line-height: var(--line-height-normal);
+  overflow-wrap: break-word;
+}
+
+code,
+kbd,
+pre {
+  font-family: var(--font-family-mono);
+}
+
+pre {
+  padding: var(--space-4);
+  overflow-x: auto;
+  background-color: var(--color-surface-sunken);
+  border: var(--border-width) solid var(--color-border);
+}

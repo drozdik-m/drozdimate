@@ -1,0 +1,19 @@
+// Semantic HTML baseline (no Base UI counterpart). Height comes from the size class, width from the artwork's ratio.
+.Root {
+  flex-shrink: 0;
+  inline-size: auto;
+  aspect-ratio: 364 / 319;
+  fill: currentcolor;
+}
+
+.sm {
+  block-size: var(--logo-size-sm);
+}
+
+.md {
+  block-size: var(--logo-size-md);
+}
+
+.lg {
+  block-size: var(--logo-size-lg);
+}

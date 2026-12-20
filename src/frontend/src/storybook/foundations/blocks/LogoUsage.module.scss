@@ -1,0 +1,59 @@
+.Root {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.Group {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.GroupTitle {
+  font-size: var(--font-size-lg);
+}
+
+.Row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-5);
+  align-items: end;
+  padding: 0;
+  list-style: none;
+}
+
+.Item {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  font-size: var(--font-size-sm);
+}
+
+.Surface {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+  padding: var(--space-5);
+  font-size: var(--font-size-sm);
+  border: var(--border-width) solid var(--color-border);
+}
+
+.onBg {
+  color: var(--color-text);
+  background-color: var(--color-bg);
+}
+
+.onPrimary {
+  color: var(--color-on-primary);
+  background-color: var(--color-primary);
+}
+
+.onInk {
+  color: var(--color-text-inverse);
+  background-color: var(--color-text);
+}
+
+// Clear space: one quarter of the logo height on every side, outlined for reference only
+.ClearSpace {
+  padding: calc(var(--logo-size-lg) / 4);
+  outline: var(--border-width) dashed var(--color-border-subtle);
+}

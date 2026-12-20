@@ -1,0 +1,141 @@
+@use 'mixins' as *;
+
+// Converted from research/base-ui-baseline/field.module.css and the input rules of input.module.css (research R-05).
+// Differences from the baseline: no max-width (fields fill their container, research R-17),
+// and long labels, descriptions and errors wrap.
+
+.Root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: stretch;
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.Label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-snug);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+
+// The native required attribute is what screen readers announce; the asterisk is visual only
+.required {
+  margin-inline-start: var(--space-1);
+  color: var(--color-danger);
+}
+
+// Shared by Field.Control and the standalone Input
+.Control {
+  @include brutal-surface(sm);
+
+  // A thinner ring than buttons get: the field's own border already frames it
+  @include focus-ring($width: var(--border-width));
+
+  // Size classes set this; md is the fallback
+  --field-height: var(--control-height-md);
+
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: var(--field-height);
+  padding: 0 var(--space-3);
+  margin: 0;
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+  color: var(--color-text);
+  transition-property: box-shadow, border-color, background-color;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--easing-standard);
+
+  // 1rem text stops iOS from zooming into the field on focus
+  @media (any-pointer: coarse) {
+    font-size: var(--font-size-md);
+  }
+
+  &::placeholder {
+    color: var(--color-text-placeholder);
+  }
+
+  // The shadow grows but the field does not move under the pointer; a press only focuses it
+  // (documented exception to "pressed into its shadow", plan.md Complexity Tracking)
+  @media (hover: hover) {
+    &:hover:not([data-disabled], [data-focused], :focus-visible) {
+      @include brutal-shadow(md);
+    }
+  }
+
+  // The shadow fades out on focus, so it does not collide with the focus ring
+  &:focus-visible {
+    @include brutal-shadow(none);
+  }
+
+  // Danger border plus an inner ring, so the invalid state also reads as a thicker border
+  &[data-invalid] {
+    border-color: var(--color-danger);
+
+    @include brutal-shadow(sm, $inset: danger);
+
+    @media (hover: hover) {
+      &:hover:not([data-disabled], [data-focused], :focus-visible) {
+        @include brutal-shadow(md, $inset: danger);
+      }
+    }
+
+    &:focus-visible {
+      @include brutal-shadow(none, $inset: danger);
+    }
+  }
+
+  &[data-disabled] {
+    color: var(--color-disabled-text);
+    cursor: not-allowed;
+    background-color: var(--color-disabled-surface);
+    border-color: var(--color-disabled-border);
+
+    @include brutal-shadow(none);
+  }
+}
+
+.sm {
+  --field-height: var(--control-height-sm);
+}
+
+.md {
+  --field-height: var(--control-height-md);
+}
+
+.lg {
+  --field-height: var(--control-height-lg);
+
+  font-size: var(--font-size-md);
+}
+
+.Description {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+// Icon and text, so the error never relies on color alone
+.Error {
+  display: flex;
+  gap: var(--space-1);
+  align-items: start;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-snug);
+  color: var(--color-danger);
+  overflow-wrap: anywhere;
+}
+
+.ErrorIcon {
+  display: block;
+  flex-shrink: 0;
+  inline-size: var(--icon-size-sm);
+  block-size: var(--icon-size-sm);
+}

@@ -1,0 +1,6 @@
+// Story-only layout; fields fill their container, so the stories give them one (research R-17)
+.Frame {
+  display: grid;
+  gap: var(--space-5);
+  max-inline-size: calc(var(--space-8) * 5);
+}

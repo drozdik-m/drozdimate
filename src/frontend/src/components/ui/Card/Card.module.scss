@@ -1,0 +1,99 @@
+@use 'mixins' as *;
+
+// Semantic HTML baseline (no Base UI counterpart).
+// An interactive card has one stretched link; the root shows the link's hover, press and focus
+// through :has(), so the whole card reads as one target while Tab stops once.
+
+.Root {
+  @include brutal-surface(md);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding: var(--space-4);
+  overflow-wrap: anywhere;
+
+  // Narrow screens keep more room for content; the full padding starts at sm
+  @include up(sm) {
+    padding: var(--space-5);
+  }
+}
+
+.Header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.Title {
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-snug);
+}
+
+.Body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  color: var(--color-text);
+}
+
+.Footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding-block-start: var(--space-2);
+}
+
+.interactive {
+  position: relative;
+  transition-property: transform, box-shadow;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--easing-standard);
+
+  @media (hover: hover) {
+    &:has(.Link:hover) {
+      transform: translate(calc(var(--shadow-offset) / 2), calc(var(--shadow-offset) / 2));
+
+      @include brutal-shadow(md, $half: true);
+    }
+  }
+
+  &:has(.Link:active) {
+    transform: translate(var(--shadow-offset), var(--shadow-offset));
+
+    @include brutal-shadow(none);
+  }
+
+  // The ring moves from the link to the card, and the shadow fades out so the two do not collide
+  &:has(.Link:focus-visible) {
+    outline: var(--focus-width) solid var(--color-focus);
+    outline-offset: var(--focus-offset);
+
+    @include brutal-shadow(none);
+  }
+
+  // Secondary actions sit above the stretched link so they stay clickable
+  :where(a, button, input, select, textarea, [tabindex]):not(.Link) {
+    position: relative;
+    z-index: var(--z-raised);
+  }
+}
+
+// The link covers the card only inside an interactive root
+.Link {
+  .interactive &::after {
+    position: absolute;
+    inset: 0;
+    content: '';
+  }
+
+  // The card shows focus and press, so the link drops its own ring and highlight
+  .interactive &:focus-visible,
+  .interactive &:active {
+    color: var(--color-link);
+    background-color: transparent;
+    outline: none;
+  }
+}

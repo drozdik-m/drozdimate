@@ -1,0 +1,20 @@
+@use 'sass:map';
+
+// Mobile-first breakpoints, defined once (research R-17). Build-time values, so a Sass map and not tokens.
+$breakpoints: (
+  sm: 40rem,
+  md: 48rem,
+  lg: 64rem,
+  xl: 80rem,
+);
+
+/// Applies the content from the named breakpoint upwards.
+@mixin up($breakpoint) {
+  @if not map.has-key($breakpoints, $breakpoint) {
+    @error 'Unknown breakpoint `#{$breakpoint}`. Use one of: #{map.keys($breakpoints)}.';
+  }
+
+  @media (width >= #{map.get($breakpoints, $breakpoint)}) {
+    @content;
+  }
+}

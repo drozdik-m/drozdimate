@@ -1,0 +1,19 @@
+import { Meta, Unstyled } from '@storybook/addon-docs/blocks';
+import { MotionScale } from './blocks/MotionScale';
+
+<Meta title="Foundations/Motion" />
+
+# Motion
+
+Motion is short and functional: hover lifts, presses and toggles. Use `--duration-fast` for
+direct feedback and the longer steps for elements that enter or leave.
+
+When the user asks for reduced motion, every `--duration-*` token becomes `0ms`, so transitions
+stop without any change in the components. Looping animations, such as the button spinner, also
+stop through the `reduced-motion` mixin.
+
+Hover over or Tab to a demo to play it.
+
+<Unstyled>
+  <MotionScale />
+</Unstyled>

@@ -1,0 +1,67 @@
+.Root {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.Group {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.GroupTitle {
+  font-size: var(--font-size-lg);
+}
+
+.Rows {
+  display: grid;
+  gap: var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+
+.Row {
+  display: grid;
+  gap: var(--space-1);
+  padding-block-end: var(--space-3);
+  border-block-end: var(--border-width) solid var(--color-border-subtle);
+}
+
+.Label {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.Sample {
+  font-family: var(--font-family-sans);
+  overflow-wrap: anywhere;
+}
+
+.Paragraph {
+  max-inline-size: 60ch;
+}
+
+.Mono {
+  font-family: var(--font-family-mono);
+  overflow-wrap: anywhere;
+}
+
+.medium {
+  font-size: var(--font-size-lg);
+}
+
+.large {
+  font-size: var(--font-size-xl);
+}
+
+.display {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+}
+
+.bold {
+  font-weight: var(--font-weight-bold);
+}
+
+.italic {
+  font-style: italic;
+}

@@ -707,7 +707,7 @@ Tokens:
 
 - All colors, typography, spacing, border widths, shadows, radii, z-indexes and motion durations
   are CSS custom properties defined in `src/styles/tokens`. Components never contain raw values
-  (hex colors, px sizes, font names).
+  (hex colors, sizes, font names).
 - Two tiers: palette tokens (`--palette-yellow-400`) and semantic tokens (`--color-surface`,
   `--color-text`, `--color-primary`, `--color-border`, `--color-danger`, `--shadow-offset`,
   `--border-width`). Components use semantic tokens only.
@@ -716,6 +716,19 @@ Tokens:
   `--font-size-3xl`).
 - SCSS variables and maps are for build-time values only (breakpoints, mixin parameters). Runtime
   design values stay in CSS custom properties so theming works.
+
+Units:
+
+- All lengths use relative units: `rem` for tokens (spacing, type, borders, shadows, radii, focus
+  rings, control and icon sizes), `em` or `rem` in media and container queries, `%`, `ch`,
+  `vw`/`vh`/`dvh`/`svh` and `fr` for layout. Line heights are unitless.
+- `px` is forbidden in every style file and token, including borders, shadows, focus rings,
+  breakpoints and media queries. `0` needs no unit. SVG `viewBox` and path coordinates are not
+  CSS lengths and are exempt.
+- Stylelint enforces the rule (`unit-disallowed-list: ['px']` for all `.scss` files).
+
+Rationale: relative units follow the user's font-size setting and zoom, so the whole interface
+scales together and stays proportional.
 
 SCSS:
 
@@ -749,6 +762,7 @@ Visual rules:
 
 - Mobile-first, with breakpoints defined once in `src/styles/breakpoints` and used through a mixin.
 - No fixed widths without a specific reason. No horizontal page overflow at any breakpoint.
+- Breakpoints, sizes and spacing use relative units only (see Design system, Units); never `px`.
 - Tables and complex layouts define their small-screen behaviour explicitly (stacked cards,
   horizontal scroll container, or column hiding).
 - Key workflows are checked at mobile, tablet and desktop widths before a feature is done.
@@ -787,6 +801,7 @@ Constitution Check for every plan:
 - [ ] Every endpoint has a named policy or an explicit `AllowAnonymous()`; no provider-specific
       auth code; new roles exist in the Keycloak realm import and are documented for Entra ID.
 - [ ] Needed UI components are listed, with Storybook and a review checkpoint before pages.
+- [ ] Styles and tokens use relative units only; no `px` anywhere in styles.
 - [ ] Frontend uses generated API types, TanStack Query, no `any`, no business rules in components.
 - [ ] Open decisions are listed as questions for the user, not assumed.
 
@@ -802,4 +817,4 @@ Constitution Check for every plan:
   principle, explains why, and the user approves it.
 - Reviews (human or `/code-review`) check changes against these principles.
 
-**Version**: 1.2.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-17
+**Version**: 1.3.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-17

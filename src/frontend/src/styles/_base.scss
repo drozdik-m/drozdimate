@@ -1,0 +1,24 @@
+@use 'mixins' as *;
+
+body {
+  font-family: var(--font-family-sans);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-normal);
+  color: var(--color-text);
+  background-color: var(--color-bg);
+}
+
+::selection {
+  background-color: var(--color-highlight);
+  color: var(--color-on-highlight);
+}
+
+// A heavier line than lucide's default 2 matches the brutalist border (research R-15)
+svg.lucide {
+  stroke-width: var(--icon-stroke);
+}
+
+// Default keyboard focus for anything a component does not style itself
+* {
+  @include focus-ring;
+}

@@ -1,0 +1,82 @@
+@use 'mixins' as *;
+
+// Converted from research/base-ui-baseline/switch.module.css (research R-05).
+// Differences from the baseline: a 1.5rem tall track (the target of 24 pixels), a square bordered thumb
+// that changes both position and fill, and label text that wraps.
+
+.Label {
+  display: flex;
+  gap: var(--space-3);
+  align-items: start;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-normal);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+
+  &[data-disabled] {
+    color: var(--color-disabled-text);
+    cursor: not-allowed;
+  }
+}
+
+// Only the track moves on hover and press; hovering the label text leaves it alone
+.Switch {
+  @include brutal-surface(sm, none);
+  @include brutal-interactive(sm);
+  @include focus-ring;
+
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  inline-size: var(--switch-width);
+  block-size: var(--switch-height);
+  padding: var(--border-width);
+  margin: 0;
+
+  &[data-checked] {
+    background-color: var(--color-primary);
+  }
+
+  &[data-disabled][data-checked] {
+    background-color: var(--color-disabled-border);
+  }
+}
+
+// Fills the track's inner height: track height minus its two borders and two paddings
+.Thumb {
+  box-sizing: border-box;
+  display: block;
+  inline-size: calc(var(--switch-height) - 4 * var(--border-width));
+  block-size: calc(var(--switch-height) - 4 * var(--border-width));
+  background-color: var(--color-control-thumb);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-none);
+  transition-property: translate, background-color;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--easing-standard);
+
+  &[data-checked] {
+    translate: calc(var(--switch-width) - var(--switch-height)) 0;
+    background-color: var(--color-surface);
+  }
+
+  &[data-disabled] {
+    background-color: var(--color-disabled-text);
+    border-color: var(--color-disabled-text);
+  }
+}
+
+.Text {
+  min-inline-size: 0;
+
+  // The shadow lowers the control's visual center by half its offset; the text follows it
+  padding-block-start: calc(var(--shadow-offset-sm) / 2);
+}
+
+// A little more room between the row and its description or error
+.Message {
+  margin-block-start: var(--space-1);
+}

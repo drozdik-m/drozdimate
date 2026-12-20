@@ -1,0 +1,26 @@
+import { Meta, Unstyled } from '@storybook/addon-docs/blocks';
+import { LogoUsage } from './blocks/LogoUsage';
+
+<Meta title="Foundations/Logo" />
+
+# Logo
+
+The bird mark is a single-color shape. The `Logo` component draws it in `currentColor`, so it
+takes the text color of whatever surrounds it.
+
+## Examples
+
+<Unstyled>
+  <LogoUsage />
+</Unstyled>
+
+## Usage
+
+- Pass `title` when the logo means something on its own, for example as the home link in a
+  header. It then renders as an image with that name.
+- Leave `title` out when text next to it already says "Drozdimate". The logo is then decorative,
+  and screen readers skip it.
+- Do not go below `--logo-size-sm`.
+- Keep a quarter of the logo height free on every side.
+- The browser tab uses `public/favicon.svg`, the same mark in ink, which turns paper on a dark
+  browser theme.

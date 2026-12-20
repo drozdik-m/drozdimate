@@ -1,0 +1,49 @@
+// Palette tier: raw brand values (data-model.md "Palette tokens").
+// Only theme files and the Colors foundation page read these; components use --color-* roles.
+// Anchors: --palette-red-600 is the brand crimson, --palette-ink-900 the brand plum.
+
+:root {
+  --palette-paper-0: #FFFFFF;
+  --palette-paper-50: #FFF8F0;
+  --palette-paper-100: #FBEFE1;
+  --palette-paper-200: #F2E2CF;
+  --palette-paper-300: #E4CDB3;
+  --palette-ink-50: #F7F2FA;
+  --palette-ink-100: #EDE3F3;
+  --palette-ink-200: #D8C7E4;
+  --palette-ink-300: #B79FCB;
+  --palette-ink-400: #8E70A8;
+  --palette-ink-500: #6A4D84;
+  --palette-ink-600: #4E3266;
+  --palette-ink-700: #3C2052;
+  --palette-ink-800: #2E1443;
+  --palette-ink-900: #240B36;
+  --palette-ink-950: #160620;
+  --palette-red-50: #FFF1F2;
+  --palette-red-100: #FFDDE1;
+  --palette-red-200: #FFB8C1;
+  --palette-red-300: #FF8798;
+  --palette-red-400: #F04A63;
+  --palette-red-500: #DD1F42;
+  --palette-red-600: #C31432;
+  --palette-red-700: #9E0F29;
+  --palette-red-800: #7A0C20;
+  --palette-red-900: #560817;
+  --palette-yellow-100: #FFF5C2;
+  --palette-yellow-200: #FFEB85;
+  --palette-yellow-300: #FFDD3D;
+  --palette-yellow-400: #FFD000;
+  --palette-yellow-700: #7A5C00;
+  --palette-green-100: #DDF4E2;
+  --palette-green-500: #2E9E5B;
+  --palette-green-700: #17663A;
+  --palette-green-800: #0F4A29;
+  --palette-orange-100: #FFE8D1;
+  --palette-orange-500: #E86A10;
+  --palette-orange-700: #9C4300;
+  --palette-orange-800: #6E2F00;
+  --palette-blue-100: #DDE9FF;
+  --palette-blue-500: #2F6BEA;
+  --palette-blue-700: #1C47B3;
+  --palette-blue-800: #14337F;
+}

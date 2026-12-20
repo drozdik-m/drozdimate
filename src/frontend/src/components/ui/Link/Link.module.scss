@@ -1,0 +1,68 @@
+@use 'mixins' as *;
+
+// Semantic HTML baseline (no Base UI counterpart).
+// Link red against body ink is 2.17:1, so the underline is always present and color is never the only cue.
+
+.Link {
+  @include focus-ring;
+
+  color: var(--color-link);
+  text-decoration-line: underline;
+  text-underline-offset: var(--border-width);
+  overflow-wrap: anywhere;
+  transition-property: color, background-color, text-decoration-thickness;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--easing-standard);
+
+  // Visited links keep the unvisited color (FR-021)
+  &:visited {
+    color: var(--color-link);
+  }
+
+  @media (hover: hover) {
+    &:hover {
+      color: var(--color-link-hover);
+      text-decoration-thickness: var(--border-width);
+    }
+  }
+
+  &:focus-visible {
+    color: var(--color-text);
+    background-color: var(--color-focus-bg);
+  }
+
+  // A text link has no shadow to press into, so a press shows the highlight without a ring
+  // (documented exception, plan.md Complexity Tracking)
+  // clone rounds every line of a wrapped link, not only its two ends
+  &:active {
+    color: var(--color-on-highlight);
+    background-color: var(--color-highlight);
+    border-radius: var(--radius-sm);
+    outline: none;
+    box-decoration-break: clone;
+  }
+}
+
+.inline {
+  font-size: inherit;
+}
+
+.standalone {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.icon {
+  display: inline-block;
+  flex-shrink: 0;
+  inline-size: var(--icon-size-sm);
+  block-size: var(--icon-size-sm);
+  vertical-align: middle;
+}
+
+.srOnly {
+  @include visually-hidden;
+}

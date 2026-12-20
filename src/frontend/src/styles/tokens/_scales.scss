@@ -1,0 +1,101 @@
+// Scale tokens (data-model.md "Scale tokens").
+// Every length is rem so the interface follows the user's font size and zoom.
+// Pixel notes assume the default root size of 16 pixels.
+
+:root {
+  // Space
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 3rem;
+  --space-8: 4rem;
+
+  // Font family
+  --font-family-sans: 'Space Grotesk', system-ui, sans-serif;
+  --font-family-mono: 'Space Mono', ui-monospace, monospace;
+
+  // Font size
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.125rem;
+  --font-size-xl: 1.375rem;
+  --font-size-2xl: 1.75rem;
+  --font-size-3xl: 2.25rem;
+
+  // Font weight; Space Grotesk's variable axis covers 300-700
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-bold: 700;
+
+  // Line height
+  --line-height-tight: 1.1;
+  --line-height-snug: 1.3;
+  --line-height-normal: 1.5;
+
+  // Letter spacing
+  --letter-spacing-tight: -0.01em;
+  --letter-spacing-normal: 0;
+
+  // Border (2 pixels)
+  --border-width: 0.125rem;
+
+  // Hard shadow: 4 pixels for buttons, cards and inputs, 2 for compact controls; hover moves half of it
+  --shadow-offset: 0.25rem;
+  --shadow-offset-sm: 0.125rem;
+
+  // Radius
+  --radius-none: 0;
+  --radius-sm: 0.25rem;
+
+  // Focus ring (3 pixels wide, 2 pixels gap)
+  --focus-width: 0.1875rem;
+  --focus-offset: 0.125rem;
+
+  // Z-index
+  --z-base: 0;
+  --z-raised: 1;
+  --z-sticky: 100;
+  --z-overlay: 1000;
+  --z-popover: 1100;
+  --z-toast: 1200;
+  --z-tooltip: 1300;
+
+  // Motion
+  --duration-fast: 100ms;
+  --duration-normal: 160ms;
+  --duration-slow: 240ms;
+  --easing-standard: cubic-bezier(0.2, 0, 0, 1);
+  --easing-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  // Control size; the 1.5rem checkbox meets the 24x24 target on its own
+  --control-height-sm: 2rem;
+  --control-height-md: 2.5rem;
+  --control-height-lg: 3rem;
+  --checkbox-size: 1.5rem;
+  --switch-width: 2.75rem;
+  --switch-height: 1.5rem;
+
+  // Icon
+  --icon-size-sm: 1rem;
+  --icon-size-md: 1.25rem;
+  --icon-size-lg: 1.5rem;
+  --icon-stroke: 2.5;
+
+  // Logo height; width follows the 364/319 aspect ratio
+  --logo-size-sm: 1.5rem;
+  --logo-size-md: 2.5rem;
+  --logo-size-lg: 4rem;
+}
+
+// Reduced motion lives in the tokens, so no component needs !important to stop its transitions
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+    --duration-slow: 0ms;
+  }
+}

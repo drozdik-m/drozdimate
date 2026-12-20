@@ -1,0 +1,9 @@
+// The single global entry (contracts/styles.md "Global entry").
+// src/main.tsx and .storybook/preview.ts each import it once. Nothing else is global.
+@use 'fonts';
+@use 'tokens/palette';
+@use 'tokens/scales';
+@use 'tokens/themes/light';
+@use 'reset';
+@use 'base';
+@use 'typography';

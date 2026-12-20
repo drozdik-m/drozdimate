@@ -1,0 +1,6 @@
+// Frame around every story, so each one sits on the page background like in the app
+.Frame {
+  padding: var(--space-4);
+  color: var(--color-text);
+  background-color: var(--color-bg);
+}

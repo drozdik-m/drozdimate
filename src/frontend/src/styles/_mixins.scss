@@ -1,0 +1,6 @@
+// Single entry for modules: `@use 'mixins' as *;`
+@forward 'mixins/brutal';
+@forward 'mixins/focus';
+@forward 'mixins/a11y';
+@forward 'mixins/motion';
+@forward 'breakpoints';

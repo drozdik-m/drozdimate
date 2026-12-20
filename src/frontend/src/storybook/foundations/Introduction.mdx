@@ -1,0 +1,66 @@
+import { Meta } from '@storybook/addon-docs/blocks';
+
+<Meta title="Foundations/Introduction" />
+
+# Drozdimate design system
+
+Drozdimate uses simple Neo-Brutalism: flat surfaces, thick ink borders, hard shadows with no blur,
+strong contrast, one saturated brand red and bold type. The pages under Foundations read every
+value from the loaded style sheets, so they always match the code.
+
+## Principles
+
+- **Ink outlines.** Every surface and control has the same `--border-width` border in plum ink,
+  `--color-border`.
+- **One shadow.** A hard offset shadow, `--shadow-offset`, or `--shadow-offset-sm` on compact
+  controls. Hover presses an element halfway into its shadow, and a press pushes it all the way.
+- **Visible focus.** Keyboard focus draws a thick ink ring with a gap of page color, on
+  `:focus-visible` only.
+- **Not color alone.** Errors carry an icon and text, links keep their underline, and the switch thumb
+  changes position as well as color.
+- **Relative units.** Every length is `rem`, so the interface scales with the user's font size and
+  zoom. `px` is not allowed anywhere in styles or tokens.
+
+## Two token tiers
+
+- **Palette**, `--palette-*`: raw values. Only the theme files and the Colors page use them.
+- **Semantic**, `--color-<role>`: what every component and page uses for color.
+- **Scales**, `--space-*`, `--font-*`, `--shadow-*` and the rest: sizes, type, motion and layers,
+  used everywhere.
+
+A theme maps each semantic role to a palette value. To restyle every primary button, change
+`--color-primary` in the theme. Components never name a palette token, so a later theme only
+needs its own `[data-theme]` block.
+
+## No raw values
+
+Component styles contain no hex colors, no sizes and no font names, durations or shadows.
+Stylelint rejects them in `src/components/**/*.module.scss`, together with any `--palette-*`
+reference and any `px` in any `.scss` file.
+
+## Module usage
+
+Each component has its own `Component.module.scss` and composes the shared mixins:
+
+```scss
+// Component.module.scss
+@use 'mixins' as *;   // resolved through Vite scss loadPaths: ['src/styles']
+
+.Root {
+  @include brutal-surface;
+  @include brutal-interactive;
+  @include focus-ring;
+  padding-inline: var(--space-4);
+}
+```
+
+The mixins:
+
+- `brutal-surface`: border, radius, surface fill and hard shadow. Takes `$offset` and `$radius`.
+- `brutal-interactive`: hover half-press, full press into the shadow, flat disabled state, and a
+  hit area that stays put. Takes `$offset`.
+- `brutal-shadow`: the only way to write a hard shadow. Takes `$offset`, `$half` and `$inset`.
+- `focus-ring`: the `:focus-visible` outline.
+- `visually-hidden`: hides text visually and keeps it for screen readers.
+- `up`: mobile-first media query for `sm`, `md`, `lg` or `xl`.
+- `reduced-motion`: rules for users who ask for less motion.

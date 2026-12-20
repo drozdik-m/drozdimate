@@ -13,9 +13,13 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
 
-  <!--Analyzers-->
-  <ItemGroup>
+  <!--Coverage for test projects only-->
+  <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests'))">
     <PackageReference Include="coverlet.MTP" Version="10.1.1" />
+  </ItemGroup>
+
+  <!--Analyzers, for C# projects only-->
+  <ItemGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
     <PackageReference Include="SonarAnalyzer.CSharp" Version="10.38.0.16364">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
