@@ -1,0 +1,195 @@
+name: Build and test
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+env:
+  DOTNET_VERSION: '11.0.x'
+  TARGET_FRAMEWORK: 'net11.0' # must match <TargetFramework> in src/Directory.Build.props
+  NODE_VERSION: '24.x' # must satisfy "engines" in src/frontend/package.json
+  SOLUTION_PATH: './src/Drozdimate.slnx'
+  FRONTEND_PATH: './src/frontend'
+jobs:
+  validate-markdown:
+    name: Validate Markdown Links
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v6
+
+    - name: Check markdown links
+      uses: tcort/github-action-markdown-link-check@v1
+      with:
+        config-file: '.github/workflows/mlc_config.json'
+
+  build:
+    name: Build – Backend
+    runs-on: ubuntu-latest
+    needs: validate-markdown
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v6
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}
+
+    - name: Display .NET version
+      run: dotnet --version
+
+    - name: Restore dependencies
+      run: dotnet restore ${{ env.SOLUTION_PATH }}
+
+    - name: Build solution
+      run: dotnet build ${{ env.SOLUTION_PATH }} --no-restore --configuration Release
+
+    - name: Upload build artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: build-artifacts
+        path: |
+          src/**/bin/Release/**
+          src/**/obj/Release/**
+        retention-days: 1
+
+  test:
+    name: Tests – ${{ matrix.project_name }}
+    runs-on: ubuntu-latest
+    needs: build
+    permissions: # for test results
+      contents: read
+      issues: read
+      checks: write
+    strategy:
+      fail-fast: false # Keep running other tests if one fails
+      matrix:
+        include:
+          - project_name: "Server"
+            path: './src/Drozdimate.Server.Tests/Drozdimate.Server.Tests.csproj'
+            project: 'Drozdimate.Server.Tests'
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v6
+
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v5
+      with:
+        dotnet-version: ${{ env.DOTNET_VERSION }}
+
+    - name: Restore dependencies
+      run: dotnet restore ${{ env.SOLUTION_PATH }}
+
+    - name: Download build artifacts
+      uses: actions/download-artifact@v8
+      with:
+        name: build-artifacts
+        path: src/
+
+    # Required for xUnit runnner
+    - name: Make test binary executable
+      run: chmod +x src/${{ matrix.project }}/bin/Release/${{ env.TARGET_FRAMEWORK }}/${{ matrix.project }}
+
+    # TODO: drop "--ignore-exit-code 8" once the project has tests (exit code 8 = zero tests ran)
+    - name: Run tests
+      run: dotnet test --project ${{ matrix.path }} --no-build --configuration Release --verbosity normal --results-directory ./TestResults --report-xunit-trx --report-xunit-trx-filename ${{ matrix.project_name }}-results.trx --ignore-exit-code 8
+
+    - name: Publish test results
+      uses: EnricoMi/publish-unit-test-result-action@v2
+      if: always()
+      with:
+        comment_mode: off
+        files: |
+          TestResults/**/*.trx
+        check_name: Test results – ${{ matrix.project_name }}
+
+  frontend-build:
+    name: Build – Frontend
+    runs-on: ubuntu-latest
+    needs: validate-markdown
+    defaults:
+      run:
+        working-directory: ${{ env.FRONTEND_PATH }}
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v6
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v6
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: npm
+        cache-dependency-path: src/frontend/package-lock.json
+
+    - name: Display Node.js version
+      run: node --version
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Lint
+      run: npm run lint
+
+    - name: Type-check and build app
+      run: npm run build
+
+    - name: Build Storybook
+      run: npm run build-storybook
+
+  frontend-test:
+    name: Tests – Frontend ${{ matrix.project_name }}
+    runs-on: ubuntu-latest
+    needs: frontend-build
+    permissions: # for test results
+      contents: read
+      issues: read
+      checks: write
+    defaults:
+      run:
+        working-directory: ${{ env.FRONTEND_PATH }}
+    strategy:
+      fail-fast: false # Keep running other tests if one fails
+      matrix:
+        include:
+          - project_name: "Unit"
+            vitest_project: 'unit'
+            needs_browser: false
+          - project_name: "Storybook"
+            vitest_project: 'storybook'
+            needs_browser: true
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v6
+
+    - name: Setup Node.js
+      uses: actions/setup-node@v6
+      with:
+        node-version: ${{ env.NODE_VERSION }}
+        cache: npm
+        cache-dependency-path: src/frontend/package-lock.json
+
+    - name: Install dependencies
+      run: npm ci
+
+    # Storybook tests run in a real browser through Vitest browser mode
+    - name: Install Playwright Chromium
+      if: matrix.needs_browser
+      run: npx playwright install --with-deps chromium
+
+    - name: Run tests
+      run: npx vitest run --project ${{ matrix.vitest_project }} --reporter=default --reporter=junit --outputFile.junit=../../TestResults/Frontend-${{ matrix.project_name }}-results.xml
+
+    - name: Publish test results
+      uses: EnricoMi/publish-unit-test-result-action@v2
+      if: always()
+      with:
+        comment_mode: off
+        files: |
+          TestResults/**/*.xml
+        check_name: Test results – Frontend ${{ matrix.project_name }}
