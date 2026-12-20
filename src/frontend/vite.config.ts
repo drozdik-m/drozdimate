@@ -11,8 +11,8 @@ export default defineConfig({
     },
   },
   optimizeDeps: {
-      // Scan only the app entry; by default Vite crawls every *.html under the root,
-      // which picks up the built Storybook in storybook- static /.
+    // Scan only the app entry; by default Vite crawls every *.html under the root,
+    // which picks up the built Storybook in storybook-static/.
     entries: ['index.html'],
   },
   css: {
@@ -23,13 +23,4 @@ export default defineConfig({
       },
     },
   },
-  server: {
-    proxy: {
-      // Proxy API calls to the app service
-      '/api': {
-        target: process.env.SERVER_HTTPS || process.env.SERVER_HTTP,
-        changeOrigin: true
-      }
-    }
-  }
 });
