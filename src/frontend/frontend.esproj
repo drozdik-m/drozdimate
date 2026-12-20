@@ -3,4 +3,10 @@
     <ShouldRunNpmInstall>false</ShouldRunNpmInstall>
     <ShouldRunBuildScript>false</ShouldRunBuildScript>
   </PropertyGroup>
+  <ItemGroup>
+    <None Remove="dist\**" />
+    <None Remove="storybook-static\**" />
+    <TypeScriptConfiguration Remove="dist\**" />
+    <TypeScriptConfiguration Remove="storybook-static\**" />
+  </ItemGroup>
 </Project>

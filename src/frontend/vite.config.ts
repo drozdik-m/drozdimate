@@ -10,6 +10,11 @@ export default defineConfig({
       '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
   },
+  optimizeDeps: {
+      // Scan only the app entry; by default Vite crawls every *.html under the root,
+      // which picks up the built Storybook in storybook- static /.
+    entries: ['index.html'],
+  },
   css: {
     preprocessorOptions: {
       scss: {
