@@ -1,0 +1,43 @@
+import { http, HttpResponse } from 'msw/http';
+import { setupServer } from 'msw/node';
+import type { components } from '@/lib/api/schema';
+
+type CurrentUser = components['schemas']['CurrentUserModel'];
+
+/**
+ * The network every unit test runs against.
+ * It starts with no handlers: each test declares the responses it relies on with `server.use(...)`.
+ */
+export const server = setupServer();
+
+/** A signed-in person with the `user` role, the common case for page tests. */
+export const defaultCurrentUser: CurrentUser = {
+  id: '0193f0a8-0000-7000-8000-000000000001',
+  email: 'jana@drozdimate.test',
+  displayName: 'Jana Nováková',
+  roles: ['user'],
+};
+
+/**
+ * Answers `GET /api/auth/me` with the default person, changed by `overrides`.
+ */
+export function currentUser(overrides: Partial<CurrentUser> = {}) {
+  return http.get('*/api/auth/me', () => HttpResponse.json({ ...defaultCurrentUser, ...overrides }));
+}
+
+/**
+ * Answers `GET /api/auth/me` as the server does for a visitor without a session.
+ */
+export function anonymousUser() {
+  return http.get('*/api/auth/me', () => problem(401));
+}
+
+/**
+ * Builds an RFC 9457 problem details response like the server's.
+ */
+export function problem(status: number, extensions: Record<string, unknown> = {}) {
+  return HttpResponse.json(
+    { status, title: 'Error', ...extensions },
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
+  );
+}

@@ -1,0 +1,3 @@
+[*.cs]
+# SA1402: a request shares its file with its validator, and a command or query with its handler (constitution, Business layers)
+dotnet_diagnostic.SA1402.severity = none

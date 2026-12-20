@@ -1,0 +1,22 @@
+.Root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.Heading {
+  font-size: var(--font-size-2xl);
+  line-height: var(--line-height-tight);
+}
+
+.Figure {
+  font-size: var(--font-size-lg);
+}
+
+.Count {
+  font-family: var(--font-family-mono);
+  font-weight: var(--font-weight-bold);
+  padding: 0 var(--space-2);
+  background-color: var(--color-highlight);
+  border: var(--border-width) solid var(--color-border);
+}

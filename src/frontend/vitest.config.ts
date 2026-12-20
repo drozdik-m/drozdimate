@@ -8,6 +8,8 @@ import viteConfig from './vite.config.ts';
 export default mergeConfig(
   viteConfig,
   defineConfig({
+    // keycloakTheme.test.ts reads the Keycloak theme CSS, which lives outside the frontend folder
+    server: { fs: { allow: ['.', '../Drozdimate.AppHost/keycloak/themes'] } },
     test: {
       projects: [
         {
@@ -18,7 +20,9 @@ export default mergeConfig(
             setupFiles: ['src/test/setup.ts'],
             include: ['src/**/*.test.{ts,tsx}'],
             // Vitest blanks CSS outside this list: modules need real class names, token tests read ?raw sources
-            css: { include: [/\.module\.scss$/, /\/styles\/tokens\/.+\.scss/] },
+            css: {
+              include: [/\.module\.scss$/, /\/styles\/tokens\/.+\.scss/, /\/keycloak\/themes\/.+\.css/],
+            },
           },
         },
         {

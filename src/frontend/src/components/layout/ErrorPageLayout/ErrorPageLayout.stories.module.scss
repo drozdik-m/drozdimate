@@ -1,0 +1,7 @@
+// Story-only layout for ErrorPageLayout; not imported by the component
+
+// About the width of a small phone
+.Narrow {
+  max-inline-size: calc(var(--space-8) * 5);
+  border: var(--border-width) dashed var(--color-border-subtle);
+}

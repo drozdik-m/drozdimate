@@ -6,6 +6,7 @@
     <Project Path="Drozdimate.Infrastructure/Drozdimate.Infrastructure.csproj" Id="78074c18-6a17-4cd3-a28c-b6f5a78c3351" />
   </Folder>
   <Folder Name="/Tests/">
+    <Project Path="Drozdimate.Domain.Tests/Drozdimate.Domain.Tests.csproj" />
     <Project Path="Drozdimate.Server.Tests/Drozdimate.Server.Tests.csproj" />
   </Folder>
   <Project Path="Drozdimate.AppHost/Drozdimate.AppHost.csproj" />

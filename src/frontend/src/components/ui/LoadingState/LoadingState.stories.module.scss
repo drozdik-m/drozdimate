@@ -1,0 +1,4 @@
+// Story-only: the motion token as it is under prefers-reduced-motion: reduce (zero, kept in a time unit)
+.ReducedMotion {
+  --duration-slow: calc(var(--duration-fast) * 0);
+}

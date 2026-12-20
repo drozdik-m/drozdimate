@@ -1,6 +1,6 @@
 /**
  * Style guards from research R-14.
- * Every .scss file: no px, no !important, nesting <= 3.
+ * Every .scss file and the Keycloak theme CSS: no px, no !important, nesting <= 3.
  * Component modules additionally may not hold raw colors, sizes, durations, fonts or shadows:
  * those values come from tokens and mixins.
  */
@@ -25,6 +25,18 @@ export default {
     'scss/at-function-pattern': '^_?[a-z][a-z0-9]*(-[a-z0-9]+)*$',
   },
   overrides: [
+    {
+      // The Keycloak login theme styles Keycloak's own markup (PatternFly classes, #kc-* ids).
+      // The px ban and the rest of the top-level rules still apply.
+      files: ['../Drozdimate.AppHost/keycloak/themes/**/*.css'],
+      rules: {
+        'selector-class-pattern': null,
+        'selector-max-compound-selectors': null,
+        'selector-id-pattern': null,
+        // PatternFly's variables are camel-cased (--pf-v5-global--BackgroundColor--100)
+        'custom-property-pattern': null,
+      },
+    },
     {
       files: ['src/components/**/*.module.scss'],
       rules: {

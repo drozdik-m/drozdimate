@@ -1,0 +1,33 @@
+@use 'mixins' as *;
+
+.Root {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+}
+
+// About a second per turn, like the Button spinner. The duration follows the motion tokens,
+// so it stops when they drop to 0ms; the media query covers browsers that keep the loop running.
+.Spinner {
+  flex-shrink: 0;
+  inline-size: var(--icon-size-lg);
+  block-size: var(--icon-size-lg);
+  color: var(--color-text);
+  animation: loading-spin calc(var(--duration-slow) * 4) linear infinite;
+
+  @include reduced-motion {
+    animation: none;
+  }
+}
+
+.SrOnly {
+  @include visually-hidden;
+}
+
+@keyframes loading-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}

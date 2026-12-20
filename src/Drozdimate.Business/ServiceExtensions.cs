@@ -1,4 +1,6 @@
+using Drozdimate.Business.Api.Users;
 using Drozdimate.Business.Options;
+using Drozdimate.Business.Users;
 using MartinDrozdik.DDD.Mediator;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
 using Microsoft.Extensions.DependencyInjection;
@@ -26,7 +28,10 @@ public static class ServiceExtensions
             var integration = new ValidationPipelineIntegrator();
             filters?.Invoke(integration);
 
-            // Commands and queries are registered here, grouped by module, each with config.WithCommand or config.WithQuery passing the integration
+            // Users
+            config.WithCommand<RecordSignInCommand, Guid, RecordSignInCommandHandler>(integration);
+            config.WithQuery<GetCurrentUserQuery, CurrentUserModel, GetCurrentUserQueryHandler>(integration);
+            config.WithQuery<GetAdminSummaryQuery, AdminSummaryModel, GetAdminSummaryQueryHandler>(integration);
         });
 
         return services;

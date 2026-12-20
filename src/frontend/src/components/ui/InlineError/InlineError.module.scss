@@ -1,0 +1,42 @@
+@use 'mixins' as *;
+
+// A danger-bordered panel; the icon and wording carry the meaning, not the color alone
+
+.Root {
+  @include brutal-surface(sm);
+
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-on-danger-surface);
+  background-color: var(--color-danger-surface);
+  border-color: var(--color-danger);
+}
+
+.Icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  inline-size: var(--icon-size-md);
+  block-size: var(--icon-size-md);
+  color: var(--color-danger);
+
+  svg {
+    inline-size: 100%;
+    block-size: 100%;
+  }
+}
+
+.Message {
+  flex: 1 1 calc(var(--space-8) * 3);
+  min-inline-size: 0;
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.Actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

@@ -125,7 +125,7 @@ acting. It offers concrete options and marks a recommendation. It does not guess
 | `Drozdimate.Infrastructure` | `AppDomainContext`, EF configurations, value conversions, read models | Domain, MartinDrozdik.DDD.Web, EF Core SQL Server |
 | `Drozdimate.Business.Api` | Request/response contracts, request validators, `*Limits` | MartinDrozdik.DDD (attributes), FluentValidation |
 | `Drozdimate.Business` | Commands, queries, handlers, options, business services | Infrastructure, Business.Api |
-| `Drozdimate.Server` | Host, minimal API endpoints, auth, OpenAPI, static frontend | Business |
+| `Drozdimate.Server` | Host, API controllers, auth, OpenAPI, static frontend | Business |
 | `Drozdimate.Domain.Tests` | Unit tests of the domain | Domain |
 | `Drozdimate.Server.Tests` | Integration and smoke tests | Server |
 
@@ -367,18 +367,60 @@ Rules:
   `[EnumerationName("...")]`. Each such pair gets an `EnumerationStructMappingTests` class.
 - Contracts carry only primitives, other contracts and API enums.
 
-### Web layer (endpoints)
+### Web layer (controllers)
 
-- Minimal API endpoints, grouped per module under `/api/<module>`, call `IMediator` and nothing
-  else. They contain no business logic.
+The HTTP API is built from ASP.NET Core API controllers (`AddControllers()` + `MapControllers()`).
+Minimal API endpoints (`MapGet`, `MapPost`, `MapGroup`, ...) MUST NOT be used for application
+endpoints.
+
+```csharp
+[Route("api/admin")]
+[Authorize(Policy = Policies.Admin)]
+[Tags("Administration")]
+public class AdminController(IMediator mediator) : ApiControllerBase
+{
+    /// <summary>
+    /// Gets the figures for the administration page.
+    /// </summary>
+    [HttpGet("summary")]
+    [EndpointName("GetAdminSummary")]
+    [EndpointSummary("Figures for the administration page")]
+    [ProducesResponseType<AdminSummaryModel>(StatusCodes.Status200OK, MediaTypeNames.Application.Json)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, MediaTypeNames.Application.ProblemJson)]
+    public Task<AdminSummaryModel> GetSummaryAsync(CancellationToken cancellationToken)
+        => mediator.SendQuery<GetAdminSummaryQuery, AdminSummaryModel>(new GetAdminSummaryQuery(), cancellationToken);
+}
+```
+
+Rules:
+
+- One controller per module or aggregate, named `<X>Controller`, in the module's folder of
+  `Drozdimate.Server` (`Drozdimate.Server/Orders/PromoCodesController.cs`). Routes are attribute
+  routes under `/api/<module>`.
+- Module controllers derive from `ApiControllerBase` (`[ApiController]` and the `AppUser` policy).
+  A controller that must be reachable without that policy (for example `AuthController`) derives
+  from `ControllerBase`, carries `[ApiController]` itself, and its XML docs say why.
+- Actions call `IMediator` and nothing else. They contain no business logic and no data access.
+  Exceptions are protocol work the mediator cannot do, such as authentication challenges and
+  sign-out in `AuthController`.
+- Actions return the Business.Api model (`Task<FaqModel>`) or `Task` for no content. Use
+  `IActionResult`/`ActionResult<T>` only when one action returns several kinds of result (for
+  example a redirect or a model).
+- Every async action takes `CancellationToken cancellationToken` and passes it to the mediator.
 - Authorization is deny-by-default (fallback policy requires an authenticated user). Anonymous
-  endpoints opt out explicitly with `AllowAnonymous()` and are listed in the feature's spec.
-  Role-restricted endpoints use a named policy (`RequireAuthorization(Policies.Admin)`), never a
-  raw role string.
+  actions opt out explicitly with `[AllowAnonymous]` and are listed in the feature's spec.
+  Role-restricted controllers or actions use a named policy (`[Authorize(Policy = Policies.Admin)]`),
+  never a raw role string.
 - Errors are returned as RFC 9457 problem details through the MartinDrozdik.DDD.Web error handling
   middleware, including validation error codes.
-- Every endpoint has a name and OpenAPI metadata (request, responses, status codes) so the
-  generated client types are complete.
+- Every action has `[EndpointName]`, `[EndpointSummary]`, and a `[ProducesResponseType]` for every
+  status code it can return, so the generated client types are complete. Controllers carry
+  `[Tags]` to group them in the OpenAPI document.
+- Endpoint routing outside the API stays as framework infrastructure and is not an application
+  endpoint: `MapOpenApi`, health checks, the `/api/{**path}` 404 fallback and
+  `MapFallbackToFile("index.html")`. Integration tests MAY map throwaway minimal API endpoints to
+  exercise middleware.
 
 ### Authentication & authorization
 
@@ -594,14 +636,14 @@ Rules:
   tests cover each factory and behaviour, including the rejected transitions.
 - `Drozdimate.Server.Tests`: integration tests through a project `TestedAppBuilder<Program>`
   subclass pointing at the Tests database.
-  - One `[Theory]` per endpoint group drives `EndpointSmokeTester` with every endpoint and
+  - One `[Theory]` per controller drives `EndpointSmokeTester` with every action and
     `AcceptableCodes = [HttpStatusCode.Unauthorized]` (and `Forbidden` for a user without the role).
   - Success, edge and failure tests call the HTTP API (`PostJsonAsync`, `GetJsonAsync`, ...) and
     assert on the response and on persisted state read through `GetScopedService<AppDomainContext>()`.
   - Validation failures assert the problem-details error code.
   - Tests authenticate with `WithUserAndRoles` or `WithClaimsPrincipal`, never against a real
     identity provider. Anonymous calls expect 401, calls with the wrong role expect 403.
-  - State-changing requests in tests send the `X-CSRF` header; one test per endpoint group checks
+  - State-changing requests in tests send the `X-CSRF` header; one test per controller checks
     that a request without it is rejected.
   - Use `WithFakeTime` for time-dependent behaviour and `RunRecurringTaskAsync<T>` for recurring
     tasks.
@@ -798,7 +840,8 @@ Constitution Check for every plan:
 - [ ] Schema changes are in the SQL project; the plan contains a user publish checkpoint.
 - [ ] Unit tests for new domain types; integration tests for every endpoint with success, edge,
       failure and auth cases.
-- [ ] Every endpoint has a named policy or an explicit `AllowAnonymous()`; no provider-specific
+- [ ] Endpoints are API controller actions, not minimal APIs.
+- [ ] Every action has a named policy or an explicit `[AllowAnonymous]`; no provider-specific
       auth code; new roles exist in the Keycloak realm import and are documented for Entra ID.
 - [ ] Needed UI components are listed, with Storybook and a review checkpoint before pages.
 - [ ] Styles and tokens use relative units only; no `px` anywhere in styles.
@@ -817,4 +860,4 @@ Constitution Check for every plan:
   principle, explains why, and the user approves it.
 - Reviews (human or `/code-review`) check changes against these principles.
 
-**Version**: 1.3.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-17
+**Version**: 1.4.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-20

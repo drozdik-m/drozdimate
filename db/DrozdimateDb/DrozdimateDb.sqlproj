@@ -62,12 +62,14 @@
     <Folder Include="PreDeploy" />
     <Folder Include="PostDeploy" />
     <Folder Include="Security" />
+    <Folder Include="users" />
   </ItemGroup>
   <ItemGroup>
     <None Include="PreDeploy\EnvironmentCheck.sql" />
     <PreDeploy Include="PreDeploy\PreDeploy.sql" />
     <PostDeploy Include="PostDeploy\PostDeploy.sql" />
     <Build Include="Security\Schemas.sql" />
+    <Build Include="users\User.sql" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Local.publish.xml" />

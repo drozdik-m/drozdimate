@@ -1,3 +1,4 @@
+using Drozdimate.Domain.Users;
 using MartinDrozdik.DDD.Web.Databases;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
@@ -17,6 +18,11 @@ public class AppDomainContext(DbContextOptions<AppDomainContext> options, TimePr
 {
     private const string CreatedAtPropertyName = "CreatedAt";
     private const string UpdatedAtPropertyName = "UpdatedAt";
+
+    /// <summary>
+    /// Gets the people who have signed in.
+    /// </summary>
+    public DbSet<User> Users => Set<User>();
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)

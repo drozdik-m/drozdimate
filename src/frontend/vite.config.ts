@@ -15,6 +15,22 @@ export default defineConfig({
     // which picks up the built Storybook in storybook-static/.
     entries: ['index.html'],
   },
+  server: {
+    // The realm's redirect URIs name this port exactly, so Vite must not fall back to another one.
+    // Aspire passes PORT for its unproxied endpoint; outside Aspire the default applies.
+    port: Number(process.env.PORT ?? 5173),
+    strictPort: true,
+    proxy: {
+      '/api': {
+        target: process.env.SERVER_HTTPS ?? process.env.SERVER_HTTP,
+        // The host header stays localhost:5173 and X-Forwarded-* carry the scheme.
+        // The server then builds OIDC redirect URIs and sets cookies for the browser's origin, not its own.
+        changeOrigin: false,
+        secure: false,
+        xfwd: true,
+      },
+    },
+  },
   css: {
     preprocessorOptions: {
       scss: {

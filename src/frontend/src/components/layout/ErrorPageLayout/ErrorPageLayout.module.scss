@@ -1,0 +1,78 @@
+@use 'mixins' as *;
+
+// Centers one bordered panel on the page; the panel narrows to the screen on small devices
+
+.Root {
+  display: grid;
+  place-items: center;
+  min-block-size: 100dvb;
+  padding: var(--space-4);
+
+  @include up(sm) {
+    padding: var(--space-6);
+  }
+}
+
+.Panel {
+  @include brutal-surface(md);
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  inline-size: 100%;
+  max-inline-size: calc(var(--space-8) * 9);
+  padding: var(--space-5);
+  overflow-wrap: anywhere;
+
+  @include up(sm) {
+    padding: var(--space-6);
+  }
+}
+
+// A highlighter tag, the brand's way to mark a label
+.Status {
+  padding: var(--space-1) var(--space-2);
+  font-family: var(--font-family-mono);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-on-highlight);
+  text-transform: uppercase;
+  background-color: var(--color-highlight);
+  border: var(--border-width) solid var(--color-border);
+}
+
+.Heading {
+  font-size: var(--font-size-2xl);
+  line-height: var(--line-height-tight);
+  letter-spacing: var(--letter-spacing-tight);
+
+  @include up(sm) {
+    font-size: var(--font-size-3xl);
+  }
+}
+
+.Text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  line-height: var(--line-height-normal);
+}
+
+.Reference {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.Code {
+  font-family: var(--font-family-mono);
+  color: var(--color-text);
+  word-break: break-all;
+}
+
+.Actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block-start: var(--space-3);
+}

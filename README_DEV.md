@@ -4,6 +4,13 @@ This project is implemented via [spec-kit](https://github.com/github/spec-kit).
 
 The spec-kit files are manually read and fixed up. **No vibecoding!**
 
+## Sign-in and local Keycloak
+
+`aspire run` (from `src`) starts Keycloak with test accounts; sign in as `admin` / `admin`.
+
+- [`docs/authentication.md`](docs/authentication.md): how sign-in works, roles, configuration, and switching to Microsoft Entra ID.
+- [`src/Drozdimate.AppHost/keycloak/README.md`](src/Drozdimate.AppHost/keycloak/README.md): the admin console, seeded accounts, the sign-in page style, and resetting the realm.
+
 ## New feature workflow
 
 [Spec-Driven Development Quickstart](https://github.github.io/spec-kit/quickstart.html#step-5-speckit-checklist--validate-the-spec)

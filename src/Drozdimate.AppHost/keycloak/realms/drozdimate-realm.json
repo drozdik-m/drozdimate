@@ -1,0 +1,103 @@
+{
+  "realm": "drozdimate",
+  "enabled": true,
+  "displayName": "Drozdimate",
+  "loginTheme": "drozdimate",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "verifyEmail": false,
+  "sslRequired": "external",
+  "roles": {
+    "realm": [
+      { "name": "user", "description": "May use Drozdimate" },
+      { "name": "admin", "description": "May open administrator pages" },
+      {
+        "name": "default-roles-drozdimate",
+        "description": "Roles every new account receives",
+        "composite": true,
+        "composites": {
+          "realm": ["user"]
+        }
+      }
+    ]
+  },
+  "defaultRole": { "name": "default-roles-drozdimate" },
+  "clients": [
+    {
+      "clientId": "drozdimate-web",
+      "name": "Drozdimate",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "drozdimate-dev-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "http://localhost:5173/api/auth/signin-oidc",
+        "https://localhost:7504/api/auth/signin-oidc"
+      ],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/api/auth/signout-callback-oidc##https://localhost:7504/api/auth/signout-callback-oidc"
+      },
+      "defaultClientScopes": ["web-origins", "acr", "basic", "profile", "email"],
+      "optionalClientScopes": ["offline_access"],
+      "protocolMappers": [
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "admin",
+      "enabled": true,
+      "email": "admin@drozdimate.test",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "Admin",
+      "credentials": [{ "type": "password", "value": "admin", "temporary": false }],
+      "realmRoles": ["user", "admin"]
+    },
+    {
+      "username": "user",
+      "enabled": true,
+      "email": "user@drozdimate.test",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "User",
+      "credentials": [{ "type": "password", "value": "user", "temporary": false }],
+      "realmRoles": ["user"]
+    },
+    {
+      "username": "noaccess",
+      "enabled": true,
+      "email": "noaccess@drozdimate.test",
+      "emailVerified": true,
+      "firstName": "Dev",
+      "lastName": "No Access",
+      "credentials": [{ "type": "password", "value": "noaccess", "temporary": false }],
+      "realmRoles": []
+    }
+  ]
+}

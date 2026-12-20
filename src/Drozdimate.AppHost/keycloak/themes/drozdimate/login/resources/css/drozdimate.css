@@ -1,0 +1,218 @@
+/*
+ * Drozdimate restyle of Keycloak's login theme (spec FR-028 to FR-030, research R-05).
+ * It changes the look only: Keycloak's templates, layout and behaviour stay as they are.
+ *
+ * The --dz-* values repeat the frontend palette, because this file cannot import the SCSS tokens.
+ * src/frontend/src/keycloakTheme.test.ts fails when one drifts from src/styles/tokens/_palette.scss.
+ * Lengths are rem only, so the page follows the browser's font size and zoom.
+ */
+
+:root {
+  /* Palette (mirrors --palette-*) */
+  --dz-paper-0: #FFFFFF;
+  --dz-paper-50: #FFF8F0;
+  --dz-paper-100: #FBEFE1;
+  --dz-ink-600: #4E3266;
+  --dz-ink-900: #240B36;
+  --dz-red-50: #FFF1F2;
+  --dz-red-600: #C31432;
+  --dz-red-700: #9E0F29;
+  --dz-red-800: #7A0C20;
+  --dz-yellow-300: #FFDD3D;
+
+  /* Scale (mirrors --border-width, --shadow-offset, --focus-width, --focus-offset, --radius-sm) */
+  --dz-border-width: 0.125rem;
+  --dz-shadow-offset: 0.25rem;
+  --dz-focus-width: 0.1875rem;
+  --dz-focus-offset: 0.125rem;
+  --dz-radius: 0.25rem;
+  --dz-font: 'Space Grotesk', system-ui, sans-serif;
+
+  /* PatternFly globals the login page reads */
+  --pf-v5-global--FontFamily--text: var(--dz-font);
+  --pf-v5-global--FontFamily--heading: var(--dz-font);
+  --pf-v5-global--Color--100: var(--dz-ink-900);
+  --pf-v5-global--Color--200: var(--dz-ink-600);
+  --pf-v5-global--BackgroundColor--100: var(--dz-paper-0);
+  --pf-v5-global--primary-color--100: var(--dz-red-600);
+  --pf-v5-global--primary-color--200: var(--dz-red-700);
+  --pf-v5-global--link--Color: var(--dz-red-700);
+  --pf-v5-global--link--Color--hover: var(--dz-red-800);
+  --pf-v5-global--danger-color--100: var(--dz-red-700);
+  --pf-v5-global--BorderRadius--sm: var(--dz-radius);
+  --keycloak-card-top-color: var(--dz-red-600);
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('../fonts/SpaceGrotesk-VariableFont_wght.ttf') format('truetype');
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Paper background instead of Keycloak's dark artwork */
+.login-pf body {
+  background: var(--dz-paper-50);
+}
+
+/* Header: the bird and the realm name in ink. The parent forces this color with !important,
+   so the color variable it reads is changed instead. */
+#kc-header-wrapper {
+  --pf-v5-global--Color--light-100: var(--dz-ink-900);
+
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  letter-spacing: 0.05rem;
+}
+
+/* The logo file is white; as a mask it takes the ink color */
+#kc-header-wrapper::before {
+  content: '';
+  inline-size: 2.85rem;
+  block-size: 2.5rem;
+  background-color: var(--dz-ink-900);
+  mask: url('../img/bird.svg') center / contain no-repeat;
+}
+
+/* The sign-in card */
+.pf-v5-c-login__main {
+  background-color: var(--dz-paper-0);
+  border: var(--dz-border-width) solid var(--dz-ink-900);
+  border-radius: var(--dz-radius);
+  box-shadow: var(--dz-shadow-offset) var(--dz-shadow-offset) 0 0 var(--dz-ink-900);
+}
+
+.pf-v5-c-login__main-header {
+  border-top: 0;
+}
+
+.pf-v5-c-login__main-title {
+  font-weight: 700;
+  color: var(--dz-ink-900);
+}
+
+/* Inputs: one solid ink border instead of PatternFly's hairline and underline */
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--Color: var(--dz-ink-900);
+  --pf-v5-c-form-control--BackgroundColor: var(--dz-paper-0);
+
+  border: var(--dz-border-width) solid var(--dz-ink-900);
+  border-radius: var(--dz-radius);
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after {
+  border-color: transparent;
+}
+
+.pf-v5-c-form-control.pf-m-error {
+  border-color: var(--dz-red-700);
+  background-color: var(--dz-red-50);
+}
+
+/* The show-password button joins its input: same ink border, no seam between them */
+.pf-v5-c-input-group .pf-v5-c-form-control {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.pf-v5-c-button.pf-m-control {
+  --pf-v5-c-button--m-control--Color: var(--dz-ink-900);
+  --pf-v5-c-button--m-control--BackgroundColor: var(--dz-paper-0);
+  --pf-v5-c-button--m-control--hover--BackgroundColor: var(--dz-yellow-300);
+
+  border: var(--dz-border-width) solid var(--dz-ink-900);
+  border-inline-start: 0;
+  border-radius: 0 var(--dz-radius) var(--dz-radius) 0;
+}
+
+.pf-v5-c-button.pf-m-control::after {
+  border-color: transparent;
+}
+
+/* Buttons: bordered, hard shadow, pressed on hover and click */
+.pf-v5-c-button.pf-m-primary,
+.pf-v5-c-button.pf-m-secondary {
+  font-weight: 700;
+  border: var(--dz-border-width) solid var(--dz-ink-900);
+  border-radius: var(--dz-radius);
+  box-shadow: var(--dz-shadow-offset) var(--dz-shadow-offset) 0 0 var(--dz-ink-900);
+  transition: transform 160ms, box-shadow 160ms;
+}
+
+.pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--Color: var(--dz-paper-0);
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--dz-red-600);
+  --pf-v5-c-button--m-primary--hover--Color: var(--dz-paper-0);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--dz-red-700);
+  --pf-v5-c-button--m-primary--focus--Color: var(--dz-paper-0);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--dz-red-700);
+  --pf-v5-c-button--m-primary--active--Color: var(--dz-paper-0);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--dz-red-800);
+}
+
+.pf-v5-c-button.pf-m-secondary {
+  --pf-v5-c-button--m-secondary--Color: var(--dz-ink-900);
+  --pf-v5-c-button--m-secondary--BackgroundColor: var(--dz-paper-0);
+  --pf-v5-c-button--m-secondary--hover--Color: var(--dz-ink-900);
+  --pf-v5-c-button--m-secondary--hover--BackgroundColor: var(--dz-yellow-300);
+  --pf-v5-c-button--m-secondary--after--BorderColor: transparent;
+  --pf-v5-c-button--m-secondary--hover--after--BorderColor: transparent;
+}
+
+.pf-v5-c-button.pf-m-primary:hover,
+.pf-v5-c-button.pf-m-secondary:hover {
+  transform: translate(calc(var(--dz-shadow-offset) / 2), calc(var(--dz-shadow-offset) / 2));
+  box-shadow: calc(var(--dz-shadow-offset) / 2) calc(var(--dz-shadow-offset) / 2) 0 0 var(--dz-ink-900);
+}
+
+.pf-v5-c-button.pf-m-primary:active,
+.pf-v5-c-button.pf-m-secondary:active {
+  transform: translate(var(--dz-shadow-offset), var(--dz-shadow-offset));
+  box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pf-v5-c-button.pf-m-primary,
+  .pf-v5-c-button.pf-m-secondary {
+    transition: none;
+  }
+}
+
+/* A visible focus ring on every control, as in the app */
+.login-pf a:focus-visible,
+.login-pf button:focus-visible,
+.login-pf input:focus-visible,
+.login-pf select:focus-visible,
+.pf-v5-c-form-control:focus-within {
+  outline: var(--dz-focus-width) solid var(--dz-ink-900);
+  outline-offset: var(--dz-focus-offset);
+}
+
+/* Error and info messages: dark text on a light surface, bordered like the card */
+.pf-v5-c-alert {
+  border: var(--dz-border-width) solid var(--dz-ink-900);
+  border-radius: var(--dz-radius);
+}
+
+.pf-v5-c-alert.pf-m-danger {
+  --pf-v5-c-alert--BackgroundColor: var(--dz-red-50);
+  --pf-v5-c-alert__title--Color: var(--dz-red-800);
+  --pf-v5-c-alert__icon--Color: var(--dz-red-700);
+
+  border-color: var(--dz-red-700);
+}
+
+.pf-v5-c-helper-text__item.pf-m-error,
+.kc-feedback-text {
+  font-weight: 700;
+}
+
+/* Log-out confirmation: Keycloak sets the question directly on top of the button */
+#kc-logout-confirm .instruction {
+  margin-block-end: var(--pf-v5-global--spacer--lg);
+}
