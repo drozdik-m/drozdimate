@@ -1,0 +1,34 @@
+using Drozdimate.Business.Options;
+using MartinDrozdik.DDD.Mediator;
+using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Drozdimate.Business;
+
+/// <summary>
+/// Registers the business layer into a host.
+/// </summary>
+public static class ServiceExtensions
+{
+    /// <summary>
+    /// Registers every command, query and business service, together with the options they read.
+    /// </summary>
+    /// <param name="services">The service collection of the host.</param>
+    /// <param name="filters">Optional extra steps of the validation pipeline every request goes through.</param>
+    /// <returns>The same service collection, for chaining.</returns>
+    public static IServiceCollection AddBusinessRequests(this IServiceCollection services, Action<ValidationPipelineIntegrator>? filters = null)
+    {
+        services.AddBusinessOptions();
+
+        services.AddMediator(config =>
+        {
+            // Every request runs through the same validation pipeline
+            var integration = new ValidationPipelineIntegrator();
+            filters?.Invoke(integration);
+
+            // Commands and queries are registered here, grouped by module, each with config.WithCommand or config.WithQuery passing the integration
+        });
+
+        return services;
+    }
+}

@@ -94,9 +94,8 @@ jobs:
     - name: Make test binary executable
       run: chmod +x src/${{ matrix.project }}/bin/Release/${{ env.TARGET_FRAMEWORK }}/${{ matrix.project }}
 
-    # TODO: drop "--ignore-exit-code 8" once the project has tests (exit code 8 = zero tests ran)
     - name: Run tests
-      run: dotnet test --project ${{ matrix.path }} --no-build --configuration Release --verbosity normal --results-directory ./TestResults --report-xunit-trx --report-xunit-trx-filename ${{ matrix.project_name }}-results.trx --ignore-exit-code 8
+      run: dotnet test --project ${{ matrix.path }} --no-build --configuration Release --verbosity normal --results-directory ./TestResults --report-xunit-trx --report-xunit-trx-filename ${{ matrix.project_name }}-results.trx
 
     - name: Publish test results
       uses: EnricoMi/publish-unit-test-result-action@v2

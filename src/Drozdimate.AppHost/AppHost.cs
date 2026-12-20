@@ -1,6 +1,10 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
+// MSSQL database, published from db/DrozdimateDb
+var database = builder.AddConnectionString("Database");
+
 var server = builder.AddDotnetProject("server", "../Drozdimate.Server/Drozdimate.Server.csproj")
+    .WithEnvironment("App__Database__ConnectionString", database)
     .WithHttpHealthCheck("/health")
     .WithExternalHttpEndpoints();
 

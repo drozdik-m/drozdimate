@@ -1,6 +1,14 @@
 <Solution>
+  <Folder Name="/Business/">
+    <Project Path="Drozdimate.Business.Api/Drozdimate.Business.Api.csproj" Id="0e3fd9ff-cfe3-4d84-aa91-90d62792edc0" />
+    <Project Path="Drozdimate.Business/Drozdimate.Business.csproj" Id="87915aad-26da-4335-b664-3f83ad03ebac" />
+    <Project Path="Drozdimate.Domain/Drozdimate.Domain.csproj" Id="5e8c9c9c-0030-4683-87f5-49ecdd579d90" />
+    <Project Path="Drozdimate.Infrastructure/Drozdimate.Infrastructure.csproj" Id="78074c18-6a17-4cd3-a28c-b6f5a78c3351" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="Drozdimate.Server.Tests/Drozdimate.Server.Tests.csproj" />
+  </Folder>
   <Project Path="Drozdimate.AppHost/Drozdimate.AppHost.csproj" />
-  <Project Path="Drozdimate.Server.Tests/Drozdimate.Server.Tests.csproj" />
   <Project Path="Drozdimate.Server/Drozdimate.Server.csproj" />
   <Project Path="frontend/frontend.esproj">
     <Build />

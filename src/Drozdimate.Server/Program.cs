@@ -1,49 +1,58 @@
+using Drozdimate.Business;
+using Drozdimate.Infrastructure;
+using MartinDrozdik.DDD.Web;
+using MartinDrozdik.DDD.Web.Databases;
+using MartinDrozdik.DDD.Web.Environments;
+using MartinDrozdik.DDD.Web.Proxy;
+using Microsoft.EntityFrameworkCore;
+using AppServicesOptions = MartinDrozdik.DDD.Web.WebApplicationOptions;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add service defaults & Aspire client integrations.
-builder.AddServiceDefaults();
+// Logging, error handling, OpenAPI, health checks, OpenTelemetry and HTTP client resilience
+// The frontend references its assets by Vite-hashed file names, so no query-string cache busting is needed
+builder.AddAppServices(AppServicesOptions.Default with
+{
+    UseStaticFilePathProvider = false,
+});
 
-// Add services to the container.
-builder.Services.AddProblemDetails();
+// TLS ends at the reverse proxy, so redirects go to its port rather than to a Kestrel endpoint
+builder.Services.AddHttpsRedirection(options => options.HttpsPort = 443);
 
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+// Business
+builder.Services.AddBusinessRequests();
 
+// Contexts (the schema is published from db/DrozdimateDb, never created or migrated from here)
+builder.AddAppDbContext<AppDomainContext>((options, dbBuilder) => dbBuilder.UseSqlServer(options.ConnectionString));
+
+// Create the app
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-app.UseExceptionHandler();
+// --- Request pipeline ---
+// Forwarded headers come first, so everything after sees the public scheme, host and client address
+app.IsBehindProxy();
 
+if (!app.Environment.IsDevelopment() && !app.Environment.IsTesting())
+{
+    app.UseHsts();
+    app.UseHttpsRedirection();
+}
+
+// Request logging, error handling and health checks
+app.UseAppMiddlewares();
+
+// The frontend generates its API types from this document
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
+// Unknown API routes answer 404
+app.MapFallback("/api/{**path}", () => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound))
+   .ExcludeFromDescription();
 
-string[] summaries = ["Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"];
-
-var api = app.MapGroup("/api");
-api.MapGet("weatherforecast", () =>
-{
-    var forecast = Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
-
-app.MapDefaultEndpoints();
-
+// Frontend
 app.UseFileServer();
+app.MapFallbackToFile("index.html");
 
-app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
+await app.RunAsync();

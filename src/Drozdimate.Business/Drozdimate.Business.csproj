@@ -1,0 +1,12 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <PackageReference Include="MartinDrozdik.DDD.Options" Version="0.12.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Drozdimate.Business.Api\Drozdimate.Business.Api.csproj" />
+    <ProjectReference Include="..\Drozdimate.Infrastructure\Drozdimate.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>
