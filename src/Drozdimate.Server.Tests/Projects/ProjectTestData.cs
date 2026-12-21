@@ -1,0 +1,163 @@
+using System.Text.Json;
+using Drozdimate.Domain.Projects;
+using Drozdimate.Infrastructure;
+using Drozdimate.Server.Authentication;
+using Drozdimate.Server.Tests.Users;
+using MartinDrozdik.DDD.Testing;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+
+namespace Drozdimate.Server.Tests.Projects;
+
+/// <summary>
+/// Users and projects for one test class, removed from the Tests database when the class is done.
+/// </summary>
+/// <remarks>
+/// Projects are deleted before their users, because a user who is still a member cannot be deleted.
+/// That covers projects the tests create through the API too: their members are this instance's users.
+/// </remarks>
+/// <param name="testOutputHelper">The output of the test using the data.</param>
+public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsyncDisposable
+{
+    private readonly UserTestData _users = new(testOutputHelper);
+
+    /// <summary>
+    /// Stores a project whose members are <paramref name="creatorId"/> and <paramref name="otherMemberIds"/>.
+    /// </summary>
+    /// <remarks>
+    /// No endpoint adds members yet, so shared projects are built here through the domain.
+    /// </remarks>
+    /// <param name="app">The app under test.</param>
+    /// <param name="name">The project name.</param>
+    /// <param name="creatorId">The first member.</param>
+    /// <param name="otherMemberIds">Further members.</param>
+    /// <returns>The stored project.</returns>
+    public static async Task<Project> CreateProjectAsync(TestedApp<Program> app, string name, Guid creatorId, params Guid[] otherMemberIds)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(otherMemberIds);
+
+        var project = Project.Create(ProjectName.CreateOrThrow(name), creatorId);
+        foreach (var memberId in otherMemberIds)
+        {
+            project.AddMember(memberId);
+        }
+
+        var context = app.GetScopedService<AppDomainContext>();
+        context.Projects.Add(project);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return project;
+    }
+
+    /// <summary>
+    /// Reads a project as stored now, untracked.
+    /// </summary>
+    /// <param name="app">The app under test.</param>
+    /// <param name="id">The project id.</param>
+    /// <returns>The project, or <see langword="null"/> when it does not exist.</returns>
+    public static Task<Project?> FindProjectAsync(TestedApp<Program> app, Guid id)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.GetScopedService<AppDomainContext>().Projects
+            .AsNoTracking()
+            .SingleOrDefaultAsync(e => e.Id == id, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Counts the memberships of a project, read directly from the database.
+    /// </summary>
+    /// <param name="app">The app under test.</param>
+    /// <param name="projectId">The project id.</param>
+    /// <returns>The number of membership rows.</returns>
+    public static Task<int> CountMembershipsAsync(TestedApp<Program> app, Guid projectId)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.GetScopedService<AppDomainContext>()
+            .Set<ProjectMember>()
+            .CountAsync(e => EF.Property<Guid>(e, "ProjectId") == projectId, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// A client of <paramref name="app"/> that sends the <c>X-CSRF: 1</c> header, as the front end does.
+    /// </summary>
+    /// <param name="app">The app under test.</param>
+    /// <param name="csrf">Whether to send the header.</param>
+    /// <returns>The client.</returns>
+    public static HttpClient ClientOf(TestedApp<Program> app, bool csrf = true)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        var client = app.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false, BaseAddress = new Uri("https://localhost") });
+        if (csrf)
+        {
+            client.DefaultRequestHeaders.Add(CsrfHeaderMiddleware.HeaderName, "1");
+        }
+
+        return client;
+    }
+
+    /// <summary>
+    /// Reads the <c>code</c> and the <c>errors</c> of a problem-details answer.
+    /// </summary>
+    /// <param name="response">The answer.</param>
+    /// <returns>The code, or <see langword="null"/>, and the messages per field.</returns>
+    public static async Task<(string? Code, IReadOnlyDictionary<string, string[]> Errors)> ReadProblemAsync(HttpResponseMessage response)
+    {
+        ArgumentNullException.ThrowIfNull(response);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+
+        using var problem = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        var root = problem.RootElement;
+        var code = root.TryGetProperty("code", out var codeElement) ? codeElement.GetString() : null;
+        var errors = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
+        if (root.TryGetProperty("errors", out var errorsElement) && errorsElement.ValueKind == JsonValueKind.Object)
+        {
+            foreach (var field in errorsElement.EnumerateObject())
+            {
+                errors[field.Name] = field.Value.EnumerateArray().Select(e => e.GetString() ?? string.Empty).ToArray();
+            }
+        }
+
+        return (code, errors);
+    }
+
+    /// <summary>
+    /// Creates a user record, as a first sign-in does, using its own short-lived app.
+    /// </summary>
+    /// <returns>The id of the record.</returns>
+    public async Task<Guid> CreateUserAsync()
+    {
+        await using var app = new ServerAppBuilder(testOutputHelper).Build();
+        return await CreateUserAsync(app);
+    }
+
+    /// <summary>
+    /// Creates a user record, as a first sign-in does.
+    /// </summary>
+    /// <param name="app">The app under test.</param>
+    /// <returns>The id of the record.</returns>
+    public Task<Guid> CreateUserAsync(TestedApp<Program> app)
+        => UserTestData.SignInAsync(app, _users.Request(UserTestData.NewSubject(), UserTestData.NewEmail()));
+
+    /// <summary>
+    /// An app signed in as <paramref name="userId"/> with the <c>user</c> role.
+    /// </summary>
+    /// <param name="userId">The person's record id.</param>
+    /// <returns>The app; the caller disposes it.</returns>
+    public TestedApp<Program> AppFor(Guid userId)
+        => new ServerAppBuilder(testOutputHelper).WithSession([AppRoles.User], userId).Build();
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        await using (var app = new ServerAppBuilder(testOutputHelper).Build())
+        {
+            var context = app.GetScopedService<AppDomainContext>();
+            var userIds = context.Users.Where(e => e.Identity.Issuer == _users.Issuer).Select(e => e.Id);
+            await context.Projects
+                .Where(e => e.Members.Any(m => userIds.Contains(m.UserId)))
+                .ExecuteDeleteAsync(CancellationToken.None);
+        }
+
+        await _users.DisposeAsync();
+    }
+}

@@ -1,0 +1,11 @@
+import { ApiError } from '@/lib/api/errors';
+
+/** Someone saved the project after this page loaded it; the save was refused and nothing changed */
+export function isProjectChanged(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'ProjectChanged';
+}
+
+/** The project is gone, or the person is no longer a member */
+export function isProjectGone(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 404;
+}

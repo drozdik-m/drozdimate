@@ -1,3 +1,4 @@
+using Drozdimate.Domain.Projects;
 using Drozdimate.Domain.Users;
 using MartinDrozdik.DDD.Web.Databases;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +24,11 @@ public class AppDomainContext(DbContextOptions<AppDomainContext> options, TimePr
     /// Gets the people who have signed in.
     /// </summary>
     public DbSet<User> Users => Set<User>();
+
+    /// <summary>
+    /// Gets the projects, each with its members.
+    /// </summary>
+    public DbSet<Project> Projects => Set<Project>();
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)

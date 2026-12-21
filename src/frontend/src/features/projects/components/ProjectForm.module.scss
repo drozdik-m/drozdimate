@@ -1,0 +1,14 @@
+@use 'mixins' as *;
+
+// Shared by the project forms: fields, messages and the save button in one column
+.Root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.Actions {
+  display: flex;
+  justify-content: flex-end;
+}

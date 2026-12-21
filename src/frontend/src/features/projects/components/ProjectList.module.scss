@@ -1,0 +1,15 @@
+@use 'mixins' as *;
+
+// One column on phones, a grid of cards from sm; long names wrap inside their card
+.List {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+
+  @include up(sm) {
+    grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-8) * 4), 1fr));
+  }
+}

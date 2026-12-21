@@ -39,7 +39,7 @@ public class RecordSignInCommandHandler(AppDomainContext context, TimeProvider t
     public async Task<Guid> HandleAsync(RecordSignInCommand command, CancellationToken cancellationToken)
     {
         var identity = ExternalIdentity.Create(command.Data.Issuer, command.Data.Subject);
-        var email = EmailAddress.Create(command.Data.Email);
+        var email = EmailAddress.CreateOrThrow(command.Data.Email);
         var displayName = DisplayName.CreateOptional(command.Data.DisplayName);
 
         try

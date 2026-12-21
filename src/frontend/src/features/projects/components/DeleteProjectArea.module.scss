@@ -1,0 +1,26 @@
+@use 'mixins' as *;
+
+// Set apart from the other settings by a danger rule above it
+.Root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding-block-start: var(--space-5);
+  border-block-start: var(--border-width) solid var(--color-danger);
+}
+
+.Heading {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-tight);
+}
+
+.Text {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.Button {
+  margin-block-start: var(--space-1);
+}

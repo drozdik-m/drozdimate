@@ -1,0 +1,81 @@
+@use 'mixins' as *;
+
+// Base UI AlertDialog: a centred box with a hard shadow over a dimmed page.
+// Opening and closing fade through data-starting-style / data-ending-style; the duration tokens drop to 0ms for reduced motion.
+
+.Backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-overlay);
+  background-color: color-mix(in srgb, var(--color-shadow) 45%, transparent);
+  transition: opacity var(--duration-normal) var(--easing-standard);
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+}
+
+.Popup {
+  @include brutal-surface(md);
+
+  position: fixed;
+  inset-block-start: 50%;
+  inset-inline-start: 50%;
+  z-index: var(--z-overlay);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  inline-size: min(calc(var(--space-8) * 8), calc(100vw - 2 * var(--space-4)));
+  max-block-size: calc(100dvh - 2 * var(--space-4));
+  padding: var(--space-5);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  transform: translate(-50%, -50%);
+  transition-property: opacity, transform;
+  transition-duration: var(--duration-normal);
+  transition-timing-function: var(--easing-standard);
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+    transform: translate(-50%, -48%);
+  }
+
+  // The popup takes focus when no control inside asks for it
+  @include focus-ring;
+}
+
+// A thick danger bar on top, so destructive dialogs differ by more than color
+.danger {
+  border-block-start-width: calc(var(--border-width) * 4);
+  border-block-start-color: var(--color-danger);
+}
+
+.Title {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+.Description {
+  margin: 0;
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-normal);
+  color: var(--color-text);
+}
+
+// Buttons stack on narrow screens with the main action on top; side by side from sm
+.Actions {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-2);
+  padding-block-start: var(--space-2);
+
+  @include up(sm) {
+    flex-direction: row;
+    justify-content: flex-end;
+  }
+}

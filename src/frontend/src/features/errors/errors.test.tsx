@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { routeTree } from '@/app/router/routes';
 import { SectionBoundary } from '@/components/ui/SectionBoundary';
 import { setSignInNavigator } from '@/lib/api/signIn';
-import { anonymousUser, currentUser, problem, server } from '@/test/msw';
+import { anonymousUser, currentUser, problem, projectList, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 
 describe('error pages', () => {
@@ -47,12 +47,15 @@ describe('error pages', () => {
 
   it('loads the page again on "Try again" without reloading it', async () => {
     let calls = 0;
-    server.use(http.get('*/api/auth/me', () => (++calls === 1 ? problem(500) : HttpResponse.json({ id: '1', email: 'jana@drozdimate.test', displayName: 'Jana', roles: ['user'] }))));
+    server.use(
+      http.get('*/api/auth/me', () => (++calls === 1 ? problem(500) : HttpResponse.json({ id: '1', email: 'jana@drozdimate.test', displayName: 'Jana', roles: ['user'] }))),
+      projectList(),
+    );
     renderWithRouter(routeTree, { initialPath: '/' });
 
     await userEvent.click(await screen.findByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Hello, Jana' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Projects' })).toBeInTheDocument();
   });
 
   it.each([

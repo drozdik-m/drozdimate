@@ -13,7 +13,7 @@ internal static class DisplayNameConversion
     /// </summary>
     public static ValueConverter<DisplayName, string> Converter { get; } = new(
         name => name.Value,
-        value => DisplayName.Create(value));
+        value => DisplayName.CreateOrThrow(value));
 
     /// <summary>
     /// Gets the converter for an optional name, where no name is stored as <c>NULL</c>.

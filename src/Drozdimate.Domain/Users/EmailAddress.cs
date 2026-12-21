@@ -1,15 +1,18 @@
-using FluentValidation;
-using MartinDrozdik.DDD.Errors;
-using MartinDrozdik.DDD.Exceptions;
-using MartinDrozdik.DDD.Extensions;
+using System.ComponentModel.DataAnnotations;
 using MartinDrozdik.DDD.Templates;
+using MartinDrozdik.DDD.Texts;
 
 namespace Drozdimate.Domain.Users;
 
 /// <summary>
 /// A person's e-mail address, trimmed and lower-cased so that one mailbox has one value.
 /// </summary>
-public class EmailAddress : ValueObject
+/// <remarks>
+/// Every rejected address has code <see cref="InvalidErrorCode"/>, whatever the rule, with the reason under <see cref="TextValueObject{TSelf}.Value"/>.
+/// </remarks>
+/// <param name="text">The checked text.</param>
+public sealed class EmailAddress(CheckedText<EmailAddress> text)
+    : TextValueObject<EmailAddress>(text), ITextValueObject<EmailAddress>
 {
     /// <summary>
     /// The longest address accepted (the SMTP path limit).
@@ -21,67 +24,17 @@ public class EmailAddress : ValueObject
     /// </summary>
     public const string InvalidErrorCode = "UserEmailInvalid";
 
-    private EmailAddress(string value)
-    {
-        Value = value;
-    }
-
-    /// <summary>
-    /// Gets the normalised address.
-    /// </summary>
-    public string Value { get; }
-
-    /// <summary>
-    /// Creates the address, normalising case and surrounding spaces.
-    /// </summary>
-    /// <param name="value">The address as entered or as the identity provider sent it.</param>
-    /// <returns>The address.</returns>
-    /// <exception cref="BusinessRuleValidationException">
-    /// The address is missing, too long or malformed: code <see cref="InvalidErrorCode"/>, the reason under <see cref="Value"/>.
-    /// </exception>
-    public static EmailAddress Create(string? value)
-    {
-        var result = new EmailAddress((value ?? string.Empty).Trim().ToLowerInvariant());
-        if (Validator.Instance.Validate(result).TryGetError(out var error))
-        {
-            // Sign-in reacts to an unusable address,
-            throw new Error(InvalidErrorCode, error.Message, error.Details).ToValidationException();
-        }
-
-        return result;
-    }
+    // One '@', neither first nor last: the check FluentValidation's EmailAddress() made before
+    private static readonly EmailAddressAttribute Format = new();
 
     /// <inheritdoc />
-    public override string ToString() => Value;
-
-    /// <summary>
-    /// A valid stand-in that EF Core overwrites when it materialises a <see cref="User"/>.
-    /// </summary>
-    /// <returns>The placeholder address.</returns>
-    internal static EmailAddress Placeholder() => new("placeholder@placeholder.invalid");
+    public static TextRules Rules { get; } = TextRules.For(nameof(Value))
+        .Trim()
+        .ToLowerInvariant()
+        .NotEmpty().WithCode(InvalidErrorCode).WithMessage("An e-mail address is required.")
+        .MaxLength(ValueMaxLength).WithCode(InvalidErrorCode).WithMessage($"An e-mail address cannot be longer than {ValueMaxLength} characters.")
+        .Must(Format.IsValid, "The e-mail address is not valid.").WithCode(InvalidErrorCode);
 
     /// <inheritdoc />
-    protected override IEnumerable<object?> GetEqualityComponents()
-    {
-        yield return Value;
-    }
-
-    private sealed class Validator : AbstractValidator<EmailAddress>
-    {
-        public Validator()
-        {
-            RuleFor(e => e.Value)
-                .NotEmpty()
-                .WithMessage("An e-mail address is required.");
-            RuleFor(e => e.Value)
-                .MaximumLength(ValueMaxLength)
-                .WithMessage($"An e-mail address cannot be longer than {ValueMaxLength} characters.");
-            RuleFor(e => e.Value)
-                .EmailAddress()
-                .When(e => e.Value.Length > 0)
-                .WithMessage("The e-mail address is not valid.");
-        }
-
-        public static Validator Instance { get; } = new();
-    }
+    static EmailAddress ITextValueObject<EmailAddress>.New(CheckedText<EmailAddress> text) => new(text);
 }

@@ -1,0 +1,40 @@
+@use 'mixins' as *;
+
+// A dashed box marks an empty place waiting for content
+
+.Root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-5);
+  overflow-wrap: anywhere;
+  border: var(--border-width) dashed var(--color-border);
+  border-radius: var(--radius-sm);
+
+  @include up(sm) {
+    align-items: center;
+    padding: var(--space-7) var(--space-5);
+    text-align: center;
+  }
+}
+
+.Title {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-snug);
+}
+
+.Text {
+  max-inline-size: 40ch;
+  color: var(--color-text-muted);
+
+  > p {
+    margin: 0;
+  }
+}
+
+.Action {
+  padding-block-start: var(--space-2);
+}

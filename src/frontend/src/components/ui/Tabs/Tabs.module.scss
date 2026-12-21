@@ -1,0 +1,75 @@
+@use 'mixins' as *;
+
+// Base UI Tabs as a row of flat tabs on a rule. The selected tab sits on the rule like a raised card:
+// border, surface and bold text, so the selection never relies on color alone.
+// Too many tabs for the width scroll inside the row; the page never scrolls sideways.
+
+.Root {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+// The rule is a background line, so the selected tab's bottom border can cover it
+// without poking out of the scroll box
+.List {
+  display: flex;
+  gap: var(--space-1);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  background: linear-gradient(var(--color-border), var(--color-border)) bottom / 100% var(--border-width) no-repeat;
+}
+
+.Tab {
+  // Drawn inside the tab, because the scroll box would clip a ring outside it
+  @include focus-ring($offset: calc(-1 * (var(--focus-width) + var(--border-width))));
+
+  flex-shrink: 0;
+  min-block-size: var(--control-height-sm);
+  padding: var(--space-1) var(--space-4);
+  margin: 0;
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-snug);
+  white-space: nowrap;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  background-color: transparent;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  transition-property: color, background-color, border-color;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--easing-standard);
+
+  @media (hover: hover) {
+    &:hover:not([data-selected], [data-disabled]) {
+      color: var(--color-text);
+      background-color: var(--color-ghost-hover);
+    }
+  }
+
+  &[data-selected] {
+    font-weight: var(--font-weight-bold);
+    color: var(--color-text);
+    background-color: var(--color-surface);
+    border-color: var(--color-border);
+    border-block-end-color: var(--color-surface);
+  }
+
+  &[data-disabled] {
+    color: var(--color-disabled-text);
+    cursor: not-allowed;
+  }
+}
+
+.Panel {
+  @include focus-ring;
+
+  padding-block-start: var(--space-4);
+
+  &[hidden] {
+    display: none;
+  }
+}

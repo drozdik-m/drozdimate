@@ -65,7 +65,7 @@ public class DisplayNameTests
     public void Create_accepts_a_name_at_the_maximum_length()
     {
         // Act
-        var name = DisplayName.Create(new string('n', DisplayName.ValueMaxLength));
+        var name = DisplayName.CreateOrThrow(new string('n', DisplayName.ValueMaxLength));
 
         // Assert
         Assert.Equal(DisplayName.ValueMaxLength, name.Value.Length);
@@ -77,7 +77,7 @@ public class DisplayNameTests
     public void Create_rejects_an_empty_name(string value)
     {
         // Act
-        var exception = Assert.Throws<BusinessRuleValidationException>(() => DisplayName.Create(value));
+        var exception = Assert.Throws<BusinessRuleValidationException>(() => DisplayName.CreateOrThrow(value));
 
         // Assert
         Assert.Equal(ErrorCodes.InvalidObject.Key, exception.Code?.Key);
@@ -88,7 +88,7 @@ public class DisplayNameTests
     public void Create_rejects_a_too_long_name()
     {
         // Act
-        var exception = Assert.Throws<BusinessRuleValidationException>(() => DisplayName.Create(new string('n', DisplayName.ValueMaxLength + 1)));
+        var exception = Assert.Throws<BusinessRuleValidationException>(() => DisplayName.CreateOrThrow(new string('n', DisplayName.ValueMaxLength + 1)));
 
         // Assert
         Assert.Equal(ErrorCodes.InvalidObject.Key, exception.Code?.Key);
@@ -99,9 +99,9 @@ public class DisplayNameTests
     public void Equality_compares_the_value()
     {
         // Arrange
-        var a = DisplayName.Create("Jana");
-        var b = DisplayName.Create(" Jana ");
-        var c = DisplayName.Create("Eva");
+        var a = DisplayName.CreateOrThrow("Jana");
+        var b = DisplayName.CreateOrThrow(" Jana ");
+        var c = DisplayName.CreateOrThrow("Eva");
 
         // Act & Assert
         EqualityAssert.TestEqualityComparer(comparer: a, a, b, c);

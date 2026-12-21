@@ -1,3 +1,11 @@
+/** What an `ApiError` carries besides the status */
+export interface ApiErrorDetails {
+  code?: string;
+  title?: string;
+  referenceCode?: string;
+  errors?: Readonly<Record<string, readonly string[]>>;
+}
+
 /**
  * A failed API call, read from the server's RFC 9457 problem details.
  * It never carries `detail` or exception text: pages show only what is safe for everyone.
@@ -9,14 +17,20 @@ export class ApiError extends Error {
   readonly title?: string;
   /** The server's `traceId`; the same value appears in the server logs */
   readonly referenceCode?: string;
+  /**
+   * Messages per request field from validation problem details, such as `{ Name: ['A project name cannot be empty.'] }`.
+   * Keys are the server's property paths; empty when the server sent none.
+   */
+  readonly errors: Readonly<Record<string, readonly string[]>>;
 
-  constructor(status: number, details: { code?: string; title?: string; referenceCode?: string } = {}) {
+  constructor(status: number, details: ApiErrorDetails = {}) {
     super(`The API answered ${status}`);
     this.name = 'ApiError';
     this.status = status;
     this.code = details.code;
     this.title = details.title;
     this.referenceCode = details.referenceCode;
+    this.errors = details.errors ?? {};
   }
 }
 
@@ -54,6 +68,7 @@ export function toApiError(response: Response, body: unknown): ApiError {
     code: readString(problem.code),
     title: readString(problem.title),
     referenceCode: toReferenceCode(readString(problem.traceId)),
+    errors: readErrors(problem.errors),
   });
 }
 
@@ -70,6 +85,25 @@ function toReferenceCode(traceId: string | undefined): string | undefined {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Keeps only the `errors` entries that are lists of non-empty strings */
+function readErrors(value: unknown): Record<string, string[]> {
+  if (!isRecord(value)) {
+    return {};
+  }
+
+  const errors: Record<string, string[]> = {};
+  for (const [key, messages] of Object.entries(value)) {
+    if (Array.isArray(messages)) {
+      const texts = messages.filter((message): message is string => typeof message === 'string' && message.length > 0);
+      if (texts.length > 0) {
+        errors[key] = texts;
+      }
+    }
+  }
+
+  return errors;
 }
 
 function readString(value: unknown): string | undefined {

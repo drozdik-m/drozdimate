@@ -1,5 +1,7 @@
+using Drozdimate.Business.Api.Projects;
 using Drozdimate.Business.Api.Users;
 using Drozdimate.Business.Options;
+using Drozdimate.Business.Projects;
 using Drozdimate.Business.Users;
 using MartinDrozdik.DDD.Mediator;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
@@ -32,6 +34,14 @@ public static class ServiceExtensions
             config.WithCommand<RecordSignInCommand, Guid, RecordSignInCommandHandler>(integration);
             config.WithQuery<GetCurrentUserQuery, CurrentUserModel, GetCurrentUserQueryHandler>(integration);
             config.WithQuery<GetAdminSummaryQuery, AdminSummaryModel, GetAdminSummaryQueryHandler>(integration);
+
+            // Projects
+            config.WithQuery<GetProjectListQuery, IReadOnlyList<ProjectListModel>, GetProjectListQueryHandler>(integration);
+            config.WithQuery<GetProjectQuery, ProjectModel, GetProjectQueryHandler>(integration);
+            config.WithCommand<CreateProjectCommand, ProjectModel, CreateProjectCommandHandler>(integration);
+            config.WithCommand<RenameProjectCommand, ProjectModel, RenameProjectCommandHandler>(integration);
+            config.WithCommand<DeleteProjectCommand, DeleteProjectCommandHandler>(integration);
+            config.WithCommand<UpdateProjectDescriptionCommand, ProjectModel, UpdateProjectDescriptionCommandHandler>(integration);
         });
 
         return services;

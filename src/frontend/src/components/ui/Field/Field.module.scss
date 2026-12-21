@@ -113,8 +113,9 @@
   font-size: var(--font-size-md);
 }
 
+// Messages under the box sit a step further from it than the label above it (C2 review)
 .Description {
-  margin: 0;
+  margin: var(--space-1) 0 0;
   font-size: var(--font-size-sm);
   line-height: var(--line-height-snug);
   color: var(--color-text-muted);
@@ -124,6 +125,7 @@
 // Icon and text, so the error never relies on color alone
 .Error {
   display: flex;
+  margin-block-start: var(--space-1);
   gap: var(--space-1);
   align-items: start;
   font-size: var(--font-size-sm);
@@ -138,4 +140,41 @@
   flex-shrink: 0;
   inline-size: var(--icon-size-sm);
   block-size: var(--icon-size-sm);
+}
+
+// Multi-line text: grows with its content (where the browser supports field-sizing), then scrolls
+.TextArea {
+  --field-height: calc(20lh + 2 * var(--space-2));
+
+  min-block-size: var(--field-height);
+  max-block-size: 70dvh;
+  padding: var(--space-2) var(--space-3);
+  line-height: var(--line-height-normal);
+  resize: vertical;
+  field-sizing: content;
+}
+
+// For text with structure, such as Markdown
+.monospace {
+  font-family: var(--font-family-mono);
+}
+
+.Counter {
+  align-self: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+// Near the limit the counter turns bold; over it the text says so as well, not only the color
+.near {
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.over {
+  font-weight: var(--font-weight-bold);
+  color: var(--color-danger);
+}
+
+.SrOnly {
+  @include visually-hidden;
 }

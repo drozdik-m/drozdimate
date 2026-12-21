@@ -1,0 +1,126 @@
+@use 'mixins' as *;
+
+// Base UI Toast as a plain column of cards in the bottom corner: newest at the bottom, no overlapping stack.
+// Entry and exit slide in from below; the duration tokens drop to 0ms for reduced motion.
+
+.Viewport {
+  position: fixed;
+  inset-block-end: var(--space-4);
+  inset-inline: var(--space-4);
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: stretch;
+  margin: 0;
+  pointer-events: none;
+
+  @include up(sm) {
+    inset-inline-start: auto;
+    inline-size: calc(var(--space-8) * 6);
+  }
+}
+
+.Root {
+  @include brutal-surface(md);
+
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  pointer-events: auto;
+  border-inline-start-width: calc(var(--border-width) * 4);
+  border-inline-start-color: var(--color-success);
+  transform: translate(var(--toast-swipe-movement-x, 0), var(--toast-swipe-movement-y, 0));
+  transition-property: opacity, transform;
+  transition-duration: var(--duration-normal);
+  transition-timing-function: var(--easing-standard);
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+    transform: translateY(var(--space-4));
+  }
+
+  // The toast follows the finger without lag
+  &[data-swiping] {
+    transition: none;
+  }
+}
+
+.error {
+  border-inline-start-color: var(--color-danger);
+
+  .Icon {
+    color: var(--color-danger);
+  }
+}
+
+.Icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  padding-block-start: calc(var(--space-1) / 2);
+  color: var(--color-success);
+
+  svg {
+    inline-size: var(--icon-size-md);
+    block-size: var(--icon-size-md);
+    stroke-width: var(--icon-stroke);
+  }
+}
+
+.Content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.Title {
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-snug);
+}
+
+.Description {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+
+  &:empty {
+    display: none;
+  }
+}
+
+.Close {
+  @include focus-ring($offset: 0);
+
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--control-height-sm);
+  block-size: var(--control-height-sm);
+  padding: 0;
+  color: var(--color-text);
+  cursor: pointer;
+  background: transparent;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-sm);
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--color-ghost-hover);
+      border-color: var(--color-border);
+    }
+  }
+
+  svg {
+    inline-size: var(--icon-size-sm);
+    block-size: var(--icon-size-sm);
+    stroke-width: var(--icon-stroke);
+  }
+}

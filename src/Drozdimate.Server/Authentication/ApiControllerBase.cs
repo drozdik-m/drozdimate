@@ -1,3 +1,4 @@
+using MartinDrozdik.DDD.Exceptions;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -12,4 +13,12 @@ namespace Drozdimate.Server.Authentication;
 /// </remarks>
 [ApiController]
 [Authorize(Policy = Policies.AppUser)]
-public abstract class ApiControllerBase : ControllerBase;
+public abstract class ApiControllerBase : ControllerBase
+{
+    /// <summary>
+    /// Gets the id of the signed-in person's user record, from the session.
+    /// </summary>
+    /// <exception cref="BusinessNotFoundException">The session carries no record id, so nothing can belong to it.</exception>
+    protected Guid CurrentUserId
+        => SessionClaims.GetUserId(User) ?? throw new BusinessNotFoundException("The session has no record id.");
+}

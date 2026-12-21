@@ -1,9 +1,11 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { createRootRouteWithContext, createRoute, Outlet } from '@tanstack/react-router';
+import { createRootRouteWithContext, createRoute, notFound, Outlet, redirect } from '@tanstack/react-router';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { AdminPage } from '@/features/admin';
 import { AuthenticatedLayout, currentUserQuery, requireRole, SignInFailedPage, toSignInFailureReason } from '@/features/auth';
 import { HomePage } from '@/features/home';
+import { ProjectDescriptionPage, ProjectLayout, projectQuery, ProjectSettingsPage } from '@/features/projects';
+import { ApiError } from '@/lib/api/errors';
 import { AppErrorComponent, AppNotFoundComponent } from './errorComponent';
 
 /** What every route's loaders and guards receive */
@@ -53,7 +55,83 @@ const adminRoute = createRoute({
   component: AdminPage,
 });
 
+// A project id is a GUID; anything else is an unknown address
+const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * One project. An unknown id, a deleted project and one the person is not a member of all show
+ * "page not found" (FR-005), as does a malformed id.
+ */
+export const projectRoute = createRoute({
+  getParentRoute: () => authenticatedRoute,
+  path: '/projects/$projectId',
+  params: {
+    parse: ({ projectId }) => {
+      if (!guidPattern.test(projectId)) {
+        throw notFound();
+      }
+      return { projectId: projectId.toLowerCase() };
+    },
+    stringify: ({ projectId }) => ({ projectId }),
+  },
+  loader: async ({ context, params }) => {
+    try {
+      await context.queryClient.ensureQueryData(projectQuery(params.projectId));
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) {
+        throw notFound();
+      }
+      throw error;
+    }
+  },
+  pendingComponent: () => <LoadingState label="Loading the project…" />,
+  component: function ProjectRoute() {
+    const { projectId } = projectRoute.useParams();
+    return <ProjectLayout projectId={projectId} />;
+  },
+});
+
+/** A project's address without a section opens Description */
+const projectIndexRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '/',
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: '/projects/$projectId/description', params, replace: true });
+  },
+});
+
+const projectDescriptionRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: 'description',
+  component: function ProjectDescriptionRoute() {
+    const { projectId } = projectDescriptionRoute.useParams();
+    return <ProjectDescriptionPage projectId={projectId} />;
+  },
+});
+
+const projectSettingsRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: 'settings',
+  component: function ProjectSettingsRoute() {
+    const { projectId } = projectSettingsRoute.useParams();
+    return <ProjectSettingsPage projectId={projectId} />;
+  },
+});
+
+/** An unknown section falls back to Description (FR-018) */
+const projectUnknownSectionRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: '$',
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: '/projects/$projectId/description', params: { projectId: params.projectId }, replace: true });
+  },
+});
+
 export const routeTree = rootRoute.addChildren([
   signInFailedRoute,
-  authenticatedRoute.addChildren([homeRoute, adminRoute]),
+  authenticatedRoute.addChildren([
+    homeRoute,
+    adminRoute,
+    projectRoute.addChildren([projectIndexRoute, projectDescriptionRoute, projectSettingsRoute, projectUnknownSectionRoute]),
+  ]),
 ]);

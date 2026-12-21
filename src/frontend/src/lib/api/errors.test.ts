@@ -48,6 +48,32 @@ describe('toApiError', () => {
     expect(error.code).toBeUndefined();
   });
 
+  it('reads the messages per field of a validation error', () => {
+    const error = toApiError(new Response(null, { status: 400 }), {
+      code: 'ProjectNameEmpty',
+      errors: { Name: ['A project name cannot be empty.'], 'Data.Version': ['Required.', 'Must be a GUID.'] },
+    });
+
+    expect(error.errors).toEqual({
+      Name: ['A project name cannot be empty.'],
+      'Data.Version': ['Required.', 'Must be a GUID.'],
+    });
+  });
+
+  it('has no field messages when the server sent none', () => {
+    const error = toApiError(new Response(null, { status: 404 }), { status: 404 });
+
+    expect(error.errors).toEqual({});
+  });
+
+  it('ignores field messages that are not lists of text', () => {
+    const error = toApiError(new Response(null, { status: 400 }), {
+      errors: { Name: 'not a list', Description: [42, '', 'Too long.'], Version: [], Other: null },
+    });
+
+    expect(error.errors).toEqual({ Description: ['Too long.'] });
+  });
+
   it('accepts a body that is not problem details', () => {
     const error = toApiError(new Response(null, { status: 502 }), 'Bad gateway');
 

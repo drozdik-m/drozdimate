@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routeTree } from '@/app/router/routes';
 import { setSignInNavigator } from '@/lib/api/signIn';
 import { navigateTo } from '@/lib/navigateTo';
-import { anonymousUser, currentUser, problem, server } from '@/test/msw';
+import { anonymousUser, currentUser, problem, projectList, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 
 vi.mock('@/lib/navigateTo', () => ({ navigateTo: vi.fn() }));
@@ -28,7 +28,7 @@ describe('signed-in area', () => {
 
     await vi.waitFor(() => expect(navigateToSignIn).toHaveBeenCalled());
     expect(navigateToSignIn).toHaveBeenCalledExactlyOnceWith('/api/auth/login?returnUrl=%2F%3Ftab%3Droles');
-    expect(screen.queryByRole('heading', { name: /Hello/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Projects' })).not.toBeInTheDocument();
   });
 
   it('sends the visitor to sign-in when their record is gone', async () => {
@@ -39,31 +39,30 @@ describe('signed-in area', () => {
     await vi.waitFor(() => expect(navigateToSignIn).toHaveBeenCalledExactlyOnceWith('/api/auth/login?returnUrl=%2F'));
   });
 
-  it('shows the home page to a signed-in person', async () => {
-    server.use(currentUser({ displayName: 'Jana Nováková', email: 'jana@drozdimate.test', roles: ['user', 'admin'] }));
+  it('shows the projects home page to a signed-in person, with their name in the header', async () => {
+    server.use(currentUser({ displayName: 'Jana Nováková', email: 'jana@drozdimate.test', roles: ['user', 'admin'] }), projectList());
 
     renderWithRouter(routeTree);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Hello, Jana Nováková' })).toBeInTheDocument();
-    expect(screen.getByText('jana@drozdimate.test')).toBeInTheDocument();
-    expect(screen.getByRole('list')).toHaveTextContent('user');
-    expect(screen.getByRole('list')).toHaveTextContent('admin');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Projects' })).toBeInTheDocument();
     expect(screen.getByRole('banner')).toHaveTextContent('Jana Nováková');
     expect(navigateToSignIn).not.toHaveBeenCalled();
   });
 
-  it('greets by e-mail when there is no display name', async () => {
-    server.use(currentUser({ displayName: null, email: 'nameless@drozdimate.test' }));
+  it('shows the e-mail in the header when there is no display name', async () => {
+    server.use(currentUser({ displayName: null, email: 'nameless@drozdimate.test' }), projectList());
 
     renderWithRouter(routeTree);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Hello, nameless@drozdimate.test' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Projects' })).toBeInTheDocument();
+    expect(screen.getByRole('banner')).toHaveTextContent('nameless@drozdimate.test');
   });
 
   it('signs out with the CSRF header and goes to the provider', async () => {
     let csrf: string | null = null;
     server.use(
       currentUser(),
+      projectList(),
       http.post('*/api/auth/logout', ({ request }) => {
         csrf = request.headers.get('X-CSRF');
         return HttpResponse.json({ signOutUrl: 'https://idp.test/logout?client_id=drozdimate-web' });
@@ -80,6 +79,7 @@ describe('signed-in area', () => {
   it('says so when sign-out fails', async () => {
     server.use(
       currentUser(),
+      projectList(),
       http.post('*/api/auth/logout', () => problem(500, { traceId: 'abc' })),
     );
     renderWithRouter(routeTree);

@@ -63,6 +63,7 @@
     <Folder Include="PostDeploy" />
     <Folder Include="Security" />
     <Folder Include="users" />
+    <Folder Include="projects" />
   </ItemGroup>
   <ItemGroup>
     <None Include="PreDeploy\EnvironmentCheck.sql" />
@@ -70,6 +71,8 @@
     <PostDeploy Include="PostDeploy\PostDeploy.sql" />
     <Build Include="Security\Schemas.sql" />
     <Build Include="users\User.sql" />
+    <Build Include="projects\Project.sql" />
+    <Build Include="projects\ProjectMember.sql" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Local.publish.xml" />

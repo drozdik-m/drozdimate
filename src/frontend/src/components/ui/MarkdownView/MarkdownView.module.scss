@@ -1,0 +1,129 @@
+@use 'mixins' as *;
+
+// Typography for rendered Markdown. The elements come from react-markdown, so they are styled
+// through descendant selectors inside .Root rather than classes.
+
+.Root {
+  min-inline-size: 0;
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-normal);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+
+  > :first-child {
+    margin-block-start: 0;
+  }
+
+  > :last-child {
+    margin-block-end: 0;
+  }
+
+  :where(p, ul, ol, blockquote, pre, hr) {
+    margin-block: 0 var(--space-4);
+  }
+
+  :where(h1, h2, h3, h4, h5, h6) {
+    margin-block: var(--space-6) var(--space-3);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-tight);
+    letter-spacing: var(--letter-spacing-tight);
+  }
+
+  h1 {
+    font-size: var(--font-size-2xl);
+  }
+
+  h2 {
+    font-size: var(--font-size-xl);
+  }
+
+  h3 {
+    font-size: var(--font-size-lg);
+  }
+
+  :where(h4, h5, h6) {
+    font-size: var(--font-size-md);
+  }
+
+  :where(ul, ol) {
+    padding-inline-start: var(--space-5);
+  }
+
+  li + li {
+    margin-block-start: var(--space-1);
+  }
+
+  // GFM task lists: the checkbox replaces the bullet
+  ul:has(> li > input[type='checkbox']) {
+    padding-inline-start: 0;
+    list-style: none;
+  }
+
+  li > input[type='checkbox'] {
+    margin-inline-end: var(--space-2);
+  }
+
+  blockquote {
+    padding-inline-start: var(--space-4);
+    margin-inline: 0;
+    color: var(--color-text-muted);
+    border-inline-start: calc(var(--border-width) * 2) solid var(--color-border);
+  }
+
+  code {
+    padding: 0 var(--space-1);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-sm);
+    background-color: var(--color-surface-sunken);
+    border-radius: var(--radius-sm);
+  }
+
+  pre {
+    padding: var(--space-3);
+    overflow-x: auto;
+    background-color: var(--color-surface-sunken);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-sm);
+
+    code {
+      padding: 0;
+      background-color: transparent;
+      overflow-wrap: normal;
+    }
+  }
+
+  hr {
+    border: 0;
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
+
+  table {
+    border-collapse: collapse;
+  }
+
+  :where(th, td) {
+    padding: var(--space-1) var(--space-3);
+    text-align: start;
+    border: var(--border-width) solid var(--color-border);
+    overflow-wrap: normal;
+  }
+
+  th {
+    font-weight: var(--font-weight-bold);
+    background-color: var(--color-surface-sunken);
+  }
+}
+
+.TableScroll {
+  @include focus-ring;
+
+  max-inline-size: 100%;
+  margin-block-end: var(--space-4);
+  overflow-x: auto;
+}
+
+.Empty {
+  margin: 0;
+  font-style: italic;
+  color: var(--color-text-muted);
+}

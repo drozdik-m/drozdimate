@@ -27,7 +27,7 @@ public class User : IAggregateRoot<Guid>
     /// <summary>
     /// Gets the e-mail address the provider reported at the last sign-in.
     /// </summary>
-    public EmailAddress Email { get; private set; } = EmailAddress.Placeholder();
+    public EmailAddress Email { get; private set; } = EmailAddress.Empty;
 
     /// <summary>
     /// Gets the name the provider reported at the last sign-in, if it reported one.

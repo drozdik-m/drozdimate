@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
 import { routeTree } from '@/app/router/routes';
-import { currentUser, problem, server } from '@/test/msw';
+import { currentUser, problem, projectList, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 
 const summary = (userCount: number) => http.get('*/api/admin/summary', () => HttpResponse.json({ userCount }));
@@ -17,7 +17,7 @@ describe('role-based access', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'No access' })).toBeInTheDocument();
     expect(screen.getByText(/not allowed to use Drozdimate/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sign out' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /Hello/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Projects' })).not.toBeInTheDocument();
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
   });
 
@@ -70,16 +70,16 @@ describe('role-based access', () => {
   });
 
   it('hides the admin link from a user without the admin role', async () => {
-    server.use(currentUser({ roles: ['user'] }));
+    server.use(currentUser({ roles: ['user'] }), projectList());
 
     renderWithRouter(routeTree, { initialPath: '/' });
 
-    expect(await screen.findByRole('heading', { name: /Hello/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Projects' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Administration' })).not.toBeInTheDocument();
   });
 
   it('takes an admin from the home page to the administration page', async () => {
-    server.use(currentUser({ roles: ['user', 'admin'] }), summary(3));
+    server.use(currentUser({ roles: ['user', 'admin'] }), projectList(), summary(3));
     renderWithRouter(routeTree, { initialPath: '/' });
 
     await userEvent.click(await screen.findByRole('link', { name: 'Administration' }));

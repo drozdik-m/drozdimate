@@ -11,7 +11,7 @@ public class EmailAddressTests
     public void Create_trims_and_lower_cases_the_address()
     {
         // Act
-        var email = EmailAddress.Create("  Jan.Novak@Example.CZ ");
+        var email = EmailAddress.CreateOrThrow("  Jan.Novak@Example.CZ ");
 
         // Assert
         Assert.Equal("jan.novak@example.cz", email.Value);
@@ -21,8 +21,8 @@ public class EmailAddressTests
     public void Addresses_differing_only_in_case_are_equal()
     {
         // Act
-        var upper = EmailAddress.Create("Jan@x.cz");
-        var lower = EmailAddress.Create("jan@x.cz");
+        var upper = EmailAddress.CreateOrThrow("Jan@x.cz");
+        var lower = EmailAddress.CreateOrThrow("jan@x.cz");
 
         // Assert
         Assert.Equal(lower, upper);
@@ -35,7 +35,7 @@ public class EmailAddressTests
     public void Create_rejects_a_missing_address(string? value)
     {
         // Act
-        var exception = Assert.Throws<BusinessRuleValidationException>(() => EmailAddress.Create(value));
+        var exception = Assert.Throws<BusinessRuleValidationException>(() => EmailAddress.CreateOrThrow(value));
 
         // Assert
         Assert.Equal(EmailAddress.InvalidErrorCode, exception.Code?.Key);
@@ -49,7 +49,7 @@ public class EmailAddressTests
     public void Create_rejects_a_malformed_address(string value)
     {
         // Act
-        var exception = Assert.Throws<BusinessRuleValidationException>(() => EmailAddress.Create(value));
+        var exception = Assert.Throws<BusinessRuleValidationException>(() => EmailAddress.CreateOrThrow(value));
 
         // Assert
         Assert.Equal(EmailAddress.InvalidErrorCode, exception.Code?.Key);
@@ -63,7 +63,7 @@ public class EmailAddressTests
         var value = LongAddress(EmailAddress.ValueMaxLength);
 
         // Act
-        var email = EmailAddress.Create(value);
+        var email = EmailAddress.CreateOrThrow(value);
 
         // Assert
         Assert.Equal(EmailAddress.ValueMaxLength, email.Value.Length);
@@ -76,7 +76,7 @@ public class EmailAddressTests
         var value = LongAddress(EmailAddress.ValueMaxLength + 1);
 
         // Act
-        var exception = Assert.Throws<BusinessRuleValidationException>(() => EmailAddress.Create(value));
+        var exception = Assert.Throws<BusinessRuleValidationException>(() => EmailAddress.CreateOrThrow(value));
 
         // Assert
         Assert.Equal(EmailAddress.InvalidErrorCode, exception.Code?.Key);
@@ -87,9 +87,9 @@ public class EmailAddressTests
     public void Equality_compares_the_normalised_value()
     {
         // Arrange
-        var a = EmailAddress.Create("jan@x.cz");
-        var b = EmailAddress.Create("JAN@x.cz");
-        var c = EmailAddress.Create("eva@x.cz");
+        var a = EmailAddress.CreateOrThrow("jan@x.cz");
+        var b = EmailAddress.CreateOrThrow("JAN@x.cz");
+        var c = EmailAddress.CreateOrThrow("eva@x.cz");
 
         // Act & Assert
         EqualityAssert.TestEqualityComparer(comparer: a, a, b, c);

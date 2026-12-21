@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <PackageReference Include="MartinDrozdik.DDD.Options" Version="0.15.0" />
+    <PackageReference Include="MartinDrozdik.DDD.Options" Version="0.16.2" />
   </ItemGroup>
 
   <ItemGroup>

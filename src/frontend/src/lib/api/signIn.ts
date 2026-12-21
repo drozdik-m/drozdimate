@@ -19,6 +19,11 @@ export function redirectToSignIn(returnUrl: string): void {
   navigate(`/api/auth/login?returnUrl=${encodeURIComponent(returnUrl)}`);
 }
 
+/** Whether this page is already on its way to sign-in; leave prompts stay quiet then (research R-13) */
+export function isSigningIn(): boolean {
+  return started;
+}
+
 /**
  * Replaces the navigation and forgets earlier calls, for tests.
  * Without an argument it restores the real navigation.

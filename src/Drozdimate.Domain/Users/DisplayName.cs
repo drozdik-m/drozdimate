@@ -1,40 +1,26 @@
-using FluentValidation;
 using MartinDrozdik.DDD.Extensions;
 using MartinDrozdik.DDD.Templates;
+using MartinDrozdik.DDD.Texts;
 
 namespace Drozdimate.Domain.Users;
 
 /// <summary>
 /// The name a person is shown under, such as "Jana Nováková".
 /// </summary>
-public class DisplayName : ValueObject
+/// <param name="text">The checked text.</param>
+public sealed class DisplayName(CheckedText<DisplayName> text)
+    : TextValueObject<DisplayName>(text), ITextValueObject<DisplayName>
 {
     /// <summary>
     /// The longest name kept.
     /// </summary>
     public const int ValueMaxLength = 200;
 
-    private DisplayName(string value)
-    {
-        Value = value;
-    }
-
-    /// <summary>
-    /// Gets the name.
-    /// </summary>
-    public string Value { get; }
-
-    /// <summary>
-    /// Creates a name from a value that must be valid as given.
-    /// </summary>
-    /// <param name="value">The name to keep.</param>
-    /// <returns>The validated name.</returns>
-    public static DisplayName Create(string value)
-    {
-        var result = new DisplayName((value ?? string.Empty).Trim());
-        Validator.Instance.ValidateAndThrowBusiness(result);
-        return result;
-    }
+    /// <inheritdoc />
+    public static TextRules Rules { get; } = TextRules.For(nameof(Value))
+        .Trim()
+        .NotEmpty().WithMessage("A display name cannot be empty.")
+        .MaxLength(ValueMaxLength).WithMessage($"A display name cannot be longer than {ValueMaxLength} characters.");
 
     /// <summary>
     /// Creates a name from what an identity provider reports, which may be absent or too long.
@@ -51,30 +37,9 @@ public class DisplayName : ValueObject
             return null;
         }
 
-        return Create(value.Trim().Truncate(ValueMaxLength));
+        return CreateOrThrow(value.Trim().Truncate(ValueMaxLength));
     }
 
     /// <inheritdoc />
-    public override string ToString() => Value;
-
-    /// <inheritdoc />
-    protected override IEnumerable<object?> GetEqualityComponents()
-    {
-        yield return Value;
-    }
-
-    private sealed class Validator : AbstractValidator<DisplayName>
-    {
-        public Validator()
-        {
-            RuleFor(e => e.Value)
-                .NotEmpty()
-                .WithMessage("A display name cannot be empty.");
-            RuleFor(e => e.Value)
-                .MaximumLength(ValueMaxLength)
-                .WithMessage($"A display name cannot be longer than {ValueMaxLength} characters.");
-        }
-
-        public static Validator Instance { get; } = new();
-    }
+    static DisplayName ITextValueObject<DisplayName>.New(CheckedText<DisplayName> text) => new(text);
 }

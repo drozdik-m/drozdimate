@@ -3,6 +3,7 @@ import { setupServer } from 'msw/node';
 import type { components } from '@/lib/api/schema';
 
 type CurrentUser = components['schemas']['CurrentUserModel'];
+type ProjectListItem = components['schemas']['ProjectListModel'];
 
 /**
  * The network every unit test runs against.
@@ -23,6 +24,13 @@ export const defaultCurrentUser: CurrentUser = {
  */
 export function currentUser(overrides: Partial<CurrentUser> = {}) {
   return http.get('*/api/auth/me', () => HttpResponse.json({ ...defaultCurrentUser, ...overrides }));
+}
+
+/**
+ * Answers `GET /api/projects`, which the home page loads, with `projects` (none by default).
+ */
+export function projectList(projects: ProjectListItem[] = []) {
+  return http.get('*/api/projects', () => HttpResponse.json(projects));
 }
 
 /**

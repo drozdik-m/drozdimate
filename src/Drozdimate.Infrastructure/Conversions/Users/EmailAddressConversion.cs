@@ -13,5 +13,5 @@ internal static class EmailAddressConversion
     /// </summary>
     public static ValueConverter<EmailAddress, string> Converter { get; } = new(
         email => email.Value,
-        value => EmailAddress.Create(value));
+        value => EmailAddress.CreateOrThrow(value));
 }
