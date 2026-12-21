@@ -1,5 +1,4 @@
 using MartinDrozdik.DDD.Testing.Smoke;
-using MartinDrozdik.DDD.Web.Databases;
 
 namespace Drozdimate.Server.Tests.Smoke;
 
@@ -8,9 +7,7 @@ namespace Drozdimate.Server.Tests.Smoke;
 /// </summary>
 /// <param name="testOutputHelper">The test output.</param>
 public class OpenApiTests(ITestOutputHelper testOutputHelper)
-    : OpenApiSmokeTests<Program>(new ServerAppBuilder(testOutputHelper)
-        .WithEnvironment("Development")
-        .WithOption<DatabaseOptions>(e => e.ConnectionString, "Server=unused;Database=None"))
+    : OpenApiSmokeTests<Program>(new ServerAppBuilder(testOutputHelper).WithEnvironment("Development"))
 {
     /// <inheritdoc />
     protected override IEnumerable<OpenApiEndpoint> GetOpenApiEndpoints() =>
