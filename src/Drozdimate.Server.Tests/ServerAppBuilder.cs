@@ -1,6 +1,5 @@
 using Drozdimate.Server.Authentication;
 using MartinDrozdik.DDD.Testing;
-using MartinDrozdik.DDD.Web.Databases;
 
 namespace Drozdimate.Server.Tests;
 
@@ -8,6 +7,8 @@ namespace Drozdimate.Server.Tests;
 /// Builds the server for integration tests, pointed at the Tests database (Tests.publish.xml of db/DrozdimateDb).
 /// </summary>
 /// <remarks>
+/// The connection string comes from <c>appsettings.Testing.json</c> of the server;
+/// the environment variable <c>App__Database__ConnectionString</c> overrides it, as CI does.
 /// The OIDC settings are dummies so that startup validation passes; no test contacts an identity provider.
 /// Sessions are simulated with <see cref="WithSession"/>, which builds the same principal a real sign-in produces.
 /// <see cref="TestedAppBuilder{TProgram}.WithUserAndRoles"/> also works with the policies:
@@ -21,12 +22,9 @@ public class ServerAppBuilder : TestedAppBuilder<Program>
     /// </summary>
     public const string TestAuthority = "https://idp.test/realms/test";
 
-    private const string TestsConnectionString = "Server=MARTINPC\\DB;Database=DrozdimateTests;Trusted_Connection=True;Encrypt=false;MultipleActiveResultSets=true";
-
     public ServerAppBuilder(ITestOutputHelper testOutputHelper)
         : base(testOutputHelper)
     {
-        WithOption<DatabaseOptions>(e => e.ConnectionString, TestsConnectionString);
         WithOption<OidcOptions>(e => e.Authority, TestAuthority);
         WithOption<OidcOptions>(e => e.ClientId, "test-client");
         WithOption<OidcOptions>(e => e.ClientSecret, "test-secret");

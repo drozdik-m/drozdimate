@@ -10,6 +10,9 @@ env:
   NODE_VERSION: '24.x' # must satisfy "engines" in src/frontend/package.json
   SOLUTION_PATH: './src/Drozdimate.slnx'
   FRONTEND_PATH: './src/frontend'
+  DATABASE_PROJECT: './db/DrozdimateDb/DrozdimateDb.sqlproj'
+  SQLPACKAGE_VERSION: '170.6.60'
+  TESTS_DB_PASSWORD: 'CiTests_Passw0rd'
 jobs:
   validate-markdown:
     name: Validate Markdown Links
@@ -72,6 +75,21 @@ jobs:
             path: './src/Drozdimate.Server.Tests/Drozdimate.Server.Tests.csproj'
             project: 'Drozdimate.Server.Tests'
 
+    # The Tests database (db/DrozdimateDb, Tests.publish.xml) for the integration tests
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_SA_PASSWORD: ${{ env.TESTS_DB_PASSWORD }}
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P $MSSQL_SA_PASSWORD -C -Q 'SELECT 1' -b"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v6
@@ -94,7 +112,22 @@ jobs:
     - name: Make test binary executable
       run: chmod +x src/${{ matrix.project }}/bin/Release/${{ env.TARGET_FRAMEWORK }}/${{ matrix.project }}
 
+    - name: Build database
+      run: dotnet build ${{ env.DATABASE_PROJECT }} --configuration Release
+
+    - name: Install SqlPackage
+      run: dotnet tool install microsoft.sqlpackage --version ${{ env.SQLPACKAGE_VERSION }} --tool-path ./.tools
+
+    - name: Deploy Tests database
+      run: >-
+        ./.tools/sqlpackage /Action:Publish
+        /SourceFile:./db/DrozdimateDb/bin/Release/DrozdimateDb.dacpac
+        /Profile:./db/DrozdimateDb/Tests.publish.xml
+        "/TargetConnectionString:Server=localhost,1433;Database=DrozdimateTests;User ID=sa;Password=${{ env.TESTS_DB_PASSWORD }};TrustServerCertificate=True"
+
     - name: Run tests
+      env:
+        App__Database__ConnectionString: Server=localhost,1433;Database=DrozdimateTests;User ID=sa;Password=${{ env.TESTS_DB_PASSWORD }};Encrypt=false;MultipleActiveResultSets=true
       run: dotnet test --project ${{ matrix.path }} --no-build --configuration Release --verbosity normal --results-directory ./TestResults --report-xunit-trx --report-xunit-trx-filename ${{ matrix.project_name }}-results.trx
 
     - name: Publish test results

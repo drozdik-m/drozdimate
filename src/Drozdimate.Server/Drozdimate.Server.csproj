@@ -10,6 +10,11 @@
     <OpenApiGenerateDocuments>true</OpenApiGenerateDocuments>
   </PropertyGroup>
 
+  <!--Settings of the integration tests (environment "Testing"), never deployed-->
+  <ItemGroup>
+    <Content Update="appsettings.Testing.json" CopyToOutputDirectory="Never" CopyToPublishDirectory="Never" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\Drozdimate.Business\Drozdimate.Business.csproj" />
   </ItemGroup>

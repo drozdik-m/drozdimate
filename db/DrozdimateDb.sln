@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
 VisualStudioVersion = 18.3.11520.95
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{00D1A9C2-B5F0-4AF3-8072-F6C62B433612}") = "DrozdimateDb", "DrozdimateDb\DrozdimateDb.sqlproj", "{FD794F48-90C1-4FB4-934F-B3D0ACAE8942}"
+Project("{42EA0DBD-9CF1-443E-919E-BE9C484E4577}") = "DrozdimateDb", "DrozdimateDb\DrozdimateDb.sqlproj", "{FD794F48-90C1-4FB4-934F-B3D0ACAE8942}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
