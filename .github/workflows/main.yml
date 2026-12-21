@@ -10,6 +10,10 @@ env:
   NODE_VERSION: '24.x' # must satisfy "engines" in src/frontend/package.json
   SOLUTION_PATH: './src/Drozdimate.slnx'
   FRONTEND_PATH: './src/frontend'
+  DATABASE_PROJECT: './db/DrozdimateDb/DrozdimateDb.sqlproj'
+  SQL_BUILD_VERSION: '2.4.0' # Microsoft.Build.Sql, whose build tasks build the SSDT project on Linux
+  SQLPACKAGE_VERSION: '170.6.60'
+  TESTS_DB_PASSWORD: 'CiTests_Passw0rd'
 jobs:
   validate-markdown:
     name: Validate Markdown Links
@@ -72,6 +76,21 @@ jobs:
             path: './src/Drozdimate.Server.Tests/Drozdimate.Server.Tests.csproj'
             project: 'Drozdimate.Server.Tests'
 
+    # The Tests database (db/DrozdimateDb, Tests.publish.xml) for the integration tests
+    services:
+      sql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: 'Y'
+          MSSQL_SA_PASSWORD: ${{ env.TESTS_DB_PASSWORD }}
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P $MSSQL_SA_PASSWORD -C -Q 'SELECT 1' -b"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 12
+
     steps:
     - name: Checkout code
       uses: actions/checkout@v6
@@ -94,7 +113,37 @@ jobs:
     - name: Make test binary executable
       run: chmod +x src/${{ matrix.project }}/bin/Release/${{ env.TARGET_FRAMEWORK }}/${{ matrix.project }}
 
+    # dotnet builds project with the SQL build tasks
+    # of Microsoft.Build.Sql and the .NET Framework 4.7.2 reference assemblies, both from NuGet
+    - name: Build database
+      run: |
+        get_package() {
+          curl -sSfL -o "$RUNNER_TEMP/$1.nupkg" "https://api.nuget.org/v3-flatcontainer/$1/$2/$1.$2.nupkg"
+          unzip -q -o "$RUNNER_TEMP/$1.nupkg" -d "$RUNNER_TEMP/$1"
+        }
+        get_package microsoft.build.sql ${{ env.SQL_BUILD_VERSION }}
+        get_package microsoft.netframework.referenceassemblies.net472 1.0.3
+        SQL_TASKS="$RUNNER_TEMP/microsoft.build.sql/tools/net8.0"
+        dotnet build ${{ env.DATABASE_PROJECT }} --configuration Release \
+          -p:NetCoreBuild=true \
+          -p:NETCoreTargetsPath="$SQL_TASKS" \
+          -p:SQLDBExtensionsRefPath="$SQL_TASKS" \
+          -p:TargetFrameworkRootPath="$RUNNER_TEMP/microsoft.netframework.referenceassemblies.net472/build"
+
+    - name: Install SqlPackage
+      run: dotnet tool install microsoft.sqlpackage --version ${{ env.SQLPACKAGE_VERSION }} --tool-path "$RUNNER_TEMP/tools"
+
+    # The publish profile is the one developers use; only the server differs
+    - name: Deploy Tests database
+      run: >-
+        "$RUNNER_TEMP/tools/sqlpackage" /Action:Publish
+        /SourceFile:./db/DrozdimateDb/bin/Release/DrozdimateDb.dacpac
+        /Profile:./db/DrozdimateDb/Tests.publish.xml
+        "/TargetConnectionString:Server=localhost,1433;Database=DrozdimateTests;User ID=sa;Password=${{ env.TESTS_DB_PASSWORD }};TrustServerCertificate=True"
+
     - name: Run tests
+      env:
+        App__Database__ConnectionString: Server=localhost,1433;Database=DrozdimateTests;User ID=sa;Password=${{ env.TESTS_DB_PASSWORD }};Encrypt=false;MultipleActiveResultSets=true
       run: dotnet test --project ${{ matrix.path }} --no-build --configuration Release --verbosity normal --results-directory ./TestResults --report-xunit-trx --report-xunit-trx-filename ${{ matrix.project_name }}-results.trx
 
     - name: Publish test results
