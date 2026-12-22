@@ -5,7 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="MartinDrozdik.DDD.Testing" Version="0.16.2" />
+    <PackageReference Include="MartinDrozdik.DDD.Testing" Version="0.17.0" />
     <PackageReference Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 

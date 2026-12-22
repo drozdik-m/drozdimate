@@ -1,0 +1,31 @@
+@use 'mixins' as *;
+
+// Story-only rows: a handle and a name in a card, like the rows the list holds in the app
+.Frame {
+  max-inline-size: calc(var(--space-8) * 8);
+}
+
+.Scroll {
+  max-block-size: calc(var(--space-8) * 5);
+  overflow-y: auto;
+}
+
+.Row {
+  @include brutal-surface(sm);
+
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2);
+}
+
+.Name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.Muted {
+  color: var(--color-text-muted);
+}

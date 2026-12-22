@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { descriptionMaxLength, nameMaxLength } from './limits';
-import { projectDescriptionSchema, projectNameSchema } from './schemas';
+import { areaDescriptionMaxLength, areaNameMaxLength, descriptionMaxLength, nameMaxLength } from './limits';
+import {
+  areaShareRangeMessage,
+  areaShareRequiredMessage,
+  projectAreaFormSchema,
+  projectDescriptionSchema,
+  projectNameSchema,
+} from './schemas';
 
 describe('projectNameSchema', () => {
   it('accepts a name and trims it', () => {
@@ -48,5 +54,52 @@ describe('projectDescriptionSchema', () => {
 
   it('counts an emoji as two characters, as the server does', () => {
     expect(projectDescriptionSchema.safeParse(`${'d'.repeat(descriptionMaxLength - 1)}🌱`).success).toBe(false);
+  });
+});
+
+describe('projectAreaFormSchema', () => {
+  const valid = { name: 'Analysis', description: '', targetWorkloadShare: 15 };
+  const messagesOf = (values: object, otherNames: string[] = []) =>
+    projectAreaFormSchema(otherNames).safeParse(values).error?.issues.map((issue) => issue.message) ?? [];
+
+  it('accepts a row and trims the name', () => {
+    expect(projectAreaFormSchema([]).parse({ ...valid, name: '  Analysis ' }).name).toBe('Analysis');
+  });
+
+  it.each(['', '   '])('rejects the empty name %j', (name) => {
+    expect(messagesOf({ ...valid, name })).toEqual(['An area name cannot be empty.']);
+  });
+
+  it('accepts the longest name and rejects one character more', () => {
+    expect(messagesOf({ ...valid, name: 'n'.repeat(areaNameMaxLength) })).toEqual([]);
+    expect(messagesOf({ ...valid, name: 'n'.repeat(areaNameMaxLength + 1) })).toEqual([
+      'An area name cannot be longer than 100 characters.',
+    ]);
+  });
+
+  it('rejects the name of another row in another letter case', () => {
+    expect(messagesOf({ ...valid, name: 'DESIGN ' }, ['Analysis', 'Design'])).toEqual([
+      'Another area of this project already has this name.',
+    ]);
+  });
+
+  it('keeps the description exactly and rejects one character over the limit', () => {
+    const text = 'First line\n\nSecond line ';
+    expect(projectAreaFormSchema([]).parse({ ...valid, description: text }).description).toBe(text);
+    expect(messagesOf({ ...valid, description: 'd'.repeat(areaDescriptionMaxLength + 1) })).toEqual([
+      'An area description cannot be longer than 1000 characters.',
+    ]);
+  });
+
+  it.each([0, 100])('accepts the share %d', (share) => {
+    expect(messagesOf({ ...valid, targetWorkloadShare: share })).toEqual([]);
+  });
+
+  it.each([-1, 101, 12.5])('rejects the share %d', (share) => {
+    expect(messagesOf({ ...valid, targetWorkloadShare: share })).toEqual([areaShareRangeMessage]);
+  });
+
+  it('rejects an empty share instead of reading it as 0', () => {
+    expect(messagesOf({ ...valid, targetWorkloadShare: null })).toEqual([areaShareRequiredMessage]);
   });
 });

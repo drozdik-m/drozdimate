@@ -34,6 +34,24 @@ public sealed class DeleteProjectTests(ITestOutputHelper testOutputHelper) : IAs
     }
 
     [Fact]
+    public async Task Deletes_the_areas_with_the_project()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = _data.AppFor(me);
+        var project = await ProjectTestData.CreateProjectWithAreasAsync(app, "Garden", me, ("Analysis", 40), ("Implementation", 60));
+
+        // Act
+        var response = await DeleteAsync(app, project.Id);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(0, await ProjectTestData.CountAreasAsync(app, project.Id));
+        var areas = await ProjectTestData.ClientOf(app).GetAsync($"/api/projects/{project.Id}/areas", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.NotFound, areas.StatusCode);
+    }
+
+    [Fact]
     public async Task A_second_delete_is_not_found()
     {
         // Arrange

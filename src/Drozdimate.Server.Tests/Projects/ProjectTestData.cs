@@ -5,6 +5,7 @@ using Drozdimate.Server.Authentication;
 using Drozdimate.Server.Tests.Users;
 using MartinDrozdik.DDD.Testing;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Server.Tests.Projects;
@@ -50,7 +51,43 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
     }
 
     /// <summary>
-    /// Reads a project as stored now, untracked.
+    /// Stores a project of <paramref name="creatorId"/> with areas, set up through the domain as a template would.
+    /// </summary>
+    /// <param name="app">The app under test.</param>
+    /// <param name="name">The project name.</param>
+    /// <param name="creatorId">The only member.</param>
+    /// <param name="areas">The areas' names and shares, in their order; descriptions are empty.</param>
+    /// <returns>The stored project.</returns>
+    public static async Task<Project> CreateProjectWithAreasAsync(TestedApp<Program> app, string name, Guid creatorId, params (string Name, int Share)[] areas)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(areas);
+
+        var project = Project.Create(ProjectName.CreateOrThrow(name), creatorId);
+        project.SetUpAreas([.. areas.Select(e => new ProjectAreaDefinition(ProjectAreaName.CreateOrThrow(e.Name), ProjectAreaDescription.Empty, WorkloadShare.CreateOrThrow(e.Share)))]);
+
+        var context = app.GetScopedService<AppDomainContext>();
+        context.Projects.Add(project);
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return project;
+    }
+
+    /// <summary>
+    /// Counts the areas of a project, read directly from the database.
+    /// </summary>
+    /// <param name="app">The app under test.</param>
+    /// <param name="projectId">The project id.</param>
+    /// <returns>The number of area rows.</returns>
+    public static Task<int> CountAreasAsync(TestedApp<Program> app, Guid projectId)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.GetScopedService<AppDomainContext>()
+            .Set<ProjectArea>()
+            .CountAsync(e => EF.Property<Guid>(e, "ProjectId") == projectId, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Reads a project as stored now, with its members and areas, untracked.
     /// </summary>
     /// <param name="app">The app under test.</param>
     /// <param name="id">The project id.</param>
@@ -60,6 +97,7 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
         ArgumentNullException.ThrowIfNull(app);
         return app.GetScopedService<AppDomainContext>().Projects
             .AsNoTracking()
+            .AsSplitQuery()
             .SingleOrDefaultAsync(e => e.Id == id, TestContext.Current.CancellationToken);
     }
 
@@ -153,11 +191,32 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
         {
             var context = app.GetScopedService<AppDomainContext>();
             var userIds = context.Users.Where(e => e.Identity.Issuer == _users.Issuer).Select(e => e.Id);
-            await context.Projects
+            var projectIds = await context.Projects
                 .Where(e => e.Members.Any(m => userIds.Contains(m.UserId)))
-                .ExecuteDeleteAsync(CancellationToken.None);
+                .Select(e => e.Id)
+                .ToListAsync(CancellationToken.None);
+
+            // Test classes clean up in parallel, and the cascade to members and areas can deadlock two of them.
+            // Deleting by key keeps the locks small; SQL Server picks a victim when they still meet, which may try again
+            const int attempts = 3;
+            for (var attempt = 1; attempt <= attempts; attempt++)
+            {
+                try
+                {
+                    await context.Projects.Where(e => projectIds.Contains(e.Id)).ExecuteDeleteAsync(CancellationToken.None);
+                    break;
+                }
+                catch (Exception exception) when (attempt < attempts && IsDeadlockVictim(exception))
+                {
+                    await Task.Delay(TimeSpan.FromMilliseconds(100 * attempt), CancellationToken.None);
+                }
+            }
         }
 
         await _users.DisposeAsync();
     }
+
+    // SQL Server error 1205: the transaction lost a deadlock and was rolled back, so running it again is safe
+    private static bool IsDeadlockVictim(Exception exception)
+        => exception is SqlException { Number: 1205 } || exception.InnerException is SqlException { Number: 1205 };
 }

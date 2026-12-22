@@ -86,6 +86,28 @@
   }
 }
 
+// Ghost at rest, danger on hover and press: a destructive action that repeats in every row stays quiet until
+// the pointer reaches it. Its label or icon must say what it does, since color is only a hint
+.ghostDanger {
+  background-color: transparent;
+  border-color: transparent;
+  box-shadow: none;
+
+  @media (hover: hover) {
+    &:hover:not([data-disabled], :disabled) {
+      color: var(--color-danger);
+      background-color: var(--color-danger-surface);
+      border-color: var(--color-danger);
+    }
+  }
+
+  &:active:not([data-disabled], :disabled) {
+    color: var(--color-danger);
+    background-color: var(--color-danger-surface-hover);
+    border-color: var(--color-danger);
+  }
+}
+
 // Outlined, never filled red: danger differs from primary by fill, icon and wording, not color alone
 .danger {
   color: var(--color-danger);

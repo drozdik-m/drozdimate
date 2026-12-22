@@ -1,6 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { projectNameFormSchema } from '@/features/projects/schemas';
 import { setServerFieldErrors } from './fieldError';
 import { useAppForm } from './useAppForm';
@@ -104,5 +105,55 @@ describe('useAppForm', () => {
 
     expect(onSave).toHaveBeenCalledTimes(1);
     finish();
+  });
+});
+
+function ShareForm({ onSave }: { onSave: (share: number | null) => void }) {
+  const form = useAppForm({
+    defaultValues: { share: null as number | null },
+    validators: {
+      onChange: z.object({ share: z.number().nullable().refine((share) => share !== null, 'Enter a share from 0 to 100.') }),
+    },
+    onSubmit: ({ value }) => onSave(value.share),
+  });
+
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.handleSubmit();
+      }}
+    >
+      <form.AppField name="share">{(field) => <field.NumberField label="Share" suffix="%" min={0} max={100} />}</form.AppField>
+      <form.AppForm>
+        <form.SubmitButton>Save</form.SubmitButton>
+      </form.AppForm>
+    </form>
+  );
+}
+
+describe('useAppForm with a number field', () => {
+  it('submits the typed number', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<ShareForm onSave={onSave} />);
+
+    await user.type(screen.getByRole('textbox', { name: 'Share (%)' }), '15');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(15);
+  });
+
+  it('shows the schema message for an empty field on submit', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<ShareForm onSave={onSave} />);
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Enter a share from 0 to 100.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Share (%)' })).toHaveAttribute('aria-invalid', 'true');
+    expect(onSave).not.toHaveBeenCalled();
   });
 });

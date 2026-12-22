@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Outlet, Link as RouterLink } from '@tanstack/react-router';
-import { ArrowLeft, FileText, Settings } from 'lucide-react';
+import { ArrowLeft, FileText, Layers, Settings } from 'lucide-react';
 import { SectionLayout } from '@/components/layout/SectionLayout';
 import { Link } from '@/components/ui/Link';
 import { projectQuery } from '../api';
@@ -34,6 +34,13 @@ export function ProjectLayout({ projectId }: ProjectLayoutProps) {
             render={<RouterLink to="/projects/$projectId/description" params={{ projectId }} />}
           >
             Description
+          </SectionLayout.NavItem>
+          <SectionLayout.NavItem
+            href={`/projects/${projectId}/areas`}
+            icon={<Layers />}
+            render={<RouterLink to="/projects/$projectId/areas" params={{ projectId }} />}
+          >
+            Areas
           </SectionLayout.NavItem>
           <SectionLayout.NavItem
             href={`/projects/${projectId}/settings`}

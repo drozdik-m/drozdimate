@@ -48,7 +48,8 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {
   play: async ({ canvas }) => {
-    await expect(await canvas.findByRole('heading', { level: 1, name: 'Garden redesign' })).toBeVisible();
+    // The renderer is a lazy chunk; when the unit and browser tests share the machine, it can take more than the default second
+    await expect(await canvas.findByRole('heading', { level: 1, name: 'Garden redesign' }, { timeout: 5000 })).toBeVisible();
     await expect(canvas.getByRole('link', { name: /Image: Sketch of the beds/ })).toBeVisible();
   },
 };

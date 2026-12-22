@@ -73,6 +73,7 @@
     <Build Include="users\User.sql" />
     <Build Include="projects\Project.sql" />
     <Build Include="projects\ProjectMember.sql" />
+    <Build Include="projects\ProjectArea.sql" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Local.publish.xml" />

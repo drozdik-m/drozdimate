@@ -1,0 +1,108 @@
+@use 'mixins' as *;
+
+// A plain vertical list; items lay themselves out
+.Root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.Item {
+  position: relative;
+  min-inline-size: 0;
+
+  // The moved item stays in the list as the drop place: a dashed outline of its own size.
+  // Its contents turn transparent rather than hidden, so its handle keeps keyboard focus
+  &[data-drag-source] {
+    pointer-events: none;
+    border: var(--border-width) dashed var(--color-border);
+    border-radius: var(--radius-sm);
+
+    > * {
+      opacity: 0;
+    }
+  }
+}
+
+// What follows the pointer; it only shows, it never takes the pointer
+.Overlay {
+  pointer-events: none;
+}
+
+.OverlayCard {
+  @include brutal-surface(sm);
+
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-block-size: var(--touch-target);
+  padding: var(--space-2) var(--space-3);
+  font-weight: var(--font-weight-bold);
+  cursor: grabbing;
+}
+
+.OverlayIcon {
+  flex-shrink: 0;
+  inline-size: var(--icon-size-md);
+  block-size: var(--icon-size-md);
+  color: var(--color-text-muted);
+}
+
+.OverlayLabel {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+// A grip, not a button: no border or shadow, and it does not press in. At least 44 by 44 points, and the only
+// part that captures touch, so swiping elsewhere scrolls the page
+.Handle {
+  @include focus-ring;
+
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--touch-target);
+  block-size: var(--touch-target);
+  padding: 0;
+  color: var(--color-text-muted);
+  cursor: grab;
+  touch-action: none;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  transition-property: background-color, color;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--easing-standard);
+
+  @media (hover: hover) {
+    &:hover:not([data-disabled]) {
+      color: var(--color-text);
+      background-color: var(--color-surface-sunken);
+    }
+  }
+
+  // Picked up with the keyboard
+  &[aria-pressed='true'] {
+    color: var(--color-text);
+    cursor: grabbing;
+    background-color: var(--color-surface-sunken);
+  }
+
+  &[data-disabled] {
+    color: var(--color-disabled-text);
+    cursor: not-allowed;
+  }
+}
+
+.HandleIcon {
+  inline-size: var(--icon-size-md);
+  block-size: var(--icon-size-md);
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

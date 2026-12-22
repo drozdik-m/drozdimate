@@ -12,6 +12,7 @@ CREATE TABLE [projects].[Project]
     [CreatedAt]              DATETIMEOFFSET(7) NOT NULL,
     [UpdatedAt]              DATETIMEOFFSET(7) NOT NULL,
 
-    -- Concurrency token
+    -- Concurrency tokens
     [ConcurrencyToken]       UNIQUEIDENTIFIER  NOT NULL,
+    [AreasConcurrencyToken]  UNIQUEIDENTIFIER  NOT NULL,
 );

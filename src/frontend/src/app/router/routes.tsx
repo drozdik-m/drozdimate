@@ -4,7 +4,14 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { AdminPage } from '@/features/admin';
 import { AuthenticatedLayout, currentUserQuery, requireRole, SignInFailedPage, toSignInFailureReason } from '@/features/auth';
 import { HomePage } from '@/features/home';
-import { ProjectDescriptionPage, ProjectLayout, projectQuery, ProjectSettingsPage } from '@/features/projects';
+import {
+  projectAreasQuery,
+  ProjectAreasPage,
+  ProjectDescriptionPage,
+  ProjectLayout,
+  projectQuery,
+  ProjectSettingsPage,
+} from '@/features/projects';
 import { ApiError } from '@/lib/api/errors';
 import { AppErrorComponent, AppNotFoundComponent } from './errorComponent';
 
@@ -109,6 +116,17 @@ const projectDescriptionRoute = createRoute({
   },
 });
 
+const projectAreasRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: 'areas',
+  loader: ({ context, params }) => context.queryClient.ensureQueryData(projectAreasQuery(params.projectId)),
+  pendingComponent: () => <LoadingState label="Loading the areas…" />,
+  component: function ProjectAreasRoute() {
+    const { projectId } = projectAreasRoute.useParams();
+    return <ProjectAreasPage projectId={projectId} />;
+  },
+});
+
 const projectSettingsRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: 'settings',
@@ -132,6 +150,12 @@ export const routeTree = rootRoute.addChildren([
   authenticatedRoute.addChildren([
     homeRoute,
     adminRoute,
-    projectRoute.addChildren([projectIndexRoute, projectDescriptionRoute, projectSettingsRoute, projectUnknownSectionRoute]),
+    projectRoute.addChildren([
+      projectIndexRoute,
+      projectDescriptionRoute,
+      projectAreasRoute,
+      projectSettingsRoute,
+      projectUnknownSectionRoute,
+    ]),
   ]),
 ]);

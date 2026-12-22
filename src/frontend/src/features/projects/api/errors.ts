@@ -9,3 +9,8 @@ export function isProjectChanged(error: unknown): boolean {
 export function isProjectGone(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404;
 }
+
+/** Someone changed the area, or the area list, after this page loaded it; nothing was stored */
+export function isProjectAreaChanged(error: unknown): boolean {
+  return error instanceof ApiError && (error.code === 'ProjectAreaChanged' || error.code === 'ProjectAreasChanged');
+}

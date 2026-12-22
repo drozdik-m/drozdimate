@@ -1,4 +1,11 @@
-import { TextAreaField, TextField, type TextAreaFieldProps, type TextFieldProps } from '@/components/ui/Field';
+import {
+  NumberField,
+  TextAreaField,
+  TextField,
+  type NumberFieldProps,
+  type TextAreaFieldProps,
+  type TextFieldProps,
+} from '@/components/ui/Field';
 import { clearServerError, visibleFieldError } from './fieldError';
 import { useFieldContext } from './formContext';
 
@@ -35,6 +42,25 @@ export function FormTextAreaField(props: BoundProps<TextAreaFieldProps>) {
       onValueChange={(value) => {
         clearServerError(field);
         field.handleChange(String(value));
+      }}
+      onBlur={field.handleBlur}
+      error={visibleFieldError(field)}
+    />
+  );
+}
+
+/** NumberField bound to the surrounding form.AppField; the value is `null` while the field is empty */
+export function FormNumberField(props: BoundProps<NumberFieldProps>) {
+  const field = useFieldContext<number | null>();
+
+  return (
+    <NumberField
+      {...props}
+      name={field.name}
+      value={field.state.value}
+      onValueChange={(value) => {
+        clearServerError(field);
+        field.handleChange(value);
       }}
       onBlur={field.handleBlur}
       error={visibleFieldError(field)}

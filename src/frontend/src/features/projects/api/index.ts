@@ -1,8 +1,14 @@
-export { isProjectChanged, isProjectGone } from './errors';
+export { isProjectAreaChanged, isProjectChanged, isProjectGone } from './errors';
 export { projectKeys } from './projectKeys';
-export { projectListQuery, projectQuery } from './projectQueries';
-export type { Project, ProjectListItem } from './types';
+export { projectAreasQuery, projectListQuery, projectQuery } from './projectQueries';
+export type { Project, ProjectArea, ProjectAreas, ProjectListItem } from './types';
+export { toProjectAreas } from './types';
+export { useAddProjectArea, type ProjectAreaInput } from './useAddProjectArea';
 export { useCreateProject } from './useCreateProject';
 export { useDeleteProject } from './useDeleteProject';
+export { useDeleteProjectArea, type DeleteProjectAreaInput } from './useDeleteProjectArea';
+export { useMoveProjectArea, type MoveProjectAreaInput } from './useMoveProjectArea';
 export { useRenameProject, type RenameProjectInput } from './useRenameProject';
+export { useSetUpProjectAreas } from './useSetUpProjectAreas';
 export { useUpdateProjectDescription, type UpdateProjectDescriptionInput } from './useUpdateProjectDescription';
+export { useUpdateProjectArea, type UpdateProjectAreaInput } from './useUpdateProjectArea';

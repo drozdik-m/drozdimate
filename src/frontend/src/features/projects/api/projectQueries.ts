@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
 import { projectKeys } from './projectKeys';
-import type { Project, ProjectListItem } from './types';
+import { type Project, type ProjectAreas, type ProjectListItem, toProjectAreas } from './types';
 
 /** `GET /api/projects`: the signed-in person's projects, sorted by the server */
 export const projectListQuery = queryOptions({
@@ -29,6 +29,23 @@ export const projectQuery = (id: string) =>
         throw new ApiError(response.status);
       }
       return data;
+    },
+    staleTime: 0,
+  });
+
+/**
+ * `GET /api/projects/{projectId}/areas`: the areas in their order, with the list version and the share total.
+ * A 404 throws `ApiError` with status 404. Stale at once, so coming back to the section refetches it.
+ */
+export const projectAreasQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: projectKeys.areas(projectId),
+    queryFn: async ({ signal }): Promise<ProjectAreas> => {
+      const { data, response } = await api.GET('/api/projects/{projectId}/areas', { params: { path: { projectId } }, signal });
+      if (!data) {
+        throw new ApiError(response.status);
+      }
+      return toProjectAreas(data);
     },
     staleTime: 0,
   });

@@ -10,7 +10,7 @@ const meta = {
   tags: ['autodocs'],
   args: { label: 'Settings', icon: <Settings />, onClick: fn() },
   argTypes: {
-    variant: { control: 'inline-radio', options: ['primary', 'secondary', 'ghost', 'danger'] },
+    variant: { control: 'inline-radio', options: ['primary', 'secondary', 'ghost', 'ghostDanger', 'danger'] },
     size: { control: 'inline-radio', options: ['sm', 'md', 'lg'] },
     icon: { control: false },
   },
@@ -36,6 +36,7 @@ export const Variants: Story = {
       <IconButton {...args} variant="primary" label="Edit" icon={<Pencil />} />
       <IconButton {...args} variant="secondary" label="Search" icon={<Search />} />
       <IconButton {...args} variant="ghost" label="Close" icon={<X />} />
+      <IconButton {...args} variant="ghostDanger" label="Remove" icon={<Trash2 />} />
       <IconButton {...args} variant="danger" label="Delete" icon={<Trash2 />} />
     </div>
   ),

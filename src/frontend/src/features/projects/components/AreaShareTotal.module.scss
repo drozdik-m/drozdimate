@@ -1,0 +1,46 @@
+@use 'mixins' as *;
+
+// The icon and the words carry the meaning; the color only repeats it
+.Root {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid;
+  border-radius: var(--radius-sm);
+}
+
+.complete {
+  color: var(--color-success-on-surface);
+  background-color: var(--color-success-surface);
+  border-color: var(--color-success);
+}
+
+.incomplete {
+  color: var(--color-warning-on-surface);
+  background-color: var(--color-warning-surface);
+  border-color: var(--color-warning);
+}
+
+.Icon {
+  flex-shrink: 0;
+  inline-size: var(--icon-size-md);
+  block-size: var(--icon-size-md);
+  stroke-width: var(--icon-stroke);
+}
+
+.Text {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.Total {
+  font-weight: var(--font-weight-bold);
+}
+
+.Preview {
+  font-weight: var(--font-weight-medium);
+}

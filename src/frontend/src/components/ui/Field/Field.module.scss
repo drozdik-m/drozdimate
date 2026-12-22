@@ -178,3 +178,84 @@
 .SrOnly {
   @include visually-hidden;
 }
+
+// Number field: step-down button, the input with an optional unit, step-up button
+.NumberRoot {
+  min-inline-size: 0;
+}
+
+.NumberGroup {
+  display: flex;
+  gap: var(--space-1);
+  align-items: stretch;
+}
+
+.NumberBox {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-inline-size: 0;
+}
+
+.NumberInput {
+  min-block-size: var(--touch-target);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+// Room for the unit, which sits over the end of the input
+.withSuffix {
+  padding-inline-end: calc(var(--space-3) + 1.5ch);
+}
+
+.Suffix {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--space-3);
+  display: flex;
+  align-items: center;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+// Large enough to hit on a touch screen
+.Stepper {
+  @include brutal-surface(sm);
+  @include focus-ring;
+
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--touch-target);
+  block-size: var(--touch-target);
+  padding: 0;
+  color: var(--color-text);
+  cursor: pointer;
+  transition-property: box-shadow, background-color;
+  transition-duration: var(--duration-fast);
+  transition-timing-function: var(--easing-standard);
+
+  @media (hover: hover) {
+    &:hover:not([data-disabled]) {
+      background-color: var(--color-secondary-hover);
+    }
+  }
+
+  &[data-disabled] {
+    color: var(--color-disabled-text);
+    cursor: not-allowed;
+    background-color: var(--color-disabled-surface);
+    border-color: var(--color-disabled-border);
+
+    @include brutal-shadow(none);
+  }
+}
+
+.StepperIcon {
+  inline-size: var(--icon-size-sm);
+  block-size: var(--icon-size-sm);
+  stroke-width: var(--icon-stroke);
+}

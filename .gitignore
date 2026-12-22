@@ -187,6 +187,9 @@ publish/
 
 # Publish Web Output
 *.[Pp]ublish.xml
+# ...but the SQL publish profiles belong to the database project (CI deploys with Tests.publish.xml)
+!db/DrozdimateDb/Local.publish.xml
+!db/DrozdimateDb/Tests.publish.xml
 *.azurePubxml
 # Note: Comment the next line if you want to checkin your web deploy settings,
 # but database connection strings (with potential passwords) will be unencrypted

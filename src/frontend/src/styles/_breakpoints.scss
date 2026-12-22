@@ -8,6 +8,18 @@ $breakpoints: (
   xl: 80rem,
 );
 
+/// Applies the content when the nearest size container is at least as wide as the named breakpoint.
+/// For components laid out by the space they get rather than by the screen, such as list rows.
+@mixin container-up($breakpoint) {
+  @if not map.has-key($breakpoints, $breakpoint) {
+    @error 'Unknown breakpoint `#{$breakpoint}`. Use one of: #{map.keys($breakpoints)}.';
+  }
+
+  @container (width >= #{map.get($breakpoints, $breakpoint)}) {
+    @content;
+  }
+}
+
 /// Applies the content from the named breakpoint upwards.
 @mixin up($breakpoint) {
   @if not map.has-key($breakpoints, $breakpoint) {

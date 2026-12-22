@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Drozdimate.Infrastructure.Configurations.Projects;
 
 /// <summary>
-/// Maps <see cref="Project"/> onto <c>[projects].[Project]</c>, with its members in <c>[projects].[ProjectMember]</c>.
+/// Maps <see cref="Project"/> onto <c>[projects].[Project]</c>, with its members in <c>[projects].[ProjectMember]</c> and its areas in <c>[projects].[ProjectArea]</c>.
 /// </summary>
 public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
 {
@@ -14,6 +14,11 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
     /// The shadow foreign key of a member to its project; the domain does not hold it.
     /// </summary>
     public const string MemberProjectIdPropertyName = "ProjectId";
+
+    /// <summary>
+    /// The shadow foreign key of an area to its project; the domain does not hold it.
+    /// </summary>
+    public const string AreaProjectIdPropertyName = "ProjectId";
 
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Project> builder)
@@ -38,6 +43,12 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
 
         builder.Property(x => x.ConcurrencyToken).IsConcurrencyToken();
 
+        // Every area change writes this column, so two area changes of one project never both succeed
+        builder.Property(x => x.AreasConcurrencyToken).IsConcurrencyToken();
+
+        builder.Ignore(x => x.AreaShareTotal);
+        builder.Ignore(x => x.HasCompleteAreaShares);
+
         // Members are owned by the project and always loaded with it; there are few per project
         builder.HasMany(x => x.Members)
                .WithOne()
@@ -46,6 +57,19 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
                .OnDelete(DeleteBehavior.Cascade);
 
         builder.Navigation(x => x.Members)
+               .UsePropertyAccessMode(PropertyAccessMode.Field)
+               .AutoInclude();
+
+        // Areas are owned by the project and always loaded with it; at most Project.MaxAreas per project
+        builder.HasMany(x => x.Areas)
+               .WithOne()
+               .HasForeignKey(AreaProjectIdPropertyName)
+               .IsRequired()
+               .OnDelete(DeleteBehavior.Cascade);
+
+        // The property returns a sorted sequence, so EF reads and fills the backing list
+        builder.Navigation(x => x.Areas)
+               .HasField("_areas")
                .UsePropertyAccessMode(PropertyAccessMode.Field)
                .AutoInclude();
     }

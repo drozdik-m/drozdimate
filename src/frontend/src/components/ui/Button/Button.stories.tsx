@@ -10,7 +10,7 @@ const meta = {
   tags: ['autodocs'],
   args: { children: 'Save changes', onClick: fn() },
   argTypes: {
-    variant: { control: 'inline-radio', options: ['primary', 'secondary', 'ghost', 'danger'] },
+    variant: { control: 'inline-radio', options: ['primary', 'secondary', 'ghost', 'ghostDanger', 'danger'] },
     size: { control: 'inline-radio', options: ['sm', 'md', 'lg'] },
     iconStart: { control: false },
     iconEnd: { control: false },
@@ -37,6 +37,8 @@ export const Secondary: Story = { args: { variant: 'secondary' } };
 export const Ghost: Story = { args: { variant: 'ghost' } };
 
 export const Danger: Story = { args: { variant: 'danger', children: 'Delete account' } };
+
+export const GhostDanger: Story = { args: { variant: 'ghostDanger', children: 'Remove' } };
 
 export const Sizes: Story = {
   render: (args) => (
@@ -82,7 +84,7 @@ export const FullWidth: Story = {
 export const Disabled: Story = {
   render: (args) => (
     <div className={styles.Row}>
-      {(['primary', 'secondary', 'ghost', 'danger'] as const).map((variant) => (
+      {(['primary', 'secondary', 'ghost', 'ghostDanger', 'danger'] as const).map((variant) => (
         <Button key={variant} {...args} variant={variant} disabled>
           {variant}
         </Button>

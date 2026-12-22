@@ -27,6 +27,7 @@ public class GetProjectQueryHandler(AppDomainContext context) : IQueryHandler<Ge
     {
         var project = await context.Projects
             .AsNoTracking()
+            .AsSplitQuery()
             .Where(e => e.Id == query.Id && e.Members.Any(m => m.UserId == query.UserId))
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw ProjectMapping.NotFound();

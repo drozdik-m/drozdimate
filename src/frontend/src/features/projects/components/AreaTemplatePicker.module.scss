@@ -1,0 +1,54 @@
+@use 'mixins' as *;
+
+// The empty state sizes its action to the content, so the cards take their width from this container instead
+.Root {
+  container-type: inline-size;
+}
+
+// Wide enough for two cards side by side, never wider than the empty state's content box
+.Picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: center;
+  inline-size: min(calc(var(--space-8) * 12), calc(100cqi - 2 * var(--space-5) - 2 * var(--border-width)));
+}
+
+.Templates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--space-8) * 4)), 1fr));
+  gap: var(--space-4);
+  inline-size: 100%;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.Template {
+  text-align: start;
+}
+
+.Areas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.Area {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: space-between;
+}
+
+.Share {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

@@ -1,7 +1,9 @@
 using Drozdimate.Business.Api.Projects;
+using Drozdimate.Business.Api.Projects.Areas;
 using Drozdimate.Business.Api.Users;
 using Drozdimate.Business.Options;
 using Drozdimate.Business.Projects;
+using Drozdimate.Business.Projects.Areas;
 using Drozdimate.Business.Users;
 using MartinDrozdik.DDD.Mediator;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
@@ -42,6 +44,14 @@ public static class ServiceExtensions
             config.WithCommand<RenameProjectCommand, ProjectModel, RenameProjectCommandHandler>(integration);
             config.WithCommand<DeleteProjectCommand, DeleteProjectCommandHandler>(integration);
             config.WithCommand<UpdateProjectDescriptionCommand, ProjectModel, UpdateProjectDescriptionCommandHandler>(integration);
+
+            // Project areas
+            config.WithQuery<GetProjectAreasQuery, ProjectAreasModel, GetProjectAreasQueryHandler>(integration);
+            config.WithCommand<SetUpProjectAreasCommand, ProjectAreasModel, SetUpProjectAreasCommandHandler>(integration);
+            config.WithCommand<AddProjectAreaCommand, ProjectAreasModel, AddProjectAreaCommandHandler>(integration);
+            config.WithCommand<UpdateProjectAreaCommand, ProjectAreasModel, UpdateProjectAreaCommandHandler>(integration);
+            config.WithCommand<DeleteProjectAreaCommand, ProjectAreasModel, DeleteProjectAreaCommandHandler>(integration);
+            config.WithCommand<MoveProjectAreaCommand, ProjectAreasModel, MoveProjectAreaCommandHandler>(integration);
         });
 
         return services;

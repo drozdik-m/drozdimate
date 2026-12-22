@@ -1,5 +1,5 @@
 import type { Field as BaseField } from '@base-ui/react/field';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { cx } from '@/lib/cx';
 import { Field } from './Field';
 import styles from './Field.module.scss';
@@ -11,12 +11,16 @@ const formatCount = (count: number) => count.toLocaleString('en');
 
 export interface TextAreaFieldProps extends Omit<BaseField.Control.Props, 'className' | 'size' | 'value' | 'render'> {
   label: string;
+  /** Read only by screen readers after the label, such as the row the field belongs to */
+  labelContext?: string;
   value: string;
   description?: ReactNode;
   /** When set, the field is invalid and shows this message */
   error?: string;
   /** Shows a counter against this limit; typing past it is allowed so pasted text is never cut */
   maxLength?: number;
+  /** The lines the box shows before it grows; 20 unless set */
+  rows?: number;
   /** A monospaced font, for text with structure such as Markdown */
   monospace?: boolean;
   required?: boolean;
@@ -31,10 +35,12 @@ export interface TextAreaFieldProps extends Omit<BaseField.Control.Props, 'class
  */
 export function TextAreaField({
   label,
+  labelContext,
   value,
   description,
   error,
   maxLength,
+  rows,
   monospace = false,
   required,
   disabled,
@@ -50,12 +56,17 @@ export function TextAreaField({
 
   return (
     <Field.Root className={className} invalid={Boolean(error) || over} disabled={disabled}>
-      <Field.Label required={required}>{label}</Field.Label>
+      <Field.Label required={required}>
+        {label}
+        {labelContext && <span className={styles.SrOnly}> of {labelContext}</span>}
+      </Field.Label>
       <Field.Control
         {...props}
         value={value}
         required={required}
         className={cx(styles.TextArea, monospace && styles.monospace)}
+        // The starting height in lines; a custom property, so the stylesheet keeps the rest of the sizing
+        style={rows === undefined ? undefined : ({ '--field-height': `calc(${rows}lh + 2 * var(--space-2))` } as CSSProperties)}
         render={<textarea />}
       />
       {description && <Field.Description>{description}</Field.Description>}

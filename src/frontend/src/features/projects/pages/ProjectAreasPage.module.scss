@@ -1,0 +1,43 @@
+@use 'mixins' as *;
+
+.Root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.Heading {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-tight);
+
+  // Focus lands here by script only, after the last row leaves; the heading needs no ring
+  &:focus {
+    outline: none;
+  }
+}
+
+.Editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+// A size container that never grows past the section, so each row stacks by the width it gets (research R-14)
+.List {
+  container-type: inline-size;
+  min-inline-size: 0;
+}
+
+.Add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+}
+
+.Limit {
+  margin: 0;
+  color: var(--color-text-muted);
+}

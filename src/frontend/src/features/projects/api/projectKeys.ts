@@ -3,4 +3,6 @@ export const projectKeys = {
   all: ['projects'] as const,
   list: () => [...projectKeys.all, 'list'] as const,
   detail: (id: string) => [...projectKeys.all, 'detail', id] as const,
+  /** Under the project's key, so removing or invalidating a project covers its areas */
+  areas: (id: string) => [...projectKeys.detail(id), 'areas'] as const,
 };
