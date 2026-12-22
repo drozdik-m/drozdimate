@@ -1,10 +1,8 @@
-import { Link as RouterLink, useNavigate } from '@tanstack/react-router';
-import { BackLink } from '@/components/ui/BackLink';
+import { useNavigate } from '@tanstack/react-router';
 import { InlineError } from '@/components/ui/InlineError';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { SectionBoundary } from '@/components/ui/SectionBoundary';
 import { useToast } from '@/components/ui/Toast';
-import { ForbiddenPage } from '@/features/errors';
 import { isForbidden } from '@/lib/api/errors';
 import { useAdminSummary } from '../api/useAdminSummary';
 import { useSeedTestProject } from '../api/useSeedTestProject';
@@ -15,16 +13,13 @@ import styles from './AdminPage.module.scss';
 export function AdminPage() {
   const summary = useAdminSummary();
 
-  // The server decides; a role removed since sign-in shows here
+  // The server decides; a role removed since sign-in shows here. The router's error page replaces the shell too
   if (isForbidden(summary.error)) {
-    return <ForbiddenPage />;
+    throw summary.error;
   }
 
   return (
     <section className={styles.Root} aria-labelledby="admin-heading">
-      <BackLink href="/" render={<RouterLink to="/" />}>
-        All projects
-      </BackLink>
       <h1 id="admin-heading" className={styles.Heading}>
         Administration
       </h1>

@@ -1,0 +1,9 @@
+// The width a phone leaves for the page: 20rem minus the shell's padding
+.Phone {
+  inline-size: calc(var(--space-8) * 4.5);
+}
+
+.Wide {
+  inline-size: calc(var(--space-8) * 15);
+  max-inline-size: 100%;
+}

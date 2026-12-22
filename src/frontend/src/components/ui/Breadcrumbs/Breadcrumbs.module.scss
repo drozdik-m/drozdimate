@@ -1,0 +1,91 @@
+@use 'mixins' as *;
+
+// research R-05, R-08. One line at any width; `data-compact` comes from useCompactWhenOverflowing.
+
+.Root {
+  min-inline-size: 0;
+}
+
+.List {
+  display: flex;
+  gap: var(--space-1);
+  block-size: var(--space-5);
+  padding: 0;
+  margin: 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--space-5);
+  list-style: none;
+}
+
+.Item {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.Crumb {
+  display: inline-flex;
+
+  // Also when only the icon is left, so the target stays as high as the line
+  block-size: var(--space-5);
+  gap: var(--space-1);
+  align-items: center;
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+
+.Parent {
+  position: relative;
+  justify-content: center;
+  min-inline-size: var(--space-5);
+
+  // Touch gets a larger target than the line shows; it reaches into the empty space above and below
+  @media (any-pointer: coarse) {
+    min-inline-size: var(--touch-target);
+
+    &::before {
+      position: absolute;
+      inset: calc((var(--space-5) - var(--touch-target)) / 2) 0;
+      content: '';
+    }
+  }
+}
+
+.Current {
+  font-weight: var(--font-weight-bold);
+}
+
+.Icon {
+  display: inline-flex;
+  flex-shrink: 0;
+
+  svg {
+    inline-size: var(--icon-size-sm);
+    block-size: var(--icon-size-sm);
+    stroke-width: var(--icon-stroke);
+  }
+}
+
+.Separator {
+  flex-shrink: 0;
+  inline-size: var(--icon-size-sm);
+  block-size: var(--icon-size-sm);
+  margin-inline: calc(var(--space-1) / 2);
+}
+
+.List[data-compact] {
+  .Parent .Label {
+    @include visually-hidden;
+  }
+
+  .CurrentItem {
+    flex-shrink: 1;
+    min-inline-size: 0;
+  }
+
+  .Current .Label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

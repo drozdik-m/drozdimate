@@ -26,6 +26,7 @@ async function start() {
     return <p>Section</p>;
   }
   const rootRoute = createRootRoute({
+    staticData: { breadcrumb: 'none' },
     component: () => (
       <Suspense>
         <WorkItemsProvider projectId={projectId}>

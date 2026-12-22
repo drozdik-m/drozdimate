@@ -1,9 +1,8 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Outlet, Link as RouterLink } from '@tanstack/react-router';
-import { FileText, Layers, ListTree, Settings } from 'lucide-react';
 import { SectionLayout } from '@/components/layout/SectionLayout';
-import { BackLink } from '@/components/ui/BackLink';
 import { projectQuery } from '../api';
+import { projectSections } from '../sections';
 import { SessionNotice } from '../workItems/SessionNotice';
 import { WorkItemsProvider } from '../workItems/WorkItemsProvider';
 import styles from './ProjectLayout.module.scss';
@@ -19,10 +18,6 @@ export function ProjectLayout({ projectId }: ProjectLayoutProps) {
 
   return (
     <section className={styles.Root} aria-labelledby="project-heading">
-      {/* The way back home; the spec has people return to the list after visiting a project */}
-      <BackLink href="/" render={<RouterLink to="/" />}>
-        All projects
-      </BackLink>
       <h1 id="project-heading" className={styles.Heading}>
         {project.name}
       </h1>
@@ -34,31 +29,31 @@ export function ProjectLayout({ projectId }: ProjectLayoutProps) {
             {/* The router link sets aria-current="page" on the section in the address */}
             <SectionLayout.NavItem
               href={`/projects/${projectId}/description`}
-              icon={<FileText />}
+              icon={<projectSections.description.icon />}
               render={<RouterLink to="/projects/$projectId/description" params={{ projectId }} />}
             >
-              Description
+              {projectSections.description.text}
             </SectionLayout.NavItem>
             <SectionLayout.NavItem
               href={`/projects/${projectId}/areas`}
-              icon={<Layers />}
+              icon={<projectSections.areas.icon />}
               render={<RouterLink to="/projects/$projectId/areas" params={{ projectId }} />}
             >
-              Areas
+              {projectSections.areas.text}
             </SectionLayout.NavItem>
             <SectionLayout.NavItem
               href={`/projects/${projectId}/work-items`}
-              icon={<ListTree />}
+              icon={<projectSections.workItems.icon />}
               render={<RouterLink to="/projects/$projectId/work-items" params={{ projectId }} />}
             >
-              Work items
+              {projectSections.workItems.text}
             </SectionLayout.NavItem>
             <SectionLayout.NavItem
               href={`/projects/${projectId}/settings`}
-              icon={<Settings />}
+              icon={<projectSections.settings.icon />}
               render={<RouterLink to="/projects/$projectId/settings" params={{ projectId }} />}
             >
-              Settings
+              {projectSections.settings.text}
             </SectionLayout.NavItem>
           </SectionLayout.Nav>
           <SectionLayout.Content>

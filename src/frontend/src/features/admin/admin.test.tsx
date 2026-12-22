@@ -250,13 +250,13 @@ describe('the way back to the projects', () => {
     server.use(currentUser({ roles: ['user', 'admin'] }), projectList(), summary(3));
     renderWithRouter(routeTree, { initialPath: '/admin' });
 
-    await userEvent.click(await screen.findByRole('link', { name: 'All projects' }));
+    await userEvent.click(await screen.findByRole('link', { name: 'Projects' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Projects' })).toBeInTheDocument();
   });
 
   it('is there while the figures load and after they fail', async () => {
-    let answer = () => {};
+    let answer: (() => void) | undefined;
     server.use(
       currentUser({ roles: ['user', 'admin'] }),
       http.get('*/api/admin/summary', () => new Promise<Response>((resolve) => (answer = () => resolve(problem(500))))),
@@ -264,11 +264,13 @@ describe('the way back to the projects', () => {
     renderWithRouter(routeTree, { initialPath: '/admin' });
 
     expect(await screen.findByText('Loading the figures…')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'All projects' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Projects' })).toBeInTheDocument();
 
-    answer();
+    // The page shows progress before the request arrives here
+    await waitFor(() => expect(answer).toBeDefined());
+    answer?.();
 
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'All projects' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Projects' })).toBeInTheDocument();
   });
 });

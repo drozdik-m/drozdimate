@@ -75,10 +75,11 @@ describe('error pages', () => {
     const Broken = () => {
       throw new Error('render failed');
     };
-    const root = createRootRoute();
+    const root = createRootRoute({ staticData: { breadcrumb: 'none' } });
     const page = createRoute({
       getParentRoute: () => root,
       path: '/',
+      staticData: { breadcrumb: 'none' },
       component: () => (
         <main>
           <h1>Page</h1>

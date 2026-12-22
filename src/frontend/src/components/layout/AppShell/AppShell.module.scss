@@ -57,3 +57,12 @@
     padding: var(--space-6);
   }
 }
+
+.Breadcrumbs {
+  margin-block-end: var(--space-4);
+
+  // Nothing to show yet, such as while a project loads
+  &:empty {
+    display: none;
+  }
+}

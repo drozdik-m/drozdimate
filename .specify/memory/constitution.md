@@ -825,6 +825,15 @@ Visual rules:
   horizontal scroll container, or column hiding).
 - Key workflows are checked at mobile, tablet and desktop widths before a feature is done.
 
+### Breadcrumbs
+
+- Every page of the signed-in application MUST have breadcrumbs. Its route declares its own crumb (icon and text) in
+  `staticData.breadcrumb`; parent crumbs follow from the route tree.
+- The application shell shows the breadcrumbs. Pages MUST NOT render their own, nor a separate back link above the
+  heading. Ways out of an error, such as "Go to your projects", are not affected.
+- `'none'` is for pages outside the application, such as sign-in errors. `'inherited'` is for index routes and
+  redirects. A new `'none'` needs the user's approval.
+
 ### Frontend tests
 
 - Vitest with React Testing Library and user-event; MSW mocks the API at the network level.
@@ -861,6 +870,7 @@ Constitution Check for every plan:
       auth code; new roles exist in the Keycloak realm import and are documented for Entra ID.
 - [ ] Needed UI components are listed, with Storybook and a review checkpoint before pages.
 - [ ] Styles and tokens use relative units only; no `px` anywhere in styles.
+- [ ] Every new page declares its breadcrumb; the plan lists text, icon and parent.
 - [ ] Frontend uses generated API types, TanStack Query, no `any`, no business rules in components.
 - [ ] Open decisions are listed as questions for the user, not assumed.
 
@@ -876,4 +886,4 @@ Constitution Check for every plan:
   principle, explains why, and the user approves it.
 - Reviews (human or `/code-review`) check changes against these principles.
 
-**Version**: 1.5.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-22
+**Version**: 1.6.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-22

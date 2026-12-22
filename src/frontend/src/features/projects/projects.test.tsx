@@ -346,7 +346,7 @@ describe('project description', () => {
     const { box, router } = await openDescription();
     await userEvent.type(box, ' draft');
 
-    await userEvent.click(screen.getByRole('link', { name: 'All projects' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Projects' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Leave without saving?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Stay' }));
 
@@ -354,7 +354,7 @@ describe('project description', () => {
     expect(router.state.location.pathname).toBe(descriptionPath);
     expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue('# Plan\n\n- beds draft');
 
-    await userEvent.click(screen.getByRole('link', { name: 'All projects' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Projects' }));
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Leave without saving' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Projects' })).toBeInTheDocument();
@@ -442,7 +442,7 @@ describe('project settings', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Garden 2027' })).toBeInTheDocument();
     expect(field).toHaveValue('Garden 2027');
 
-    await userEvent.click(screen.getByRole('link', { name: 'All projects' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Projects' }));
     expect(await screen.findByRole('link', { name: 'Garden 2027' })).toBeInTheDocument();
   });
 
@@ -464,7 +464,7 @@ describe('project settings', () => {
     const { field, router } = await openSettings();
     await userEvent.type(field, ' 2027');
 
-    await userEvent.click(screen.getByRole('link', { name: 'All projects' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Projects' }));
     await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Leave without saving?' })).getByRole('button', { name: 'Stay' }));
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());

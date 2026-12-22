@@ -12,11 +12,13 @@ export interface AppShellProps {
   signingOut?: boolean;
   /** Shown under the button when sign-out failed */
   signOutError?: string;
+  /** Shown on a line of its own above the page */
+  breadcrumbs?: ReactNode;
   children: ReactNode;
 }
 
-/** The frame of every signed-in page: a header with the logo, the person and "Sign out", then the content */
-export function AppShell({ userName, onSignOut, signingOut = false, signOutError, children }: AppShellProps) {
+/** The frame of every signed-in page: a header with the logo, the person and "Sign out", then the breadcrumbs and the content */
+export function AppShell({ userName, onSignOut, signingOut = false, signOutError, breadcrumbs, children }: AppShellProps) {
   return (
     <div className={styles.Root}>
       <header className={styles.Header}>
@@ -33,7 +35,10 @@ export function AppShell({ userName, onSignOut, signingOut = false, signOutError
           )}
         </div>
       </header>
-      <main className={styles.Main}>{children}</main>
+      <main className={styles.Main}>
+        <div className={styles.Breadcrumbs}>{breadcrumbs}</div>
+        {children}
+      </main>
     </div>
   );
 }
