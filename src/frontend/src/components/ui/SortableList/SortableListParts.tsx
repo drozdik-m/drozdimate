@@ -2,13 +2,12 @@ import { Accessibility, type defaultPreset } from '@dnd-kit/dom';
 import { move } from '@dnd-kit/helpers';
 import { DragDropProvider, DragOverlay, type DragEndEvent, type DragOverEvent, type DragStartEvent } from '@dnd-kit/react';
 import { useSortable } from '@dnd-kit/react/sortable';
-import { GripVertical } from 'lucide-react';
-import { Button as BaseButton } from '@base-ui/react/button';
 import { createContext, use, useId, useMemo, useRef, useState, type Context, type ReactNode } from 'react';
+import { SortableHandleButton, SortableOverlayCard } from '@/components/ui/sortable/SortableParts';
 import { cx } from '@/lib/cx';
 import styles from './SortableList.module.scss';
 
-// Every dnd-kit import of the app stays in this folder, so the library can be replaced in one place.
+// dnd-kit is imported only here and in SortableTree, so the library can be replaced in one place.
 
 type Id = string;
 
@@ -192,10 +191,7 @@ export function SortableListRoot<T extends { id: Id }>({
             return renderOverlay ? (
               renderOverlay(item)
             ) : (
-              <div className={styles.OverlayCard}>
-                <GripVertical className={styles.OverlayIcon} aria-hidden="true" />
-                <span className={styles.OverlayLabel}>{getItemLabel(item)}</span>
-              </div>
+              <SortableOverlayCard label={getItemLabel(item)} />
             );
           }}
         </DragOverlay>
@@ -248,16 +244,12 @@ export function SortableListHandle({ className }: SortableListHandleProps) {
   const item = useRequiredContext(ItemContext, 'Handle');
 
   return (
-    <BaseButton
-      ref={item.handleRef}
-      aria-label={`Move ${item.label}`}
-      className={cx(styles.Handle, className)}
-      aria-describedby={root.instructionsId}
+    <SortableHandleButton
+      handleRef={item.handleRef}
+      label={item.label}
+      instructionsId={root.instructionsId}
       disabled={item.disabled}
-      // Focus can still land here after a neighbouring row is deleted or discarded
-      focusableWhenDisabled
-    >
-      <GripVertical className={styles.HandleIcon} aria-hidden="true" />
-    </BaseButton>
+      className={className}
+    />
   );
 }

@@ -1,7 +1,13 @@
 using System.Net;
 using System.Net.Http.Json;
 using Drozdimate.Business.Api.Projects;
+using Drozdimate.Domain.Projects.WorkItems;
+using Drozdimate.Infrastructure;
+using Drozdimate.Server.Authentication;
+using Drozdimate.Server.Tests.Projects.WorkItems;
 using MartinDrozdik.DDD.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Drozdimate.Server.Tests.Projects;
 
@@ -127,6 +133,55 @@ public sealed class DeleteProjectTests(ITestOutputHelper testOutputHelper) : IAs
             .GetFromJsonAsync<List<ProjectListModel>>("/api/projects", TestContext.Current.CancellationToken);
         Assert.DoesNotContain(otherList ?? [], item => item.Id == project.Id);
         Assert.Equal(HttpStatusCode.NotFound, (await ProjectTestData.ClientOf(other).GetAsync($"/api/projects/{project.Id}", TestContext.Current.CancellationToken)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Deletes_the_work_items_with_the_project(bool directly)
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A", " A1", "  A1a", "B"], ["C", " C1"]);
+        var context = scenario.App.GetScopedService<AppDomainContext>();
+        var id = scenario.Project.Id;
+
+        // Act: through the API, and with one SQL statement, which relies on the cascade of the database alone
+        if (directly)
+        {
+            await context.Projects.Where(e => e.Id == id).ExecuteDeleteAsync(TestContext.Current.CancellationToken);
+        }
+        else
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await DeleteAsync(scenario.App, id)).StatusCode);
+        }
+
+        // Assert
+        var itemIds = new[] { "A", "A1", "A1a", "B", "C", "C1" }.Select(e => scenario[e].Id).ToList();
+        Assert.Null(await ProjectTestData.FindProjectAsync(scenario.App, id));
+        Assert.False(await context.Set<ProjectWorkItem>().AnyAsync(e => itemIds.Contains(e.Id), TestContext.Current.CancellationToken));
+        Assert.False(await context.Set<WorkBreakdown>().IgnoreAutoIncludes().AnyAsync(e => EF.Property<Guid>(e, "ProjectId") == id, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData("FROM [projects].[Project]")]
+    [InlineData("DELETE FROM [projects].[Project]")]
+    public async Task A_delete_survives_two_deadlocks(string sql)
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A", " A1"], ["B"]);
+        var interceptor = new DeadlockInterceptor(sql, deadlocks: 2);
+        await using var app = new ServerAppBuilder(testOutputHelper)
+            .WithSession([AppRoles.User], scenario.Me)
+            .WithServices(services => services.ConfigureDbContext<AppDomainContext>(options => options.AddInterceptors(interceptor)))
+            .Build();
+
+        // Act
+        var response = await DeleteAsync(app, scenario.Project.Id);
+
+        // Assert
+        Assert.Equal(2, interceptor.Thrown);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Null(await ProjectTestData.FindProjectAsync(scenario.App, scenario.Project.Id));
     }
 
     /// <inheritdoc />

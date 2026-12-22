@@ -1,0 +1,23 @@
+@use 'mixins' as *;
+
+.Positioner {
+  z-index: var(--z-tooltip);
+}
+
+// Inverted, so it differs from popovers and menus, which hold content to work with
+.Popup {
+  max-inline-size: min(calc(var(--space-8) * 6), var(--available-width));
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+  color: var(--color-text-inverse);
+  overflow-wrap: anywhere;
+  background-color: var(--color-text);
+  border-radius: var(--radius-sm);
+  transition: opacity var(--duration-fast) var(--easing-standard);
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+}

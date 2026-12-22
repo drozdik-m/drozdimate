@@ -62,4 +62,9 @@ public static class ProjectAreaErrorCodes
     /// A set-up was sent for a project that already has areas. Answered with 409 Conflict.
     /// </summary>
     public const string AreasNotEmpty = "ProjectAreasNotEmpty";
+
+    /// <summary>
+    /// The area holds more work items than the caller agreed to delete with it. Answered with 409 Conflict.
+    /// </summary>
+    public const string WorkItemsChanged = "ProjectAreaWorkItemsChanged";
 }

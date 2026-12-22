@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { areaDescriptionMaxLength, areaNameMaxLength, descriptionMaxLength, nameMaxLength } from './limits';
+import {
+  areaDescriptionMaxLength,
+  areaNameMaxLength,
+  descriptionMaxLength,
+  nameMaxLength,
+  workItemDescriptionMaxLength,
+  workItemNameMaxLength,
+} from './limits';
 import {
   areaShareRangeMessage,
   areaShareRequiredMessage,
   projectAreaFormSchema,
   projectDescriptionSchema,
   projectNameSchema,
+  workItemDescriptionFormSchema,
+  workItemNameSchema,
 } from './schemas';
 
 describe('projectNameSchema', () => {
@@ -101,5 +110,36 @@ describe('projectAreaFormSchema', () => {
 
   it('rejects an empty share instead of reading it as 0', () => {
     expect(messagesOf({ ...valid, targetWorkloadShare: null })).toEqual([areaShareRequiredMessage]);
+  });
+});
+
+describe('workItemNameSchema', () => {
+  const messageOf = (name: string) => workItemNameSchema.safeParse(name).error?.issues[0]?.message;
+
+  it('trims the name and turns pasted line breaks into spaces', () => {
+    expect(workItemNameSchema.parse('  Login\r\nform\n')).toBe('Login form');
+  });
+
+  it.each(['', '   ', '\n'])('rejects the empty name %j', (name) => {
+    expect(messageOf(name)).toBe('A work item name cannot be empty.');
+  });
+
+  it('accepts the longest name and says how much a longer one is over', () => {
+    expect(messageOf(` ${'n'.repeat(workItemNameMaxLength)} `)).toBeUndefined();
+    expect(messageOf('n'.repeat(workItemNameMaxLength + 3))).toBe(
+      'A work item name cannot be longer than 200 characters. This one is 3 too long.',
+    );
+  });
+});
+
+describe('workItemDescriptionFormSchema', () => {
+  it('keeps the text exactly and accepts an empty one', () => {
+    expect(workItemDescriptionFormSchema.parse({ description: ' a\n\nb ' })).toEqual({ description: ' a\n\nb ' });
+    expect(workItemDescriptionFormSchema.safeParse({ description: '' }).success).toBe(true);
+  });
+
+  it('accepts the longest description and rejects one character more', () => {
+    expect(workItemDescriptionFormSchema.safeParse({ description: 'd'.repeat(workItemDescriptionMaxLength) }).success).toBe(true);
+    expect(workItemDescriptionFormSchema.safeParse({ description: 'd'.repeat(workItemDescriptionMaxLength + 1) }).success).toBe(false);
   });
 });

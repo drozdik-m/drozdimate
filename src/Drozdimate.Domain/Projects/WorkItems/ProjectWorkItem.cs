@@ -1,0 +1,114 @@
+using MartinDrozdik.DDD.Templates;
+
+namespace Drozdimate.Domain.Projects.WorkItems;
+
+/// <summary>
+/// A piece of work that needs to get done, placed in the tree of one project area.
+/// </summary>
+/// <remarks>
+/// An item with children is a branch, one without is a leaf; <see cref="WorkBreakdown.IsBranch"/> derives it.
+/// Only <see cref="Project"/> creates and changes items, through its <see cref="WorkBreakdown"/>, which keeps the tree valid.
+/// </remarks>
+public class ProjectWorkItem : IDomainEntity<Guid>
+{
+    private ProjectWorkItem()
+    {
+    }
+
+    /// <inheritdoc />
+    public Guid Id { get; private set; } = Guid.CreateVersion7();
+
+    /// <summary>
+    /// Gets the area the item belongs to; the same as its parent's.
+    /// </summary>
+    public Guid AreaId { get; private set; }
+
+    /// <summary>
+    /// Gets the item this one is a part of; <see langword="null"/> at the top level of the area.
+    /// </summary>
+    public Guid? ParentWorkItemId { get; private set; }
+
+    /// <summary>
+    /// Gets the item's place among its siblings, from 1 to their number.
+    /// </summary>
+    public int Position { get; private set; }
+
+    /// <summary>
+    /// Gets the item's name.
+    /// </summary>
+    public WorkItemName Name { get; private set; } = WorkItemName.Empty;
+
+    /// <summary>
+    /// Gets the item's description; may be empty.
+    /// </summary>
+    public WorkItemDescription Description { get; private set; } = WorkItemDescription.Empty;
+
+    /// <summary>
+    /// Gets the version of the item's content, regenerated when its name or description changes.
+    /// </summary>
+    /// <remarks>
+    /// A move does not change it, so a person's unsaved text can still be saved after someone moves the item.
+    /// </remarks>
+    public Guid ConcurrencyToken { get; private set; } = Guid.CreateVersion7();
+
+    /// <summary>
+    /// Creates an item at a place in the tree.
+    /// </summary>
+    /// <param name="areaId">The area.</param>
+    /// <param name="parentWorkItemId">The parent, or <see langword="null"/> at the top level.</param>
+    /// <param name="position">The place among the siblings.</param>
+    /// <param name="name">The name.</param>
+    /// <param name="description">The description.</param>
+    /// <returns>The item.</returns>
+    internal static ProjectWorkItem Create(Guid areaId, Guid? parentWorkItemId, int position, WorkItemName name, WorkItemDescription description) => new()
+    {
+        AreaId = areaId,
+        ParentWorkItemId = parentWorkItemId,
+        Position = position,
+        Name = name,
+        Description = description,
+    };
+
+    /// <summary>
+    /// Replaces the name and regenerates the version.
+    /// </summary>
+    /// <param name="name">The new name.</param>
+    internal void Rename(WorkItemName name)
+    {
+        Name = name;
+        ConcurrencyToken = Guid.CreateVersion7();
+    }
+
+    /// <summary>
+    /// Replaces the description and regenerates the version.
+    /// </summary>
+    /// <param name="description">The new description.</param>
+    internal void Describe(WorkItemDescription description)
+    {
+        Description = description;
+        ConcurrencyToken = Guid.CreateVersion7();
+    }
+
+    /// <summary>
+    /// Shifts the item among its siblings; its version stays.
+    /// </summary>
+    /// <param name="position">The new place.</param>
+    internal void SetPosition(int position) => Position = position;
+
+    /// <summary>
+    /// Puts the item under another parent; its version stays.
+    /// </summary>
+    /// <param name="parentWorkItemId">The new parent, or <see langword="null"/> at the top level.</param>
+    /// <param name="position">The place among the new siblings.</param>
+    internal void SetPlace(Guid? parentWorkItemId, int position)
+    {
+        ParentWorkItemId = parentWorkItemId;
+        Position = position;
+    }
+
+    /// <summary>
+    /// Assigns the item to an area, when its subtree moves there; its version stays.
+    /// </summary>
+    /// <param name="areaId">The new area.</param>
+    internal void SetArea(Guid areaId) => AreaId = areaId;
+}

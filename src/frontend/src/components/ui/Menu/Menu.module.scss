@@ -1,0 +1,88 @@
+@use 'mixins' as *;
+
+.Positioner {
+  z-index: var(--z-popover);
+}
+
+.Popup {
+  @include brutal-surface(sm);
+
+  box-sizing: border-box;
+  min-inline-size: calc(var(--space-8) * 3);
+  max-inline-size: min(calc(var(--space-8) * 6), var(--available-width));
+  max-block-size: var(--available-height);
+  padding-block: var(--space-1);
+  overflow-y: auto;
+  transition: opacity var(--duration-fast) var(--easing-standard);
+
+  // The highlighted item shows where focus is
+  &:focus-visible {
+    outline: none;
+  }
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+}
+
+.Item {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-block-size: var(--control-height-sm);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+  color: var(--color-text);
+  cursor: pointer;
+  user-select: none;
+
+  @media (any-pointer: coarse) {
+    min-block-size: var(--touch-target);
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &[data-highlighted] {
+    background-color: var(--color-ghost-hover);
+    outline: var(--border-width) solid var(--color-focus);
+    outline-offset: calc(-1 * var(--border-width));
+  }
+
+  &[data-disabled] {
+    color: var(--color-text-muted);
+    cursor: not-allowed;
+  }
+}
+
+.danger {
+  color: var(--color-danger);
+
+  &[data-highlighted] {
+    background-color: var(--color-danger-surface);
+  }
+}
+
+.Icon {
+  display: inline-flex;
+  flex-shrink: 0;
+
+  svg {
+    inline-size: var(--icon-size-sm);
+    block-size: var(--icon-size-sm);
+  }
+}
+
+.Text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.Note {
+  display: block;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}

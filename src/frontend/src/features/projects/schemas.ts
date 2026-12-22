@@ -6,6 +6,8 @@ import {
   areaShareMin,
   descriptionMaxLength,
   nameMaxLength,
+  workItemDescriptionMaxLength,
+  workItemNameMaxLength,
 } from './limits';
 
 // Client checks for quick feedback only; the server is authoritative and sends the same messages.
@@ -65,3 +67,25 @@ export const projectAreaFormSchema = (otherNames: readonly string[]) => {
 
 /** The values of one area row as the form holds them; the share is `null` while the field is empty */
 export type ProjectAreaFormValues = z.input<ReturnType<typeof projectAreaFormSchema>>;
+
+/** A name on one line: line breaks, as in pasted text, become spaces */
+export const toSingleLine = (text: string) => text.replace(/\r\n|[\n\r\f\u0085\u2028\u2029]/g, ' ');
+
+/** A work item name: checked on one line and after trimming, as the server stores it. Names need not be unique */
+export const workItemNameSchema = z
+  .string()
+  .transform((name) => toSingleLine(name).trim())
+  .refine((name) => name.length > 0, 'A work item name cannot be empty.')
+  .refine(atMost(workItemNameMaxLength), {
+    error: ({ input }) => {
+      const over = String(input).length - workItemNameMaxLength;
+      return `A work item name cannot be longer than ${workItemNameMaxLength} characters. This one is ${over} too long.`;
+    },
+  });
+
+/** The description form of a work item: any text up to the limit, empty allowed */
+export const workItemDescriptionFormSchema = z.object({
+  description: z
+    .string()
+    .refine(atMost(workItemDescriptionMaxLength), `A work item description cannot be longer than ${workItemDescriptionMaxLength} characters.`),
+});

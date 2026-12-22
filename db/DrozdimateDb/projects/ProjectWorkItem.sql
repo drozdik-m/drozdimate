@@ -1,0 +1,42 @@
+CREATE TABLE [projects].[ProjectWorkItem]
+(
+    [Id]                     UNIQUEIDENTIFIER  NOT NULL PRIMARY KEY,
+
+    -- Owner
+    [WorkBreakdownId]        UNIQUEIDENTIFIER  NOT NULL,
+
+    -- Place in the tree; items without a parent are at the top level of their area
+    [AreaId]                 UNIQUEIDENTIFIER  NOT NULL,
+    [ParentWorkItemId]       UNIQUEIDENTIFIER  NULL,
+    [Position]               INT               NOT NULL CONSTRAINT [CK_ProjectWorkItem_Position] CHECK ([Position] >= 1),
+
+    -- Business
+    [Name]                   NVARCHAR(200)     NOT NULL CONSTRAINT [CK_ProjectWorkItem_Name] CHECK (LEN([Name]) > 0),
+
+    -- Plain text, stored exactly as entered; the limit is 5,000 UTF-16 code units, which DATALENGTH counts as 2 bytes each
+    [Description]            NVARCHAR(MAX)     NOT NULL CONSTRAINT [CK_ProjectWorkItem_Description] CHECK (DATALENGTH([Description]) <= 10000),
+
+    -- Concurrency token
+    [ConcurrencyToken]       UNIQUEIDENTIFIER  NOT NULL,
+
+    CONSTRAINT [CK_ProjectWorkItem_ParentWorkItemId] CHECK ([ParentWorkItemId] <> [Id]),
+    CONSTRAINT [FK_ProjectWorkItem_WorkBreakdown_WorkBreakdownId] FOREIGN KEY ([WorkBreakdownId]) REFERENCES [projects].[WorkBreakdown] ([Id]) ON DELETE CASCADE,
+    -- No cascade on the next two: SQL Server allows only one cascade path from a project to its items (error 1785)
+    CONSTRAINT [FK_ProjectWorkItem_ProjectArea_AreaId] FOREIGN KEY ([AreaId]) REFERENCES [projects].[ProjectArea] ([Id]),
+    CONSTRAINT [FK_ProjectWorkItem_ProjectWorkItem_ParentWorkItemId] FOREIGN KEY ([ParentWorkItemId]) REFERENCES [projects].[ProjectWorkItem] ([Id]),
+);
+GO
+
+-- Load of a project's work items; serves the FK to the breakdown
+CREATE INDEX [IX_ProjectWorkItem_WorkBreakdownId]
+    ON [projects].[ProjectWorkItem] ([WorkBreakdownId]);
+GO
+
+-- FK check when an area is deleted
+CREATE INDEX [IX_ProjectWorkItem_AreaId]
+    ON [projects].[ProjectWorkItem] ([AreaId]);
+GO
+
+-- FK check when a parent item is deleted
+CREATE INDEX [IX_ProjectWorkItem_ParentWorkItemId]
+    ON [projects].[ProjectWorkItem] ([ParentWorkItemId]);

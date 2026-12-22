@@ -1,0 +1,269 @@
+@use 'mixins' as *;
+
+// Rows are stacked blocks: each covers the bottom border and shadow of the one above, so they stay slim.
+// Off-screen rows cost no layout or paint (research R-11). That clips what leaves the item, so the padding holds the shadow
+.Item {
+  padding-block-end: var(--shadow-offset-sm);
+  padding-inline-end: var(--shadow-offset-sm);
+  content-visibility: auto;
+  contain-intrinsic-size: auto calc(var(--work-item-control) + 2 * var(--border-width) + var(--shadow-offset-sm));
+
+  + .Item {
+    margin-block-start: calc(-1 * (var(--border-width) + var(--shadow-offset-sm)));
+  }
+}
+
+// handle | name | number cells | actions. Handle and actions are equally wide in every row,
+// so the columns after the name line up on all levels and in all areas (FR-013)
+.Row {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  min-block-size: var(--work-item-control);
+  padding-block: var(--border-width);
+  padding-inline-end: calc(var(--border-width) + var(--space-1));
+
+  // The block starts at the level; the handle and the lines stay outside
+  &::before {
+    @include brutal-surface(sm, $radius: none);
+
+    position: absolute;
+    inset-block: 0;
+    inset-inline: calc(var(--sortable-tree-start) + (var(--work-item-level) - 1) * var(--sortable-tree-indent)) 0;
+    z-index: -1;
+    content: '';
+  }
+
+  &[data-branch]::before {
+    background-color: var(--color-branch-surface);
+  }
+
+  @for $level from 1 through 8 {
+    &[data-level='#{$level}'] {
+      --work-item-level: #{$level};
+    }
+  }
+}
+
+.NameCell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  min-inline-size: 0;
+  padding-inline-start: calc((var(--work-item-level) - 1) * var(--sortable-tree-indent) + var(--border-width));
+}
+
+// One vertical line under each level above, with a short line from the parent to this row
+.Guides {
+  position: absolute;
+
+  // Over the borders of the row, so the lines of stacked rows meet
+  inset-block: calc(-1 * var(--border-width));
+  inset-inline-start: 0;
+  inline-size: calc((var(--work-item-level) - 1) * var(--sortable-tree-indent));
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent 0 calc(var(--sortable-tree-indent) / 2 - var(--border-width) / 2),
+    var(--color-border-subtle) calc(var(--sortable-tree-indent) / 2 - var(--border-width) / 2)
+      calc(var(--sortable-tree-indent) / 2 + var(--border-width) / 2),
+    transparent calc(var(--sortable-tree-indent) / 2 + var(--border-width) / 2) var(--sortable-tree-indent)
+  );
+
+  &::after {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: 0;
+    inline-size: min(100%, calc(var(--sortable-tree-indent) / 2));
+    border-block-start: var(--border-width) solid var(--color-border-subtle);
+    content: '';
+  }
+}
+
+.Expand,
+.Info {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--work-item-control);
+}
+
+.ExpandButton {
+  @include focus-ring($offset: 0, $width: var(--border-width));
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--work-item-control);
+  block-size: var(--work-item-control);
+  padding: 0;
+  color: var(--color-text);
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--color-ghost-hover);
+    }
+  }
+
+  svg {
+    inline-size: var(--icon-size-sm);
+    block-size: var(--icon-size-sm);
+  }
+}
+
+.Name {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+[data-branch] .Name {
+  font-weight: var(--font-weight-bold);
+}
+
+.GoneName {
+  display: block;
+  padding-inline: var(--space-2) var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.HiddenCount {
+  flex-shrink: 0;
+  padding-inline: var(--space-1);
+  margin-inline-start: var(--space-1);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  background-color: var(--color-surface);
+  border: calc(var(--border-width) / 2) solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+// Appears only when storing takes longer than a moment, so quick entry does not flicker
+.Saving {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+  animation: work-item-appear var(--duration-fast) 600ms both;
+
+  svg {
+    inline-size: var(--icon-size-sm);
+    block-size: var(--icon-size-sm);
+    animation: work-item-spin 1s linear infinite;
+
+    @include reduced-motion {
+      animation: none;
+    }
+  }
+}
+
+.Cells {
+  display: flex;
+
+  > * {
+    box-sizing: border-box;
+    flex-shrink: 0;
+    inline-size: var(--work-item-number-width);
+    padding-inline: var(--space-2);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+  }
+}
+
+.Info {
+  --info-trigger-size: var(--work-item-control);
+}
+
+.Actions {
+  min-inline-size: var(--work-item-control);
+}
+
+.Wide {
+  display: none;
+
+  @include container-up(md) {
+    display: flex;
+  }
+}
+
+.Narrow {
+  @include container-up(md) {
+    display: none;
+  }
+}
+
+// Quiet until the pointer or the focus reaches the row. In a slim row they stay flat: no border, shadow or movement
+.Row .Action {
+  --button-height: var(--work-item-action);
+
+  color: var(--color-text-muted);
+
+  // The hit area that makes up for the movement
+  &::before {
+    content: none;
+  }
+}
+
+.Row .Action:not([data-disabled]):is(:hover, :active) {
+  border-color: transparent;
+  transform: none;
+
+  @include brutal-shadow(none);
+}
+
+.Row:hover .Action:not(:disabled, [data-disabled], :hover),
+.Row:focus-within .Action:not(:disabled, [data-disabled], :hover) {
+  color: var(--color-text);
+}
+
+.Row .Action[data-disabled] {
+  color: var(--color-disabled-text);
+  background: none;
+  border-color: transparent;
+}
+
+.Problem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  margin-block: var(--space-2);
+  margin-inline-start: var(--sortable-tree-start);
+  color: var(--color-on-danger-surface);
+  background-color: var(--color-danger-surface);
+  border: var(--border-width) solid var(--color-danger);
+
+  p {
+    margin: 0;
+  }
+}
+
+.GoneDescription {
+  inline-size: 100%;
+  max-block-size: 12lh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.SrOnly {
+  @include visually-hidden;
+}
+
+@keyframes work-item-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes work-item-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}

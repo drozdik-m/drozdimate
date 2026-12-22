@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Drozdimate.Business.Api.Projects.Areas;
+using Drozdimate.Server.Tests.Projects.WorkItems;
 using MartinDrozdik.DDD.Testing;
 
 namespace Drozdimate.Server.Tests.Projects.Areas;
@@ -157,9 +158,45 @@ public sealed class DeleteProjectAreaTests(ITestOutputHelper testOutputHelper) :
         Assert.Equal(1, await ProjectTestData.CountAreasAsync(app, project.Id));
     }
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task The_agreed_number_of_work_items_goes_with_the_area(int workItemCount)
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A", " A1", "  A1a"], ["B"]);
+        var area = scenario.Project.Areas.First();
+
+        // Act
+        var response = await DeleteAsync(scenario.App, scenario.Project.Id, area.Id, area.ConcurrencyToken, workItemCount);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(["B"], (await scenario.ReadStoredAsync()).Items.Select(e => e.Name.Value));
+        Assert.Equal(1, await ProjectTestData.CountAreasAsync(scenario.App, scenario.Project.Id));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(2)]
+    public async Task More_work_items_than_agreed_get_409_and_nothing_is_deleted(int? workItemCount)
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A", " A1", "  A1a"]);
+        var area = scenario.Project.Areas.First();
+
+        // Act
+        var response = await DeleteAsync(scenario.App, scenario.Project.Id, area.Id, area.ConcurrencyToken, workItemCount);
+
+        // Assert
+        await WorkItemScenario.AssertProblemAsync(response, HttpStatusCode.Conflict, ProjectAreaErrorCodes.WorkItemsChanged);
+        await scenario.AssertUnchangedAsync();
+        Assert.Equal(2, await ProjectTestData.CountAreasAsync(scenario.App, scenario.Project.Id));
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _data.DisposeAsync();
 
-    private static Task<HttpResponseMessage> DeleteAsync(TestedApp<Program> app, Guid projectId, Guid areaId, Guid version)
-        => ProjectTestData.ClientOf(app).DeleteAsync($"/api/projects/{projectId}/areas/{areaId}?version={version}", TestContext.Current.CancellationToken);
+    private static Task<HttpResponseMessage> DeleteAsync(TestedApp<Program> app, Guid projectId, Guid areaId, Guid version, int? workItemCount = null)
+        => ProjectTestData.ClientOf(app).DeleteAsync($"/api/projects/{projectId}/areas/{areaId}?version={version}{(workItemCount is not null ? $"&workItemCount={workItemCount}" : string.Empty)}", TestContext.Current.CancellationToken);
 }

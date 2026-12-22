@@ -1,0 +1,31 @@
+@use 'mixins' as *;
+
+// Stays in view, since the page below looks as if it worked
+.Root {
+  @include brutal-surface(sm);
+
+  position: sticky;
+  inset-block-start: var(--space-2);
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
+  color: var(--color-warning-on-surface);
+  background-color: var(--color-warning-surface);
+}
+
+.Text {
+  flex: 1 1 20rem;
+
+  p {
+    margin: 0;
+  }
+}
+
+.Actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}

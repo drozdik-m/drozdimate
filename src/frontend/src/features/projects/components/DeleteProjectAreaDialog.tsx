@@ -1,10 +1,15 @@
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { Button } from '@/components/ui/Button';
+import { LoadingState } from '@/components/ui/LoadingState';
 import styles from './DeleteProjectAreaDialog.module.scss';
 
 export interface DeleteProjectAreaDialogProps {
   /** The stored name of the area */
   areaName: string;
+  /** How many work items the area holds, on all levels; `undefined` while it is not known yet */
+  workItemCount: number | undefined;
+  /** The count grew after the dialog opened, so the last attempt was refused */
+  hasGrown?: boolean;
   /** The row has unsaved changes, which the delete throws away */
   hasUnsavedChanges?: boolean;
   open: boolean;
@@ -20,6 +25,8 @@ export interface DeleteProjectAreaDialogProps {
 /** Asks before an area is deleted, naming it, and warns when the row has unsaved changes (FR-016) */
 export function DeleteProjectAreaDialog({
   areaName,
+  workItemCount,
+  hasGrown = false,
   hasUnsavedChanges = false,
   open,
   onOpenChange,
@@ -40,9 +47,18 @@ export function DeleteProjectAreaDialog({
       <AlertDialog.Popup tone="danger">
         <AlertDialog.Title>Delete the area &quot;{areaName}&quot;?</AlertDialog.Title>
         <AlertDialog.Description>
-          The area is deleted for every member of the project. It cannot be undone.
+          The area is deleted for every member of the project.
+          {workItemCount === 1 && ' The work item in it is deleted too.'}
+          {workItemCount !== undefined && workItemCount > 1 && ` The ${workItemCount.toLocaleString('en')} work items in it are deleted too.`} It
+          cannot be undone.
           {hasUnsavedChanges && ' The unsaved changes in this row will be lost.'}
         </AlertDialog.Description>
+        {workItemCount === undefined && !error && <LoadingState label="Counting the work items…" />}
+        {hasGrown && workItemCount !== undefined && (
+          <p className={styles.Error} role="alert">
+            Someone added work items to this area meanwhile. There are now {workItemCount.toLocaleString('en')}. Nothing was deleted.
+          </p>
+        )}
         {error && (
           <p className={styles.Error} role="alert">
             {error}
@@ -53,6 +69,7 @@ export function DeleteProjectAreaDialog({
           <Button
             variant="danger"
             loading={pending}
+            disabled={workItemCount === undefined}
             onClick={() => {
               if (!pending) {
                 onConfirm();

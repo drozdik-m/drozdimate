@@ -1,9 +1,12 @@
 using Drozdimate.Business.Api.Projects;
 using Drozdimate.Business.Api.Projects.Areas;
+using Drozdimate.Business.Api.Projects.WorkItems;
 using Drozdimate.Business.Api.Users;
+using Drozdimate.Business.Idempotency;
 using Drozdimate.Business.Options;
 using Drozdimate.Business.Projects;
 using Drozdimate.Business.Projects.Areas;
+using Drozdimate.Business.Projects.WorkItems;
 using Drozdimate.Business.Users;
 using MartinDrozdik.DDD.Mediator;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
@@ -25,6 +28,7 @@ public static class ServiceExtensions
     public static IServiceCollection AddBusinessRequests(this IServiceCollection services, Action<ValidationPipelineIntegrator>? filters = null)
     {
         services.AddBusinessOptions();
+        services.AddScoped<IdempotencyKeys>();
 
         services.AddMediator(config =>
         {
@@ -52,6 +56,16 @@ public static class ServiceExtensions
             config.WithCommand<UpdateProjectAreaCommand, ProjectAreasModel, UpdateProjectAreaCommandHandler>(integration);
             config.WithCommand<DeleteProjectAreaCommand, ProjectAreasModel, DeleteProjectAreaCommandHandler>(integration);
             config.WithCommand<MoveProjectAreaCommand, ProjectAreasModel, MoveProjectAreaCommandHandler>(integration);
+
+            // Project work items
+            config.WithQuery<GetProjectWorkItemsQuery, ProjectWorkItemsModel, GetProjectWorkItemsQueryHandler>(integration);
+            config.WithCommand<AddProjectWorkItemCommand, ProjectWorkItemModel, AddProjectWorkItemCommandHandler>(integration);
+            config.WithCommand<RenameProjectWorkItemCommand, ProjectWorkItemModel, RenameProjectWorkItemCommandHandler>(integration);
+            config.WithCommand<DescribeProjectWorkItemCommand, ProjectWorkItemModel, DescribeProjectWorkItemCommandHandler>(integration);
+            config.WithCommand<MoveProjectWorkItemCommand, ProjectWorkItemModel, MoveProjectWorkItemCommandHandler>(integration);
+            config.WithCommand<DuplicateProjectWorkItemCommand, ProjectWorkItemsModel, DuplicateProjectWorkItemCommandHandler>(integration);
+            config.WithCommand<DeleteProjectWorkItemCommand, DeletedWorkItemsModel, DeleteProjectWorkItemCommandHandler>(integration);
+            config.WithCommand<RestoreProjectWorkItemsCommand, RestoredWorkItemsModel, RestoreProjectWorkItemsCommandHandler>(integration);
         });
 
         return services;

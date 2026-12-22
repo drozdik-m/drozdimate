@@ -20,7 +20,7 @@ function Demo(props: Omit<DeleteProjectAreaDialogProps, 'open' | 'onOpenChange'>
 const meta = {
   title: 'Projects/DeleteProjectAreaDialog',
   component: Demo,
-  args: { areaName: 'Design', onConfirm: fn() },
+  args: { areaName: 'Design', workItemCount: 0, onConfirm: fn() },
   parameters: { layout: 'centered' },
 } satisfies Meta<typeof Demo>;
 
@@ -40,6 +40,21 @@ export const WithUnsavedChanges: Story = {
   play: async ({ canvasElement }) => {
     await expect(await body(canvasElement).findByRole('alertdialog')).toHaveTextContent('The unsaved changes in this row will be lost.');
   },
+};
+
+export const WithWorkItems: Story = {
+  args: { workItemCount: 12 },
+  play: async ({ canvasElement }) => {
+    await expect(await body(canvasElement).findByRole('alertdialog')).toHaveTextContent('The 12 work items in it are deleted too.');
+  },
+};
+
+export const CountLoading: Story = {
+  args: { workItemCount: undefined },
+};
+
+export const CountGrown: Story = {
+  args: { workItemCount: 14, hasGrown: true },
 };
 
 export const Pending: Story = {

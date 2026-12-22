@@ -1,0 +1,178 @@
+using Drozdimate.Domain.Projects.WorkItems;
+using MartinDrozdik.DDD.Exceptions;
+
+namespace Drozdimate.Domain.Tests.Projects.WorkItems;
+
+public class RestoreWorkItemsTests
+{
+    /// <summary>
+    /// Gets copies that are not one subtree with each parent before its children.
+    /// </summary>
+    public static TheoryData<string> InvalidCopies => ["empty", "duplicate id", "child before parent", "second root", "too deep"];
+
+    [Theory]
+    [InlineData("A")]
+    [InlineData("B")]
+    [InlineData("B1")]
+    [InlineData("B2")]
+    [InlineData("C")]
+    public void An_undo_right_after_the_delete_gives_the_identical_tree(string name)
+    {
+        // Arrange
+        string[] items = ["A", "B", " B1", "  B1a", " B2", "C"];
+        var tree = new WorkItemTree(items);
+        tree.Project.DescribeWorkItem(tree[name].Id, WorkItemTree.Text("Details."), tree[name].ConcurrencyToken);
+        var deleted = tree.Project.RemoveWorkItem(tree[name].Id);
+        var version = tree.Breakdown.ConcurrencyToken;
+
+        // Act
+        var restored = tree.Project.RestoreWorkItems(deleted);
+
+        // Assert
+        tree.AssertDesign(items);
+        Assert.Equal("Details.", tree[name].Description.Value);
+        Assert.False(restored.AtTopLevel);
+        Assert.Equal(tree[name], restored.Items[0]);
+        Assert.Equal(deleted.Items.Select(e => e.Id), restored.NewIds.Keys);
+        Assert.Equal(restored.Items.Select(e => e.Id), deleted.Items.Select(e => restored.NewIds[e.Id]));
+        Assert.DoesNotContain(restored.NewIds, e => e.Key == e.Value);
+        Assert.NotEqual(version, tree.Breakdown.ConcurrencyToken);
+    }
+
+    [Fact]
+    public void The_items_follow_the_nearest_earlier_sibling_that_is_still_there()
+    {
+        // Arrange
+        var tree = new WorkItemTree("A", "B", "C", "D");
+        var deleted = tree.Project.RemoveWorkItem(tree["C"].Id);
+        tree.Project.RemoveWorkItem(tree["B"].Id);
+
+        // Act
+        tree.Project.RestoreWorkItems(deleted);
+
+        // Assert
+        tree.AssertDesign("A", "C", "D");
+    }
+
+    [Fact]
+    public void Without_any_earlier_sibling_left_the_items_come_first()
+    {
+        // Arrange: A moved under D, so it is no longer a sibling
+        var tree = new WorkItemTree("A", "B", "C", "D");
+        var deleted = tree.Project.RemoveWorkItem(tree["B"].Id);
+        tree.Project.MoveWorkItem(tree["A"].Id, tree.Design, tree["D"].Id, null);
+
+        // Act
+        tree.Project.RestoreWorkItems(deleted);
+
+        // Assert
+        tree.AssertDesign("B", "C", "D", " A");
+    }
+
+    [Fact]
+    public void With_the_parent_gone_the_items_go_to_the_end_of_the_top_level()
+    {
+        // Arrange
+        var tree = new WorkItemTree("A", " A1", "  A1a", "B");
+        var deleted = tree.Project.RemoveWorkItem(tree["A1"].Id);
+        tree.Project.RemoveWorkItem(tree["A"].Id);
+
+        // Act
+        var restored = tree.Project.RestoreWorkItems(deleted);
+
+        // Assert
+        tree.AssertDesign("B", "A1", " A1a");
+        Assert.True(restored.AtTopLevel);
+    }
+
+    [Fact]
+    public void With_the_parent_in_another_area_the_items_return_to_their_own_area()
+    {
+        // Arrange
+        var tree = new WorkItemTree("A", " A1", "B");
+        var deleted = tree.Project.RemoveWorkItem(tree["A1"].Id);
+        tree.Project.MoveWorkItem(tree["A"].Id, tree.Build, null, null);
+
+        // Act
+        var restored = tree.Project.RestoreWorkItems(deleted);
+
+        // Assert
+        tree.AssertDesign("B", "A1");
+        tree.AssertTree(tree.Build, "A");
+        Assert.True(restored.AtTopLevel);
+    }
+
+    [Fact]
+    public void With_the_parent_too_deep_the_items_go_to_the_end_of_the_top_level()
+    {
+        // Arrange: the parent moves from level 1 to level 7, where a subtree of 2 levels no longer fits
+        var tree = new WorkItemTree("A", " A1", "  A1a");
+        tree.AddChain(tree.Design, WorkBreakdown.MaxLevels - 2);
+        var deleted = tree.Project.RemoveWorkItem(tree["A1"].Id);
+        tree.Project.MoveWorkItem(tree["A"].Id, tree.Design, tree["L6"].Id, null);
+
+        // Act
+        var restored = tree.Project.RestoreWorkItems(deleted);
+
+        // Assert
+        Assert.True(restored.AtTopLevel);
+        Assert.Equal(1, tree.Breakdown.LevelOf(tree["A1"].Id));
+        Assert.Equal(2, tree["A1"].Position);
+    }
+
+    [Fact]
+    public void With_the_area_gone_the_restore_is_not_found()
+    {
+        // Arrange
+        var tree = new WorkItemTree("A");
+        var deleted = tree.Project.RemoveWorkItem(tree["A"].Id);
+        var area = tree.Project.Areas.First();
+        tree.Project.RemoveArea(area.Id, area.ConcurrencyToken, expectedWorkItemCount: 0);
+
+        // Act & Assert
+        Assert.Throws<BusinessNotFoundException>(() => tree.Project.RestoreWorkItems(deleted));
+    }
+
+    [Fact]
+    public void Over_the_limit_nothing_is_restored()
+    {
+        // Arrange: a subtree of 2 with room for 1
+        var tree = new WorkItemTree("A", " A1");
+        var deleted = tree.Project.RemoveWorkItem(tree["A"].Id);
+        tree.FillUpTo(WorkBreakdown.MaxItems - 1);
+
+        // Act
+        var exception = Assert.Throws<BusinessRuleValidationException>(() => tree.Project.RestoreWorkItems(deleted));
+
+        // Assert
+        Assert.Equal(WorkBreakdown.LimitReachedErrorCode, exception.Code?.Key);
+        tree.AssertDesign();
+    }
+
+    [Theory]
+    [MemberData(nameof(InvalidCopies))]
+    public void An_invalid_copy_is_refused(string kind)
+    {
+        // Arrange
+        var tree = new WorkItemTree("A");
+        var ids = Enumerable.Range(0, WorkBreakdown.MaxLevels + 1).Select(_ => Guid.CreateVersion7()).ToArray();
+        DeletedWorkItem[] items = kind switch
+        {
+            "empty" => [],
+            "duplicate id" => [Copy(ids[0], null), Copy(ids[1], ids[0]), Copy(ids[1], ids[0])],
+            "child before parent" => [Copy(ids[0], null), Copy(ids[2], ids[1]), Copy(ids[1], ids[0])],
+            "second root" => [Copy(ids[0], null), Copy(ids[1], null)],
+            _ => [.. ids.Select((id, i) => Copy(id, i > 0 ? ids[i - 1] : null))],
+        };
+
+        // Act
+        var exception = Assert.Throws<BusinessRuleValidationException>(
+            () => tree.Project.RestoreWorkItems(new DeletedWorkItems(tree.Design, null, [], items)));
+
+        // Assert
+        Assert.Equal(WorkBreakdown.RestoreInvalidErrorCode, exception.Code?.Key);
+        tree.AssertDesign("A");
+    }
+
+    private static DeletedWorkItem Copy(Guid id, Guid? parentId) => new(id, parentId, WorkItemTree.Name("Copy"), WorkItemDescription.Empty);
+}

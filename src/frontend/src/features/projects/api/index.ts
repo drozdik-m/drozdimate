@@ -1,8 +1,8 @@
-export { isProjectAreaChanged, isProjectChanged, isProjectGone } from './errors';
+export { hasMoreWorkItems, isProjectAreaChanged, isProjectChanged, isProjectGone } from './errors';
 export { projectKeys } from './projectKeys';
-export { projectAreasQuery, projectListQuery, projectQuery } from './projectQueries';
-export type { Project, ProjectArea, ProjectAreas, ProjectListItem } from './types';
-export { toProjectAreas } from './types';
+export { projectAreasQuery, projectListQuery, projectQuery, projectWorkItemsQuery } from './projectQueries';
+export type { DeletedWorkItems, Project, ProjectArea, ProjectAreas, ProjectListItem, WorkItem } from './types';
+export { toProjectAreas, toWorkItems } from './types';
 export { useAddProjectArea, type ProjectAreaInput } from './useAddProjectArea';
 export { useCreateProject } from './useCreateProject';
 export { useDeleteProject } from './useDeleteProject';

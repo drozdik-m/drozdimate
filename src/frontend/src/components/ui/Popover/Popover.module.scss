@@ -1,0 +1,32 @@
+@use 'mixins' as *;
+
+.Positioner {
+  z-index: var(--z-popover);
+}
+
+// At most 60 characters wide and half the screen high (research R-13)
+.Popup {
+  @include brutal-surface(sm);
+
+  box-sizing: border-box;
+  max-inline-size: min(60ch, var(--available-width));
+  transition: opacity var(--duration-fast) var(--easing-standard);
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+}
+
+.Content {
+  @include focus-ring($offset: 0);
+
+  max-block-size: min(50dvh, var(--available-height));
+  padding: var(--space-3);
+  overflow-y: auto;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

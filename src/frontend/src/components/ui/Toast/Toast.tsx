@@ -41,7 +41,8 @@ export function ToastViewport() {
               <BaseToast.Title className={styles.Title} />
               <BaseToast.Description className={styles.Description} />
             </BaseToast.Content>
-            {/* Base UI hides the button from screen readers until the viewport is hovered or focused,
+            {toast.actionProps && <BaseToast.Action className={styles.Action} aria-hidden={false} />}
+            {/* Base UI hides the buttons from screen readers until the viewport is hovered or focused,
                 yet Tab still reaches it (axe aria-hidden-focus); it stays exposed here */}
             <BaseToast.Close className={styles.Close} aria-label="Close notification" aria-hidden={false}>
               <X aria-hidden="true" />

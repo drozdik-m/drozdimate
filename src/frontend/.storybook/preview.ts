@@ -17,7 +17,11 @@ const preview: Preview = {
     // Docs pages use the brand fonts, which the global entry above loads into the preview
     docs: { theme: brandTheme },
     // An axe violation fails the story test (FR-016)
-    a11y: { test: 'error' },
+    a11y: {
+      test: 'error',
+      // Base UI surrounds open popups with hidden elements that pass focus on at once; axe takes them for controls
+      context: { exclude: ['[data-base-ui-focus-guard]'] },
+    },
   },
 };
 

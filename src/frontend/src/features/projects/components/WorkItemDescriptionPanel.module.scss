@@ -1,0 +1,19 @@
+// Inside the list, under the name of its row
+.Root {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: start;
+  max-inline-size: 60rem;
+  padding: var(--space-2);
+  padding-inline-start: calc(var(--sortable-tree-start) + (var(--work-item-level) - 1) * var(--sortable-tree-indent));
+}
+
+// Starts with 3 lines, grows to 12 and then scrolls (research R-13)
+.Field textarea {
+  max-block-size: calc(12lh + 2 * var(--space-2));
+}
+
+.Failure {
+  grid-column: 1 / -1;
+}

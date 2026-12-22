@@ -38,6 +38,7 @@ const meta = {
     area: design,
     otherNames: ['Analysis', 'Implementation'],
     onSave: fn(async (values) => ({ ...design, ...values, version: 'v2' })),
+    workItemCount: 0,
     onDelete: fn(async () => {}),
     onDiscard: fn(),
     onDirtyChange: fn(),

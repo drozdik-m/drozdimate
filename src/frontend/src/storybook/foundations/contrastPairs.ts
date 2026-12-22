@@ -51,5 +51,13 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   { foreground: 'control-thumb', background: 'bg', kind: 'ui' },
   { foreground: 'control-thumb', background: 'surface', kind: 'ui' },
   { foreground: 'on-control-checked', background: 'control-checked', kind: 'ui' },
+  { foreground: 'text', background: 'branch-surface', kind: 'text' },
+  { foreground: 'text-muted', background: 'branch-surface', kind: 'text' },
+  { foreground: 'danger', background: 'branch-surface', kind: 'text' },
+  // Level marks of a tree (not shown at the moment), on rows of leaves and of branches
+  ...Array.from({ length: 8 }, (_, index) => `level-${index + 1}`).flatMap((foreground): ContrastPair[] => [
+    { foreground, background: 'surface', kind: 'ui' },
+    { foreground, background: 'branch-surface', kind: 'ui' },
+  ]),
   { foreground: 'disabled-text', background: 'disabled-surface', kind: 'ui', exempt: true },
 ];

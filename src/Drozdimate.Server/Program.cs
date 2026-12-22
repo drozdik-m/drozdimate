@@ -1,13 +1,17 @@
 using Drozdimate.Business;
+using Drozdimate.Business.Idempotency;
 using Drozdimate.Infrastructure;
 using Drozdimate.Infrastructure.Databases;
 using Drozdimate.Server.ApiDocument;
 using Drozdimate.Server.Authentication;
+using Drozdimate.Server.Idempotency;
 using MartinDrozdik.DDD.Web;
 using MartinDrozdik.DDD.Web.Databases;
 using MartinDrozdik.DDD.Web.Environments;
 using MartinDrozdik.DDD.Web.Middlewares;
+using MartinDrozdik.DDD.Web.OpenApi;
 using MartinDrozdik.DDD.Web.Proxy;
+using MartinDrozdik.DDD.Web.RecurringTasks;
 using Microsoft.EntityFrameworkCore;
 using AppServicesOptions = MartinDrozdik.DDD.Web.WebApplicationOptions;
 
@@ -37,12 +41,21 @@ builder.Services.AddBusinessRequests();
 
 // The API: AuthController, and the module controllers, which derive from ApiControllerBase
 builder.Services.AddControllers();
+builder.Services.AddAppOpenApi(options => options.AddOperationTransformer<IdempotencyKeyTransformer>());
 
 // Contexts (the schema is published from db/DrozdimateDb, never created or migrated from here)
 builder.AddAppDbContext<AppDomainContext>((options, dbBuilder) => dbBuilder.UseSqlServer(options.ConnectionString));
 
 // SQL Server connection failures answer 503 with Retry-After through the library's handler, instead of 500
 builder.Services.AddDatabaseUnavailableDetector<SqlServerUnavailableDetector>();
+
+// Stored answers of repeated requests are needed for about a day
+builder.AddRecurringTask<IdempotencyCleanupTask>(options =>
+{
+    options.InitialDelay = TimeSpan.FromMinutes(1);
+    options.Period = TimeSpan.FromHours(1);
+    options.Timeout = TimeSpan.FromMinutes(5);
+});
 
 // Create the app
 var app = builder.Build();

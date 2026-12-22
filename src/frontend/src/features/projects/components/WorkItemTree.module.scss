@@ -1,0 +1,40 @@
+@use 'mixins' as *;
+
+// The rows and the drop area share these sizes, so the area starts exactly where a row of its level does
+.Container {
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+.Tree {
+  --work-item-control: var(--control-height-sm);
+
+  // A little lower than the row, so a hovered action stays clear of its border
+  --work-item-action: calc(var(--work-item-control) - var(--space-1));
+
+  // Narrow: 8 levels leave at least 5rem for the name at 360 points
+  --sortable-tree-indent: var(--space-2);
+  --sortable-handle-size: var(--work-item-control);
+  --sortable-tree-start: var(--sortable-handle-size);
+  --inline-edit-height: var(--work-item-control);
+
+  // The width of one number column, once estimation adds them
+  --work-item-number-width: calc(var(--space-8) + var(--space-3));
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  font-size: var(--font-size-sm);
+
+  @include container-up(md) {
+    --sortable-tree-indent: var(--space-5);
+  }
+
+  // Touch: controls of 44 by 44 points, and text that does not make iOS zoom in
+  @media (any-pointer: coarse) {
+    --work-item-control: var(--touch-target);
+    --work-item-action: var(--touch-target);
+
+    font-size: var(--font-size-md);
+  }
+}

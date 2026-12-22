@@ -8,8 +8,9 @@ type HarnessProps = Partial<Omit<DeleteProjectAreaDialogProps, 'open' | 'onOpenC
 
 // Owns `open` as the areas page will
 function Harness({ areaName = 'Design', onConfirm = vi.fn(), ...props }: HarnessProps) {
+  const workItemCount = 'workItemCount' in props ? props.workItemCount : 0;
   const [open, setOpen] = useState(true);
-  return <DeleteProjectAreaDialog {...props} areaName={areaName} open={open} onOpenChange={setOpen} onConfirm={onConfirm} />;
+  return <DeleteProjectAreaDialog {...props} workItemCount={workItemCount} areaName={areaName} open={open} onOpenChange={setOpen} onConfirm={onConfirm} />;
 }
 
 const expectClosed = () => waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
@@ -20,6 +21,31 @@ describe('DeleteProjectAreaDialog', () => {
 
     expect(await screen.findByRole('alertdialog', { name: 'Delete the area "Design"?' })).toBeInTheDocument();
     expect(screen.queryByText(/unsaved changes/)).not.toBeInTheDocument();
+  });
+
+  it('says how many work items go with it', async () => {
+    const { rerender } = render(<Harness workItemCount={12} />);
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('The 12 work items in it are deleted too. It cannot be undone.');
+
+    rerender(<Harness workItemCount={1} />);
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('The work item in it is deleted too.');
+
+    rerender(<Harness workItemCount={0} />);
+    expect(screen.getByRole('alertdialog')).not.toHaveTextContent('work item');
+  });
+
+  it('cannot be confirmed before the number of work items is known', async () => {
+    const onConfirm = vi.fn();
+    render(<Harness workItemCount={undefined} onConfirm={onConfirm} />);
+
+    expect(await screen.findByText('Counting the work items…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete area' })).toBeDisabled();
+  });
+
+  it('shows the new number after the area grew', async () => {
+    render(<Harness workItemCount={14} hasGrown />);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('There are now 14. Nothing was deleted.');
   });
 
   it('says that unsaved changes will be lost', async () => {

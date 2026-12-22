@@ -40,5 +40,13 @@ export default defineConfig(
       ],
     },
   },
+  {
+    // The drag library stays behind SortableList and SortableTree, so it can be replaced there
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/components/ui/SortableList/**', 'src/components/ui/SortableTree/**', 'src/components/ui/sortable/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [{ group: ['@dnd-kit/*'], message: 'Use SortableList or SortableTree.' }] }],
+    },
+  },
   storybook.configs['flat/recommended'],
 );

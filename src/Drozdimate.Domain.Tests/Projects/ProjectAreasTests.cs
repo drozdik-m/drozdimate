@@ -278,7 +278,7 @@ public class ProjectAreasTests
         var listVersion = project.AreasConcurrencyToken;
 
         // Act
-        project.RemoveArea(area.Id, area.ConcurrencyToken);
+        project.RemoveArea(area.Id, area.ConcurrencyToken, expectedWorkItemCount: 0);
 
         // Assert
         Assert.Equal(expected, Names(project));
@@ -294,7 +294,7 @@ public class ProjectAreasTests
         var area = project.Areas.Single();
 
         // Act
-        project.RemoveArea(area.Id, area.ConcurrencyToken);
+        project.RemoveArea(area.Id, area.ConcurrencyToken, expectedWorkItemCount: 0);
 
         // Assert
         Assert.Empty(project.Areas);
@@ -312,7 +312,7 @@ public class ProjectAreasTests
         project.UpdateArea(area.Id, Def("Design", 50), staleVersion);
 
         // Act
-        var exception = Assert.Throws<BusinessConflictException>(() => project.RemoveArea(area.Id, staleVersion));
+        var exception = Assert.Throws<BusinessConflictException>(() => project.RemoveArea(area.Id, staleVersion, expectedWorkItemCount: 0));
 
         // Assert
         Assert.Equal(Project.AreaChangedErrorCode, exception.Code?.Key);
@@ -326,7 +326,7 @@ public class ProjectAreasTests
         var project = WithAreas(("Design", 100));
 
         // Act & Assert
-        Assert.Throws<BusinessNotFoundException>(() => project.RemoveArea(Guid.CreateVersion7(), Guid.CreateVersion7()));
+        Assert.Throws<BusinessNotFoundException>(() => project.RemoveArea(Guid.CreateVersion7(), Guid.CreateVersion7(), expectedWorkItemCount: 0));
     }
 
     [Theory]
@@ -457,7 +457,7 @@ public class ProjectAreasTests
         project.AddArea(Def("C"));
         project.UpdateArea(a.Id, Def("A", 40), a.ConcurrencyToken);
         project.MoveArea(a.Id, 3, project.AreasConcurrencyToken);
-        project.RemoveArea(a.Id, a.ConcurrencyToken);
+        project.RemoveArea(a.Id, a.ConcurrencyToken, expectedWorkItemCount: 0);
 
         // Assert
         Assert.Equal(projectVersion, project.ConcurrencyToken);

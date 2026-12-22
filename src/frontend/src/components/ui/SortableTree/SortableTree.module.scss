@@ -1,0 +1,121 @@
+@use 'mixins' as *;
+
+// Defaults; the caller matches them to its rows
+.Root {
+  --sortable-tree-indent: var(--space-5);
+  --sortable-tree-start: 0;
+
+  position: relative;
+  min-inline-size: 0;
+}
+
+.Group {
+  min-inline-size: 0;
+}
+
+// A collapsed group that would take the item
+.Heading[data-drop-target] {
+  outline: var(--focus-width) dashed var(--color-border);
+  outline-offset: var(--focus-offset);
+}
+
+.List {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.Item {
+  position: relative;
+  min-inline-size: 0;
+
+  // Over a place that takes nothing, or a collapsed group: a dashed outline where the item was
+  &[data-drag-source='in-place'] {
+    outline: var(--border-width) dashed var(--color-border);
+    outline-offset: calc(-1 * var(--border-width));
+
+    > * {
+      opacity: 0.4;
+    }
+  }
+
+  // The drop area stands for the item. Transparent rather than hidden, so its handle keeps keyboard focus
+  &[data-drag-source='away'] {
+    position: absolute;
+    inset-inline: 0;
+    opacity: 0;
+  }
+}
+
+// Exactly one level wide, measured to turn a sideways drag into levels
+.Indent {
+  position: absolute;
+  inline-size: var(--sortable-tree-indent);
+  visibility: hidden;
+}
+
+// Room for the item where it would land, as in SortableList, starting at its level
+.DropArea {
+  box-sizing: border-box;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-block-size: var(--sortable-handle-size, var(--touch-target));
+  padding-inline-end: var(--space-2);
+  margin-block: var(--border-width);
+  margin-inline-start: calc(var(--sortable-tree-start) + (var(--sortable-tree-depth) - 1) * var(--sortable-tree-indent));
+  overflow: hidden;
+  background-color: var(--color-surface-sunken);
+  border: var(--border-width) dashed var(--color-border);
+  border-radius: var(--radius-sm);
+
+  // The focused handle is out of sight, so the area shows the focus
+  &[data-keyboard] {
+    outline: var(--focus-width) solid var(--color-focus);
+    outline-offset: 0;
+  }
+}
+
+.DropLevel {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  align-self: stretch;
+  padding-inline: var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-on-primary);
+  background-color: var(--color-primary);
+}
+
+.DropLabel {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+// What follows the pointer; it only shows, it never takes the pointer
+.Overlay {
+  pointer-events: none;
+}
+
+// Inside the root for its sizes, but outside its layout
+.OverlayHost {
+  position: absolute;
+}
+
+// Lower than the pointer, and to the right of where the level is written, so the drop area stays in sight.
+// A level sideways moves the pointer and the drop area equally far, so this holds on every level
+.OverlayOffset {
+  box-sizing: border-box;
+  display: flex;
+  max-inline-size: calc(var(--space-8) * 8);
+  padding-inline-start: calc(var(--sortable-tree-start) + (var(--sortable-tree-depth) - 1) * var(--sortable-tree-indent) + var(--space-8));
+  translate: 0 var(--space-6);
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

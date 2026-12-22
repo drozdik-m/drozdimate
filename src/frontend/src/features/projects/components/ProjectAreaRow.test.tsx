@@ -20,6 +20,7 @@ function Row(props: Partial<ProjectAreaRowProps>) {
     area: design,
     otherNames: ['Analysis'],
     onSave: vi.fn(async (values) => ({ ...design, ...values, version: 'v2' })),
+    workItemCount: 0,
     onDelete: vi.fn(async () => {}),
     onDiscard: vi.fn(),
     onDirtyChange: vi.fn(),

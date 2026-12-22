@@ -26,12 +26,15 @@ public class DeleteProjectCommandHandler(AppDomainContext context) : ICommandHan
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project (perhaps deleted already), or the person is not a member.</exception>
-    public async Task HandleAsync(DeleteProjectCommand command, CancellationToken cancellationToken)
-    {
-        var project = await ProjectLoading.LoadForMemberAsync(context, command.Id, command.UserId, cancellationToken);
+    public Task HandleAsync(DeleteProjectCommand command, CancellationToken cancellationToken)
+        => ProjectLoading.RetryDeadlocksAsync(
+            context,
+            async () =>
+            {
+                var project = await ProjectLoading.LoadWithWorkBreakdownAsync(context, command.Id, command.UserId, cancellationToken);
 
-        // The memberships go with it (cascade in the model and in the database)
-        context.Projects.Remove(project);
-        await ProjectLoading.SaveAsync(context, cancellationToken);
-    }
+                // Memberships, areas and work items go with it. The items are loaded, because EF has to delete them before their areas
+                context.Projects.Remove(project);
+                await ProjectLoading.SaveAsync(context, cancellationToken);
+            });
 }

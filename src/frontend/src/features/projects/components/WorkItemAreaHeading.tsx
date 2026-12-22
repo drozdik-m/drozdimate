@@ -1,0 +1,32 @@
+import { ChevronDown, ChevronRight, Plus } from 'lucide-react';
+import { Button } from '@/components/ui/Button';
+import styles from './WorkItemAreaHeading.module.scss';
+
+export interface WorkItemAreaHeadingProps {
+  name: string;
+  /** The items of the area on all levels */
+  count: number;
+  collapsed: boolean;
+  onToggle: () => void;
+  onAdd: () => void;
+}
+
+const countText = (count: number) => (count === 0 ? 'No items yet' : count === 1 ? '1 item' : `${count.toLocaleString('en')} items`);
+
+/** The heading of an area: collapses its items and starts a new one */
+export function WorkItemAreaHeading({ name, count, collapsed, onToggle, onAdd }: WorkItemAreaHeadingProps) {
+  return (
+    <div className={styles.Root}>
+      <h3 className={styles.Heading}>
+        <button type="button" className={styles.Toggle} aria-expanded={!collapsed} onClick={onToggle}>
+          {collapsed ? <ChevronRight aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+          <span className={styles.Name}>{name}</span>
+        </button>
+      </h3>
+      <span className={styles.Count}>{countText(count)}</span>
+      <Button size="sm" variant="secondary" iconStart={<Plus />} className={styles.Add} data-part="add" onClick={onAdd}>
+        Add work item<span className={styles.SrOnly}> to {name}</span>
+      </Button>
+    </div>
+  );
+}

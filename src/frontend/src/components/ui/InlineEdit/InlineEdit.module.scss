@@ -1,0 +1,80 @@
+@use 'mixins' as *;
+
+// The text and the input share every size, so switching between them moves nothing
+
+@mixin box {
+  box-sizing: border-box;
+  display: block;
+  inline-size: 100%;
+  min-inline-size: 0;
+  block-size: var(--inline-edit-height, var(--control-height-sm));
+  padding: 0 var(--space-1) 0 var(--space-2);
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-sm);
+}
+
+.Text {
+  @include box;
+  @include focus-ring($offset: 0, $width: var(--border-width));
+
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+  background: transparent;
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background-color: var(--color-ghost-hover);
+    }
+  }
+
+  &:disabled {
+    cursor: default;
+  }
+
+  // Not stored: an underline besides the color
+  &[data-invalid] {
+    text-decoration: underline wavy var(--color-danger);
+  }
+}
+
+.Field {
+  display: block;
+  min-inline-size: 0;
+}
+
+.Input {
+  @include box;
+
+  background-color: var(--color-surface);
+  border-color: var(--color-border);
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &::placeholder {
+    color: var(--color-text-placeholder);
+  }
+
+  &[aria-invalid] {
+    border-color: var(--color-danger);
+
+    @include brutal-shadow(none, $inset: danger);
+  }
+}
+
+.Error {
+  display: block;
+  padding: var(--space-1);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+  color: var(--color-danger);
+  white-space: normal;
+}

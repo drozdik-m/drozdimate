@@ -10,6 +10,11 @@ export function isProjectGone(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404;
 }
 
+/** The area holds more work items than the person agreed to delete with it; nothing was deleted */
+export function hasMoreWorkItems(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'ProjectAreaWorkItemsChanged';
+}
+
 /** Someone changed the area, or the area list, after this page loaded it; nothing was stored */
 export function isProjectAreaChanged(error: unknown): boolean {
   return error instanceof ApiError && (error.code === 'ProjectAreaChanged' || error.code === 'ProjectAreasChanged');

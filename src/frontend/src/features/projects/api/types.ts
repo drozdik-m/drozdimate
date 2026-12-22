@@ -47,3 +47,27 @@ export function toProjectAreas(model: ProjectAreasModel): ProjectAreas {
     })),
   };
 }
+
+type ProjectWorkItemModel = components['schemas']['ProjectWorkItemModel'];
+
+/** The copy of a deleted item and everything under it, which an undo sends back */
+export type DeletedWorkItems = components['schemas']['DeletedWorkItemsModel'];
+
+/** One work item. A list of them holds siblings in their order, so there is no position */
+export interface WorkItem {
+  id: string;
+  areaId: string;
+  /** `null` on the top level of the area */
+  parentWorkItemId: string | null;
+  name: string;
+  description: string;
+  /** Changes with the name and the description, which send it back; a move keeps it */
+  version: string;
+}
+
+/** Turns an answer into plain items once, at the API edge */
+export function toWorkItems(models: readonly ProjectWorkItemModel[]): WorkItem[] {
+  return [...models]
+    .sort((a, b) => Number(a.position) - Number(b.position))
+    .map(({ id, areaId, parentWorkItemId, name, description, version }) => ({ id, areaId, parentWorkItemId, name, description, version }));
+}

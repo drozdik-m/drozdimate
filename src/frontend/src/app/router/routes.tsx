@@ -11,6 +11,8 @@ import {
   ProjectLayout,
   projectQuery,
   ProjectSettingsPage,
+  ProjectWorkItemsPage,
+  projectWorkItemsQuery,
 } from '@/features/projects';
 import { ApiError } from '@/lib/api/errors';
 import { AppErrorComponent, AppNotFoundComponent } from './errorComponent';
@@ -127,6 +129,21 @@ const projectAreasRoute = createRoute({
   },
 });
 
+const projectWorkItemsRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: 'work-items',
+  loader: ({ context, params }) =>
+    Promise.all([
+      context.queryClient.ensureQueryData(projectAreasQuery(params.projectId)),
+      context.queryClient.ensureQueryData(projectWorkItemsQuery(params.projectId)),
+    ]),
+  pendingComponent: () => <LoadingState label="Loading the work items…" />,
+  component: function ProjectWorkItemsRoute() {
+    const { projectId } = projectWorkItemsRoute.useParams();
+    return <ProjectWorkItemsPage projectId={projectId} />;
+  },
+});
+
 const projectSettingsRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: 'settings',
@@ -154,6 +171,7 @@ export const routeTree = rootRoute.addChildren([
       projectIndexRoute,
       projectDescriptionRoute,
       projectAreasRoute,
+      projectWorkItemsRoute,
       projectSettingsRoute,
       projectUnknownSectionRoute,
     ]),

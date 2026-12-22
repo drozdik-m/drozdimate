@@ -1,0 +1,41 @@
+@use 'mixins' as *;
+
+// Story-only rows: a handle and a name, indented like the rows the tree holds in the app
+.Frame {
+  max-inline-size: calc(var(--space-8) * 8);
+}
+
+.Tree {
+  --sortable-tree-start: var(--control-height-sm);
+}
+
+.Scroll {
+  max-block-size: calc(var(--space-8) * 5);
+  overflow-y: auto;
+}
+
+.Heading {
+  padding: var(--space-3) var(--space-2) var(--space-1);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.Row {
+  --sortable-handle-size: var(--control-height-sm);
+
+  display: flex;
+  align-items: center;
+  min-block-size: var(--control-height-sm);
+  background-color: var(--color-surface);
+  border-block-end: var(--border-width) solid var(--color-border-subtle);
+}
+
+.Name {
+  flex: 1 1 auto;
+  min-inline-size: 0;
+  padding-inline-start: calc((var(--depth) - 1) * var(--sortable-tree-indent));
+}
+
+.Muted {
+  color: var(--color-text-muted);
+}

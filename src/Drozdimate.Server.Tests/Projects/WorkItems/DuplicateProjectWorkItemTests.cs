@@ -1,0 +1,97 @@
+using System.Net;
+using Drozdimate.Business.Api.Projects.WorkItems;
+using Drozdimate.Domain.Projects.WorkItems;
+
+namespace Drozdimate.Server.Tests.Projects.WorkItems;
+
+/// <summary>
+/// <c>POST /api/projects/{projectId}/work-items/{itemId}/duplicate</c> (contracts/http-api.md of feature 005, test matrix).
+/// </summary>
+/// <param name="testOutputHelper">The test output.</param>
+public sealed class DuplicateProjectWorkItemTests(ITestOutputHelper testOutputHelper) : IAsyncDisposable
+{
+    private readonly ProjectTestData _data = new(testOutputHelper);
+
+    [Fact]
+    public async Task The_subtree_is_stored_again_as_the_next_sibling()
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A", " A1", "B"], arrange: project =>
+        {
+            var child = project.WorkBreakdown!.Items.Single(e => e.Name.Value == "A1");
+            project.DescribeWorkItem(child.Id, WorkItemDescription.CreateOrThrow("Details."), child.ConcurrencyToken);
+        });
+
+        // Act
+        var copies = (await WorkItemScenario.ReadAsync<ProjectWorkItemsModel>(await DuplicateAsync(scenario, "A"))).Items;
+
+        // Assert
+        Assert.Equal([("A", string.Empty, true, 2), ("A1", "Details.", false, 1)], copies.Select(e => (e.Name, e.Description, e.IsBranch, e.Position)));
+        Assert.Equal(copies[0].Id, copies[1].ParentWorkItemId);
+        Assert.DoesNotContain(copies, e => e.Id == scenario["A"].Id || e.Id == scenario["A1"].Id);
+        await scenario.AssertDesignAsync("A", " A1", "A", " A1", "B");
+        Assert.Equal("Details.", (await scenario.ReadStoredAsync()).Items.Single(e => e.Id == copies[1].Id).Description.Value);
+    }
+
+    [Fact]
+    public async Task A_leaf_gets_one_copy()
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A", " A1", " A2"]);
+
+        // Act
+        var copies = (await WorkItemScenario.ReadAsync<ProjectWorkItemsModel>(await DuplicateAsync(scenario, "A1"))).Items;
+
+        // Assert
+        Assert.Equal(scenario["A"].Id, Assert.Single(copies).ParentWorkItemId);
+        await scenario.AssertDesignAsync("A", " A1", " A1", " A2");
+    }
+
+    [Fact]
+    public async Task A_copy_may_fill_the_project()
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A", " A1"], WorkItemScenario.Fillers(WorkItemLimits.MaxItems - 4));
+
+        // Act
+        var response = await DuplicateAsync(scenario, "A");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(WorkItemLimits.MaxItems, (await scenario.ReadStoredAsync()).Items.Count);
+    }
+
+    [Fact]
+    public async Task Nothing_is_copied_when_only_a_part_would_fit()
+    {
+        // Arrange: a subtree of 2 with room for 1
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A", " A1"], WorkItemScenario.Fillers(WorkItemLimits.MaxItems - 3));
+
+        // Act
+        var response = await DuplicateAsync(scenario, "A");
+
+        // Assert
+        await WorkItemScenario.AssertProblemAsync(response, HttpStatusCode.BadRequest, WorkItemErrorCodes.LimitReached);
+        await scenario.AssertUnchangedAsync();
+    }
+
+    [Fact]
+    public async Task An_unknown_item_gets_404()
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"]);
+
+        // Act
+        var response = await scenario.SendAsync(HttpMethod.Post, $"/{Guid.NewGuid()}/duplicate");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        await scenario.AssertUnchangedAsync();
+    }
+
+    /// <inheritdoc />
+    public ValueTask DisposeAsync() => _data.DisposeAsync();
+
+    private static Task<HttpResponseMessage> DuplicateAsync(WorkItemScenario scenario, string item)
+        => scenario.SendAsync(HttpMethod.Post, $"/{scenario[item].Id}/duplicate");
+}

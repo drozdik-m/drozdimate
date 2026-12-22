@@ -64,6 +64,8 @@ const SEMANTIC_TOKENS = [
   'info',
   'info-surface',
   'info-on-surface',
+  ...Array.from({ length: 8 }, (_, index) => `level-${index + 1}`),
+  'branch-surface',
   'disabled-surface',
   'disabled-border',
   'disabled-text',
@@ -92,6 +94,12 @@ describe('light theme', () => {
 
   it('sets every semantic color token', () => {
     expect([...theme.keys()].sort()).toEqual([...SEMANTIC_TOKENS].sort());
+  });
+
+  it('gives each of the 8 levels of a tree its own color', () => {
+    const colors = Array.from({ length: 8 }, (_, index) => resolve(`level-${index + 1}`));
+
+    expect(new Set(colors).size).toBe(8);
   });
 
   it('declares only --color-* tokens, each through a palette reference', () => {

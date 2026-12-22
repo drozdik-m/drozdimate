@@ -6,7 +6,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { routeTree } from '@/app/router/routes';
 import type { SortableMove } from '@/components/ui/SortableList';
 import type { components } from '@/lib/api/schema';
-import { currentUser, problem, server } from '@/test/msw';
+import { holdSession } from '@/lib/api/sessionHold';
+import { setSignInNavigator } from '@/lib/api/signIn';
+import { anonymousUser, currentUser, defaultCurrentUser, problem, server } from '@/test/msw';
+import { workItem } from '@/test/workItemsServer';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { areaTemplates } from './areaTemplates';
 
@@ -38,6 +41,7 @@ interface Sent {
   areaId?: string;
   body?: unknown;
   version?: string | null;
+  workItemCount?: number;
 }
 
 const gardenId = '0193f0b6-0000-7000-8000-000000000001';
@@ -58,7 +62,7 @@ function area(name: string, targetWorkloadShare: number, description = ''): Area
  * answers are built from the current state, like the server's.
  */
 function areasServer(initial: AreaModel[] = []) {
-  const state = { areas: initial, version: 'list-v1', setUps: [] as SetUpRequest[], sent: [] as Sent[] };
+  const state = { areas: initial, version: 'list-v1', setUps: [] as SetUpRequest[], sent: [] as Sent[], workItems: [] as ReturnType<typeof workItem>[] };
   let listVersion = 1;
   const changed = () => {
     state.version = `list-v${++listVersion}`;
@@ -79,6 +83,9 @@ function areasServer(initial: AreaModel[] = []) {
   };
 
   const handlers = [
+    http.get('*/api/projects/:id/work-items', () =>
+      HttpResponse.json({ items: state.workItems.map((item, index) => ({ ...item, position: index + 1, isBranch: false })) }),
+    ),
     http.get('*/api/projects/:id', ({ params }) => (params.id === gardenId ? HttpResponse.json(garden) : problem(404))),
     http.get('*/api/projects/:id/areas', () => HttpResponse.json(model())),
     http.post('*/api/projects/:id/areas/setup', async ({ request }) => {
@@ -146,8 +153,10 @@ function areasServer(initial: AreaModel[] = []) {
       return HttpResponse.json(model());
     }),
     http.delete('*/api/projects/:id/areas/:areaId', ({ params, request }) => {
-      const version = new URL(request.url).searchParams.get('version');
-      state.sent.push({ method: 'DELETE', areaId: String(params.areaId), version });
+      const query = new URL(request.url).searchParams;
+      const version = query.get('version');
+      const workItemCount = Number(query.get('workItemCount'));
+      state.sent.push({ method: 'DELETE', areaId: String(params.areaId), version, workItemCount });
       const current = state.areas.find((item) => item.id === params.areaId);
       if (!current) {
         return problem(404);
@@ -155,7 +164,11 @@ function areasServer(initial: AreaModel[] = []) {
       if (current.version !== version) {
         return problem(409, { code: 'ProjectAreaChanged' });
       }
+      if (state.workItems.filter((item) => item.areaId === current.id).length > workItemCount) {
+        return problem(409, { code: 'ProjectAreaWorkItemsChanged' });
+      }
       state.areas = state.areas.filter((item) => item.id !== current.id);
+      state.workItems = state.workItems.filter((item) => item.areaId !== current.id);
       changed();
       return HttpResponse.json(model());
     }),
@@ -184,13 +197,13 @@ function shareTotal() {
 }
 
 describe('the Areas section', () => {
-  it('sits between Description and Settings in the project menu and has its own address', async () => {
+  it('sits between Description and Work items in the project menu and has its own address', async () => {
     const fake = areasServer();
     const { router } = renderAreas(fake, `/projects/${gardenId}/description`);
 
     const nav = await screen.findByRole('navigation', { name: 'Project sections' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['Description', 'Areas', 'Settings']);
+    expect(links.map((link) => link.textContent)).toEqual(['Description', 'Areas', 'Work items', 'Settings']);
 
     await userEvent.click(within(nav).getByRole('link', { name: 'Areas' }));
 
@@ -497,7 +510,7 @@ describe('deleting an area', () => {
     await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete area' }));
 
     await waitFor(async () => expect(await rowNames()).toEqual(['Analysis', 'Delivery']));
-    expect(fake.state.sent).toEqual([{ method: 'DELETE', areaId: design.id, version: design.version }]);
+    expect(fake.state.sent).toEqual([{ method: 'DELETE', areaId: design.id, version: design.version, workItemCount: 0 }]);
     await waitFor(() => expect(screen.getByRole('button', { name: 'Move Delivery' })).toHaveFocus());
   });
 
@@ -514,6 +527,27 @@ describe('deleting an area', () => {
 
     expect(await screen.findByRole('list', { name: 'Templates' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Areas' })).toHaveFocus());
+  });
+
+  it('says how many work items go with it, and asks again when there are more by now', async () => {
+    const design = area('Design', 50);
+    const fake = areasServer([design]);
+    fake.state.workItems = [workItem('Sketches', design.id), workItem('Icons', design.id)];
+    await renderRows(fake);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Design' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await waitFor(() => expect(dialog).toHaveTextContent(/2 work items/));
+
+    // Someone else adds one while the dialog is open
+    fake.state.workItems = [...fake.state.workItems, workItem('Fonts', design.id)];
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete area' }));
+    await waitFor(() => expect(screen.getByRole('alertdialog')).toHaveTextContent(/3 work items/));
+    expect(fake.state.areas).toHaveLength(1);
+
+    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete area' }));
+    await waitFor(() => expect(fake.state.areas).toHaveLength(0));
+    expect(fake.state.sent.map((sent) => sent.workItemCount)).toEqual([2, 3]);
   });
 
   it('sends nothing when cancelled', async () => {
@@ -564,6 +598,25 @@ describe('unsaved changes', () => {
     const dialog = await screen.findByRole('alertdialog', { name: 'Leave without saving?' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Stay' }));
     expect(router.state.location.pathname).toBe(areasPath);
+  });
+});
+
+describe('the end of the session', () => {
+  it('keeps the page and the typed values while undo of work items is on offer', async () => {
+    const navigate = vi.fn();
+    setSignInNavigator(navigate);
+    await renderRows(areasServer([area('Design', 100)]));
+    // As the work items do after a delete
+    const release = holdSession(defaultCurrentUser.id);
+    server.use(anonymousUser(), http.put('*/api/projects/:id/areas/:areaId', () => problem(401)));
+
+    await userEvent.type(field('Description', 'Design'), 'My text.');
+    await userEvent.click(screen.getByRole('button', { name: 'Save Design' }));
+
+    expect(await screen.findByRole('region', { name: 'Session ended' })).toBeInTheDocument();
+    expect(field('Description', 'Design')).toHaveValue('My text.');
+    expect(navigate).not.toHaveBeenCalled();
+    release();
   });
 });
 

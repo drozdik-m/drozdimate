@@ -95,6 +95,32 @@
   }
 }
 
+.Action {
+  @include focus-ring($offset: 0);
+
+  flex-shrink: 0;
+  min-block-size: var(--control-height-sm);
+  padding: 0 var(--space-2);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  cursor: pointer;
+  background-color: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--color-ghost-hover);
+    }
+  }
+
+  @media (any-pointer: coarse) {
+    min-block-size: var(--touch-target);
+  }
+}
+
 .Close {
   @include focus-ring($offset: 0);
 

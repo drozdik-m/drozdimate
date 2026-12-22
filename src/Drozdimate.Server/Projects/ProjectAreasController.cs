@@ -101,7 +101,7 @@ public class ProjectAreasController(IMediator mediator) : ApiControllerBase
         => mediator.SendCommand<UpdateProjectAreaCommand, ProjectAreasModel>(new UpdateProjectAreaCommand(projectId, areaId, CurrentUserId, request), cancellationToken);
 
     /// <summary>
-    /// Deletes one area; the later areas move up by one.
+    /// Deletes one area with its work items; the later areas move up by one.
     /// </summary>
     /// <remarks>
     /// Answers 200 with the list rather than 204, so the caller gets the new list version.
@@ -109,6 +109,7 @@ public class ProjectAreasController(IMediator mediator) : ApiControllerBase
     /// <param name="projectId">The project id.</param>
     /// <param name="areaId">The area id.</param>
     /// <param name="version">The area version the person saw; a missing one answers 400.</param>
+    /// <param name="workItemCount">How many work items the person agreed to delete with the area. With more in the area, the request answers 409 and deletes nothing.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The remaining areas, with the new list version.</returns>
     [HttpDelete("{areaId:guid}")]
@@ -121,8 +122,8 @@ public class ProjectAreasController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
-    public Task<ProjectAreasModel> DeleteAsync(Guid projectId, Guid areaId, [FromQuery] Guid version, CancellationToken cancellationToken)
-        => mediator.SendCommand<DeleteProjectAreaCommand, ProjectAreasModel>(new DeleteProjectAreaCommand(projectId, areaId, CurrentUserId, version), cancellationToken);
+    public Task<ProjectAreasModel> DeleteAsync(Guid projectId, Guid areaId, [FromQuery] Guid version, [FromQuery] int workItemCount, CancellationToken cancellationToken)
+        => mediator.SendCommand<DeleteProjectAreaCommand, ProjectAreasModel>(new DeleteProjectAreaCommand(projectId, areaId, CurrentUserId, version, workItemCount), cancellationToken);
 
     /// <summary>
     /// Moves one area to another position; the areas in between shift by one.

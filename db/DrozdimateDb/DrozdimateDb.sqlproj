@@ -23,6 +23,7 @@
     <IncludeCompositeObjects>True</IncludeCompositeObjects>
     <TargetDatabaseSet>True</TargetDatabaseSet>
     <DefaultCollation>Czech_100_CI_AS_KS_SC_UTF8</DefaultCollation>
+    <ReadCommittedSnapshot>True</ReadCommittedSnapshot>
     <DefaultFilegroup>PRIMARY</DefaultFilegroup>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
@@ -64,6 +65,7 @@
     <Folder Include="Security" />
     <Folder Include="users" />
     <Folder Include="projects" />
+    <Folder Include="idempotency" />
   </ItemGroup>
   <ItemGroup>
     <None Include="PreDeploy\EnvironmentCheck.sql" />
@@ -74,6 +76,9 @@
     <Build Include="projects\Project.sql" />
     <Build Include="projects\ProjectMember.sql" />
     <Build Include="projects\ProjectArea.sql" />
+    <Build Include="projects\WorkBreakdown.sql" />
+    <Build Include="projects\ProjectWorkItem.sql" />
+    <Build Include="idempotency\IdempotentRequest.sql" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Local.publish.xml" />

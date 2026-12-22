@@ -1,4 +1,5 @@
 using System.Globalization;
+using Drozdimate.Domain.Projects.WorkItems;
 using MartinDrozdik.DDD.Errors;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Extensions;
@@ -14,6 +15,7 @@ namespace Drozdimate.Domain.Projects;
 /// Every change of the name, description or members regenerates <see cref="ConcurrencyToken"/>. An edit names the token it started from, so a member editing an old version gets an error instead of overwriting another member's save.
 /// Areas have their own versions: <see cref="AreasConcurrencyToken"/> for the list and <see cref="ProjectArea.ConcurrencyToken"/> for each area.
 /// Area changes leave <see cref="ConcurrencyToken"/> alone, so they never conflict with an edit of the name or description.
+/// The work items are in the <see cref="WorkBreakdown"/>, which has its own versions too and is loaded only when needed.
 /// </remarks>
 public class Project : IAggregateRoot<Guid>
 {
@@ -66,6 +68,11 @@ public class Project : IAggregateRoot<Guid>
     /// The code of a move to a position outside 1 to the number of areas.
     /// </summary>
     public const string AreaPositionOutOfRangeErrorCode = "ProjectAreaPositionOutOfRange";
+
+    /// <summary>
+    /// The code of deleting an area that holds more work items than the person agreed to delete.
+    /// </summary>
+    public const string AreaWorkItemsChangedErrorCode = "ProjectAreaWorkItemsChanged";
 
     private readonly List<ProjectMember> _members = [];
 
@@ -125,6 +132,18 @@ public class Project : IAggregateRoot<Guid>
     public bool HasCompleteAreaShares => _areas.Count > 0 && AreaShareTotal == WorkloadShare.MaxPercent;
 
     /// <summary>
+    /// Gets the project's work items, as one tree per area; <see langword="null"/> when they were not loaded.
+    /// </summary>
+    /// <remarks>
+    /// There can be many items, so a change of the name or of an area does not load them.
+    /// The methods that need them throw <see cref="InvalidOperationException"/> when they are missing, because a breakdown that only looks empty would pass every limit check.
+    /// </remarks>
+    public WorkBreakdown? WorkBreakdown { get; private set; }
+
+    private WorkBreakdown LoadedWorkBreakdown
+        => WorkBreakdown ?? throw new InvalidOperationException("The project was loaded without its work breakdown.");
+
+    /// <summary>
     /// Creates a project with an empty description whose only member is its creator.
     /// </summary>
     /// <param name="name">The name.</param>
@@ -138,7 +157,7 @@ public class Project : IAggregateRoot<Guid>
             throw new ArgumentException("A project needs a creator.", nameof(creatorUserId));
         }
 
-        var project = new Project { Name = name };
+        var project = new Project { Name = name, WorkBreakdown = WorkBreakdown.Create() };
         project._members.Add(ProjectMember.Create(creatorUserId));
         return project;
     }
@@ -359,17 +378,31 @@ public class Project : IAggregateRoot<Guid>
     }
 
     /// <summary>
-    /// Removes an area; the areas after it move up by one.
+    /// Removes an area with its work items; the areas after it move up by one.
     /// </summary>
     /// <param name="areaId">The area.</param>
     /// <param name="expectedVersion">The area's <see cref="ProjectArea.ConcurrencyToken"/> the person saw.</param>
+    /// <param name="expectedWorkItemCount">How many work items the person agreed to delete with the area. Fewer than that is fine.</param>
     /// <exception cref="BusinessNotFoundException">The project has no such area.</exception>
-    /// <exception cref="BusinessConflictException">The area changed since that version: code <see cref="AreaChangedErrorCode"/>.</exception>
-    public void RemoveArea(Guid areaId, Guid expectedVersion)
+    /// <exception cref="BusinessConflictException">
+    /// The area changed since that version (<see cref="AreaChangedErrorCode"/>), or it holds more work items than expected (<see cref="AreaWorkItemsChangedErrorCode"/>).
+    /// </exception>
+    public void RemoveArea(Guid areaId, Guid expectedVersion, int expectedWorkItemCount)
     {
+        var workBreakdown = LoadedWorkBreakdown;
         var area = FindArea(areaId);
         EnsureAreaVersion(area, expectedVersion);
 
+        var workItemCount = workBreakdown.CountInArea(areaId);
+        if (workItemCount > expectedWorkItemCount)
+        {
+            throw new ErrorBuilder()
+                .WithCode(AreaWorkItemsChangedErrorCode)
+                .WithMessage($"The area now has {workItemCount} work items.")
+                .BuildConflictException();
+        }
+
+        workBreakdown.RemoveArea(areaId);
         _areas.Remove(area);
         foreach (var later in _areas.Where(e => e.Position > area.Position))
         {
@@ -435,6 +468,115 @@ public class Project : IAggregateRoot<Guid>
 
         area.SetPosition(position);
         AreasConcurrencyToken = Guid.CreateVersion7();
+    }
+
+    /// <summary>
+    /// Adds a work item after its last sibling.
+    /// </summary>
+    /// <param name="areaId">The area.</param>
+    /// <param name="parentWorkItemId">The parent, or <see langword="null"/> for the top level of the area.</param>
+    /// <param name="name">The name.</param>
+    /// <returns>The new item.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such area, or the area no such item.</exception>
+    /// <exception cref="BusinessRuleValidationException">
+    /// The project has <see cref="WorkItems.WorkBreakdown.MaxItems"/> items (<see cref="WorkItems.WorkBreakdown.LimitReachedErrorCode"/>), or the parent is on the deepest level (<see cref="WorkItems.WorkBreakdown.TooDeepErrorCode"/>).
+    /// </exception>
+    public ProjectWorkItem AddWorkItem(Guid areaId, Guid? parentWorkItemId, WorkItemName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        var workBreakdown = LoadedWorkBreakdown;
+        return workBreakdown.Add(FindArea(areaId).Id, parentWorkItemId, name);
+    }
+
+    /// <summary>
+    /// Renames a work item.
+    /// </summary>
+    /// <param name="itemId">The item.</param>
+    /// <param name="name">The new name.</param>
+    /// <param name="expectedVersion">The item's <see cref="ProjectWorkItem.ConcurrencyToken"/> the person saw when they started editing.</param>
+    /// <returns>The item, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such item.</exception>
+    /// <exception cref="BusinessConflictException">The item changed since that version: code <see cref="WorkItems.WorkBreakdown.ItemChangedErrorCode"/>.</exception>
+    public ProjectWorkItem RenameWorkItem(Guid itemId, WorkItemName name, Guid expectedVersion)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return LoadedWorkBreakdown.Rename(itemId, name, expectedVersion);
+    }
+
+    /// <summary>
+    /// Replaces the description of a work item.
+    /// </summary>
+    /// <param name="itemId">The item.</param>
+    /// <param name="description">The new description.</param>
+    /// <param name="expectedVersion">The item's <see cref="ProjectWorkItem.ConcurrencyToken"/> the person saw when they started editing.</param>
+    /// <returns>The item, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such item.</exception>
+    /// <exception cref="BusinessConflictException">The item changed since that version: code <see cref="WorkItems.WorkBreakdown.ItemChangedErrorCode"/>.</exception>
+    public ProjectWorkItem DescribeWorkItem(Guid itemId, WorkItemDescription description, Guid expectedVersion)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+        return LoadedWorkBreakdown.Describe(itemId, description, expectedVersion);
+    }
+
+    /// <summary>
+    /// Moves a work item with everything below it to another place, also in another area.
+    /// </summary>
+    /// <remarks>
+    /// The place is relative to a neighbor, so it keeps its meaning when others change the tree in between.
+    /// A move to the item's current place changes nothing, not even the version of the breakdown.
+    /// </remarks>
+    /// <param name="itemId">The item.</param>
+    /// <param name="areaId">The target area.</param>
+    /// <param name="parentWorkItemId">The target parent, or <see langword="null"/> for the top level of the area.</param>
+    /// <param name="afterItemId">The child of the target parent to follow, or <see langword="null"/> for the first place.</param>
+    /// <returns>The moved item.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such item or area.</exception>
+    /// <exception cref="BusinessConflictException">The parent or the neighbor is no longer there: code <see cref="WorkItems.WorkBreakdown.MoveTargetChangedErrorCode"/>.</exception>
+    /// <exception cref="BusinessRuleValidationException">
+    /// The target is the item itself or below it (<see cref="WorkItems.WorkBreakdown.MoveIntoItselfErrorCode"/>), or the tree would get too deep (<see cref="WorkItems.WorkBreakdown.TooDeepErrorCode"/>).
+    /// </exception>
+    public ProjectWorkItem MoveWorkItem(Guid itemId, Guid areaId, Guid? parentWorkItemId, Guid? afterItemId)
+    {
+        var workBreakdown = LoadedWorkBreakdown;
+        return workBreakdown.Move(itemId, FindArea(areaId).Id, parentWorkItemId, afterItemId);
+    }
+
+    /// <summary>
+    /// Copies a work item with everything below it, as its next sibling.
+    /// </summary>
+    /// <param name="itemId">The item.</param>
+    /// <returns>The copies, the copy of the item first and each parent before its children.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such item.</exception>
+    /// <exception cref="BusinessRuleValidationException">The project would have too many items: code <see cref="WorkItems.WorkBreakdown.LimitReachedErrorCode"/>.</exception>
+    public IReadOnlyList<ProjectWorkItem> DuplicateWorkItem(Guid itemId) => LoadedWorkBreakdown.Duplicate(itemId);
+
+    /// <summary>
+    /// Removes a work item with everything below it.
+    /// </summary>
+    /// <param name="itemId">The item.</param>
+    /// <returns>A copy that <see cref="RestoreWorkItems"/> can put back.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such item.</exception>
+    public DeletedWorkItems RemoveWorkItem(Guid itemId) => LoadedWorkBreakdown.Remove(itemId);
+
+    /// <summary>
+    /// Puts removed work items back, as new items with new ids.
+    /// </summary>
+    /// <remarks>
+    /// They return after the nearest former sibling that is still there.
+    /// When their former parent is gone or can no longer hold them, they go to the end of the area's top level.
+    /// </remarks>
+    /// <param name="deleted">The copy.</param>
+    /// <returns>The new items, their ids by the former ones, and where they went.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such area.</exception>
+    /// <exception cref="BusinessRuleValidationException">
+    /// The project would have too many items (<see cref="WorkItems.WorkBreakdown.LimitReachedErrorCode"/>), or the copy is not a valid subtree (<see cref="WorkItems.WorkBreakdown.RestoreInvalidErrorCode"/>).
+    /// </exception>
+    public RestoredWorkItems RestoreWorkItems(DeletedWorkItems deleted)
+    {
+        ArgumentNullException.ThrowIfNull(deleted);
+        var workBreakdown = LoadedWorkBreakdown;
+        FindArea(deleted.AreaId);
+        return workBreakdown.Restore(deleted);
     }
 
     /// <summary>

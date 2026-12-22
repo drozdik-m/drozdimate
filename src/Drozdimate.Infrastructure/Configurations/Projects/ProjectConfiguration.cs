@@ -1,4 +1,5 @@
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure.Conversions.Projects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
@@ -19,6 +20,11 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
     /// The shadow foreign key of an area to its project; the domain does not hold it.
     /// </summary>
     public const string AreaProjectIdPropertyName = "ProjectId";
+
+    /// <summary>
+    /// The shadow foreign key of a work breakdown to its project; the domain does not hold it.
+    /// </summary>
+    public const string WorkBreakdownProjectIdPropertyName = "ProjectId";
 
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Project> builder)
@@ -72,5 +78,12 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
                .HasField("_areas")
                .UsePropertyAccessMode(PropertyAccessMode.Field)
                .AutoInclude();
+
+        // Not included automatically: only work item requests and deletes need up to WorkBreakdown.MaxItems items
+        builder.HasOne(x => x.WorkBreakdown)
+               .WithOne()
+               .HasForeignKey<WorkBreakdown>(WorkBreakdownProjectIdPropertyName)
+               .IsRequired()
+               .OnDelete(DeleteBehavior.Cascade);
     }
 }

@@ -1,11 +1,12 @@
 using System.Text.Json;
 using Drozdimate.Domain.Projects;
 using Drozdimate.Infrastructure;
+using Drozdimate.Infrastructure.Databases;
+using Drozdimate.Infrastructure.Idempotency;
 using Drozdimate.Server.Authentication;
 using Drozdimate.Server.Tests.Users;
 using MartinDrozdik.DDD.Testing;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Server.Tests.Projects;
@@ -196,27 +197,31 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
                 .Select(e => e.Id)
                 .ToListAsync(CancellationToken.None);
 
-            // Test classes clean up in parallel, and the cascade to members and areas can deadlock two of them.
-            // Deleting by key keeps the locks small; SQL Server picks a victim when they still meet, which may try again
+            // The answers of the users' changes
+            var requesters = await userIds.ToListAsync(CancellationToken.None);
+            await context.Set<IdempotentRequest>().Where(e => requesters.Contains(e.UserId)).ExecuteDeleteAsync(CancellationToken.None);
+
+            // Test classes clean up in parallel, and the cascade to members, areas and work items can deadlock two of them.
+            // On small tables SQL Server prefers to scan the items of every project for the cascade. The hint, which EF cannot express,
+            // makes it look the rows up by key, so the locks stay on this project. A victim may still try again
             const int attempts = 3;
-            for (var attempt = 1; attempt <= attempts; attempt++)
+            foreach (var projectId in projectIds)
             {
-                try
+                for (var attempt = 1; attempt <= attempts; attempt++)
                 {
-                    await context.Projects.Where(e => projectIds.Contains(e.Id)).ExecuteDeleteAsync(CancellationToken.None);
-                    break;
-                }
-                catch (Exception exception) when (attempt < attempts && IsDeadlockVictim(exception))
-                {
-                    await Task.Delay(TimeSpan.FromMilliseconds(100 * attempt), CancellationToken.None);
+                    try
+                    {
+                        await context.Database.ExecuteSqlAsync($"DELETE FROM [projects].[Project] WHERE [Id] = {projectId} OPTION (LOOP JOIN)", CancellationToken.None);
+                        break;
+                    }
+                    catch (Exception exception) when (attempt < attempts && SqlDeadlock.IsVictim(exception))
+                    {
+                        await Task.Delay(TimeSpan.FromMilliseconds(100 * attempt), CancellationToken.None);
+                    }
                 }
             }
         }
 
         await _users.DisposeAsync();
     }
-
-    // SQL Server error 1205: the transaction lost a deadlock and was rolled back, so running it again is safe
-    private static bool IsDeadlockVictim(Exception exception)
-        => exception is SqlException { Number: 1205 } || exception.InnerException is SqlException { Number: 1205 };
 }

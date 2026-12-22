@@ -13,6 +13,14 @@ function Demo() {
       <Button variant="secondary" onClick={() => toast.success({ title: 'Project deleted', description: 'Garden is gone.' })}>
         With description
       </Button>
+      <Button
+        variant="secondary"
+        onClick={() =>
+          toast.success({ title: 'Deleted "Login" and 7 items under it', timeout: 10_000, action: { label: 'Undo', onClick: () => toast.success({ title: 'Restored "Login"' }) } })
+        }
+      >
+        With action
+      </Button>
       <Button variant="danger" onClick={() => toast.error({ title: 'Saving failed', description: 'Try again in a moment.' })}>
         Error
       </Button>
@@ -49,6 +57,16 @@ export const Success: Story = {
 export const Failure: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Error' }));
+  },
+};
+
+export const WithAction: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'With action' }));
+    const page = within(canvasElement.ownerDocument.body);
+    const title = await page.findByText('Deleted "Login" and 7 items under it');
+    await waitFor(() => expect(title).toBeVisible());
+    await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
   },
 };
 

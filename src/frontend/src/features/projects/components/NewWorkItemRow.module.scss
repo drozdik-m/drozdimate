@@ -1,0 +1,7 @@
+// The input starts where the name of an item on its level does
+.Row {
+  --new-item-indent: calc((var(--work-item-level) - 1) * var(--sortable-tree-indent));
+
+  padding-block: var(--space-1);
+  padding-inline-start: calc(var(--sortable-tree-start) + var(--new-item-indent) + var(--border-width) + var(--work-item-control));
+}

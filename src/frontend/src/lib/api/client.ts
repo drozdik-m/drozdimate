@@ -1,6 +1,7 @@
 import createClient, { type Middleware } from 'openapi-fetch';
 import { toApiError } from './errors';
 import type { paths } from './schema';
+import { currentUserPath, isSessionHeld, isSessionUsable, reportSessionEnded, SessionEndedError, verifyHeldPerson } from './sessionHold';
 import { redirectToSignIn } from './signIn';
 
 /** The header the server requires on state-changing requests (CSRF protection) */
@@ -11,6 +12,10 @@ const untilNavigation = () => new Promise<never>(() => {});
 
 const errorMiddleware: Middleware = {
   onRequest({ request }) {
+    // The session of a held page has ended: nothing is sent until the same person is confirmed
+    if (!isSessionUsable() && new URL(request.url).pathname !== currentUserPath) {
+      throw new SessionEndedError();
+    }
     request.headers.set(csrfHeader.name, csrfHeader.value);
     return request;
   },
@@ -21,9 +26,19 @@ const errorMiddleware: Middleware = {
     }
 
     // No session: sign in and come back here. The navigation starts once however many requests fail.
+    // A page with something to lose stays instead, and says so
     if (response.status === 401) {
+      if (isSessionHeld()) {
+        reportSessionEnded();
+        throw new SessionEndedError();
+      }
       redirectToSignIn(window.location.pathname + window.location.search);
       return untilNavigation();
+    }
+
+    // On a held page, these may mean that another person signed in meanwhile
+    if ((response.status === 403 || response.status === 404) && isSessionHeld() && !(await verifyHeldPerson())) {
+      throw new SessionEndedError();
     }
 
     const body: unknown = await response

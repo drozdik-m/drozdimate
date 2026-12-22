@@ -1,3 +1,5 @@
+using Drozdimate.Business.Idempotency;
+using MartinDrozdik.DDD.Options;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Drozdimate.Business.Options;
@@ -17,6 +19,8 @@ public static class OptionsServiceExtensions
     /// <returns>The same service collection, for chaining.</returns>
     public static IServiceCollection AddBusinessOptions(this IServiceCollection services)
     {
+        services.AddValidatedAppOptions<IdempotencyOptions>();
+
         return services;
     }
 }

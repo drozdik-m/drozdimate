@@ -23,3 +23,17 @@ export const areaShareMax = 100;
 
 /** The most areas a project can have */
 export const maxAreas = 20;
+
+// Equal to WorkItemLimits in Drozdimate.Business.Api/Projects/WorkItems.
+
+/** The longest work item name, after trimming */
+export const workItemNameMaxLength = 200;
+
+/** The longest work item description */
+export const workItemDescriptionMaxLength = 5_000;
+
+/** The most work items a project can have, in all areas together */
+export const maxWorkItems = 1_000;
+
+/** The most levels of the work item tree; the top level counts as 1 */
+export const maxWorkItemLevels = 8;

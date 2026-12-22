@@ -1,4 +1,4 @@
-import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Button } from '@/components/ui/Button';
@@ -7,9 +7,11 @@ import { SortableList, type SortableMove } from '@/components/ui/SortableList';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError } from '@/lib/api/errors';
 import {
+  hasMoreWorkItems,
   isProjectGone,
   projectAreasQuery,
   projectKeys,
+  projectWorkItemsQuery,
   useAddProjectArea,
   useDeleteProjectArea,
   useMoveProjectArea,
@@ -80,6 +82,8 @@ function ProjectAreasEditor({ projectId, headingRef }: EditorProps) {
   const updateArea = useUpdateProjectArea(projectId);
   const deleteArea = useDeleteProjectArea(projectId);
   const moveArea = useMoveProjectArea(projectId);
+  // For the question before deleting an area, which says how many work items go with it (FR-030)
+  const workItems = useQuery(projectWorkItemsQuery(projectId));
 
   const [pendingTemplate, setPendingTemplate] = useState<AreaTemplate['id']>();
   const [setUpError, setSetUpError] = useState<string>();
@@ -244,7 +248,7 @@ function ProjectAreasEditor({ projectId, headingRef }: EditorProps) {
     }
   };
 
-  const remove = async (row: Row, version: string) => {
+  const remove = async (row: Row, version: string, workItemCount: number) => {
     if (!row.area) {
       return;
     }
@@ -252,8 +256,11 @@ function ProjectAreasEditor({ projectId, headingRef }: EditorProps) {
     const index = rows.findIndex((candidate) => candidate.id === row.id);
     setRemoving((current) => new Set(current).add(areaId));
     try {
-      await deleteArea.mutateAsync({ areaId, version });
+      await deleteArea.mutateAsync({ areaId, version, workItemCount });
     } catch (error) {
+      if (hasMoreWorkItems(error)) {
+        await workItems.refetch();
+      }
       // Gone already is fine: the refetch drops the row. Only a project that is gone too stays an error
       const fresh = isProjectGone(error) ? await refetch() : undefined;
       if (!fresh || fresh.items.some((item) => item.id === areaId)) {
@@ -334,7 +341,10 @@ function ProjectAreasEditor({ projectId, headingRef }: EditorProps) {
                 draft={row.draft}
                 otherNames={otherNamesByKey.get(row.id) ?? []}
                 onSave={(values, version) => save(row, values, version)}
-                onDelete={(version) => remove(row, version)}
+                workItemCount={workItems.data?.filter((item) => item.areaId === row.area?.id).length}
+                workItemCountFailed={workItems.isError && !workItems.isFetching}
+                onAskDelete={() => void workItems.refetch()}
+                onDelete={(version, workItemCount) => remove(row, version, workItemCount)}
                 onDiscard={() => discard(row)}
                 onLoadLatest={() => loadLatest(row)}
                 handle={<SortableList.Handle />}

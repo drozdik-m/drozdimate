@@ -1,0 +1,69 @@
+@use 'mixins' as *;
+
+.Root {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  padding-block: var(--space-1) var(--space-3);
+  margin-block-end: var(--space-2);
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+
+.Heading {
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-snug);
+}
+
+.Toggle {
+  @include focus-ring($offset: 0);
+
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-block-size: var(--work-item-control, var(--control-height-sm));
+  padding: 0 var(--space-1);
+  font: inherit;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--color-ghost-hover);
+    }
+  }
+
+  svg {
+    flex-shrink: 0;
+    inline-size: var(--icon-size-md);
+    block-size: var(--icon-size-md);
+  }
+}
+
+.Name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.Count {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.Add {
+  margin-inline-start: auto;
+
+  @media (any-pointer: coarse) {
+    min-block-size: var(--touch-target);
+  }
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { IconButton } from '@/components/ui/Button';
 import { ApiError } from '@/lib/api/errors';
 import { setServerFieldErrors, toFieldErrors, useAppForm } from '@/lib/forms';
-import { isProjectAreaChanged, isProjectGone, type ProjectArea } from '../api';
+import { hasMoreWorkItems, isProjectAreaChanged, isProjectGone, type ProjectArea } from '../api';
 import { areaDescriptionMaxLength, areaShareMax, areaShareMin } from '../limits';
 import { projectAreaFormSchema, type ProjectAreaFormValues } from '../schemas';
 import { DeleteProjectAreaDialog } from './DeleteProjectAreaDialog';
@@ -44,8 +44,14 @@ export interface ProjectAreaRowProps {
    * Rejects with the error otherwise; the row shows it.
    */
   onSave: (values: ProjectAreaValues, version: string | undefined) => Promise<ProjectArea | undefined>;
-  /** Deletes the stored area with the version the row holds. Resolves once the area is gone, also when it already was */
-  onDelete: (version: string) => Promise<void>;
+  /** How many work items the area holds; `undefined` while not known */
+  workItemCount?: number;
+  /** The number of work items could not be loaded */
+  workItemCountFailed?: boolean;
+  /** The person thinks about deleting the area: load the current number of its work items */
+  onAskDelete?: () => void;
+  /** Deletes the stored area with the version the row holds and the confirmed number of work items. Resolves once the area is gone, also when it already was */
+  onDelete: (version: string, workItemCount: number) => Promise<void>;
   /** Removes a draft, without asking */
   onDiscard: () => void;
   /** The row has unsaved changes, or is a draft */
@@ -96,6 +102,9 @@ export function ProjectAreaRow({
   draft,
   otherNames,
   onSave,
+  workItemCount,
+  workItemCountFailed = false,
+  onAskDelete,
   onDelete,
   onDiscard,
   onDirtyChange,
@@ -110,7 +119,7 @@ export function ProjectAreaRow({
   );
   const [problem, setProblem] = useState<SaveProblem>();
   const [confirmingReload, setConfirmingReload] = useState(false);
-  const [deleting, setDeleting] = useState<{ open: boolean; pending: boolean; error?: string }>({ open: false, pending: false });
+  const [deleting, setDeleting] = useState<{ open: boolean; pending: boolean; error?: string; hasGrown?: boolean }>({ open: false, pending: false });
   const nameRef = useRef<HTMLInputElement>(null);
 
   const schema = useMemo(() => projectAreaFormSchema(otherNames), [otherNames]);
@@ -185,15 +194,17 @@ export function ProjectAreaRow({
   };
 
   const confirmDelete = async () => {
-    if (!saved.version) {
+    if (!saved.version || workItemCount === undefined) {
       return;
     }
     setDeleting({ open: true, pending: true });
     try {
-      await onDelete(saved.version);
+      await onDelete(saved.version, workItemCount);
       setDeleting({ open: false, pending: false });
     } catch (error) {
-      if (isProjectAreaChanged(error) || isProjectGone(error)) {
+      if (hasMoreWorkItems(error)) {
+        setDeleting({ open: true, pending: false, hasGrown: true });
+      } else if (isProjectAreaChanged(error) || isProjectGone(error)) {
         setDeleting({ open: false, pending: false });
         setProblem(toProblem(error, ''));
       } else {
@@ -281,7 +292,10 @@ export function ProjectAreaRow({
                   icon={<Trash2 />}
                   variant="ghostDanger"
                   className={styles.Action}
-                  onClick={() => setDeleting({ open: true, pending: false })}
+                  onClick={() => {
+                    onAskDelete?.();
+                    setDeleting({ open: true, pending: false });
+                  }}
                 />
               )}
             </div>
@@ -293,12 +307,16 @@ export function ProjectAreaRow({
       {!isDraft && (
         <DeleteProjectAreaDialog
           areaName={saved.values.name}
+          workItemCount={workItemCount}
+          hasGrown={deleting.hasGrown}
           hasUnsavedChanges={!isUnchanged}
           open={deleting.open}
           onOpenChange={(open) => setDeleting({ open, pending: false })}
           onConfirm={() => void confirmDelete()}
           pending={deleting.pending}
-          error={deleting.error}
+          error={
+            deleting.error ?? (workItemCountFailed ? 'The number of work items in the area could not be loaded. Close this and try again.' : undefined)
+          }
         />
       )}
     </div>
