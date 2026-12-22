@@ -519,8 +519,24 @@ Rules:
   `IX_<Table>_<Columns>`, `UX_<Table>_<Columns>` for unique indexes. Each index has a comment
   naming the query it serves.
 - Child tables reference their root with `ON DELETE CASCADE` and index the foreign key.
-- Seed and reference data go in `PostDeploy` scripts and MUST be idempotent (`MERGE` or
-  `IF NOT EXISTS`).
+- Reference data, and seed data that every deployment needs, go in `PostDeploy` scripts and MUST be
+  idempotent (`MERGE` or `IF NOT EXISTS`). Sample data for testing follows "Administrator seeds".
+
+### Administrator seeds
+
+An administrator seed creates sample data for testing when an administrator asks for it on the
+Administration page.
+
+- A seed is a command behind its own controller action with the `Policies.Admin` policy. The page
+  asks for confirmation first.
+- It builds its data through domain methods, never through SQL scripts, so every rule applies.
+- It only adds data and MUST NOT change or delete existing data. It is all or nothing.
+- It MAY run repeatedly; each run adds new data. It is available in every environment.
+- Its content MUST NOT contain data of real people or customers.
+- A feature that adds data to projects MUST extend the "Test Project" seed with its own situations.
+
+Rationale: such data belongs to the person who asked for it and is created on demand, which a script
+that runs on publish cannot do.
 
 ### EF Core mapping onto the domain
 
@@ -860,4 +876,4 @@ Constitution Check for every plan:
   principle, explains why, and the user approves it.
 - Reviews (human or `/code-review`) check changes against these principles.
 
-**Version**: 1.4.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-20
+**Version**: 1.5.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-22

@@ -178,12 +178,13 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
         => UserTestData.SignInAsync(app, _users.Request(UserTestData.NewSubject(), UserTestData.NewEmail()));
 
     /// <summary>
-    /// An app signed in as <paramref name="userId"/> with the <c>user</c> role.
+    /// An app signed in as <paramref name="userId"/>.
     /// </summary>
     /// <param name="userId">The person's record id.</param>
+    /// <param name="roles">The roles of the session; only <c>user</c> when none is given.</param>
     /// <returns>The app; the caller disposes it.</returns>
-    public TestedApp<Program> AppFor(Guid userId)
-        => new ServerAppBuilder(testOutputHelper).WithSession([AppRoles.User], userId).Build();
+    public TestedApp<Program> AppFor(Guid userId, params string[] roles)
+        => new ServerAppBuilder(testOutputHelper).WithSession(roles is { Length: > 0 } ? roles : [AppRoles.User], userId).Build();
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

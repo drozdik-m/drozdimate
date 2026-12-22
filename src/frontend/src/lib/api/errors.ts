@@ -52,6 +52,14 @@ export function isServiceUnavailable(error: unknown): boolean {
   return error instanceof TypeError;
 }
 
+/**
+ * True when the server itself answered, so the outcome of the request is known.
+ * Only its problem details have a title: after a network failure, or when a proxy answers in the server's place, the request may still have been carried out.
+ */
+export function isServerAnswer(error: unknown): error is ApiError {
+  return error instanceof ApiError && error.title !== undefined;
+}
+
 /** True when the error means "not allowed": a role guard or a 403 answer */
 export function isForbidden(error: unknown): boolean {
   return error instanceof ForbiddenError || (error instanceof ApiError && error.status === 403);

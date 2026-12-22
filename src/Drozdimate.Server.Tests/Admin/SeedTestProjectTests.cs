@@ -1,0 +1,325 @@
+using System.Net;
+using System.Net.Http.Json;
+using Drozdimate.Business.Api.Projects;
+using Drozdimate.Business.Api.Projects.WorkItems;
+using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.WorkItems;
+using Drozdimate.Infrastructure;
+using Drozdimate.Server.Authentication;
+using Drozdimate.Server.Idempotency;
+using Drozdimate.Server.Tests.Projects;
+using MartinDrozdik.DDD.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Drozdimate.Server.Tests.Admin;
+
+/// <summary>
+/// <c>POST /api/admin/seeds/test-project</c> (contracts/http-api.md of feature 006, test matrix).
+/// </summary>
+/// <remarks>
+/// The refused callers are in <c>AccessRulesTests</c>.
+/// </remarks>
+/// <param name="testOutputHelper">The test output.</param>
+public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : IAsyncDisposable
+{
+    private const string Url = "/api/admin/seeds/test-project";
+    private const string ProjectNameText = "Test project";
+
+    private readonly ProjectTestData _data = new(testOutputHelper);
+
+    [Fact]
+    public async Task Creates_the_project_with_the_administrator_as_only_member()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+
+        // Act
+        var response = await PostAsync(app);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var model = await response.Content.ReadFromJsonAsync<ProjectModel>(TestContext.Current.CancellationToken);
+        Assert.NotNull(model);
+        Assert.Equal(ProjectNameText, model.Name);
+        Assert.Equal($"/api/projects/{model.Id}", response.Headers.Location?.AbsolutePath);
+
+        var stored = await ProjectTestData.FindProjectAsync(app, model.Id);
+        Assert.NotNull(stored);
+        Assert.Equal(me, Assert.Single(stored.Members).UserId);
+        Assert.Equal(model.Version, stored.ConcurrencyToken);
+        Assert.Equal(model.Id, Assert.Single(await ListAsync(app)).Id);
+    }
+
+    [Theory]
+    [InlineData("# Customer portal", "a heading")]
+    [InlineData("\n\nThe utility supplies", "a paragraph")]
+    [InlineData("**84,000 households**", "strong emphasis")]
+    [InlineData("*at least 40 %*", "emphasis")]
+    [InlineData("\n- Cut calls", "a bullet list")]
+    [InlineData("\n1. Sign-in", "a numbered list")]
+    [InlineData("[WCAG 2.2 AA](https://", "a link")]
+    [InlineData("\n> The billing system", "a quote")]
+    [InlineData("`WM-000000-00`", "inline code")]
+    [InlineData("\n\n    { \"meter\"", "a code block")]
+    [InlineData("\n|--------|", "a table")]
+    public async Task The_description_shows_every_kind_of_formatting(string markdown, string kind)
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+
+        // Act
+        var project = await SeedAsync(app);
+
+        // Assert
+        Assert.True(project.Description.Value.Contains(markdown, StringComparison.Ordinal), $"The description should contain {kind}.");
+    }
+
+    [Fact]
+    public async Task The_areas_total_100_percent_and_cover_the_special_cases()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+
+        // Act
+        var project = await SeedAsync(app);
+
+        // Assert
+        var areas = project.Areas.ToList();
+        Assert.Equal(12, areas.Count);
+        Assert.True(project.HasCompleteAreaShares);
+        Assert.Contains(areas, e => e.TargetWorkloadShare.Value == 0);
+        Assert.Contains(areas, e => e.Description.Value.Length == 0);
+        Assert.Contains(areas, e => e.Description.Value.Split('\n').Length > 1);
+        Assert.Contains(areas, e => e.Name.Value.Length >= 50);
+    }
+
+    [Fact]
+    public async Task Each_area_has_its_work_items()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+
+        // Act
+        var project = await SeedAsync(app);
+
+        // Assert
+        var breakdown = BreakdownOf(project);
+        Assert.Equal([11, 13, 5, 35, 28, 11, 4, 8, 8, 4, 1, 0], project.Areas.Select(e => breakdown.CountInArea(e.Id)));
+        Assert.Equal(26, breakdown.Items.Count(e => e.Description.Value.Length > 0));
+    }
+
+    [Fact]
+    public async Task The_work_items_cover_every_situation()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+
+        // Act
+        var project = await SeedAsync(app);
+
+        // Assert, numbered as in FR-017
+        var breakdown = BreakdownOf(project);
+        var items = breakdown.Items;
+        var children = items.Where(e => e.ParentWorkItemId is not null).ToLookup(e => e.ParentWorkItemId);
+        var branches = items.Where(e => breakdown.IsBranch(e.Id)).ToList();
+        var leaves = items.Where(e => !breakdown.IsBranch(e.Id)).ToList();
+        var deepest = items.Where(e => breakdown.LevelOf(e.Id) == WorkBreakdown.MaxLevels).ToList();
+        var areas = project.Areas.Select(area => items.Where(e => e.AreaId == area.Id).ToList()).ToList();
+        var topLevels = areas
+            .Select(area => area.Where(e => e.ParentWorkItemId is null).OrderBy(e => e.Position).ToList())
+            .Where(e => e.Count > 0)
+            .ToList();
+        var siblings = topLevels.Concat(children.Select(e => e.ToList())).ToList();
+
+        Assert.Multiple(
+            () => AssertSituation(1, areas.Exists(e => e.Count == 0)),
+            () => AssertSituation(2, areas.Exists(e => e.Count == 1)),
+            () => AssertSituation(3, areas.Exists(e => e.Count > 1 && e.TrueForAll(i => i.ParentWorkItemId is null))),
+            () => AssertSituation(4, deepest.Count > 0),
+            () => AssertSituation(5, deepest.GroupBy(e => e.ParentWorkItemId).Any(e => e.Count() >= 2)),
+            () => AssertSituation(6, branches.Exists(HasDescription)),
+            () => AssertSituation(7, branches.Exists(e => !HasDescription(e))),
+            () => AssertSituation(8, leaves.Exists(HasDescription)),
+            () => AssertSituation(9, leaves.Exists(e => !HasDescription(e))),
+            () => AssertSituation(10, branches.Exists(e => children[e.Id].Count() == 1)),
+            () => AssertSituation(11, branches.Exists(e => children[e.Id].Count() >= 15)),
+            () => AssertSituation(12, siblings.Exists(e => e.Exists(i => breakdown.IsBranch(i.Id)) && e.Exists(i => !breakdown.IsBranch(i.Id)))),
+            () => AssertSituation(13, topLevels.Exists(e => breakdown.IsBranch(e[0].Id)) && topLevels.Exists(e => !breakdown.IsBranch(e[0].Id))),
+            () => AssertSituation(14, topLevels.Exists(e => breakdown.IsBranch(e[^1].Id)) && topLevels.Exists(e => !breakdown.IsBranch(e[^1].Id))),
+            () => AssertSituation(15, items.Any(e => e.Name.Value.Length == WorkItemLimits.NameMaxLength)),
+            () => AssertSituation(16, deepest.Exists(e => e.Name.Value.Length >= 80)),
+            () => AssertSituation(17, items.Any(e => e.Name.Value.Length <= 3)),
+            () => AssertSituation(18, siblings.Exists(e => e.DistinctBy(i => i.Name.Value).Count() < e.Count)),
+            () => AssertSituation(19, items.GroupBy(e => e.Name.Value).Any(e => e.DistinctBy(i => i.AreaId).Count() > 1)),
+            () => AssertSituation(20, items.Any(e => e.Name.Value.Contains("Українська", StringComparison.Ordinal)
+                && e.Description.Value.Contains("žluťoučký", StringComparison.Ordinal)
+                && e.Description.Value.Contains("💧", StringComparison.Ordinal))),
+            () => AssertSituation(21, items.Any(e => e.Name.Value.Contains("<b>", StringComparison.Ordinal)
+                && e.Description.Value.Contains("<script>", StringComparison.Ordinal))),
+            () => AssertSituation(22, items.Any(e => e.Description.Value.Contains("\n- ", StringComparison.Ordinal))),
+            () => AssertSituation(23, items.Any(e => e.Description.Value.Length >= 1_000 && e.Description.Value.Split('\n').Length >= 20)),
+            () => AssertSituation(24, items.Any(e => e.Description.Value.Contains("https://", StringComparison.Ordinal))));
+    }
+
+    [Fact]
+    public async Task Line_breaks_do_not_depend_on_the_system_the_application_was_built_on()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+
+        // Act
+        var project = await SeedAsync(app);
+
+        // Assert
+        string[] texts =
+        [
+            project.Description.Value,
+            .. project.Areas.Select(e => e.Description.Value),
+            .. BreakdownOf(project).Items.Select(e => e.Description.Value),
+        ];
+        Assert.All(texts, text => Assert.DoesNotContain('\r', text));
+    }
+
+    [Fact]
+    public async Task A_second_run_creates_another_project_and_leaves_the_first_one_as_it_is()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+        var first = await SeedAsync(app);
+        var rename = await ProjectTestData.ClientOf(app).PutAsJsonAsync(
+            $"/api/projects/{first.Id}/name",
+            new { name = "Mine now", version = first.ConcurrencyToken },
+            TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, rename.StatusCode);
+
+        // Act
+        var second = await SeedAsync(app);
+
+        // Assert
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.Equal(ProjectNameText, second.Name.Value);
+        Assert.Equal(["Mine now", ProjectNameText], (await ListAsync(app)).Select(e => e.Name));
+
+        var firstNow = await ReadStoredAsync(app, first.Id);
+        Assert.Equal("Mine now", firstNow.Name.Value);
+        Assert.Equal(VersionsOf(first), VersionsOf(firstNow));
+    }
+
+    [Fact]
+    public async Task The_seeded_project_can_be_changed_like_any_other()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+        var project = await SeedAsync(app);
+        var before = BreakdownOf(project);
+        var branch = before.Items.First(e => before.IsBranch(e.Id));
+        var otherArea = project.Areas.First(e => e.Id != branch.AreaId && before.CountInArea(e.Id) > 0);
+        var itemsInOtherArea = before.CountInArea(otherArea.Id);
+
+        // Act
+        using var add = new HttpRequestMessage(HttpMethod.Post, $"/api/projects/{project.Id}/work-items")
+        {
+            Content = JsonContent.Create(new AddWorkItemRequest { AreaId = branch.AreaId, ParentWorkItemId = branch.Id, Name = "Added later" }),
+        };
+        add.Headers.Add(IdempotencyKeyHeader.Name, Guid.NewGuid().ToString());
+        var added = await ProjectTestData.ClientOf(app).SendAsync(add, TestContext.Current.CancellationToken);
+        var deleted = await ProjectTestData.ClientOf(app).DeleteAsync(
+            $"/api/projects/{project.Id}/areas/{otherArea.Id}?version={otherArea.ConcurrencyToken}&workItemCount={itemsInOtherArea}",
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, added.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, deleted.StatusCode);
+        var after = await ReadStoredAsync(app, project.Id);
+        Assert.Equal(11, after.Areas.Count());
+        Assert.Equal(before.Items.Count + 1 - itemsInOtherArea, BreakdownOf(after).Items.Count);
+        Assert.Contains(BreakdownOf(after).Items, e => e.Name.Value == "Added later" && e.ParentWorkItemId == branch.Id);
+    }
+
+    [Fact]
+    public async Task A_failure_after_the_first_inserts_leaves_nothing_behind()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        var interceptor = new DeadlockInterceptor("INSERT INTO [projects].[ProjectWorkItem]", deadlocks: int.MaxValue, letThrough: 1);
+        await using var app = new ServerAppBuilder(testOutputHelper)
+            .WithSession([AppRoles.User, AppRoles.Admin], me)
+            .WithServices(services => services.ConfigureDbContext<AppDomainContext>(options => options.AddInterceptors(interceptor)))
+            .Build();
+
+        // Act
+        var response = await PostAsync(app);
+
+        // Assert
+        Assert.True((int)response.StatusCode >= 500, $"Expected a server error, got {response.StatusCode}.");
+        Assert.Equal(1, interceptor.Passed);
+        Assert.True(interceptor.Thrown > 0, "No insert of work items failed.");
+        Assert.Empty(await ListAsync(app));
+    }
+
+    [Fact]
+    public async Task Without_the_csrf_header_creates_nothing()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+
+        // Act
+        var response = await ProjectTestData.ClientOf(app, csrf: false).PostAsync(Url, null, TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("CsrfHeaderMissing", (await ProjectTestData.ReadProblemAsync(response)).Code);
+        Assert.Empty(await ListAsync(app));
+    }
+
+    /// <inheritdoc />
+    public ValueTask DisposeAsync() => _data.DisposeAsync();
+
+    private static void AssertSituation(int number, bool isCovered)
+        => Assert.True(isCovered, $"No work item shows situation {number} of FR-017.");
+
+    private static bool HasDescription(ProjectWorkItem item) => item.Description.Value.Length > 0;
+
+    private static WorkBreakdown BreakdownOf(Project project)
+    {
+        Assert.NotNull(project.WorkBreakdown);
+        return project.WorkBreakdown;
+    }
+
+    private static Dictionary<Guid, Guid> VersionsOf(Project project)
+        => BreakdownOf(project).Items.ToDictionary(e => e.Id, e => e.ConcurrencyToken);
+
+    private static Task<HttpResponseMessage> PostAsync(TestedApp<Program> app)
+        => ProjectTestData.ClientOf(app).PostAsync(Url, null, TestContext.Current.CancellationToken);
+
+    private static async Task<Project> SeedAsync(TestedApp<Program> app)
+    {
+        var response = await PostAsync(app);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var model = await response.Content.ReadFromJsonAsync<ProjectModel>(TestContext.Current.CancellationToken);
+        Assert.NotNull(model);
+        return await ReadStoredAsync(app, model.Id);
+    }
+
+    private static Task<Project> ReadStoredAsync(TestedApp<Program> app, Guid id)
+        => app.GetScopedService<AppDomainContext>().Projects
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(e => e.WorkBreakdown)
+            .SingleAsync(e => e.Id == id, TestContext.Current.CancellationToken);
+
+    private static async Task<List<ProjectListModel>> ListAsync(TestedApp<Program> app)
+        => await ProjectTestData.ClientOf(app).GetFromJsonAsync<List<ProjectListModel>>("/api/projects", TestContext.Current.CancellationToken) ?? [];
+
+    private TestedApp<Program> AdminAppFor(Guid userId) => _data.AppFor(userId, AppRoles.User, AppRoles.Admin);
+}

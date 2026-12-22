@@ -1,0 +1,15 @@
+@use 'mixins' as *;
+
+.Status {
+  @include visually-hidden;
+}
+
+.Error {
+  padding: var(--space-2) var(--space-3);
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+  color: var(--color-on-danger-surface);
+  background-color: var(--color-danger-surface);
+  border: var(--border-width) solid var(--color-danger);
+  border-radius: var(--radius-sm);
+}

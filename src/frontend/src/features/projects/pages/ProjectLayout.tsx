@@ -1,8 +1,8 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Outlet, Link as RouterLink } from '@tanstack/react-router';
-import { ArrowLeft, FileText, Layers, ListTree, Settings } from 'lucide-react';
+import { FileText, Layers, ListTree, Settings } from 'lucide-react';
 import { SectionLayout } from '@/components/layout/SectionLayout';
-import { Link } from '@/components/ui/Link';
+import { BackLink } from '@/components/ui/BackLink';
 import { projectQuery } from '../api';
 import { SessionNotice } from '../workItems/SessionNotice';
 import { WorkItemsProvider } from '../workItems/WorkItemsProvider';
@@ -20,10 +20,9 @@ export function ProjectLayout({ projectId }: ProjectLayoutProps) {
   return (
     <section className={styles.Root} aria-labelledby="project-heading">
       {/* The way back home; the spec has people return to the list after visiting a project */}
-      <Link href="/" render={<RouterLink to="/" />} className={styles.Back}>
-        <ArrowLeft className={styles.BackIcon} aria-hidden="true" />
+      <BackLink href="/" render={<RouterLink to="/" />}>
         All projects
-      </Link>
+      </BackLink>
       <h1 id="project-heading" className={styles.Heading}>
         {project.name}
       </h1>

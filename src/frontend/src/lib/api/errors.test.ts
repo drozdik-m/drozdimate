@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApiError, ForbiddenError, isForbidden, isServiceUnavailable, toApiError } from './errors';
+import { ApiError, ForbiddenError, isForbidden, isServerAnswer, isServiceUnavailable, toApiError } from './errors';
 
 describe('toApiError', () => {
   it('reads the status, title and trace id as the reference code', () => {
@@ -94,6 +94,18 @@ describe('isServiceUnavailable', () => {
 
   it.each([400, 403, 404, 500])('is false for %i', (status) => {
     expect(isServiceUnavailable(new ApiError(status))).toBe(false);
+  });
+});
+
+describe('isServerAnswer', () => {
+  it('is true for problem details of the server', () => {
+    expect(isServerAnswer(new ApiError(500, { title: 'Error' }))).toBe(true);
+  });
+
+  it('is false for the error page of a proxy and for a network failure', () => {
+    expect(isServerAnswer(new ApiError(500))).toBe(false);
+    expect(isServerAnswer(new ApiError(502))).toBe(false);
+    expect(isServerAnswer(new TypeError('Failed to fetch'))).toBe(false);
   });
 });
 

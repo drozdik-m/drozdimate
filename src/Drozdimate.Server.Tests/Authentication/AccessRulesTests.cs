@@ -63,6 +63,11 @@ public sealed class AccessRulesTests(ITestOutputHelper testOutputHelper) : IAsyn
         { "GET", "/api/admin/summary", Caller.NoRoles, HttpStatusCode.Forbidden },
         { "GET", "/api/admin/summary", Caller.User, HttpStatusCode.Forbidden },
         { "GET", "/api/admin/summary", Caller.Admin, HttpStatusCode.OK },
+
+        // No successful row: the project it creates would keep the clean-up from deleting its member (see SeedTestProjectTests)
+        { "POST", "/api/admin/seeds/test-project", Caller.Anonymous, HttpStatusCode.Unauthorized },
+        { "POST", "/api/admin/seeds/test-project", Caller.NoRoles, HttpStatusCode.Forbidden },
+        { "POST", "/api/admin/seeds/test-project", Caller.User, HttpStatusCode.Forbidden },
         { "GET", "/api/does-not-exist", Caller.Anonymous, HttpStatusCode.Unauthorized },
         { "GET", "/api/does-not-exist", Caller.NoRoles, HttpStatusCode.Forbidden },
         { "GET", "/api/does-not-exist", Caller.User, HttpStatusCode.NotFound },

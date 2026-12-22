@@ -9,6 +9,25 @@
   line-height: var(--line-height-tight);
 }
 
+.Seeds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.SectionHeading {
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-snug);
+}
+
+// One column on narrow screens, more where the cards fit
+.SeedGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, calc(var(--space-8) * 4)), 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+
 .Figure {
   font-size: var(--font-size-lg);
 }
