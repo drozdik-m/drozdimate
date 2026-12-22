@@ -38,6 +38,14 @@ var webfrontend = builder.AddViteApp("webfrontend", "../frontend")
     .WithReference(server)
     .WaitFor(server);
 
+// Component workshop, started on demand from the Aspire dashboard.
+// The port matches the "storybook" script in package.json. Packages come from the webfrontend's install, so two installs never run in the same folder.
+builder.AddJavaScriptApp("storybook", "../frontend", "storybook")
+    .WithNpm(install: false)
+    .WithHttpEndpoint(port: 6006, isProxied: false)
+    .WithExplicitStart()
+    .ExcludeFromManifest();
+
 server.PublishWithContainerFiles(webfrontend, "wwwroot");
 
 await builder.Build().RunAsync();
