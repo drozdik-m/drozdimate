@@ -24,6 +24,7 @@ public sealed class AuthenticationOptionsTests(ITestOutputHelper testOutputHelpe
     [InlineData("", "test-client", "test-secret", "")]
     [InlineData("not-a-uri", "test-client", "test-secret", "")]
     [InlineData("/realms/relative", "test-client", "test-secret", "")]
+    [InlineData("file:///realms/test", "test-client", "test-secret", "")]
     [InlineData("https://idp.test/realms/test", "", "test-secret", "")]
     [InlineData("https://idp.test/realms/test", "test-client", "", "")]
     [InlineData("https://idp.test/realms/test", "test-client", "test-secret", "profile,email")]

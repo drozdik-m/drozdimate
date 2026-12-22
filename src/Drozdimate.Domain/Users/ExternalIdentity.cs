@@ -76,9 +76,9 @@ public class ExternalIdentity : ValueObject
                 .MaximumLength(IssuerMaxLength)
                 .WithMessage($"The issuer cannot be longer than {IssuerMaxLength} characters.");
             RuleFor(e => e.Issuer)
-                .Must(e => Uri.TryCreate(e, UriKind.Absolute, out _))
+                .Must(IsAbsoluteHttpUri)
                 .When(e => !string.IsNullOrWhiteSpace(e.Issuer))
-                .WithMessage("The issuer must be an absolute URI.");
+                .WithMessage("The issuer must be an absolute HTTP or HTTPS URI.");
             RuleFor(e => e.Subject)
                 .Must(e => !string.IsNullOrWhiteSpace(e))
                 .WithMessage("The identity provider sent no subject.");
@@ -88,5 +88,10 @@ public class ExternalIdentity : ValueObject
         }
 
         public static Validator Instance { get; } = new();
+
+        // The scheme matters: on Linux "/realms/x" parses as the absolute URI file:///realms/x
+        private static bool IsAbsoluteHttpUri(string value)
+            => Uri.TryCreate(value, UriKind.Absolute, out var uri)
+                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
     }
 }

@@ -36,8 +36,17 @@ public sealed class SqlServerUnavailableDetector : IDatabaseUnavailableDetector
         40613, // Azure SQL database unavailable
     };
 
+    // SqlClient's severity for errors that end the connection
+    private const byte FatalConnectionClass = 20;
+
     /// <inheritdoc />
     public bool IsUnavailable(Exception exception)
         => exception is SqlException sql
-            && sql.Errors.Cast<SqlError>().Any(error => ConnectionErrorNumbers.Contains(error.Number));
+            && sql.Errors.Cast<SqlError>().Any(IsConnectionError);
+
+    // On Linux SqlClient reports some network failures, such as a refused connection, with number 0.
+    // The class tells them from other errors without a number, such as a cancelled query (class 11).
+    private static bool IsConnectionError(SqlError error)
+        => ConnectionErrorNumbers.Contains(error.Number)
+            || (error.Number == 0 && error.Class >= FatalConnectionClass);
 }

@@ -17,14 +17,15 @@ internal static class SqlExceptions
     /// Creates a <see cref="SqlException"/> carrying one error with <paramref name="number"/>.
     /// </summary>
     /// <param name="number">The SQL Server or network error number.</param>
+    /// <param name="errorClass">The severity; 20 and above ends the connection.</param>
     /// <returns>The exception.</returns>
-    public static SqlException WithNumber(int number)
+    public static SqlException WithNumber(int number, byte errorClass = 20)
     {
         var errorConstructor = typeof(SqlError).GetConstructor(
             NonPublic,
             [typeof(int), typeof(byte), typeof(byte), typeof(string), typeof(string), typeof(string), typeof(int), typeof(Exception)])
             ?? throw new InvalidOperationException("SqlClient no longer has the SqlError constructor these tests use.");
-        var error = (SqlError)errorConstructor.Invoke([number, (byte)0, (byte)20, "server", $"Error {number}", string.Empty, 0, null]);
+        var error = (SqlError)errorConstructor.Invoke([number, (byte)0, errorClass, "server", $"Error {number}", string.Empty, 0, null]);
 
         var errors = (SqlErrorCollection)(typeof(SqlErrorCollection).GetConstructor(NonPublic, Type.EmptyTypes)
             ?? throw new InvalidOperationException("SqlClient no longer has the SqlErrorCollection constructor these tests use."))

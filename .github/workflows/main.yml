@@ -75,6 +75,9 @@ jobs:
           - project_name: "Server"
             path: './src/Drozdimate.Server.Tests/Drozdimate.Server.Tests.csproj'
             project: 'Drozdimate.Server.Tests'
+          - project_name: "Domain"
+            path: './src/Drozdimate.Domain.Tests/Drozdimate.Domain.Tests.csproj'
+            project: 'Drozdimate.Domain.Tests'
 
     # The Tests database (db/DrozdimateDb, Tests.publish.xml) for the integration tests
     services:

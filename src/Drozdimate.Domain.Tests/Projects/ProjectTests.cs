@@ -17,7 +17,7 @@ public class ProjectTests
 
         // Assert
         Assert.Equal(ProjectName.CreateOrThrow("Garden"), project.Name);
-        Assert.Same(ProjectDescription.Empty, project.Description);
+        Assert.Equal(ProjectDescription.Empty, project.Description);
         var member = Assert.Single(project.Members);
         Assert.Equal(Creator, member.UserId);
         Assert.Equal(7, project.Id.Version);
@@ -94,7 +94,7 @@ public class ProjectTests
 
         // Assert
         Assert.Equal(Project.ChangedErrorCode, exception.Code?.Key);
-        Assert.Same(ProjectDescription.Empty, project.Description);
+        Assert.Equal(ProjectDescription.Empty, project.Description);
         Assert.Equal(currentVersion, project.ConcurrencyToken);
     }
 

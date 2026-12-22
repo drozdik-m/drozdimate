@@ -69,8 +69,8 @@ public class OidcOptions : IValidatedAppOptions<OidcOptions>
         {
             RuleFor(e => e.Authority)
                 .NotEmpty()
-                .Must(e => Uri.TryCreate(e, UriKind.Absolute, out _))
-                .WithMessage("The authority must be an absolute URI.");
+                .Must(IsAbsoluteHttpUri)
+                .WithMessage("The authority must be an absolute HTTP or HTTPS URI.");
             RuleFor(e => e.ClientId).NotEmpty();
             RuleFor(e => e.ClientSecret).NotEmpty();
             RuleFor(e => e.Scopes)
@@ -79,5 +79,10 @@ public class OidcOptions : IValidatedAppOptions<OidcOptions>
             RuleFor(e => e.NameClaimType).NotEmpty();
             RuleFor(e => e.RoleClaimType).NotEmpty();
         }
+
+        // The scheme matters: on Linux "/realms/x" parses as the absolute URI file:///realms/x
+        private static bool IsAbsoluteHttpUri(string value)
+            => Uri.TryCreate(value, UriKind.Absolute, out var uri)
+                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
     }
 }

@@ -86,6 +86,18 @@ public sealed class ServiceUnavailableTests(ITestOutputHelper testOutputHelper)
         Assert.False(detector.IsUnavailable(SqlExceptions.WithNumber(number)));
     }
 
+    [Theory]
+    [InlineData(20, true)] // refused connection on Linux
+    [InlineData(11, false)] // query cancelled by the caller
+    public void Errors_without_a_number_count_only_when_they_end_the_connection(byte errorClass, bool unavailable)
+    {
+        // Arrange
+        var detector = new SqlServerUnavailableDetector();
+
+        // Act & Assert
+        Assert.Equal(unavailable, detector.IsUnavailable(SqlExceptions.WithNumber(0, errorClass)));
+    }
+
     [Fact]
     public void Other_exceptions_do_not_count()
     {

@@ -56,14 +56,15 @@ public class ExternalIdentityTests
     [Theory]
     [InlineData("not-a-uri")]
     [InlineData("/realms/drozdimate")]
-    public void Create_rejects_an_issuer_that_is_not_an_absolute_uri(string issuer)
+    [InlineData("file:///realms/drozdimate")]
+    public void Create_rejects_an_issuer_that_is_not_an_absolute_http_uri(string issuer)
     {
         // Act
         var exception = Assert.Throws<BusinessRuleValidationException>(() => ExternalIdentity.Create(issuer, "subject"));
 
         // Assert
         Assert.Equal(ErrorCodes.InvalidObject.Key, exception.Code?.Key);
-        Assert.Equal(["The issuer must be an absolute URI."], exception.DetailsDictionary[nameof(ExternalIdentity.Issuer)]);
+        Assert.Equal(["The issuer must be an absolute HTTP or HTTPS URI."], exception.DetailsDictionary[nameof(ExternalIdentity.Issuer)]);
     }
 
     [Fact]
