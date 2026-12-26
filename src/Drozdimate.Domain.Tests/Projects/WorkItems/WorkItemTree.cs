@@ -1,4 +1,5 @@
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.WorkItems;
 
 namespace Drozdimate.Domain.Tests.Projects.WorkItems;
@@ -31,9 +32,35 @@ internal sealed class WorkItemTree
 
     public ProjectWorkItem this[string name] => Breakdown.Items.Single(e => e.Name.Value == name);
 
+    /// <summary>
+    /// The tree "A" (A1, A2), "B" with estimates: A keeps its own from the time before it had children, A1 has one, A2 and B have none.
+    /// </summary>
+    /// <returns>The tree.</returns>
+    public static WorkItemTree WithEstimates()
+    {
+        var tree = new WorkItemTree("A");
+        tree.SetEstimate("A", Estimate(10, 30, 20));
+        tree.Project.AddWorkItem(tree.Design, tree["A"].Id, Name("A1"));
+        tree.Project.AddWorkItem(tree.Design, tree["A"].Id, Name("A2"));
+        tree.SetEstimate("A1", Estimate(1, 6, 2));
+        tree.AddAll(tree.Design, "B");
+        return tree;
+    }
+
     public static WorkItemName Name(string name) => WorkItemName.CreateOrThrow(name);
 
     public static WorkItemDescription Text(string text) => WorkItemDescription.CreateOrThrow(text);
+
+    public static ThreePointEstimate Estimate(decimal optimistic, decimal pessimistic, decimal mostLikely)
+        => ThreePointEstimate.Create(ManHours.CreateOrThrow(optimistic), ManHours.CreateOrThrow(pessimistic), ManHours.CreateOrThrow(mostLikely));
+
+    /// <summary>
+    /// Estimates a leaf, whatever its version.
+    /// </summary>
+    /// <param name="name">The leaf.</param>
+    /// <param name="estimate">The estimate.</param>
+    public void SetEstimate(string name, ThreePointEstimate estimate)
+        => Project.EstimateWorkItem(this[name].Id, estimate, this[name].EstimateConcurrencyToken);
 
     /// <summary>
     /// Adds items under an area from their indented names.

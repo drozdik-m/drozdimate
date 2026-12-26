@@ -174,5 +174,21 @@ public class RestoreWorkItemsTests
         tree.AssertDesign("A");
     }
 
-    private static DeletedWorkItem Copy(Guid id, Guid? parentId) => new(id, parentId, WorkItemTree.Name("Copy"), WorkItemDescription.Empty);
+    [Fact]
+    public void An_undo_brings_every_estimate_back_with_new_versions()
+    {
+        // Arrange
+        var tree = WorkItemTree.WithEstimates();
+        var versions = tree.Breakdown.Items.Select(e => e.EstimateConcurrencyToken).ToHashSet();
+        var deleted = tree.Project.RemoveWorkItem(tree["A"].Id);
+
+        // Act
+        var restored = tree.Project.RestoreWorkItems(deleted);
+
+        // Assert
+        Assert.Equal([WorkItemTree.Estimate(10, 30, 20), WorkItemTree.Estimate(1, 6, 2), null], restored.Items.Select(e => e.Estimate));
+        Assert.DoesNotContain(restored.Items, e => versions.Contains(e.EstimateConcurrencyToken));
+    }
+
+    private static DeletedWorkItem Copy(Guid id, Guid? parentId) => new(id, parentId, WorkItemTree.Name("Copy"), WorkItemDescription.Empty, Estimate: null);
 }

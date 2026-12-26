@@ -15,6 +15,17 @@
 
 .Heading {
   margin: 0;
+
+  // Links lead here, so the text does not touch the edge of the window
+  scroll-margin-block-start: var(--space-4);
   font-size: var(--font-size-xl);
   line-height: var(--line-height-tight);
+}
+
+.Calculation {
+  margin-block: var(--space-4);
+
+  button {
+    scroll-margin-block-start: var(--space-4);
+  }
 }

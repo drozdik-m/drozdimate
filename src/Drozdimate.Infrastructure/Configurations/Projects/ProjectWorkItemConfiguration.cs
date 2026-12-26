@@ -1,4 +1,5 @@
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure.Conversions.Projects;
 using Microsoft.EntityFrameworkCore;
@@ -38,6 +39,18 @@ public sealed class ProjectWorkItemConfiguration : IEntityTypeConfiguration<Proj
                .IsRequired();
 
         builder.Property(x => x.ConcurrencyToken).IsConcurrencyToken();
+
+        // Optional multi-value value object: all three columns are NULL when the item is not estimated
+        builder.ComplexProperty(x => x.Estimate, estimate =>
+        {
+            estimate.IsRequired(false);
+            estimate.Property(e => e.Optimistic).HasColumnName("EstimateOptimistic").HasConversion(ManHoursConversion.Converter).HasPrecision(6, ManHours.MaxDecimals).IsRequired();
+            estimate.Property(e => e.Pessimistic).HasColumnName("EstimatePessimistic").HasConversion(ManHoursConversion.Converter).HasPrecision(6, ManHours.MaxDecimals).IsRequired();
+            estimate.Property(e => e.MostLikely).HasColumnName("EstimateMostLikely").HasConversion(ManHoursConversion.Converter).HasPrecision(6, ManHours.MaxDecimals).IsRequired();
+        });
+
+        // Separate from the item's version, so estimating and describing an item at once does not conflict
+        builder.Property(x => x.EstimateConcurrencyToken).IsConcurrencyToken();
 
         // The two relationships only tell EF the order of inserts and deletes.
         // SQL Server allows one cascade path from a project to its items, which goes through the breakdown (error 1785)

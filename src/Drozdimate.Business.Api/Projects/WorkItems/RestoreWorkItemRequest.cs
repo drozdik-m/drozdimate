@@ -1,3 +1,4 @@
+using Drozdimate.Business.Api.Projects.Estimation;
 using FluentValidation;
 
 namespace Drozdimate.Business.Api.Projects.WorkItems;
@@ -26,6 +27,11 @@ public class RestoreWorkItemRequest
     /// Gets or sets the description, under the same rules as when changing it.
     /// </summary>
     public required string Description { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the estimate, under the same rules as when estimating, or <see langword="null"/> when there was none.
+    /// </summary>
+    public required ThreePointEstimateModel? Estimate { get; set; }
 }
 
 /// <summary>

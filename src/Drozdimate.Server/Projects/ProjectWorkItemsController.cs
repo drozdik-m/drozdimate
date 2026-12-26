@@ -107,6 +107,28 @@ public class ProjectWorkItemsController(IMediator mediator) : ApiControllerBase
         => mediator.SendCommand<DescribeProjectWorkItemCommand, ProjectWorkItemModel>(new DescribeProjectWorkItemCommand(projectId, itemId, CurrentUserId, IdempotencyKeyHeader.Read(Request), request), cancellationToken);
 
     /// <summary>
+    /// Stores, replaces or removes the estimate of a work item without children.
+    /// </summary>
+    /// <param name="projectId">The project id.</param>
+    /// <param name="itemId">The work item id.</param>
+    /// <param name="request">The three numbers, or none to remove the estimate, and the version they were edited from.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The item, with its new estimate version.</returns>
+    [HttpPut("{itemId:guid}/estimate")]
+    [RequiresIdempotencyKey]
+    [EndpointName("EstimateProjectWorkItem")]
+    [EndpointSummary("Estimate a work item")]
+    [ProducesResponseType<ProjectWorkItemModel>(StatusCodes.Status200OK, MediaTypeNames.Application.Json)]
+    [ProducesResponseType<HttpValidationProblemDetails>(StatusCodes.Status400BadRequest, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
+    public Task<ProjectWorkItemModel> EstimateAsync(Guid projectId, Guid itemId, EstimateWorkItemRequest request, CancellationToken cancellationToken)
+        => mediator.SendCommand<EstimateProjectWorkItemCommand, ProjectWorkItemModel>(new EstimateProjectWorkItemCommand(projectId, itemId, CurrentUserId, IdempotencyKeyHeader.Read(Request), request), cancellationToken);
+
+    /// <summary>
     /// Moves a work item with everything below it, also to another area.
     /// </summary>
     /// <param name="projectId">The project id.</param>

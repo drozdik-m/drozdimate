@@ -39,8 +39,9 @@ export function FieldControl({ size = 'md', className, ...props }: FieldControlP
   return <BaseField.Control {...props} className={cx(styles.Control, styles[size], className)} />;
 }
 
+// A `div` instead of the default `p`, so a description can have paragraphs and lists
 export function FieldDescription({ className, ...props }: WithClassName<BaseField.Description.Props>) {
-  return <BaseField.Description {...props} className={cx(styles.Description, className)} />;
+  return <BaseField.Description render={<div />} {...props} className={cx(styles.Description, className)} />;
 }
 
 export function FieldError({ className, children, ...props }: WithClassName<BaseField.Error.Props>) {

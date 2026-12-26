@@ -7,19 +7,24 @@ import { Link } from '@/components/ui/Link';
 import { SectionBoundary } from '@/components/ui/SectionBoundary';
 import { SortableTree, type SortableTreeGroup } from '@/components/ui/SortableTree';
 import { useToast } from '@/components/ui/Toast';
-import { projectAreasQuery, projectKeys, projectWorkItemsQuery, type WorkItem } from '../api';
+import { projectAreasQuery, projectKeys, projectQuery, projectWorkItemsQuery, type WorkItem } from '../api';
+import { EffortSummary } from '../components/EffortSummary';
 import { NewWorkItemRow } from '../components/NewWorkItemRow';
 import { WorkItemAreaHeading } from '../components/WorkItemAreaHeading';
+import { WorkItemColumnHeadings } from '../components/WorkItemColumnHeadings';
 import { WorkItemDescriptionPanel } from '../components/WorkItemDescriptionPanel';
 import { WorkItemRow, type WorkItemRowActions } from '../components/WorkItemRow';
 import { WorkItemTree } from '../components/WorkItemTree';
 import { WorkItemUndoMenu } from '../components/WorkItemUndoMenu';
+import { estimateOf, type EstimateField } from '../estimation/estimate';
+import { TotalNote } from '../estimation/notes';
 import { maxWorkItemLevels } from '../limits';
-import { statusOf, type PendingView } from '../workItems/pendingWorkItems';
+import { statusOf, type PendingView, type WorkItemField } from '../workItems/pendingWorkItems';
 import { useCollapsedWorkItems } from '../workItems/useCollapsedWorkItems';
-import { rowsToExpand, viewWorkItems } from '../workItems/workItemQueue';
+import { rowsToExpand, viewWorkItems, type WorkItemDraft } from '../workItems/workItemQueue';
 import { useWorkItemQueue, useWorkItemQueueState } from '../workItems/workItemsContext';
-import { flattenWorkItems, rowsOfArea, subtreeOf, type WorkItemPlace, type WorkItemTreeRow } from '../workItems/workItemTree';
+import { flattenWorkItems, nextLeaf, rowsOfArea, subtreeOf, type WorkItemPlace, type WorkItemTreeRow } from '../workItems/workItemTree';
+import { totalWorkItems, type WorkItemTotals } from '../workItems/workItemTotals';
 import styles from './ProjectWorkItemsPage.module.scss';
 
 export interface ProjectWorkItemsPageProps {
@@ -79,7 +84,7 @@ interface Adding {
 }
 
 /** Where focus can go */
-type FocusPlace = { key: string; part: 'handle' | 'name' | 'describe' } | { addToArea: string };
+type FocusPlace = { key: string; part: 'handle' | 'name' | 'describe' | 'estimate' } | { addToArea: string };
 
 interface FocusRequest {
   /** The first one on screen gets the focus */
@@ -93,6 +98,8 @@ const partSelectors = {
   name: ['[data-part="name"] button', '[data-part="handle"] button'],
   // On narrow screens the action is in the row's menu
   describe: ['button[data-part="describe"]', '[data-part="menu"] button'],
+  // Open or closed. On narrow screens the expected effort is the button
+  estimate: ['[data-estimate="optimistic"] input', '[data-estimate="optimistic"] button', '[data-estimate="expected"] button', '[data-part="handle"] button'],
 } as const;
 
 const rowSelector = (key: string) => `[data-work-item="${key}"]`;
@@ -117,14 +124,18 @@ function focusFirst(elements: readonly HTMLElement[]) {
 const repeatedClickTime = 300;
 
 const newDraftId = 'new';
-const nameDraftId = (key: string) => `name:${key}`;
-const descriptionDraftId = (key: string) => `description:${key}`;
+const draftIdOf = (field: WorkItemField, key: string) => `${field}:${key}`;
+
+const partOf = { name: 'name', description: 'describe', estimate: 'estimate' } as const satisfies Record<WorkItemField, string>;
 
 function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const queue = useWorkItemQueue();
-  // The route loader fetched both, so these never suspend on the first render
+  // The route loaders fetched all three, so these never suspend on the first render
+  const {
+    data: { estimation },
+  } = useSuspenseQuery(projectQuery(projectId));
   const { data: areas } = useSuspenseQuery(projectAreasQuery(projectId));
   const { data: storedItems } = useSuspenseQuery(projectWorkItemsQuery(projectId));
 
@@ -140,6 +151,8 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
   const [openNameKey, setOpenNameKey] = useState<string>();
   /** The open descriptions, and whether each was opened by the person */
   const [describing, setDescribing] = useState<ReadonlyMap<string, boolean>>(new Map());
+  /** The leaves whose numbers are open, and the number that had the focus first */
+  const [estimating, setEstimating] = useState<ReadonlyMap<string, EstimateField>>(new Map());
   const [focusRequest, setFocusRequest] = useState<FocusRequest>();
   /** What was on screen when a drag started. New lists wait for its end */
   const [heldView, setHeldView] = useState<PendingView>();
@@ -157,6 +170,9 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
   // The heading of an area answers at once; its rows, which may be hundreds, follow in a render that does not block (SC-004)
   const shownCollapsedKeys = useDeferredValue(collapsedKeys);
   const rowsByArea = useMemo(() => flattenWorkItems(items, collapsedKeys), [items, collapsedKeys]);
+  // Sums that did not change stay the same objects, so their rows do not render again
+  const lastTotals = useRef<WorkItemTotals>(undefined);
+  const totals = useMemo(() => (lastTotals.current = totalWorkItems(items, estimation, statuses, lastTotals.current)), [items, estimation, statuses]);
   const areaIds = useMemo(() => new Set(areas.items.map((area) => area.id)), [areas.items]);
 
   const expandKeys = useCallback((keys: readonly string[]) => expand(keys.flatMap((key) => [key, queue.idOf(key) ?? key])), [expand, queue]);
@@ -213,6 +229,19 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
     }
   }, [failedDescriptionKeys]);
 
+  // An item that is gone or got children has no numbers to type, also when it is a leaf again later. The queue keeps what was typed
+  useEffect(() => {
+    setEstimating((current) => {
+      if (current.size === 0) {
+        return current;
+      }
+      const leaves = new Set(currentView.items.map((item) => item.id));
+      currentView.items.forEach((item) => item.parentWorkItemId !== null && leaves.delete(item.parentWorkItemId));
+      const open = [...current].filter(([key]) => leaves.has(key) && !statusOf(currentView.statuses, key).isGone);
+      return open.length === current.size ? current : new Map(open);
+    });
+  }, [currentView]);
+
   // The place of the open input is gone; the queue has turned its text into a row that is not saved
   const isPlaceThere = (place: WorkItemPlace) =>
     place.parentWorkItemId === null ? areaIds.has(place.areaId) : items.some((item) => item.id === place.parentWorkItemId);
@@ -232,7 +261,7 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
   /** Whether an open input in one of these rows holds text that cannot be stored as it is. Hiding or moving the row would lose it */
   const holdsOpenText = (isInside: (place: { key: string | null; areaId?: string }) => boolean) => {
     const isOpen = [...queue.getState().drafts.values()].some((draft) =>
-      isInside(draft.kind === 'new' ? { key: draft.place?.parentWorkItemId ?? null, areaId: draft.place?.areaId } : { key: draft.key }),
+      isInside(draft.kind === 'new' ? { key: draft.place.parentWorkItemId, areaId: draft.place.areaId } : { key: draft.key }),
     );
     if (isOpen) {
       toast.error({ title: 'Finish the open text first', description: 'It cannot be stored as it is.' });
@@ -280,15 +309,32 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
       return next;
     });
 
-  const setTextDraft = (kind: 'name' | 'description', item: WorkItem, text: string | undefined, baseVersion: string) => {
+  const setDraft = (field: WorkItemField, item: WorkItem, draft: WorkItemDraft | undefined) => {
     queue.lastSeen.set(item.id, item);
-    const id = kind === 'name' ? nameDraftId(item.id) : descriptionDraftId(item.id);
-    queue.setDraft(id, text === undefined ? undefined : { kind, key: item.id, text, baseVersion });
+    queue.setDraft(draftIdOf(field, item.id), draft);
+  };
+
+  const setTextDraft = (kind: 'name' | 'description', item: WorkItem, text: string | undefined, baseVersion: string) =>
+    setDraft(kind, item, text === undefined ? undefined : { kind, key: item.id, text, baseVersion });
+
+  const openEstimate = (key: string, field: EstimateField) => setEstimating((current) => new Map(current).set(key, field));
+
+  /** The numbers of the leaf below, which may be open already with some that cannot be stored */
+  const goToNextLeaf = (key: string) => {
+    const rows = areas.items.flatMap(({ id }) => (collapsedKeys.has(id) ? [] : rowsOfArea(rowsByArea, id).rows));
+    const next = nextLeaf(rows, key, (id) => !statusOf(statuses, id).isNew && !statusOf(statuses, id).isGone);
+    if (next === undefined) {
+      return;
+    }
+    if (estimating.has(next)) {
+      setFocusRequest({ places: [{ key: next, part: 'estimate' }] });
+    } else {
+      openEstimate(next, 'optimistic');
+    }
   };
 
   /** Where focus goes when the button that was pressed disappears with its message */
-  const focusField = (key: string, field: 'name' | 'description') =>
-    setFocusRequest({ places: [{ key, part: field === 'name' ? 'name' : 'describe' }] });
+  const focusField = (key: string, field: WorkItemField) => setFocusRequest({ places: [{ key, part: partOf[field] }] });
 
   const handlers: WorkItemRowActions = {
     onToggle: toggleBranch,
@@ -309,7 +355,7 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
     onDescribe: (key) => {
       if (!describing.has(key)) {
         setDescribing((current) => new Map(current).set(key, true));
-      } else if (!queue.getState().drafts.has(descriptionDraftId(key))) {
+      } else if (!queue.getState().drafts.has(draftIdOf('description', key))) {
         closeDescription(key);
       }
     },
@@ -328,7 +374,13 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
     },
     onRetry: (key, field) => {
       queue.retry(key, field);
-      focusField(key, field);
+      const { typedEstimate } = statusOf(statuses, key);
+      if (field === 'estimate' && typedEstimate && estimateOf(typedEstimate) === undefined) {
+        // Incomplete numbers cannot be sent, so the person completes them first
+        openEstimate(key, 'optimistic');
+      } else {
+        focusField(key, field);
+      }
     },
     onDiscard: (key, field) => {
       const { isNew, isGone } = statusOf(statuses, key);
@@ -342,10 +394,31 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
     onLoadLatest: (key, field) => {
       queue.loadLatest(key, field).then(
         () => focusField(key, field),
-        () => toast.error({ title: 'The latest version could not be loaded', description: 'Your text is still here. Try again.' }),
+        () => toast.error({ title: 'The latest version could not be loaded', description: `Your ${field === 'estimate' ? 'numbers are' : 'text is'} still here. Try again.` }),
       );
     },
     onSaveAsNew: (key) => queue.saveAsNew(key),
+    onEstimateOpen: (key, field) => {
+      if (estimating.has(key)) {
+        // Open already with numbers that cannot be stored
+        focusField(key, 'estimate');
+      } else {
+        openEstimate(key, field);
+      }
+    },
+    onEstimateClose: (key, toNext) => {
+      setEstimating((current) => {
+        const next = new Map(current);
+        next.delete(key);
+        return next;
+      });
+      if (toNext) {
+        goToNextLeaf(key);
+      }
+    },
+    onEstimate: (key, texts, version) => queue.estimate(key, texts, version),
+    onEstimateDraft: (item, texts, baseVersion) => setDraft('estimate', item, texts && { kind: 'estimate', key: item.id, texts, baseVersion }),
+    onEstimateDrop: (key) => queue.discard(key, 'estimate'),
   };
 
   // One object for every render, so a change renders only the rows it concerns (research R-11)
@@ -365,6 +438,11 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
     onDiscard: (...args) => latest.current.onDiscard(...args),
     onLoadLatest: (...args) => latest.current.onLoadLatest(...args),
     onSaveAsNew: (...args) => latest.current.onSaveAsNew(...args),
+    onEstimateOpen: (...args) => latest.current.onEstimateOpen(...args),
+    onEstimateClose: (...args) => latest.current.onEstimateClose(...args),
+    onEstimate: (...args) => latest.current.onEstimate(...args),
+    onEstimateDraft: (...args) => latest.current.onEstimateDraft(...args),
+    onEstimateDrop: (...args) => latest.current.onEstimateDrop(...args),
   }));
 
   const groups = useMemo(
@@ -417,6 +495,9 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
         nameOpen={openNameKey === key}
         describing={isDescribing}
         areaGone={areaGone}
+        estimates
+        sums={totals.branches.get(key)}
+        estimateOpenAt={estimating.get(key)}
       >
         {isDescribing && (
           <WorkItemDescriptionPanel
@@ -439,22 +520,24 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
 
   const renderNewRow = ({ key, place }: Adding, parent: WorkItemTreeRow | undefined, areaName: string) => (
     // The same key while items are added above it, so the input keeps its focus
-    <li key={`new-${key}`} data-new-item="">
-      <NewWorkItemRow
-        level={(parent?.level ?? 0) + 1}
-        placeName={parent?.item.name ?? areaName}
-        onAdd={(name) => queue.add(place, name)}
-        onDraftChange={(text) => queue.setDraft(newDraftId, text === undefined ? undefined : { kind: 'new', key, place, text })}
-        onClose={(byKeyboard) => {
-          setAdding(undefined);
-          if (byKeyboard) {
-            setFocusRequest({
-              places: [...(parent ? [{ key: parent.item.id, part: 'handle' } as const] : []), { addToArea: place.areaId }],
-            });
-          }
-        }}
-      />
-    </li>
+    <div key={`new-${key}`} role="rowgroup" data-new-item="">
+      <SortableTree.FullRow columns={6}>
+        <NewWorkItemRow
+          level={(parent?.level ?? 0) + 1}
+          placeName={parent?.item.name ?? areaName}
+          onAdd={(name) => queue.add(place, name)}
+          onDraftChange={(text) => queue.setDraft(newDraftId, text === undefined ? undefined : { kind: 'new', key, place, text })}
+          onClose={(byKeyboard) => {
+            setAdding(undefined);
+            if (byKeyboard) {
+              setFocusRequest({
+                places: [...(parent ? [{ key: parent.item.id, part: 'handle' } as const] : []), { addToArea: place.areaId }],
+              });
+            }
+          }}
+        />
+      </SortableTree.FullRow>
+    </div>
   );
 
   const renderRows = (areaId: string, areaName: string): ReactNode => {
@@ -488,6 +571,15 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
             Go to your projects
           </Link>
         </div>
+      )}
+      {totals.project.leafCount > 0 && (
+        <EffortSummary
+          {...totals.project}
+          kind="project"
+          name="the project"
+          confidence={estimation.rangeConfidence}
+          note={<TotalNote of="project" projectId={projectId} settings={estimation} />}
+        />
       )}
       <div ref={listRef}>
         {lostRows.length > 0 && (
@@ -529,26 +621,40 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
               }
             }}
           >
-            {areas.items.map(({ id, name }) => (
-              <SortableTree.Group
-                key={id}
-                id={id}
-                label={`Work items of ${name}`}
-                heading={
-                  <div data-area={id}>
-                    <WorkItemAreaHeading
-                      name={name}
-                      count={rowsOfArea(rowsByArea, id).count}
-                      collapsed={collapsedKeys.has(id)}
-                      onToggle={() => toggleArea(id)}
-                      onAdd={() => startAdding({ areaId: id, parentWorkItemId: null })}
-                    />
-                  </div>
-                }
-              >
-                {renderRows(id, name)}
-              </SortableTree.Group>
-            ))}
+            {areas.items.map(({ id, name }) => {
+              const total = totals.areas.get(id);
+              return (
+                <SortableTree.Group
+                  key={id}
+                  id={id}
+                  label={`Work items of ${name}`}
+                  columnHeadings={total && <WorkItemColumnHeadings projectId={projectId} />}
+                  heading={
+                    <div data-area={id}>
+                      <WorkItemAreaHeading
+                        name={name}
+                        count={rowsOfArea(rowsByArea, id).count}
+                        collapsed={collapsedKeys.has(id)}
+                        onToggle={() => toggleArea(id)}
+                        onAdd={() => startAdding({ areaId: id, parentWorkItemId: null })}
+                        summary={
+                          total && (
+                            <EffortSummary
+                              {...total}
+                              kind="area"
+                              name={name}
+                              note={<TotalNote of="area" projectId={projectId} settings={estimation} />}
+                            />
+                          )
+                        }
+                      />
+                    </div>
+                  }
+                >
+                  {renderRows(id, name)}
+                </SortableTree.Group>
+              );
+            })}
           </WorkItemTree>
         )}
       </div>

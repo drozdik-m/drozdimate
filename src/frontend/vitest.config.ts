@@ -8,8 +8,8 @@ import viteConfig from './vite.config.ts';
 export default mergeConfig(
   viteConfig,
   defineConfig({
-    // keycloakTheme.test.ts reads the Keycloak theme CSS, which lives outside the frontend folder
-    server: { fs: { allow: ['.', '../Drozdimate.AppHost/keycloak/themes'] } },
+    // keycloakTheme.test.ts reads the Keycloak theme CSS and texts.test.tsx the texts of the spec; both live outside the frontend folder
+    server: { fs: { allow: ['.', '../Drozdimate.AppHost/keycloak/themes', '../../specs/008-pert-estimates'] } },
     test: {
       projects: [
         {
@@ -34,12 +34,16 @@ export default mergeConfig(
             include: [
               '@base-ui/react/button',
               '@base-ui/react/checkbox',
+              '@base-ui/react/collapsible',
               '@base-ui/react/field',
+              '@base-ui/react/fieldset',
               '@base-ui/react/input',
               '@base-ui/react/menu',
               '@base-ui/react/merge-props',
               '@base-ui/react/number-field',
               '@base-ui/react/popover',
+              '@base-ui/react/radio',
+              '@base-ui/react/radio-group',
               '@base-ui/react/switch',
               '@base-ui/react/toast',
               '@base-ui/react/tooltip',
@@ -48,6 +52,7 @@ export default mergeConfig(
               '@dnd-kit/helpers',
               '@dnd-kit/react',
               '@dnd-kit/react/sortable',
+              '@tanstack/react-router',
               'lucide-react',
               'storybook/test',
               'storybook/theming',

@@ -67,6 +67,21 @@ public sealed class DeleteProjectWorkItemTests(ITestOutputHelper testOutputHelpe
         await scenario.AssertUnchangedAsync();
     }
 
+    [Fact]
+    public async Task The_answer_holds_every_estimate_also_a_kept_one()
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateWithEstimatesAsync(_data);
+
+        // Act
+        var deleted = await WorkItemScenario.ReadAsync<DeletedWorkItemsModel>(await DeleteAsync(scenario, "A"));
+
+        // Assert
+        Assert.Equal(
+            [("A", 10, 30, 20), ("A1", 1, 6, 2.5m), ("A2", null, null, null)],
+            deleted.Items.Select(e => (e.Name, e.Estimate?.Optimistic, e.Estimate?.Pessimistic, e.Estimate?.MostLikely)));
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _data.DisposeAsync();
 

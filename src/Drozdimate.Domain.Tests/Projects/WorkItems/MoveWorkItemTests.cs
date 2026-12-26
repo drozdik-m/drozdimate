@@ -159,5 +159,35 @@ public class MoveWorkItemTests
         Assert.Throws<BusinessNotFoundException>(() => tree.Project.MoveWorkItem(tree["A"].Id, Guid.CreateVersion7(), null, null));
     }
 
+    [Fact]
+    public void A_move_to_another_area_keeps_every_estimate_and_its_version()
+    {
+        // Arrange
+        var tree = WorkItemTree.WithEstimates();
+        var before = tree.Breakdown.Items.Select(e => (e.Id, e.Estimate, e.EstimateConcurrencyToken)).ToList();
+
+        // Act
+        tree.Project.MoveWorkItem(tree["A"].Id, tree.Build, null, null);
+
+        // Assert
+        tree.AssertTree(tree.Build, "A", " A1", " A2");
+        Assert.Equal(before, tree.Breakdown.Items.Select(e => (e.Id, e.Estimate, e.EstimateConcurrencyToken)));
+    }
+
+    [Fact]
+    public void Without_its_last_child_the_parent_has_its_own_estimate_again()
+    {
+        // Arrange
+        var tree = WorkItemTree.WithEstimates();
+
+        // Act
+        tree.Project.MoveWorkItem(tree["A1"].Id, tree.Design, null, null);
+        tree.Project.MoveWorkItem(tree["A2"].Id, tree.Design, null, null);
+
+        // Assert
+        Assert.False(tree.Breakdown.IsBranch(tree["A"].Id));
+        Assert.Equal(WorkItemTree.Estimate(10, 30, 20), tree["A"].Estimate);
+    }
+
     private static Guid? IdOf(WorkItemTree tree, string? name) => name is not null ? tree[name].Id : null;
 }

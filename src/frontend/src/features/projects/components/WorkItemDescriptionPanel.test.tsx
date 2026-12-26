@@ -5,7 +5,16 @@ import type { WorkItem } from '../api';
 import { workItemDescriptionMaxLength } from '../limits';
 import { WorkItemDescriptionPanel } from './WorkItemDescriptionPanel';
 
-const form: WorkItem = { id: 'form', areaId: 'area', parentWorkItemId: null, name: 'Form', description: 'Two', version: 'v1' };
+const form: WorkItem = {
+  id: 'form',
+  areaId: 'area',
+  parentWorkItemId: null,
+  name: 'Form',
+  description: 'Two',
+  version: 'v1',
+  estimate: null,
+  estimateVersion: 'e1',
+};
 
 function renderPanel() {
   const handlers = { onStore: vi.fn(), onClose: vi.fn(), onDraftChange: vi.fn() };

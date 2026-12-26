@@ -1,3 +1,5 @@
+using Drozdimate.Domain.Projects.Estimation;
+
 namespace Drozdimate.Domain.Projects.WorkItems;
 
 /// <summary>
@@ -10,4 +12,5 @@ namespace Drozdimate.Domain.Projects.WorkItems;
 /// <param name="ParentWorkItemId">The id of the parent. For the first item, <see cref="DeletedWorkItems.ParentWorkItemId"/> decides instead.</param>
 /// <param name="Name">The name.</param>
 /// <param name="Description">The description.</param>
-public sealed record DeletedWorkItem(Guid Id, Guid? ParentWorkItemId, WorkItemName Name, WorkItemDescription Description);
+/// <param name="Estimate">The estimate, also when it was only kept on a branch; <see langword="null"/> when there was none.</param>
+public sealed record DeletedWorkItem(Guid Id, Guid? ParentWorkItemId, WorkItemName Name, WorkItemDescription Description, ThreePointEstimate? Estimate);

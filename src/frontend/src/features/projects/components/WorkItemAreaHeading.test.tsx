@@ -30,4 +30,10 @@ describe('WorkItemAreaHeading', () => {
 
     expect(screen.getByText(text)).toBeInTheDocument();
   });
+
+  it.each([false, true])('shows its total, collapsed or not (%s)', (collapsed) => {
+    render(<WorkItemAreaHeading name="Analysis" count={3} collapsed={collapsed} onToggle={vi.fn()} onAdd={vi.fn()} summary="25.0 MH" />);
+
+    expect(screen.getByText('25.0 MH')).toBeInTheDocument();
+  });
 });

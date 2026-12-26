@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { projectKeys, type Project } from '@/features/projects';
+import { projectKeys, type Project, toProject } from '@/features/projects';
 import { api } from '@/lib/api/client';
 import { ApiError, isForbidden, isServerAnswer } from '@/lib/api/errors';
 import { adminSummaryQuery } from './useAdminSummary';
@@ -14,7 +14,7 @@ export function useSeedTestProject() {
       if (!data) {
         throw new ApiError(response.status);
       }
-      return data;
+      return toProject(data);
     },
     onSuccess: async (project) => {
       queryClient.setQueryData(projectKeys.detail(project.id), project);

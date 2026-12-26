@@ -1,4 +1,5 @@
 import type { DeletedWorkItems, WorkItem } from '../api';
+import { estimateOf, type EstimateTexts } from '../estimation/estimate';
 import { maxWorkItemLevels } from '../limits';
 import {
   addWorkItem,
@@ -15,6 +16,12 @@ import {
 // Every item on screen has a key. For an item from the server it is its id; an item made here gets its own key,
 // which stays its key once stored, so its row keeps focus. An item restored by an undo keeps its key too, although
 // its id changes. Operations and undo entries refer only to keys, so they need no rewriting when ids change.
+
+/** What only the server gives an item made here */
+const notStored = { description: '', version: '', estimate: null, estimateVersion: '' };
+
+/** What a person can type for an item, each stored and refused on its own */
+export type WorkItemField = 'name' | 'description' | 'estimate';
 
 /** Why a change is not stored */
 export interface ChangeFailure {
@@ -45,21 +52,27 @@ export interface AddOperation extends OperationBase {
   name: string;
 }
 
-interface TextOperation extends OperationBase {
-  /** The version the text was edited from; `undefined` for an item made here, which nobody else has seen */
+interface EditOperation extends OperationBase {
+  /** The version the content was edited from, of the estimate for an estimate; `undefined` for an item made here, which nobody else has seen */
   baseVersion: string | undefined;
   /** The item as last seen, in case someone else deletes it */
   lastSeen: WorkItem;
 }
 
-export interface RenameOperation extends TextOperation {
+export interface RenameOperation extends EditOperation {
   kind: 'rename';
   name: string;
 }
 
-export interface DescribeOperation extends TextOperation {
+export interface DescribeOperation extends EditOperation {
   kind: 'describe';
   description: string;
+}
+
+export interface EstimateOperation extends EditOperation {
+  kind: 'estimate';
+  /** The numbers as typed. A failed change may hold incomplete ones, which are never sent */
+  texts: EstimateTexts;
 }
 
 export interface MoveOperation extends OperationBase {
@@ -89,16 +102,20 @@ export type WorkItemOperation =
   | AddOperation
   | RenameOperation
   | DescribeOperation
+  | EstimateOperation
   | MoveOperation
   | DuplicateOperation
   | RemoveOperation
   | RestoreOperation;
 
-/** An operation that carries text the person typed, which is never dropped silently */
-export type TypedOperation = AddOperation | RenameOperation | DescribeOperation;
+/** An operation that carries what the person typed, which is never dropped silently */
+export type TypedOperation = AddOperation | RenameOperation | DescribeOperation | EstimateOperation;
 
 export const isTyped = (operation: WorkItemOperation): operation is TypedOperation =>
-  operation.kind === 'add' || operation.kind === 'rename' || operation.kind === 'describe';
+  operation.kind === 'add' || operation.kind === 'rename' || operation.kind === 'describe' || operation.kind === 'estimate';
+
+/** What a typed operation changes; a new item starts with its name */
+export const fieldOf = ({ kind }: TypedOperation): WorkItemField => (kind === 'describe' ? 'description' : kind === 'estimate' ? 'estimate' : 'name');
 
 /** One delete of this visit that can be undone */
 export interface DeletedEntry {
@@ -137,6 +154,9 @@ export interface WorkItemStatus {
   /** The failed change of the name, or the failed add */
   nameFailure?: ChangeFailure;
   descriptionFailure?: ChangeFailure;
+  estimateFailure?: ChangeFailure;
+  /** The numbers of the failed change. The list keeps the stored ones, which still count in the totals */
+  typedEstimate?: EstimateTexts;
   /** The item is gone; the row only holds the text that could not be saved */
   isGone: boolean;
 }
@@ -156,11 +176,16 @@ export interface PendingView {
 function apply(items: readonly WorkItem[], operation: WorkItemOperation, deletes: readonly DeletedEntry[]): readonly WorkItem[] {
   switch (operation.kind) {
     case 'add':
-      return addWorkItem(items, { id: operation.key, ...operation.place, name: operation.name, description: '', version: '' });
+      return addWorkItem(items, { id: operation.key, ...operation.place, name: operation.name, ...notStored });
     case 'rename':
       return editWorkItem(items, operation.key, { name: operation.name });
     case 'describe':
       return editWorkItem(items, operation.key, { description: operation.description });
+    case 'estimate': {
+      // Totals count what is stored or on its way, so a failed estimate only shows in the status of its row
+      const estimate = operation.state === 'failed' ? undefined : estimateOf(operation.texts);
+      return estimate === undefined ? items : editWorkItem(items, operation.key, { estimate });
+    }
     case 'move': {
       const present = new Set(items.map((item) => item.id));
       const afterKey = operation.afterKeys.find((key) => present.has(key)) ?? null;
@@ -212,17 +237,19 @@ export function applyOperations(
       const lastSeen =
         gone.get(key) ??
         (operation.kind === 'add'
-          ? { id: key, areaId: operation.place.areaId, parentWorkItemId: null, name: operation.name, description: '', version: '' }
+          ? { id: key, areaId: operation.place.areaId, parentWorkItemId: null, name: operation.name, ...notStored }
           : { ...operation.lastSeen, id: key, parentWorkItemId: null });
       const [shown] = apply([lastSeen], operation.kind === 'add' ? { ...operation, kind: 'rename', baseVersion: '', lastSeen } : operation, deletes);
       gone.set(key, shown);
       update(key, { isGone: true });
     }
 
-    if (state === 'failed') {
-      update(key, kind === 'describe' ? { descriptionFailure: failure } : { nameFailure: failure });
-    } else {
+    if (state !== 'failed') {
       update(key, { isSaving: true });
+    } else if (operation.kind === 'estimate') {
+      update(key, { estimateFailure: failure, typedEstimate: operation.texts });
+    } else {
+      update(key, kind === 'describe' ? { descriptionFailure: failure } : { nameFailure: failure });
     }
     if (kind === 'add') {
       update(key, { isNew: true });

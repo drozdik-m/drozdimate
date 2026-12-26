@@ -49,6 +49,7 @@ public static class ServiceExtensions
             config.WithCommand<RenameProjectCommand, ProjectModel, RenameProjectCommandHandler>(integration);
             config.WithCommand<DeleteProjectCommand, DeleteProjectCommandHandler>(integration);
             config.WithCommand<UpdateProjectDescriptionCommand, ProjectModel, UpdateProjectDescriptionCommandHandler>(integration);
+            config.WithCommand<UpdateProjectEstimationSettingsCommand, ProjectModel, UpdateProjectEstimationSettingsCommandHandler>(integration);
 
             // Project areas
             config.WithQuery<GetProjectAreasQuery, ProjectAreasModel, GetProjectAreasQueryHandler>(integration);
@@ -63,6 +64,7 @@ public static class ServiceExtensions
             config.WithCommand<AddProjectWorkItemCommand, ProjectWorkItemModel, AddProjectWorkItemCommandHandler>(integration);
             config.WithCommand<RenameProjectWorkItemCommand, ProjectWorkItemModel, RenameProjectWorkItemCommandHandler>(integration);
             config.WithCommand<DescribeProjectWorkItemCommand, ProjectWorkItemModel, DescribeProjectWorkItemCommandHandler>(integration);
+            config.WithCommand<EstimateProjectWorkItemCommand, ProjectWorkItemModel, EstimateProjectWorkItemCommandHandler>(integration);
             config.WithCommand<MoveProjectWorkItemCommand, ProjectWorkItemModel, MoveProjectWorkItemCommandHandler>(integration);
             config.WithCommand<DuplicateProjectWorkItemCommand, ProjectWorkItemsModel, DuplicateProjectWorkItemCommandHandler>(integration);
             config.WithCommand<DeleteProjectWorkItemCommand, DeletedWorkItemsModel, DeleteProjectWorkItemCommandHandler>(integration);

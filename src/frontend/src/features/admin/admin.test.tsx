@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
 import { routeTree } from '@/app/router/routes';
 import type { components } from '@/lib/api/schema';
-import { currentUser, problem, projectList, server } from '@/test/msw';
+import { currentUser, defaultEstimationModel, problem, projectList, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 
 const summary = (userCount: number) => http.get('*/api/admin/summary', () => HttpResponse.json({ userCount }));
@@ -96,6 +96,7 @@ describe('seeding the test project', () => {
     name: 'Test project',
     description: '',
     version: '0193f0c2-0000-7000-8000-000000000001',
+    estimation: defaultEstimationModel,
   };
 
   const failed = 'The seed failed and nothing was created. Try again.';

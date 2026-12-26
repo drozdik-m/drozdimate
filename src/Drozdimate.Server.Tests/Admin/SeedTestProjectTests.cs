@@ -1,8 +1,10 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using Drozdimate.Business.Api.Projects;
 using Drozdimate.Business.Api.Projects.WorkItems;
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure;
 using Drozdimate.Server.Authentication;
@@ -168,6 +170,69 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
     }
 
     [Fact]
+    public async Task The_estimates_cover_every_situation()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+
+        // Act
+        var project = await SeedAsync(app);
+
+        // Assert, in the order of FR-028 of feature 008
+        var breakdown = BreakdownOf(project);
+        var totals = project.Areas.Select(e => project.CalculateAreaEffort(e.Id)).Where(e => e.LeafCount > 0).ToList();
+        var branches = breakdown.Items.Where(e => breakdown.IsBranch(e.Id)).ToList();
+        var leaves = breakdown.LeavesOf().ToList();
+        var numbers = leaves.Select(e => e.Estimate).OfType<ThreePointEstimate>()
+            .Select(e => (Optimistic: e.Optimistic.Value, Pessimistic: e.Pessimistic.Value, MostLikely: e.MostLikely.Value))
+            .ToList();
+
+        Assert.Multiple(
+            () => AssertEstimated("an area with all leaves", totals.Exists(e => e.EstimatedLeafCount == e.LeafCount)),
+            () => AssertEstimated("an area with some leaves", totals.Exists(e => e.EstimatedLeafCount > 0 && e.EstimatedLeafCount < e.LeafCount)),
+            () => AssertEstimated("an area with no leaf", totals.Exists(e => e.EstimatedLeafCount == 0)),
+            () => AssertEstimated("a branch with a missing one below it", branches.Exists(e => leaves.Exists(i => i.ParentWorkItemId == e.Id && i.Estimate is null))),
+            () => AssertEstimated("a branch that keeps its own", branches.Exists(e => e.Estimate is not null)),
+            () => AssertEstimated("0 / 0 / 0", numbers.Contains((0, 0, 0))),
+            () => AssertEstimated("three equal numbers", numbers.Exists(e => e.Optimistic > 0 && e.Optimistic == e.Pessimistic)),
+            () => AssertEstimated("two decimals", numbers.Exists(e => decimal.Round(e.Optimistic, 1) != e.Optimistic)),
+            () => AssertEstimated("a pessimistic number five times the most likely one", numbers.Exists(e => e.MostLikely > 0 && e.Pessimistic >= 5 * e.MostLikely)),
+            () => AssertEstimated("a leaf on the last level", leaves.Exists(e => e.Estimate is not null && breakdown.LevelOf(e.Id) == WorkBreakdown.MaxLevels)));
+        Assert.Equal(EstimationSettings.Default, project.EstimationSettings);
+    }
+
+    [Fact]
+    public async Task The_totals_are_those_of_the_specification()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+
+        // Act
+        var project = await SeedAsync(app);
+
+        // Assert: specs/008-pert-estimates/seed-estimates.md, "Expected totals"
+        Assert.Equal(
+            [
+                ("Analysis", 9, 0, "209.3: 174 to 244"),
+                ("UX and UI design", 9, 2, "222.0: 190 to 254"),
+                ("Architecture", 5, 0, "94.0: 72 to 116"),
+                ("Backend development", 22, 2, "490.0: 406 to 574"),
+                ("Frontend development", 24, 3, "486.7: 416 to 557"),
+                ("Integrations", 8, 2, "229.3: 180 to 278"),
+                ("Data migration", 4, 4, "nothing estimated"),
+                ("Testing", 8, 0, "516.0: 421 to 611"),
+                ("DevOps and infrastructure", 6, 0, "126.7: 101 to 152"),
+                ("Project management", 4, 0, "155.0: 139 to 171"),
+                ("Documentation, training and handover to customer care", 1, 1, "nothing estimated"),
+                ("Others", 0, 0, "nothing estimated"),
+            ],
+            project.Areas.Select(e => Describe(e.Name.Value, project.CalculateAreaEffort(e.Id))));
+        Assert.Equal((ProjectNameText, 100, 14, "2529.0: 2179 to 2879"), Describe(ProjectNameText, project.CalculateEffort()));
+    }
+
+    [Fact]
     public async Task Line_breaks_do_not_depend_on_the_system_the_application_was_built_on()
     {
         // Arrange
@@ -287,6 +352,20 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
 
     private static void AssertSituation(int number, bool isCovered)
         => Assert.True(isCovered, $"No work item shows situation {number} of FR-017.");
+
+    private static void AssertEstimated(string situation, bool isCovered)
+        => Assert.True(isCovered, $"The estimates should cover {situation}.");
+
+    /// <summary>
+    /// Writes a total as the pages show it, so it compares with the specification.
+    /// </summary>
+    private static (string Name, int Leaves, int Missing, string Effort) Describe(string name, EffortTotal total)
+    {
+        var effort = total.Effort is null
+            ? "nothing estimated"
+            : string.Create(CultureInfo.InvariantCulture, $"{total.Effort.Expected:0.0}: {total.Effort.Low:0} to {total.Effort.High:0}");
+        return (name, total.LeafCount, total.LeafCount - total.EstimatedLeafCount, effort);
+    }
 
     private static bool HasDescription(ProjectWorkItem item) => item.Description.Value.Length > 0;
 

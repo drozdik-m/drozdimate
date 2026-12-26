@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Infrastructure;
 using Drozdimate.Infrastructure.Databases;
 using Drozdimate.Infrastructure.Idempotency;
@@ -21,6 +22,11 @@ namespace Drozdimate.Server.Tests.Projects;
 /// <param name="testOutputHelper">The output of the test using the data.</param>
 public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsyncDisposable
 {
+    /// <summary>
+    /// How often a deadlock victim tries again. Test classes run in parallel, so storing and cleaning up can deadlock each other.
+    /// </summary>
+    private const int DeadlockAttempts = 3;
+
     private readonly UserTestData _users = new(testOutputHelper);
 
     /// <summary>
@@ -45,9 +51,7 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
             project.AddMember(memberId);
         }
 
-        var context = app.GetScopedService<AppDomainContext>();
-        context.Projects.Add(project);
-        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await StoreAsync(app, project);
         return project;
     }
 
@@ -67,11 +71,63 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
         var project = Project.Create(ProjectName.CreateOrThrow(name), creatorId);
         project.SetUpAreas([.. areas.Select(e => new ProjectAreaDefinition(ProjectAreaName.CreateOrThrow(e.Name), ProjectAreaDescription.Empty, WorkloadShare.CreateOrThrow(e.Share)))]);
 
-        var context = app.GetScopedService<AppDomainContext>();
-        context.Projects.Add(project);
-        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await StoreAsync(app, project);
         return project;
     }
+
+    /// <summary>
+    /// Stores a project built through the domain.
+    /// </summary>
+    /// <param name="app">The app under test.</param>
+    /// <param name="project">The new project.</param>
+    /// <returns>A task.</returns>
+    public static async Task StoreAsync(TestedApp<Program> app, Project project)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        var context = app.GetScopedService<AppDomainContext>();
+        context.Projects.Add(project);
+        for (var attempt = 1; attempt < DeadlockAttempts; attempt++)
+        {
+            try
+            {
+                await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+                return;
+            }
+            catch (Exception exception) when (SqlDeadlock.IsVictim(exception))
+            {
+                // Nothing was stored, and the context still holds everything as new
+                await Task.Delay(TimeSpan.FromMilliseconds(100 * attempt), TestContext.Current.CancellationToken);
+            }
+        }
+
+        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Estimates an item of a project that is not stored yet, through the domain.
+    /// </summary>
+    /// <param name="project">The project, with its breakdown.</param>
+    /// <param name="itemName">The name of the item, a leaf.</param>
+    /// <param name="optimistic">The optimistic effort.</param>
+    /// <param name="pessimistic">The pessimistic effort.</param>
+    /// <param name="mostLikely">The most likely effort.</param>
+    public static void EstimateItem(Project project, string itemName, decimal optimistic, decimal pessimistic, decimal mostLikely)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        var item = project.WorkBreakdown?.Items.Single(e => e.Name.Value == itemName) ?? throw new InvalidOperationException("Not loaded.");
+        project.EstimateWorkItem(item.Id, Estimate(optimistic, pessimistic, mostLikely), item.EstimateConcurrencyToken);
+    }
+
+    /// <summary>
+    /// Creates an estimate.
+    /// </summary>
+    /// <param name="optimistic">The optimistic effort.</param>
+    /// <param name="pessimistic">The pessimistic effort.</param>
+    /// <param name="mostLikely">The most likely effort.</param>
+    /// <returns>The estimate.</returns>
+    public static ThreePointEstimate Estimate(decimal optimistic, decimal pessimistic, decimal mostLikely)
+        => ThreePointEstimate.Create(ManHours.CreateOrThrow(optimistic), ManHours.CreateOrThrow(pessimistic), ManHours.CreateOrThrow(mostLikely));
 
     /// <summary>
     /// Counts the areas of a project, read directly from the database.
@@ -205,17 +261,16 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
             // Test classes clean up in parallel, and the cascade to members, areas and work items can deadlock two of them.
             // On small tables SQL Server prefers to scan the items of every project for the cascade. The hint, which EF cannot express,
             // makes it look the rows up by key, so the locks stay on this project. A victim may still try again
-            const int attempts = 3;
             foreach (var projectId in projectIds)
             {
-                for (var attempt = 1; attempt <= attempts; attempt++)
+                for (var attempt = 1; attempt <= DeadlockAttempts; attempt++)
                 {
                     try
                     {
                         await context.Database.ExecuteSqlAsync($"DELETE FROM [projects].[Project] WHERE [Id] = {projectId} OPTION (LOOP JOIN)", CancellationToken.None);
                         break;
                     }
-                    catch (Exception exception) when (attempt < attempts && SqlDeadlock.IsVictim(exception))
+                    catch (Exception exception) when (attempt < DeadlockAttempts && SqlDeadlock.IsVictim(exception))
                     {
                         await Task.Delay(TimeSpan.FromMilliseconds(100 * attempt), CancellationToken.None);
                     }

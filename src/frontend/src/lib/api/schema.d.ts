@@ -144,6 +144,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/estimation-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit a project's estimation settings */
+        put: operations["UpdateProjectEstimationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/work-items": {
         parameters: {
             query?: never;
@@ -189,6 +206,23 @@ export interface paths {
         get?: never;
         /** Change the description of a work item */
         put: operations["DescribeProjectWorkItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/work-items/{itemId}/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Estimate a work item */
+        put: operations["EstimateProjectWorkItem"];
         post?: never;
         delete?: never;
         options?: never;
@@ -389,6 +423,7 @@ export interface components {
             parentWorkItemId: null | string;
             name: string;
             description: string;
+            estimate: null | components["schemas"]["ThreePointEstimateModel"];
         };
         /** DeletedWorkItemsModel */
         DeletedWorkItemsModel: {
@@ -402,6 +437,23 @@ export interface components {
         /** DescribeWorkItemRequest */
         DescribeWorkItemRequest: {
             description: string;
+            /** Format: uuid */
+            version: string;
+        };
+        /** EstimateWorkItemRequest */
+        EstimateWorkItemRequest: {
+            estimate: null | components["schemas"]["ThreePointEstimateModel"];
+            /** Format: uuid */
+            version: string;
+        };
+        /** EstimationSettingsModel */
+        EstimationSettingsModel: {
+            /** Format: double */
+            correlation: number | string;
+            /** Format: double */
+            spreadDivisor: number | string;
+            /** Format: int32 */
+            rangeConfidence: number | string;
             /** Format: uuid */
             version: string;
         };
@@ -489,6 +541,7 @@ export interface components {
             description: string;
             /** Format: uuid */
             version: string;
+            estimation: components["schemas"]["EstimationSettingsModel"];
         };
         /** ProjectWorkItemModel */
         ProjectWorkItemModel: {
@@ -505,6 +558,9 @@ export interface components {
             isBranch: boolean;
             /** Format: uuid */
             version: string;
+            estimate: null | components["schemas"]["ThreePointEstimateModel"];
+            /** Format: uuid */
+            estimateVersion: string;
         };
         /** ProjectWorkItemsModel */
         ProjectWorkItemsModel: {
@@ -543,6 +599,7 @@ export interface components {
             parentWorkItemId: null | string;
             name: string;
             description: string;
+            estimate: null | components["schemas"]["ThreePointEstimateModel"];
         };
         /** RestoreWorkItemsRequest */
         RestoreWorkItemsRequest: {
@@ -556,6 +613,26 @@ export interface components {
         /** SetUpProjectAreasRequest */
         SetUpProjectAreasRequest: {
             areas: components["schemas"]["ProjectAreaContentRequest"][];
+        };
+        /** ThreePointEstimateModel */
+        ThreePointEstimateModel: {
+            /** Format: double */
+            optimistic: number | string;
+            /** Format: double */
+            pessimistic: number | string;
+            /** Format: double */
+            mostLikely: number | string;
+        };
+        /** UpdateEstimationSettingsRequest */
+        UpdateEstimationSettingsRequest: {
+            /** Format: double */
+            correlation: number | string;
+            /** Format: double */
+            spreadDivisor: number | string;
+            /** Format: int32 */
+            rangeConfidence: number | string;
+            /** Format: uuid */
+            version: string;
         };
         /** UpdateProjectAreaRequest */
         UpdateProjectAreaRequest: {
@@ -1445,6 +1522,88 @@ export interface operations {
             };
         };
     };
+    UpdateProjectEstimationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateEstimationSettingsRequest"];
+                "text/json": components["schemas"]["UpdateEstimationSettingsRequest"];
+                "application/*+json": components["schemas"]["UpdateEstimationSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetProjectWorkItems: {
         parameters: {
             query?: never;
@@ -1692,6 +1851,92 @@ export interface operations {
                 "application/json": components["schemas"]["DescribeWorkItemRequest"];
                 "text/json": components["schemas"]["DescribeWorkItemRequest"];
                 "application/*+json": components["schemas"]["DescribeWorkItemRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectWorkItemModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    EstimateProjectWorkItem: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EstimateWorkItemRequest"];
+                "text/json": components["schemas"]["EstimateWorkItemRequest"];
+                "application/*+json": components["schemas"]["EstimateWorkItemRequest"];
             };
         };
         responses: {

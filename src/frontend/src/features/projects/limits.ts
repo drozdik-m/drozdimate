@@ -37,3 +37,38 @@ export const maxWorkItems = 1_000;
 
 /** The most levels of the work item tree; the top level counts as 1 */
 export const maxWorkItemLevels = 8;
+
+// Equal to EstimationLimits in Drozdimate.Business.Api/Projects/Estimation.
+
+/** The smallest number of an estimate, in man-hours */
+export const effortMin = 0;
+
+/** The largest number of an estimate, in man-hours */
+export const effortMax = 1_000;
+
+/** The most decimal places of a number of an estimate */
+export const effortMaxDecimals = 2;
+
+/** The smallest correlation between items */
+export const correlationMin = 0;
+
+/** The largest correlation between items */
+export const correlationMax = 1;
+
+/** The most decimal places of the correlation */
+export const correlationMaxDecimals = 2;
+
+/** The smallest spread divisor */
+export const spreadDivisorMin = 1;
+
+/** The largest spread divisor */
+export const spreadDivisorMax = 6;
+
+/** The most decimal places of the spread divisor */
+export const spreadDivisorMaxDecimals = 1;
+
+/** The range confidences to choose from, in percent */
+export const rangeConfidences = [50, 80, 90, 95] as const;
+
+/** The estimation settings of a new project */
+export const defaultEstimation = { correlation: 0.2, spreadDivisor: 6, rangeConfidence: 80 } as const;

@@ -29,6 +29,8 @@ public sealed class GetProjectTests(ITestOutputHelper testOutputHelper) : IAsync
         Assert.Equal("Garden", model.Name);
         Assert.Equal(string.Empty, model.Description);
         Assert.Equal(project.ConcurrencyToken, model.Version);
+        Assert.Equal((0.2m, 6m, 80), (model.Estimation.Correlation, model.Estimation.SpreadDivisor, model.Estimation.RangeConfidence));
+        Assert.Equal(project.EstimationConcurrencyToken, model.Estimation.Version);
     }
 
     [Fact]

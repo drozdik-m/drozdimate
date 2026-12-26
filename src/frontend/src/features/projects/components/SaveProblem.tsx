@@ -5,8 +5,8 @@ import { Link } from '@/components/ui/Link';
 import styles from './SaveProblem.module.scss';
 import type { SaveProblem } from './toSaveProblem';
 
-/** What was saved: the project itself, or one of its areas */
-export type SaveSubject = 'project' | 'area';
+/** What was saved: the project itself, one of its areas, or its estimation settings */
+export type SaveSubject = 'project' | 'area' | 'estimation';
 
 export interface SaveProblemMessageProps {
   problem: SaveProblem;
@@ -18,6 +18,7 @@ export interface SaveProblemMessageProps {
 const changedText: Record<SaveSubject, string> = {
   project: 'Someone saved this project after you opened it, so your change was not saved. It is still in the form.',
   area: 'Someone changed this area after you opened it, so your change was not saved. It is still in the row.',
+  estimation: 'Someone changed these settings after you opened them, so your change was not saved. It is still in the form.',
 };
 
 /** The message under a project form or an area row after a failed save; the typed value always stays */
@@ -55,6 +56,7 @@ export interface LoadLatestDialogProps {
 const replaceText: Record<SaveSubject, string> = {
   project: 'This replaces what you typed with the project as saved now. Copy your text first if you want to keep it.',
   area: 'This replaces what you typed in this row with the area as saved now. Copy your text first if you want to keep it.',
+  estimation: 'This replaces the three values in this form with the settings as saved now.',
 };
 
 /** Confirms replacing the typed value with the latest saved one (FR-033) */

@@ -127,6 +127,17 @@ describe('WorkItemQueue', () => {
       expect(app.stored()[0]).toBe('Sign-in');
     });
 
+    it('sends the newest name when it is typed again before the first one is sent', async () => {
+      const app = start(data.items);
+
+      app.queue.rename(data.login.id, 'Sign in');
+      app.queue.rename(data.login.id, 'Sign-in');
+      await app.idle();
+
+      expect(app.actions()).toEqual(['rename']);
+      expect(app.stored()[0]).toBe('Sign-in');
+    });
+
     it('does not conflict with its own earlier changes', async () => {
       const app = start(data.items);
       const seen = data.login.version;
@@ -263,6 +274,310 @@ describe('WorkItemQueue', () => {
       await app.idle();
 
       expect(app.queue.getState().isProjectGone).toBe(true);
+    });
+  });
+
+  describe('estimates', () => {
+    const texts = (optimistic: string, pessimistic: string, mostLikely: string) => ({ optimistic, pessimistic, mostLikely });
+    const estimated = { optimistic: 1, pessimistic: 6, mostLikely: 2 };
+    /** What the screen and the server hold for an item */
+    const both = (app: ReturnType<typeof start>, id: string) => [
+      app.queue.view().items.find((item) => item.id === id)?.estimate,
+      app.fake.find(app.queue.idOf(id) ?? '')?.estimate,
+    ];
+    const changeOnServer = (app: ReturnType<typeof start>, id: string, change: Partial<WorkItem>) => {
+      app.fake.state.items = app.fake.state.items.map((item) => (item.id === id ? { ...item, ...change } : item));
+    };
+
+    it('shows an estimate at once, stores it, replaces it and removes it', async () => {
+      const app = start(data.items);
+      const release = app.fake.hold();
+
+      app.queue.estimate(data.form.id, texts('1', ' 6 ', '2'));
+      expect(both(app, data.form.id)).toEqual([estimated, null]);
+      expect(app.status(data.form.id)).toMatchObject({ isSaving: true });
+      release();
+      await app.idle();
+      expect(both(app, data.form.id)).toEqual([estimated, estimated]);
+      expect(app.status(data.form.id)).toBeUndefined();
+
+      app.queue.estimate(data.form.id, texts('0', '0.5', '0,25'));
+      await app.idle();
+      expect(both(app, data.form.id)[1]).toEqual({ optimistic: 0, pessimistic: 0.5, mostLikely: 0.25 });
+
+      app.queue.estimate(data.form.id, texts('', '', ''));
+      await app.idle();
+      expect(both(app, data.form.id)).toEqual([null, null]);
+      expect(app.queue.isSettled).toBe(true);
+    });
+
+    it('does not conflict with its own earlier estimates, and sends only the newest one that waits', async () => {
+      const app = start(data.items);
+      const seen = data.form.estimateVersion;
+      const release = app.fake.hold();
+
+      app.queue.estimate(data.form.id, texts('1', '6', '2'), seen);
+      await vi.waitFor(() => expect(app.actions()).toEqual(['estimate']));
+      app.queue.estimate(data.form.id, texts('2', '7', '3'), seen);
+      app.queue.estimate(data.form.id, texts('3', '8', '4'), seen);
+      release();
+      await app.idle();
+
+      expect(app.actions()).toEqual(['estimate', 'estimate']);
+      expect(both(app, data.form.id)[1]).toEqual({ optimistic: 3, pessimistic: 8, mostLikely: 4 });
+      expect(app.notices).toEqual([]);
+    });
+
+    it('stores an estimate and a name of one item side by side', async () => {
+      const app = start(data.items);
+
+      app.queue.rename(data.form.id, 'Login form', data.form.version);
+      app.queue.estimate(data.form.id, texts('1', '6', '2'), data.form.estimateVersion);
+      app.queue.rename(data.form.id, 'Sign-in form', data.form.version);
+      await app.idle();
+
+      expect(app.fake.find(data.form.id)).toMatchObject({ name: 'Sign-in form', estimate: estimated });
+      expect(app.notices).toEqual([]);
+    });
+
+    it('does not conflict when someone else renames the item, and the other way round', async () => {
+      const app = start(data.items);
+      changeOnServer(app, data.form.id, { name: 'Theirs', version: 'v2' });
+      changeOnServer(app, data.reset.id, { estimate: estimated, estimateVersion: 'e2' });
+
+      app.queue.estimate(data.form.id, texts('1', '6', '2'), data.form.estimateVersion);
+      app.queue.rename(data.reset.id, 'Mine', data.reset.version);
+      await app.idle();
+
+      expect(app.fake.find(data.form.id)).toMatchObject({ name: 'Theirs', estimate: estimated });
+      expect(app.fake.find(data.reset.id)).toMatchObject({ name: 'Mine', estimate: estimated });
+      expect(app.screen()).toEqual(app.stored());
+    });
+
+    it('estimates an item that is still being added', async () => {
+      const app = start(data.items);
+      const key = app.queue.add(top, 'One');
+      app.queue.estimate(key, texts('1', '6', '2'));
+      await app.idle();
+
+      expect(app.actions()).toEqual(['add', 'estimate']);
+      expect(app.fake.byName('One')?.estimate).toEqual(estimated);
+    });
+
+    it('stores an estimate once when the answer is lost', async () => {
+      const app = start(data.items);
+      app.fake.fail('estimate', 'lost');
+      app.queue.estimate(data.form.id, texts('1', '6', '2'));
+      await app.idle();
+
+      const [first, second] = app.fake.state.sent;
+      expect(second).toEqual(first);
+      expect(both(app, data.form.id)).toEqual([estimated, estimated]);
+      expect(app.queue.isSettled).toBe(true);
+    });
+
+    it('repeats one with an unknown outcome unchanged, and then sends the numbers typed meanwhile', async () => {
+      const app = start(data.items);
+      app.fake.fail('estimate', 'lost', 'offline', 'offline');
+      app.queue.estimate(data.form.id, texts('1', '6', '2'));
+      await app.idle();
+      expect(app.status(data.form.id)).toMatchObject({ estimateFailure: { reason: 'unknown' }, typedEstimate: texts('1', '6', '2') });
+
+      app.queue.estimate(data.form.id, texts('2', '7', '3'));
+      await app.idle();
+
+      expect(new Set(app.fake.state.sent.slice(0, 4).map((request) => JSON.stringify(request))).size).toBe(1);
+      expect(both(app, data.form.id)[1]).toEqual({ optimistic: 2, pessimistic: 7, mostLikely: 3 });
+      expect(app.queue.isSettled).toBe(true);
+    });
+
+    it('keeps refused numbers beside the stored ones, and stores them on retry', async () => {
+      const app = start(data.items.map((item) => (item.id === data.form.id ? { ...item, estimate: estimated } : item)));
+      app.fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
+      app.queue.estimate(data.form.id, texts('2', '7', '3'));
+      await app.idle();
+
+      expect(both(app, data.form.id)[0]).toEqual(estimated);
+      expect(app.status(data.form.id)).toMatchObject({ estimateFailure: { reason: 'refused' }, typedEstimate: texts('2', '7', '3') });
+      expect(app.status(data.form.id)?.nameFailure).toBeUndefined();
+      expect(app.queue.hasUnsavedText).toBe(true);
+
+      app.queue.retry(data.form.id, 'estimate');
+      await app.idle();
+      expect(both(app, data.form.id)[1]).toEqual({ optimistic: 2, pessimistic: 7, mostLikely: 3 });
+    });
+
+    it('conflicts with an estimate of someone else, and loads it', async () => {
+      const app = start(data.items);
+      changeOnServer(app, data.form.id, { estimate: estimated, estimateVersion: 'e2' });
+      await app.queue.refresh();
+
+      app.queue.estimate(data.form.id, texts('2', '7', '3'), data.form.estimateVersion);
+      await app.idle();
+      expect(app.status(data.form.id)).toMatchObject({ estimateFailure: { reason: 'changed' } });
+      expect(both(app, data.form.id)).toEqual([estimated, estimated]);
+
+      await app.queue.loadLatest(data.form.id, 'estimate');
+      expect(app.status(data.form.id)).toBeUndefined();
+      expect(app.queue.isSettled).toBe(true);
+    });
+
+    it('discards an estimate alone, not the refused name beside it', async () => {
+      const app = start(data.items);
+      app.fake.fail('rename', { status: 409, code: 'WorkItemChanged' });
+      app.fake.fail('estimate', { status: 409, code: 'WorkItemEstimateChanged' });
+      app.queue.rename(data.form.id, 'Mine');
+      app.queue.estimate(data.form.id, texts('2', '7', '3'));
+      await app.idle();
+
+      app.queue.discard(data.form.id, 'estimate');
+
+      expect(app.status(data.form.id)).toMatchObject({ nameFailure: { reason: 'changed' } });
+      expect(app.status(data.form.id)?.typedEstimate).toBeUndefined();
+    });
+
+    it('keeps the numbers of an item that got children meanwhile', async () => {
+      const app = start(data.items);
+      app.fake.state.items = [...app.fake.state.items, workItem('Fields', area, data.form.id)];
+      app.queue.estimate(data.form.id, texts('1', '6', '2'));
+      await app.idle();
+
+      expect(app.status(data.form.id)).toMatchObject({
+        estimateFailure: { reason: 'refused', message: 'This item has children now, so it is not estimated itself.' },
+        typedEstimate: texts('1', '6', '2'),
+      });
+      expect(both(app, data.form.id)).toEqual([null, null]);
+    });
+
+    it('turns numbers in open inputs into a kept change when the item gets children, and asks for the missing one on retry', async () => {
+      const app = start(data.items);
+      app.queue.lastSeen.set(data.form.id, data.form);
+      app.queue.setDraft('input', { kind: 'estimate', key: data.form.id, texts: texts('1', '6', '') });
+      app.queue.setDraft('other', { kind: 'estimate', key: data.reset.id, texts: texts('4', '', '') });
+      const child = workItem('Fields', area, data.form.id);
+      app.fake.state.items = [...app.fake.state.items, child];
+
+      await app.queue.refresh();
+      expect([...app.queue.getState().drafts.keys()]).toEqual(['other']);
+      expect(app.status(data.form.id)).toMatchObject({ estimateFailure: { reason: 'refused' }, typedEstimate: texts('1', '6', '') });
+
+      app.fake.state.items = app.fake.state.items.filter((item) => item.id !== child.id);
+      await app.queue.refresh();
+      app.queue.retry(data.form.id, 'estimate');
+      expect(app.status(data.form.id)?.estimateFailure?.message).toBe('Enter the most likely effort too.');
+      expect(app.actions()).toEqual([]);
+    });
+
+    it.each([
+      ['valid', texts('1', '6', '2'), estimated],
+      ['incomplete', texts('1', '6', ''), null],
+    ])('keeps %s numbers of an item someone else deleted, and saves it as a new item', async (_, typed, expected) => {
+      const app = start(data.items);
+      app.queue.lastSeen.set(data.form.id, data.form);
+      app.queue.setDraft('input', { kind: 'estimate', key: data.form.id, texts: typed });
+      app.fake.state.items = app.fake.state.items.filter((item) => item.id !== data.form.id);
+      await app.queue.refresh();
+      expect(app.status(data.form.id)).toMatchObject({ isGone: true, estimateFailure: { reason: 'missing' }, typedEstimate: typed });
+
+      app.queue.saveAsNew(data.form.id);
+      await app.idle();
+
+      expect(app.fake.byName('Form')).toMatchObject({ description: 'Two fields', estimate: expected });
+      expect(app.queue.isSettled).toBe(true);
+    });
+
+    describe('of subtrees', () => {
+      const kept = { optimistic: 10, pessimistic: 30, mostLikely: 20 };
+      /** Login keeps an estimate of its own, Form has one, Reset has none */
+      const withEstimates = () =>
+        data.items.map((item) => (item.id === data.login.id ? { ...item, estimate: kept } : item.id === data.form.id ? { ...item, estimate: estimated } : item));
+      const estimatesOf = (items: readonly WorkItem[]) => items.map((item) => [item.name, item.estimate]);
+
+      it('copies them at once, and the copies can be estimated on their own', async () => {
+        const app = start(withEstimates());
+        const copyKey = app.queue.duplicate(data.login.id) as string;
+        const copies = () => app.queue.view().items.filter((item) => item.id === copyKey || item.parentWorkItemId === copyKey);
+        expect(estimatesOf(copies())).toEqual([['Login', kept], ['Form', estimated], ['Reset', null]]);
+
+        const formCopyKey = copies()[1].id;
+        app.queue.estimate(formCopyKey, texts('2', '7', '3'));
+        await app.idle();
+
+        expect(app.notices.filter((notice) => notice.tone === 'error')).toEqual([]);
+        expect(app.fake.find(data.form.id)?.estimate).toEqual(estimated);
+        expect(app.fake.find(app.queue.idOf(formCopyKey) ?? '')?.estimate).toEqual({ optimistic: 2, pessimistic: 7, mostLikely: 3 });
+      });
+
+      it('brings them back with an undo, before and after the server answers', async () => {
+        const app = start(withEstimates());
+        app.queue.remove(data.login.id);
+        await app.idle();
+        const release = app.fake.hold();
+        app.queue.undoDelete(app.queue.getState().deletes[0].id);
+        const before = estimatesOf(app.queue.view().items);
+        release();
+        await app.idle();
+
+        expect(before).toEqual(estimatesOf(withEstimates()));
+        expect(estimatesOf(app.fake.state.items)).toEqual(estimatesOf(withEstimates()));
+      });
+
+      it('brings back what someone else estimated just before the delete', async () => {
+        const app = start(withEstimates());
+        changeOnServer(app, data.reset.id, { estimate: { optimistic: 4, pessimistic: 14, mostLikely: 6 }, estimateVersion: 'e2' });
+        app.queue.remove(data.login.id);
+        await app.idle();
+        app.queue.undoDelete(app.queue.getState().deletes[0].id);
+        await app.idle();
+
+        expect(app.fake.byName('Reset')?.estimate).toEqual({ optimistic: 4, pessimistic: 14, mostLikely: 6 });
+      });
+
+      it('brings back numbers that could not be stored, from a refused change and from open inputs', async () => {
+        const app = start(withEstimates());
+        app.fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
+        app.queue.estimate(data.form.id, texts('2', '7', '3'));
+        await app.idle();
+        app.queue.lastSeen.set(data.reset.id, data.reset);
+        app.queue.setDraft('input', { kind: 'estimate', key: data.reset.id, texts: texts('4', '', '') });
+
+        app.queue.remove(data.login.id);
+        await app.idle();
+        expect(app.queue.hasUnsavedText).toBe(false);
+        app.queue.undoDelete(app.queue.getState().deletes[0].id);
+        await app.idle();
+
+        expect(app.status(data.form.id)).toMatchObject({ typedEstimate: texts('2', '7', '3'), estimateFailure: { reason: 'refused' } });
+        expect(app.status(data.reset.id)).toMatchObject({
+          typedEstimate: texts('4', '', ''),
+          estimateFailure: { message: 'Enter the pessimistic and most likely effort too.' },
+        });
+      });
+
+      it('copies the stored estimate of an item, not the numbers that could not be stored', async () => {
+        const app = start(withEstimates());
+        app.fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
+        app.queue.estimate(data.form.id, texts('2', '7', '3'));
+        await app.idle();
+
+        const copyKey = app.queue.duplicate(data.form.id) as string;
+        await app.idle();
+
+        expect(both(app, copyKey)).toEqual([estimated, estimated]);
+        expect(app.status(copyKey)).toBeUndefined();
+        expect(app.status(data.form.id)).toMatchObject({ typedEstimate: texts('2', '7', '3') });
+      });
+    });
+
+    it('forgets inputs that were emptied when their item disappears', async () => {
+      const app = start(data.items);
+      app.queue.lastSeen.set(data.form.id, data.form);
+      app.queue.setDraft('input', { kind: 'estimate', key: data.form.id, texts: texts('', ' ', '') });
+      app.fake.state.items = app.fake.state.items.filter((item) => item.id !== data.form.id);
+      await app.queue.refresh();
+
+      expect(app.queue.isSettled).toBe(true);
+      expect(app.screen()).not.toContain('Form');
     });
   });
 
@@ -428,6 +743,44 @@ describe('WorkItemQueue', () => {
       expect(app.status(data.form.id)?.nameFailure).toBeDefined();
     });
 
+    it('stores unsaved text and numbers on retry after an undo, also ones with an unknown outcome', async () => {
+      const app = start(data.items);
+      app.fake.fail('rename', { status: 409, code: 'WorkBreakdownBusy' });
+      app.fake.fail('estimate', 'offline', 'offline', 'offline');
+      app.queue.rename(data.form.id, 'Better form', data.form.version);
+      app.queue.estimate(data.form.id, { optimistic: '1', pessimistic: '6', mostLikely: '2' }, data.form.estimateVersion);
+      await app.idle();
+      app.queue.remove(data.login.id);
+      await app.idle();
+      app.queue.undoDelete(app.queue.getState().deletes[0].id);
+      await app.idle();
+
+      app.queue.retry(data.form.id, 'name');
+      app.queue.retry(data.form.id, 'estimate');
+      await app.idle();
+
+      expect(app.fake.byName('Better form')?.estimate).toEqual({ optimistic: 1, pessimistic: 6, mostLikely: 2 });
+      expect(app.queue.isSettled).toBe(true);
+    });
+
+    it('does not overwrite an estimate of someone else on retry after an undo', async () => {
+      const app = start(data.items);
+      const theirs = { optimistic: 4, pessimistic: 14, mostLikely: 6 };
+      app.fake.state.items = app.fake.state.items.map((item) => (item.id === data.form.id ? { ...item, estimate: theirs, estimateVersion: 'e2' } : item));
+      app.fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
+      app.queue.estimate(data.form.id, { optimistic: '1', pessimistic: '6', mostLikely: '2' }, data.form.estimateVersion);
+      await app.idle();
+      app.queue.remove(data.login.id);
+      app.queue.undoDelete(app.queue.getState().deletes[0].id);
+      await app.idle();
+
+      app.queue.retry(data.form.id, 'estimate');
+      await app.idle();
+
+      expect(app.status(data.form.id)).toMatchObject({ estimateFailure: { reason: 'changed' } });
+      expect(app.fake.byName('Form')?.estimate).toEqual(theirs);
+    });
+
     it('keeps the entry with the reason when an undo is refused', async () => {
       const app = start(data.items);
       app.queue.remove(data.report.id);
@@ -461,6 +814,24 @@ describe('WorkItemQueue', () => {
       await app.idle();
 
       expect(app.stored()).toEqual(['Login', '-Form', '-Reset', 'Report', 'One', 'Two']);
+      expect(app.fake.state.sent[1]).toEqual(app.fake.state.sent[0]);
+      app.stop();
+    });
+
+    it('keeps an estimate until the same person is back', async () => {
+      const app = start(data.items);
+      holdSession(defaultCurrentUser.id);
+      app.fake.fail('estimate', { status: 401 });
+      app.queue.estimate(data.form.id, { optimistic: '1', pessimistic: '6', mostLikely: '2' });
+      await vi.waitFor(() => expect(app.queue['isRunning']).toBe(false));
+      expect(app.fake.find(data.form.id)?.estimate).toBeNull();
+      expect(app.queue.hasUnsavedText).toBe(true);
+
+      server.use(currentUser());
+      await checkSession();
+      await app.idle();
+
+      expect(app.fake.find(data.form.id)?.estimate).toEqual({ optimistic: 1, pessimistic: 6, mostLikely: 2 });
       expect(app.fake.state.sent[1]).toEqual(app.fake.state.sent[0]);
       app.stop();
     });

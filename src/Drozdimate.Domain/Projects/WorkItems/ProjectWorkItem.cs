@@ -1,3 +1,4 @@
+using Drozdimate.Domain.Projects.Estimation;
 using MartinDrozdik.DDD.Templates;
 
 namespace Drozdimate.Domain.Projects.WorkItems;
@@ -52,6 +53,22 @@ public class ProjectWorkItem : IDomainEntity<Guid>
     public Guid ConcurrencyToken { get; private set; } = Guid.CreateVersion7();
 
     /// <summary>
+    /// Gets the item's estimate; <see langword="null"/> when it is not estimated.
+    /// </summary>
+    /// <remarks>
+    /// Only the estimates of leaves count. An item that becomes a branch keeps its estimate, so it is back when the item becomes a leaf again.
+    /// </remarks>
+    public ThreePointEstimate? Estimate { get; private set; }
+
+    /// <summary>
+    /// Gets the version of the estimate, regenerated when the estimate is stored or removed.
+    /// </summary>
+    /// <remarks>
+    /// It is separate from <see cref="ConcurrencyToken"/>, so one person can estimate an item while another one describes it.
+    /// </remarks>
+    public Guid EstimateConcurrencyToken { get; private set; } = Guid.CreateVersion7();
+
+    /// <summary>
     /// Creates an item at a place in the tree.
     /// </summary>
     /// <param name="areaId">The area.</param>
@@ -59,14 +76,17 @@ public class ProjectWorkItem : IDomainEntity<Guid>
     /// <param name="position">The place among the siblings.</param>
     /// <param name="name">The name.</param>
     /// <param name="description">The description.</param>
+    /// <param name="estimate">The estimate, or <see langword="null"/> when the item is not estimated.</param>
     /// <returns>The item.</returns>
-    internal static ProjectWorkItem Create(Guid areaId, Guid? parentWorkItemId, int position, WorkItemName name, WorkItemDescription description) => new()
+    internal static ProjectWorkItem Create(
+        Guid areaId, Guid? parentWorkItemId, int position, WorkItemName name, WorkItemDescription description, ThreePointEstimate? estimate) => new()
     {
         AreaId = areaId,
         ParentWorkItemId = parentWorkItemId,
         Position = position,
         Name = name,
         Description = description,
+        Estimate = estimate,
     };
 
     /// <summary>
@@ -87,6 +107,16 @@ public class ProjectWorkItem : IDomainEntity<Guid>
     {
         Description = description;
         ConcurrencyToken = Guid.CreateVersion7();
+    }
+
+    /// <summary>
+    /// Replaces or removes the estimate and regenerates its version.
+    /// </summary>
+    /// <param name="estimate">The new estimate, or <see langword="null"/> to remove it.</param>
+    internal void SetEstimate(ThreePointEstimate? estimate)
+    {
+        Estimate = estimate;
+        EstimateConcurrencyToken = Guid.CreateVersion7();
     }
 
     /// <summary>

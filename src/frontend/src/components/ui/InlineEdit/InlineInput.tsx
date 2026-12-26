@@ -9,11 +9,18 @@ export interface InlineInputProps {
   onValueChange: (value: string) => void;
   onEnter: () => void;
   onEscape: () => void;
+  onFocus?: () => void;
   /** Focus moved away */
-  onLeave: () => void;
-  /** Why the text cannot be stored */
+  onLeave?: () => void;
+  /** Why the text cannot be stored, shown below the input */
   error?: string;
+  /** Marks the text as one that cannot be stored when the reason stands elsewhere */
+  invalid?: boolean;
+  /** The id of an element that shows the reason elsewhere */
+  describedBy?: string;
   placeholder?: string;
+  /** The keyboard a touch screen offers, such as `decimal` for numbers */
+  inputMode?: 'text' | 'decimal';
   /** Takes focus and selects the text when it appears */
   focusOnMount?: boolean;
   className?: string;
@@ -26,9 +33,13 @@ export function InlineInput({
   onValueChange,
   onEnter,
   onEscape,
+  onFocus,
   onLeave,
   error,
+  invalid = false,
+  describedBy,
   placeholder,
+  inputMode,
   focusOnMount = false,
   className,
 }: InlineInputProps) {
@@ -76,16 +87,18 @@ export function InlineInput({
       <input
         ref={inputRef}
         type="text"
+        inputMode={inputMode}
         autoComplete="off"
         aria-label={label}
-        aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
+        aria-invalid={error || invalid ? true : undefined}
+        aria-describedby={error ? errorId : describedBy}
         placeholder={placeholder}
         className={styles.Input}
         value={value}
         onChange={(event) => onValueChange(event.target.value)}
         onKeyDown={handleKeyDown}
         onPaste={handlePaste}
+        onFocus={onFocus}
         onBlur={onLeave}
       />
       {error && (

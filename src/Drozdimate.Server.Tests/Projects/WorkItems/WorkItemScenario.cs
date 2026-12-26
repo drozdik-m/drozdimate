@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure;
 using Drozdimate.Server.Idempotency;
@@ -57,10 +58,28 @@ internal sealed class WorkItemScenario : IAsyncDisposable
         arrange?.Invoke(project);
 
         var app = data.AppFor(me);
-        var context = app.GetScopedService<AppDomainContext>();
-        context.Projects.Add(project);
-        await context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await ProjectTestData.StoreAsync(app, project);
         return new WorkItemScenario(app, me, project);
+    }
+
+    /// <summary>
+    /// Stores a project with "A" (A1, A2), "B" and estimates: A keeps its own from the time before it had children, A1 has one, A2 and B have none.
+    /// </summary>
+    /// <param name="data">The test data that removes the project again.</param>
+    /// <returns>The scenario; the caller disposes it.</returns>
+    public static Task<WorkItemScenario> CreateWithEstimatesAsync(ProjectTestData data)
+    {
+        return CreateAsync(data, ["A"], arrange: Estimate);
+
+        static void Estimate(Project project)
+        {
+            ProjectTestData.EstimateItem(project, "A", 10, 30, 20);
+            var design = project.Areas.First().Id;
+            var parent = project.AddWorkItem(design, BreakdownOf(project).Items[0].Id, WorkItemName.CreateOrThrow("A1")).ParentWorkItemId;
+            project.AddWorkItem(design, parent, WorkItemName.CreateOrThrow("A2"));
+            project.AddWorkItem(design, null, WorkItemName.CreateOrThrow("B"));
+            ProjectTestData.EstimateItem(project, "A1", 1, 6, 2.5m);
+        }
     }
 
     /// <summary>
@@ -169,7 +188,21 @@ internal sealed class WorkItemScenario : IAsyncDisposable
     }
 
     /// <summary>
-    /// Asserts that no request changed the breakdown or an item since the project was stored.
+    /// Reads the estimates as stored now, as optimistic / pessimistic / most likely.
+    /// </summary>
+    /// <param name="ids">The items.</param>
+    /// <returns>The numbers in the order of the items, or <see langword="null"/> for an item without an estimate.</returns>
+    public async Task<IEnumerable<(decimal Optimistic, decimal Pessimistic, decimal MostLikely)?>> ReadEstimatesAsync(params IEnumerable<Guid> ids)
+    {
+        var items = (await ReadStoredAsync()).Items.ToDictionary(e => e.Id);
+        return [.. ids.Select(id => NumbersOf(items[id].Estimate))];
+
+        static (decimal, decimal, decimal)? NumbersOf(ThreePointEstimate? estimate)
+            => estimate is null ? null : (estimate.Optimistic.Value, estimate.Pessimistic.Value, estimate.MostLikely.Value);
+    }
+
+    /// <summary>
+    /// Asserts that no request changed the breakdown, an item or an estimate since the project was stored.
     /// </summary>
     /// <returns>A task.</returns>
     public async Task AssertUnchangedAsync()
@@ -177,8 +210,8 @@ internal sealed class WorkItemScenario : IAsyncDisposable
         var stored = await ReadStoredAsync();
         Assert.Equal(BreakdownOf(Project).ConcurrencyToken, stored.ConcurrencyToken);
         Assert.Equal(
-            BreakdownOf(Project).Items.Select(e => (e.Id, e.ConcurrencyToken)).Order(),
-            stored.Items.Select(e => (e.Id, e.ConcurrencyToken)).Order());
+            BreakdownOf(Project).Items.Select(e => (e.Id, e.ConcurrencyToken, e.EstimateConcurrencyToken)).Order(),
+            stored.Items.Select(e => (e.Id, e.ConcurrencyToken, e.EstimateConcurrencyToken)).Order());
     }
 
     /// <inheritdoc />

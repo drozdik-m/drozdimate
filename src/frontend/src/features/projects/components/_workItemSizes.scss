@@ -1,0 +1,24 @@
+@use 'mixins' as *;
+
+// What touch changes in the tree of work items: controls of 44 by 44 points, and text that does not make iOS zoom in.
+// A mixin, so the stories can show these sizes on a computer without a touch screen
+@mixin touch-sizes {
+  --work-item-control: var(--touch-target);
+  --work-item-action: var(--touch-target);
+  --sortable-tree-heading-size: var(--touch-target);
+
+  font-size: var(--font-size-md);
+
+  // Four buttons of this size leave too little for a name on level 8 (research R-11)
+  @include container-up(md) {
+    --work-item-buttons: none;
+    --work-item-menu: block;
+    --work-item-actions-width: var(--work-item-action);
+  }
+
+  @include container-up(lg) {
+    --work-item-buttons: flex;
+    --work-item-menu: none;
+    --work-item-actions-width: calc(4 * var(--work-item-action));
+  }
+}

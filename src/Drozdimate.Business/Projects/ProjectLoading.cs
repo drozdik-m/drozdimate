@@ -108,6 +108,47 @@ internal static class ProjectLoading
     }
 
     /// <summary>
+    /// Changes the estimation settings of a project, and starts over when another save of the project won the race.
+    /// </summary>
+    /// <remarks>
+    /// The database compares every version of the project's row, so a rename saved at the same moment refuses this save although it concerns something else.
+    /// The next attempt loads the current project, and the domain then tells whether the settings themselves changed.
+    /// </remarks>
+    /// <param name="context">The domain context.</param>
+    /// <param name="id">The project id.</param>
+    /// <param name="userId">The signed-in person's record id.</param>
+    /// <param name="change">Changes the settings. It runs once per attempt.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The changed project.</returns>
+    /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
+    /// <exception cref="BusinessConflictException">Code <see cref="Project.EstimationSettingsChangedErrorCode"/>: the settings changed, or every attempt lost against another save.</exception>
+    public static async Task<Project> ChangeEstimationSettingsAsync(AppDomainContext context, Guid id, Guid userId, Action<Project> change, CancellationToken cancellationToken)
+    {
+        var attempt = 0;
+        while (true)
+        {
+            attempt++;
+            try
+            {
+                var project = await LoadForMemberAsync(context, id, userId, cancellationToken);
+                change(project);
+                await context.SaveChangesAsync(cancellationToken);
+                return project;
+            }
+            catch (Exception exception) when (IsLostRace(exception))
+            {
+                if (attempt == MaxChangeAttempts)
+                {
+                    throw Project.EstimationSettingsChangedException(exception);
+                }
+
+                // Forget the refused state, so the next attempt reads everything again
+                context.ChangeTracker.Clear();
+            }
+        }
+    }
+
+    /// <summary>
     /// Runs a change again when SQL Server ended it to resolve a deadlock, as may happen to one that touches many rows.
     /// </summary>
     /// <param name="context">The domain context.</param>

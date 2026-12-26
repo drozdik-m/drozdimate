@@ -1,0 +1,105 @@
+@use 'mixins' as *;
+
+// The circle follows the checkbox: same size, border, shadow and press. It also answers to the pointer over its label
+
+.Group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+
+.Options {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-5);
+}
+
+.Option {
+  min-inline-size: 0;
+}
+
+// Large enough to hit on a touch screen
+.OptionLabel {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-block-size: var(--touch-target);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-snug);
+  color: var(--color-text);
+  cursor: pointer;
+
+  &[data-disabled] {
+    color: var(--color-disabled-text);
+    cursor: not-allowed;
+  }
+}
+
+.Radio {
+  @include brutal-surface(sm, none);
+  @include brutal-interactive(sm);
+  @include focus-ring;
+
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--checkbox-size);
+  block-size: var(--checkbox-size);
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+
+  &[data-invalid] {
+    border-color: var(--color-danger);
+  }
+
+  // The whole label chooses, so the circle moves with the pointer anywhere on it
+  @media (hover: hover) {
+    .OptionLabel:hover > &:not([data-disabled], :focus-visible) {
+      transform: translate(calc(var(--shadow-offset-sm) / 2), calc(var(--shadow-offset-sm) / 2));
+
+      @include brutal-shadow(sm, $half: true);
+    }
+  }
+
+  .OptionLabel:active > &:not([data-disabled]) {
+    transform: translate(var(--shadow-offset-sm), var(--shadow-offset-sm));
+
+    @include brutal-shadow(none);
+  }
+}
+
+.Indicator {
+  inline-size: 50%;
+  block-size: 50%;
+  background-color: var(--color-control-checked);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: 50%;
+
+  &[data-unchecked] {
+    display: none;
+  }
+
+  // Keeps a disabled choice readable
+  &[data-disabled] {
+    background-color: var(--color-disabled-text);
+    border-color: var(--color-disabled-text);
+  }
+
+  // Windows high contrast drops background colors, and the dot is only a background
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    background-color: canvastext;
+  }
+}
+
+.Text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}

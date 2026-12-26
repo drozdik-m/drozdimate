@@ -54,6 +54,10 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   { foreground: 'text', background: 'branch-surface', kind: 'text' },
   { foreground: 'text-muted', background: 'branch-surface', kind: 'text' },
   { foreground: 'danger', background: 'branch-surface', kind: 'text' },
+  // Sums of a branch, also under the pointer, and their mark for missing estimates
+  { foreground: 'text-placeholder', background: 'branch-surface', kind: 'text' },
+  { foreground: 'text-placeholder', background: 'ghost-hover', kind: 'text' },
+  { foreground: 'warning', background: 'branch-surface', kind: 'ui' },
   // Level marks of a tree (not shown at the moment), on rows of leaves and of branches
   ...Array.from({ length: 8 }, (_, index) => `level-${index + 1}`).flatMap((foreground): ContrastPair[] => [
     { foreground, background: 'surface', kind: 'ui' },

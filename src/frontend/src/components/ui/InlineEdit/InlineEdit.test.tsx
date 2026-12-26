@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { InlineEdit, type InlineEditProps } from './InlineEdit';
+import { InlineInput } from './InlineInput';
 
 function renderEdit(props: Partial<InlineEditProps> = {}) {
   const onCommit = vi.fn();
@@ -132,5 +133,14 @@ describe('InlineEdit', () => {
 
     expect(input()).toHaveFocus();
     expect((input() as HTMLInputElement).selectionEnd).toBe('Login'.length);
+  });
+});
+
+describe('InlineInput', () => {
+  it('asks a touch screen for the keyboard it is given', () => {
+    const handlers = { onValueChange: vi.fn(), onEnter: vi.fn(), onEscape: vi.fn(), onLeave: vi.fn() };
+    render(<InlineInput label="Optimistic" value="1" inputMode="decimal" {...handlers} />);
+
+    expect(screen.getByRole('textbox', { name: 'Optimistic' })).toHaveAttribute('inputmode', 'decimal');
   });
 });

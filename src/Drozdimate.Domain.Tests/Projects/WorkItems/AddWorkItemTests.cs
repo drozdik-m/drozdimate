@@ -104,4 +104,21 @@ public class AddWorkItemTests
         Assert.Equal(WorkBreakdown.MaxItems, tree.Breakdown.Items.Count);
         Assert.Equal(version, tree.Breakdown.ConcurrencyToken);
     }
+
+    [Fact]
+    public void The_first_child_leaves_the_estimate_of_its_parent_and_the_version_of_it()
+    {
+        // Arrange
+        var tree = new WorkItemTree("A");
+        tree.SetEstimate("A", WorkItemTree.Estimate(1, 6, 2));
+        var version = tree["A"].EstimateConcurrencyToken;
+
+        // Act
+        var child = tree.Project.AddWorkItem(tree.Design, tree["A"].Id, WorkItemTree.Name("A1"));
+
+        // Assert
+        Assert.Null(child.Estimate);
+        Assert.Equal(WorkItemTree.Estimate(1, 6, 2), tree["A"].Estimate);
+        Assert.Equal(version, tree["A"].EstimateConcurrencyToken);
+    }
 }

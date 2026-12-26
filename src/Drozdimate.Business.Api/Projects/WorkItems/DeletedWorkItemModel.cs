@@ -1,3 +1,5 @@
+using Drozdimate.Business.Api.Projects.Estimation;
+
 namespace Drozdimate.Business.Api.Projects.WorkItems;
 
 /// <summary>
@@ -24,4 +26,9 @@ public class DeletedWorkItemModel
     /// Gets the description; empty when there is none.
     /// </summary>
     public required string Description { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets the estimate, also one that a branch keeps, or <see langword="null"/> when there is none.
+    /// </summary>
+    public required ThreePointEstimateModel? Estimate { get; init; }
 }

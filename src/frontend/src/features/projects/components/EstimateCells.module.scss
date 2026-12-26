@@ -1,0 +1,236 @@
+@use 'mixins' as *;
+
+// The cells are children of the row's grid. From 40rem each number has a column of its own.
+// In a narrower list, E stands on a second line, and the open inputs between that line and the name (research R-10, R-11)
+.Root,
+.Editor {
+  display: contents;
+}
+
+.Numbers {
+  display: none;
+
+  [data-open] & {
+    display: grid;
+    grid-area: 2 / 1 / auto / -1;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-1);
+    padding-inline-start: calc(var(--sortable-tree-start) + (var(--work-item-level) - 1) * var(--sortable-tree-indent) + var(--space-2));
+  }
+
+  @include container-up(sm) {
+    &,
+    [data-open] & {
+      display: contents;
+    }
+  }
+}
+
+.Number,
+.Expected {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.Expected {
+  --estimate-end: var(--space-2);
+
+  grid-area: 2 / 1 / auto / -1;
+  justify-self: end;
+  min-inline-size: var(--work-item-number-width);
+  font-weight: var(--font-weight-medium);
+
+  [data-open] & {
+    grid-row: 3;
+    align-self: center;
+    padding-inline-end: var(--estimate-end);
+  }
+
+  @include container-up(sm) {
+    &,
+    [data-open] & {
+      grid-area: auto;
+      justify-self: stretch;
+    }
+  }
+}
+
+// Looks like an input before it is clicked, also when empty, and has the size of the one it becomes
+@mixin number-box {
+  box-sizing: border-box;
+  display: block;
+  inline-size: 100%;
+  block-size: var(--work-item-action);
+  padding: 0 var(--space-1);
+  margin: 0;
+  font: inherit;
+  font-variant-numeric: inherit;
+  color: inherit;
+  text-align: end;
+  border-radius: 0;
+}
+
+.Input {
+  @include number-box;
+  @include focus-ring($offset: 0, $width: var(--border-width));
+
+  // The open input has a border twice as wide; the padding makes up for it, so the number stays in its place
+  padding-inline: calc(var(--space-1) + var(--border-width) / 2);
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: text;
+  background-color: var(--color-surface);
+  border: calc(var(--border-width) / 2) solid var(--color-border);
+
+  @media (hover: hover) {
+    &:hover:not(:disabled) {
+      background-color: var(--color-ghost-hover);
+    }
+  }
+
+  &:disabled {
+    color: var(--color-text-muted);
+    cursor: default;
+    background-color: transparent;
+    border-color: var(--color-border-subtle);
+  }
+
+  // Not stored: an underline besides the color, as for a name
+  &[data-invalid] {
+    text-decoration: underline wavy var(--color-danger);
+  }
+}
+
+// One line between two numbers
+.Number + .Number .Input {
+  border-inline-start: 0;
+}
+
+.Field {
+  --inline-edit-height: var(--work-item-action);
+
+  input {
+    padding: 0 var(--space-1);
+    font-variant-numeric: tabular-nums;
+    text-align: end;
+    border-radius: 0;
+  }
+}
+
+.Label {
+  display: block;
+  font-size: var(--font-size-xs);
+  text-align: end;
+
+  @include container-up(sm) {
+    display: none;
+  }
+}
+
+// E of a leaf: text beside the inputs, and the button that opens them in a narrow list
+.Wide {
+  display: none;
+  padding-inline-end: var(--estimate-end);
+
+  @include container-up(sm) {
+    display: block;
+  }
+}
+
+.Open {
+  @include number-box;
+  @include focus-ring($offset: 0, $width: var(--border-width));
+
+  padding-inline: var(--space-2) var(--estimate-end);
+  cursor: pointer;
+  background: none;
+  border: 0;
+
+  // Looks like something to open
+  text-decoration: underline;
+  text-decoration-thickness: calc(var(--border-width) / 2);
+  text-underline-offset: var(--space-1);
+
+  &:disabled {
+    color: var(--color-text-muted);
+    text-decoration: none;
+    cursor: default;
+  }
+
+  @include container-up(sm) {
+    display: none;
+  }
+}
+
+.Buttons {
+  display: flex;
+  grid-area: 3 / 1;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  padding-inline-start: calc(var(--sortable-tree-start) + (var(--work-item-level) - 1) * var(--sortable-tree-indent) + var(--space-2));
+
+  button {
+    --button-height: var(--work-item-action);
+  }
+
+  @include container-up(sm) {
+    display: none;
+  }
+}
+
+// Grey and light, so branches give an overview without standing out (FR-034). Small on touch screens too, where long sums would not fit
+.Sum {
+  display: block;
+  padding-inline: var(--space-1) var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+
+  // As high as the button of a leaf, so all rows of a narrow list are equally high
+  line-height: var(--work-item-action);
+  color: var(--color-text-placeholder);
+}
+
+.Signed {
+  @include focus-ring($offset: 0, $width: var(--border-width));
+
+  box-sizing: border-box;
+  inline-size: 100%;
+  block-size: var(--work-item-action);
+  padding-block: 0;
+  margin: 0;
+  font-family: inherit;
+  font-variant-numeric: inherit;
+  text-align: end;
+  cursor: help;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--color-ghost-hover);
+    }
+  }
+}
+
+// Estimates are missing: a filled mark before the number
+.Signed[data-missing] .Value::before {
+  display: inline-block;
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  margin-inline-end: var(--space-1);
+  background-color: var(--color-warning);
+  content: '';
+}
+
+// An own estimate is kept: a dotted line, which asks for nothing
+.Signed[data-kept] .Value {
+  text-decoration: underline dotted;
+  text-underline-offset: var(--space-1);
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

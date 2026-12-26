@@ -1,4 +1,5 @@
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.WorkItems;
 
 namespace Drozdimate.Business.Seeds.TestProject;
@@ -47,9 +48,21 @@ internal static class TestProjectSeed
                 project.DescribeWorkItem(item.Id, WorkItemDescription.CreateOrThrow(Normalize(seedItem.Description)), item.ConcurrencyToken);
             }
 
+            // Before the children: only an item without any can be estimated, and it keeps the estimate when it gets some
+            if (seedItem.Estimate is not null)
+            {
+                project.EstimateWorkItem(item.Id, ToEstimate(seedItem.Estimate), item.EstimateConcurrencyToken);
+            }
+
             AddItems(project, areaId, item.Id, seedItem.Children);
         }
     }
+
+    private static ThreePointEstimate ToEstimate(SeedEstimate estimate)
+        => ThreePointEstimate.Create(
+            ManHours.CreateOrThrow(estimate.Optimistic),
+            ManHours.CreateOrThrow(estimate.Pessimistic),
+            ManHours.CreateOrThrow(estimate.MostLikely));
 
     /// <summary>
     /// Gives a text the line breaks a browser sends.

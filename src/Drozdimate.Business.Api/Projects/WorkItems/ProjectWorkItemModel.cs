@@ -1,3 +1,5 @@
+using Drozdimate.Business.Api.Projects.Estimation;
+
 namespace Drozdimate.Business.Api.Projects.WorkItems;
 
 /// <summary>
@@ -36,7 +38,7 @@ public class ProjectWorkItemModel
     public required string Description { get; init; } = string.Empty;
 
     /// <summary>
-    /// Gets a value indicating whether the item has children. Only leaves will be estimated.
+    /// Gets a value indicating whether the item has children. Only leaves are estimated.
     /// </summary>
     public required bool IsBranch { get; init; }
 
@@ -45,4 +47,15 @@ public class ProjectWorkItemModel
     /// <see cref="WorkItemErrorCodes.ItemChanged"/> when someone changed the item in between. A move does not change it.
     /// </summary>
     public required Guid Version { get; init; }
+
+    /// <summary>
+    /// Gets the item's estimate; <see langword="null"/> when it is not estimated.
+    /// A branch returns the estimate it keeps from when it was a leaf. It does not count until the item is a leaf again.
+    /// </summary>
+    public required ThreePointEstimateModel? Estimate { get; init; }
+
+    /// <summary>
+    /// Gets the version of the estimate. A change of the estimate sends it back. Nothing else changes it.
+    /// </summary>
+    public required Guid EstimateVersion { get; init; }
 }

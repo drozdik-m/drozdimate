@@ -5,7 +5,16 @@ import { workItemDescriptionMaxLength } from '../limits';
 import { WorkItemDescriptionPanel } from './WorkItemDescriptionPanel';
 import { WorkItemTree } from './WorkItemTree';
 
-const form: WorkItem = { id: 'form', areaId: 'area', parentWorkItemId: null, name: 'Form', description: '', version: 'v1' };
+const form: WorkItem = {
+  id: 'form',
+  areaId: 'area',
+  parentWorkItemId: null,
+  name: 'Form',
+  description: '',
+  version: 'v1',
+  estimate: null,
+  estimateVersion: 'e1',
+};
 const filled = { ...form, description: 'Two fields and a button.\n\nThe password can be shown.' };
 
 const meta = {

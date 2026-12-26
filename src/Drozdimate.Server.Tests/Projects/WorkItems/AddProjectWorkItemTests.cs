@@ -126,6 +126,21 @@ public sealed class AddProjectWorkItemTests(ITestOutputHelper testOutputHelper) 
         await scenario.AssertUnchangedAsync();
     }
 
+    [Fact]
+    public async Task The_first_child_leaves_the_estimate_of_its_parent()
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"], arrange: project => ProjectTestData.EstimateItem(project, "A", 1, 6, 2));
+
+        // Act
+        var child = await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(await AddAsync(scenario, scenario.Design, scenario["A"].Id, "A1"));
+
+        // Assert
+        Assert.Null(child.Estimate);
+        Assert.Equal([(1, 6, 2), null], await scenario.ReadEstimatesAsync(scenario["A"].Id, child.Id));
+        Assert.Equal(scenario["A"].EstimateConcurrencyToken, (await scenario.ReadStoredAsync()).Items.Single(e => e.Id == scenario["A"].Id).EstimateConcurrencyToken);
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _data.DisposeAsync();
 

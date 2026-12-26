@@ -1,3 +1,5 @@
+using Drozdimate.Business.Api.Projects.Estimation;
+
 namespace Drozdimate.Business.Api.Projects;
 
 /// <summary>
@@ -24,4 +26,9 @@ public class ProjectModel
     /// Gets the version of the project's content. Edits send it back; the server refuses an edit with <see cref="ProjectErrorCodes.Changed"/> when someone saved in between.
     /// </summary>
     public required Guid Version { get; init; }
+
+    /// <summary>
+    /// Gets the numbers that decide how wide the project's ranges are, with a version of their own.
+    /// </summary>
+    public required EstimationSettingsModel Estimation { get; init; }
 }

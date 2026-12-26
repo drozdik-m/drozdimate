@@ -7,6 +7,7 @@ import {
   editWorkItem,
   flattenWorkItems,
   moveWorkItem,
+  nextLeaf,
   previousSiblingsOf,
   removeWorkItem,
   restoreWorkItem,
@@ -26,7 +27,7 @@ function tree(areaId: string, text: string): WorkItem[] {
       path.length = depth;
       const parentWorkItemId = path[depth - 1] ?? null;
       path.push(id);
-      return { id, areaId, parentWorkItemId, name: id, description: `${id}!`, version: `${id}-v1` };
+      return { id, areaId, parentWorkItemId, name: id, description: `${id}!`, version: `${id}-v1`, estimate: null, estimateVersion: `${id}-e1` };
     });
 }
 
@@ -171,6 +172,70 @@ describe('duplicateWorkItem', () => {
 
     expect(show(copied)).toBe('login\n  form\n    fields\n  form2\n    fields2\n  reset\nreport');
     expect(copied.find(({ id }) => id === 'fields2')).toMatchObject({ name: 'fields', description: 'fields!' });
+  });
+});
+
+describe('estimates of a copied, removed and restored subtree', () => {
+  const kept = { optimistic: 10, pessimistic: 30, mostLikely: 20 };
+  const own = { optimistic: 1, pessimistic: 6, mostLikely: 2 };
+  /** `form` keeps an estimate from the time before it had a child */
+  const estimated = sample.map((item) => ({ ...item, estimate: item.id === 'form' ? kept : item.id === 'fields' ? own : null }));
+  const estimates = (items: readonly WorkItem[]) => items.map((item) => [item.id, item.estimate, item.estimateVersion]);
+
+  it('gives the copies the estimates, also a kept one, without their versions', () => {
+    const copied = duplicateWorkItem(estimated, 'login', new Map(sample.map(({ id }) => [id, `${id}2`])));
+
+    expect(estimates(subtreeOf(copied, 'login2'))).toEqual([
+      ['login2', null, ''],
+      ['form2', kept, ''],
+      ['fields2', own, ''],
+      ['reset2', null, ''],
+    ]);
+    expect(estimates(subtreeOf(copied, 'login'))).toEqual(estimates(subtreeOf(estimated, 'login')));
+  });
+
+  it('brings them back with a restored subtree', () => {
+    const restored = restoreWorkItem(removeWorkItem(estimated, 'form'), subtreeOf(estimated, 'form'), [], 8);
+
+    expect(estimates(subtreeOf(restored, 'form'))).toEqual(estimates(subtreeOf(estimated, 'form')));
+  });
+});
+
+describe('nextLeaf', () => {
+  const [first, second] = [tree('area', 'login\n  form\n    fields\n  reset\nreport'), tree('other', 'billing\n  invoices\nhosting')];
+  /** The visible rows of both areas, one after the other, as the page shows them */
+  const rows = (...collapsed: string[]) => {
+    const areas = flattenWorkItems([...first, ...second], new Set(collapsed));
+    return ['area', 'other'].flatMap((id) => (collapsed.includes(id) ? [] : rowsOfArea(areas, id).rows));
+  };
+  const next = (id: string, visible = rows(), canEstimate: (id: string) => boolean = () => true) => nextLeaf(visible, id, canEstimate);
+
+  it('leads through the leaves on every level and skips branches', () => {
+    expect([next('fields'), next('reset')]).toEqual(['reset', 'report']);
+  });
+
+  it('starts at a branch too, and goes on into it', () => {
+    expect(next('login')).toBe('fields');
+  });
+
+  it('goes on in the next area, and ends after the last leaf', () => {
+    expect(next('report')).toBe('invoices');
+    expect(next('hosting')).toBeUndefined();
+  });
+
+  it('skips what is collapsed', () => {
+    expect(next('login', rows('form'))).toBe('reset');
+    expect(next('login', rows('login'))).toBe('report');
+    expect(next('report', rows('other'))).toBeUndefined();
+  });
+
+  it('skips rows that cannot be estimated', () => {
+    expect(next('fields', rows(), (id) => id !== 'reset')).toBe('report');
+    expect(next('fields', rows(), () => false)).toBeUndefined();
+  });
+
+  it('leads nowhere from a row that is not shown', () => {
+    expect(next('fields', rows('form'))).toBeUndefined();
   });
 });
 

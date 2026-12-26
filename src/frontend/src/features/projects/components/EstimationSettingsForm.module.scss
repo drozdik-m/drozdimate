@@ -1,0 +1,42 @@
+@use 'mixins' as *;
+
+.Root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-inline-size: 0;
+}
+
+.Setting {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+
+  + .Setting {
+    padding-block-start: var(--space-6);
+    border-block-start: var(--border-width) solid var(--color-border-subtle);
+  }
+}
+
+// Short numbers need no wide input; the description below keeps the whole width
+.Number input {
+  max-inline-size: calc(var(--space-8) * 2);
+}
+
+// Small headings: they only divide the text of one setting
+.Guidance h3 {
+  margin-block: var(--space-4) var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.Actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: flex-end;
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

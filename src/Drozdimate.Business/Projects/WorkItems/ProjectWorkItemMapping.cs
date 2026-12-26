@@ -1,6 +1,9 @@
+using Drozdimate.Business.Api.Projects.Estimation;
 using Drozdimate.Business.Api.Projects.WorkItems;
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.WorkItems;
+using MartinDrozdik.DDD.Exceptions;
 
 namespace Drozdimate.Business.Projects.WorkItems;
 
@@ -25,7 +28,24 @@ internal static class ProjectWorkItemMapping
         Description = item.Description.Value,
         IsBranch = BreakdownOf(project).IsBranch(item.Id),
         Version = item.ConcurrencyToken,
+        Estimate = ToModel(item.Estimate),
+        EstimateVersion = item.EstimateConcurrencyToken,
     };
+
+    /// <summary>
+    /// Maps an estimate.
+    /// </summary>
+    /// <param name="estimate">The estimate, or <see langword="null"/> when the item is not estimated.</param>
+    /// <returns>The model, or <see langword="null"/>.</returns>
+    public static ThreePointEstimateModel? ToModel(ThreePointEstimate? estimate)
+        => estimate is null
+            ? null
+            : new ThreePointEstimateModel
+            {
+                Optimistic = estimate.Optimistic.Value,
+                Pessimistic = estimate.Pessimistic.Value,
+                MostLikely = estimate.MostLikely.Value,
+            };
 
     /// <summary>
     /// Maps the copy of a deleted subtree.
@@ -39,6 +59,17 @@ internal static class ProjectWorkItemMapping
         PreviousSiblingIds = deleted.PreviousSiblingIds,
         Items = [.. deleted.Items.Select(ToItemModel)],
     };
+
+    /// <summary>
+    /// Builds an estimate from a request.
+    /// </summary>
+    /// <param name="model">The numbers, or <see langword="null"/> for an item that is not estimated.</param>
+    /// <returns>The checked estimate, or <see langword="null"/>.</returns>
+    /// <exception cref="BusinessRuleValidationException">A number or their order breaks a rule.</exception>
+    public static ThreePointEstimate? ToEstimate(ThreePointEstimateModel? model)
+        => model is null
+            ? null
+            : ThreePointEstimate.Create(ManHours.CreateOrThrow(model.Optimistic), ManHours.CreateOrThrow(model.Pessimistic), ManHours.CreateOrThrow(model.MostLikely));
 
     /// <summary>
     /// Maps several work items, in their order.
@@ -66,7 +97,7 @@ internal static class ProjectWorkItemMapping
         request.AreaId,
         request.ParentWorkItemId,
         request.PreviousSiblingIds,
-        [.. request.Items.Select(e => new DeletedWorkItem(e.Id, e.ParentWorkItemId, WorkItemName.CreateOrThrow(e.Name), WorkItemDescription.CreateOrThrow(e.Description)))]);
+        [.. request.Items.Select(e => new DeletedWorkItem(e.Id, e.ParentWorkItemId, WorkItemName.CreateOrThrow(e.Name), WorkItemDescription.CreateOrThrow(e.Description), ToEstimate(e.Estimate)))]);
 
     private static DeletedWorkItemModel ToItemModel(DeletedWorkItem item) => new()
     {
@@ -74,5 +105,6 @@ internal static class ProjectWorkItemMapping
         ParentWorkItemId = item.ParentWorkItemId,
         Name = item.Name.Value,
         Description = item.Description.Value,
+        Estimate = ToModel(item.Estimate),
     };
 }

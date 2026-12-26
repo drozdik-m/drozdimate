@@ -2,7 +2,7 @@ import type { ComponentPropsWithoutRef } from 'react';
 import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Link } from '@/components/ui/Link';
-import styles from './MarkdownView.module.scss';
+import { ProseTable } from '@/components/ui/Prose';
 
 // research R-10. Raw HTML is dropped (skipHtml), and react-markdown's default urlTransform removes
 // javascript: and other unsafe protocols from links and image sources before these components see them.
@@ -43,14 +43,8 @@ function MarkdownCheckbox({ type, checked }: ComponentPropsWithoutRef<'input'>) 
   return <input type="checkbox" checked={Boolean(checked)} disabled readOnly aria-label={checked ? 'Done' : 'Not done'} />;
 }
 
-/** Wide tables scroll inside their own box instead of widening the page */
 function MarkdownTable({ children }: ComponentPropsWithoutRef<'table'>) {
-  return (
-    // A scrollable region must be reachable by keyboard; the label names it for screen readers
-    <div className={styles.TableScroll} tabIndex={0} role="region" aria-label="Table">
-      <table>{children}</table>
-    </div>
-  );
+  return <ProseTable>{children}</ProseTable>;
 }
 
 // Each component reads only the props it needs, so react-markdown's `node` never reaches the DOM

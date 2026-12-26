@@ -30,6 +30,20 @@
   border-block-end: var(--border-width) solid var(--color-border-subtle);
 }
 
+.NameCell {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.Number {
+  flex-shrink: 0;
+  inline-size: var(--space-8);
+  padding-inline-end: var(--space-2);
+  text-align: end;
+}
+
 .Name {
   flex: 1 1 auto;
   min-inline-size: 0;

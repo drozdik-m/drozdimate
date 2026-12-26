@@ -1,5 +1,6 @@
 import { Popover as BasePopover } from '@base-ui/react/popover';
 import { useId, useRef, useState, type FocusEvent, type ReactElement, type ReactNode } from 'react';
+import { cx } from '@/lib/cx';
 import styles from './Popover.module.scss';
 
 export interface PopoverProps {
@@ -7,25 +8,35 @@ export interface PopoverProps {
   label: string;
   /** The button that opens it */
   trigger: ReactElement;
-  /** Text to read. Line breaks are kept */
+  /** What to read: text, whose line breaks are kept, or formatted content such as `Prose` with links */
   children: ReactNode;
 }
 
 /**
  * A longer text to read, opened by hover, keyboard focus or tap. Focus stays on the trigger, whose description is the text.
- * Long text scrolls inside the popover.
+ * Long text scrolls inside the popover. Tab leads into it and on to its links; it stays open meanwhile.
  */
 export function Popover({ label, trigger, children }: PopoverProps) {
   const [open, setOpen] = useState(false);
   const contentId = useId();
   const popupRef = useRef<HTMLDivElement>(null);
-  const isPressed = useRef(false);
+  // Set while the trigger gets focus for another reason than the keyboard arriving on it
+  const ignoresFocus = useRef(false);
 
   const closeUnlessInside = (event: FocusEvent) => {
-    isPressed.current = false;
-    if (!popupRef.current?.contains(event.relatedTarget)) {
+    ignoresFocus.current = false;
+    // Tab lands on a guard of Base UI first, which leads into the popover or closes it
+    const isOnGuard = event.relatedTarget?.hasAttribute('data-base-ui-focus-guard') ?? false;
+    if (!isOnGuard && !popupRef.current?.contains(event.relatedTarget)) {
       setOpen(false);
     }
+  };
+
+  // Closed with Escape from inside: the focused text or link goes away, so focus returns to the trigger, which stays closed
+  const returnFocusFromInside = () => {
+    const isInside = popupRef.current?.contains(document.activeElement) ?? false;
+    ignoresFocus.current = isInside;
+    return isInside;
   };
 
   return (
@@ -38,13 +49,13 @@ export function Popover({ label, trigger, children }: PopoverProps) {
         aria-describedby={open ? contentId : undefined}
         // A press also focuses the trigger; its click opens the popover, so the focus must not do it first
         onPointerDown={() => {
-          isPressed.current = true;
+          ignoresFocus.current = true;
         }}
         onClick={() => {
-          isPressed.current = false;
+          ignoresFocus.current = false;
         }}
         onFocus={(event) => {
-          if (!isPressed.current && event.currentTarget.matches(':focus-visible')) {
+          if (!ignoresFocus.current && event.currentTarget.matches(':focus-visible')) {
             setOpen(true);
           }
         }}
@@ -52,9 +63,15 @@ export function Popover({ label, trigger, children }: PopoverProps) {
       />
       <BasePopover.Portal>
         <BasePopover.Positioner sideOffset={4} collisionPadding={8} className={styles.Positioner}>
-          <BasePopover.Popup ref={popupRef} aria-label={label} initialFocus={false} finalFocus={false} className={styles.Popup}>
+          <BasePopover.Popup ref={popupRef} aria-label={label} initialFocus={false} finalFocus={returnFocusFromInside} className={styles.Popup}>
             {/* Focusable, so the keyboard can scroll it */}
-            <div id={contentId} role="region" aria-label={label} tabIndex={0} className={styles.Content}>
+            <div
+              id={contentId}
+              role="region"
+              aria-label={label}
+              tabIndex={0}
+              className={cx(styles.Content, typeof children === 'string' && styles.plain)}
+            >
               {children}
             </div>
           </BasePopover.Popup>

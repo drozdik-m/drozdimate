@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
 import { projectKeys } from './projectKeys';
-import type { Project } from './types';
+import { type Project, toProject } from './types';
 
 export interface RenameProjectInput {
   name: string;
@@ -23,7 +23,7 @@ export function useRenameProject(projectId: string) {
       if (!data) {
         throw new ApiError(response.status);
       }
-      return data;
+      return toProject(data);
     },
     onSuccess: async (project) => {
       queryClient.setQueryData(projectKeys.detail(project.id), project);

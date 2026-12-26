@@ -1,47 +1,56 @@
 import { ApiError } from '@/lib/api/errors';
 import { createIdempotencyKey, OutcomeUnknownError, repeatDelays, repeatUntilAnswered } from '@/lib/api/idempotency';
 import { isSessionUsable, SessionEndedError, subscribeToSession } from '@/lib/api/sessionHold';
-import type { DeletedWorkItems, WorkItem } from '../api';
+import { toEstimate, type DeletedWorkItems, type WorkItem } from '../api';
 import {
   sendAdd,
   sendDelete,
   sendDescribe,
   sendDuplicate,
+  sendEstimate,
   sendMove,
   sendRename,
   sendRestore,
   type AddWorkItemBody,
   type DescribeWorkItemBody,
+  type EstimateWorkItemBody,
   type MoveWorkItemBody,
   type RenameWorkItemBody,
   type RestoreWorkItemsBody,
 } from '../api/workItemRequests';
+import { estimateOf, isSameEstimate, isSameTexts, readEstimate, toEstimateTexts, type EstimateTexts } from '../estimation/estimate';
 import { describeDeleted, withDeletedSiblings } from './deletedWorkItems';
 import {
   applyOperations,
+  fieldOf,
   isTyped,
   type ChangeFailure,
   type DeletedEntry,
   type DescribeOperation,
+  type EstimateOperation,
   type PendingView,
   type RenameOperation,
   type RestoreOperation,
   type TypedOperation,
+  type WorkItemField,
   type WorkItemOperation,
 } from './pendingWorkItems';
-import { noAnswerMessage, refusalMessage } from './workItemMessages';
+import { isBranchMessage, noAnswerMessage, refusalMessage } from './workItemMessages';
 import { ancestorsOf, editWorkItem, moveWorkItem, previousSiblingsOf, removeWorkItem, subtreeOf, type WorkItemPlace } from './workItemTree';
 
-/** Text in an open input that is not handed to the queue yet */
-export interface WorkItemDraft {
-  kind: 'new' | 'name' | 'description';
+type EditOperation = RenameOperation | DescribeOperation | EstimateOperation;
+
+interface DraftBase {
   /** The edited item, or the key a new one will get */
   key: string;
-  /** Where a new item goes; ignored for the others */
-  place?: WorkItemPlace;
-  text: string;
   baseVersion?: string;
 }
+
+/** What an open input holds that is not handed to the queue yet */
+export type WorkItemDraft =
+  | (DraftBase & { kind: 'new'; place: WorkItemPlace; text: string })
+  | (DraftBase & { kind: 'name' | 'description'; text: string })
+  | (DraftBase & { kind: 'estimate'; texts: EstimateTexts });
 
 /** A row the page should show and focus */
 export interface RevealRequest {
@@ -86,6 +95,9 @@ export interface WorkItemQueueOptions {
   /** Waiting times before repeats, for tests */
   delays?: readonly number[];
 }
+
+const isSameDraft = (a: WorkItemDraft, b: WorkItemDraft) =>
+  a.kind === 'estimate' ? b.kind === 'estimate' && isSameTexts(a.texts, b.texts) : b.kind !== 'estimate' && a.text === b.text;
 
 const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
 
@@ -161,6 +173,11 @@ export class WorkItemQueue {
     this.changeText('describe', key, baseVersion, (base) => ({ ...base, kind: 'describe', description }));
   }
 
+  /** Stores the typed numbers, which must form an estimate or all be empty. `baseVersion` is the version of the estimate shown when the person started */
+  estimate(key: string, texts: EstimateTexts, baseVersion?: string) {
+    this.changeText('estimate', key, baseVersion, (base) => ({ ...base, kind: 'estimate', texts }));
+  }
+
   /** Moves an item with its subtree. Without a message: a move loses nothing, and reordering makes many of them */
   move(key: string, place: WorkItemPlace, afterKey: string | null) {
     const { items } = this.view();
@@ -209,11 +226,11 @@ export class WorkItemQueue {
       title: describeDeleted(subtree),
       place,
       // An undo gives the items new versions
-      subtree: subtree.map((item) => ({ ...item, version: '' })),
+      subtree: subtree.map((item) => ({ ...item, version: '', estimateVersion: '' })),
       previousKeys: this.withDeleted(key, place, previousSiblingsOf(items, key)),
       state: 'ready',
-      // Text that could not be saved leaves with its row and comes back with it
-      typed: this.state.operations.filter(isParked),
+      // What could not be saved leaves with its row and comes back with it
+      typed: [...this.state.operations.filter(isParked), ...this.openEstimatesOf(keys)],
     };
     this.set({
       deletes: [...this.state.deletes, entry],
@@ -222,6 +239,15 @@ export class WorkItemQueue {
     });
     this.push({ kind: 'remove', id, key, state: 'waiting' });
     this.options.notify({ tone: 'success', title: `Deleted ${entry.title}`, undo: () => this.undoDelete(id) });
+  }
+
+  /** Numbers in open inputs of these items, which cannot be stored as they are, as failed changes */
+  private openEstimatesOf(keys: ReadonlySet<string>): TypedOperation[] {
+    return [...this.state.drafts.values()].flatMap((draft) => {
+      const reading = draft.kind === 'estimate' && keys.has(draft.key) ? readEstimate(draft.texts, null) : undefined;
+      const operation = reading && 'message' in reading ? this.failedFrom(draft, { reason: 'refused', message: reading.message }) : undefined;
+      return operation ? [operation] : [];
+    });
   }
 
   /** Restores a delete of this visit, also while the delete is still being sent */
@@ -242,14 +268,22 @@ export class WorkItemQueue {
     this.reveal(entry.key, 'handle');
   }
 
-  /** Tries the failed name or description of an item again, with the same content */
-  retry(key: string, field: 'name' | 'description') {
-    this.failedOf(key, field).forEach((operation) => this.replace({ ...operation, state: 'waiting', failure: undefined }));
+  /** Tries a failed change of an item again, with the same content */
+  retry(key: string, field: WorkItemField) {
+    this.failedOf(key, field).forEach((operation) => {
+      const reading = operation.kind === 'estimate' ? readEstimate(operation.texts, null) : undefined;
+      if (reading && 'message' in reading) {
+        // Numbers of an item that got children while they were typed, and is a leaf again
+        this.replace({ ...operation, failure: { reason: 'refused', message: reading.message } });
+      } else {
+        this.replace({ ...operation, state: 'waiting', failure: undefined });
+      }
+    });
     void this.run();
   }
 
-  /** Drops text that could not be saved. A new item that was never stored leaves with it */
-  discard(key: string, field: 'name' | 'description') {
+  /** Drops what could not be saved. A new item that was never stored leaves with it */
+  discard(key: string, field: WorkItemField) {
     const failed = this.failedOf(key, field);
     const isUnstored = failed.some((operation) => operation.kind === 'add');
     this.set({
@@ -267,8 +301,8 @@ export class WorkItemQueue {
     this.set({ operations: this.state.operations.filter((operation) => operation.state !== 'failed'), drafts: new Map() });
   }
 
-  /** Replaces a refused text with the item as stored now. Rejects when the list cannot be fetched */
-  async loadLatest(key: string, field: 'name' | 'description') {
+  /** Replaces a refused change with the item as stored now. Rejects when the list cannot be fetched */
+  async loadLatest(key: string, field: WorkItemField) {
     await this.refresh();
     this.discard(key, field);
   }
@@ -279,18 +313,24 @@ export class WorkItemQueue {
     if (!item) {
       return;
     }
+    const typed = this.failedOf(key, 'estimate').pop();
+    const texts = typed?.kind === 'estimate' ? typed.texts : toEstimateTexts(item.estimate);
     this.set({ operations: this.state.operations.filter((operation) => operation.key !== key) });
     const newKey = this.add({ areaId: item.areaId, parentWorkItemId: null }, item.name);
     if (item.description !== '') {
       this.describe(newKey, item.description);
     }
+    // Incomplete numbers cannot be stored, and empty ones are what a new item has
+    if (estimateOf(texts)) {
+      this.estimate(newKey, texts);
+    }
     this.reveal(newKey, 'handle');
   }
 
-  /** Remembers the text of an open input, `undefined` once it is stored or dropped */
+  /** Remembers the content of an open input, `undefined` once it is stored or dropped */
   setDraft(id: string, draft: WorkItemDraft | undefined) {
     const current = this.state.drafts.get(id);
-    if (current === draft || (current && draft && current.text === draft.text)) {
+    if (current === draft || (current && draft && isSameDraft(current, draft))) {
       return;
     }
     const drafts = new Map(this.state.drafts);
@@ -303,8 +343,8 @@ export class WorkItemQueue {
   }
 
   /**
-   * Call when the stored list or the areas changed from outside. Text typed for an item that is gone becomes a failed change,
-   * so it stays on screen although its input closes; a delete whose outcome was unknown is looked up.
+   * Call when the stored list or the areas changed from outside. What was typed for an item that is gone, or an estimate of one that
+   * has children now, becomes a failed change, so it stays on screen although its input closes; a delete whose outcome was unknown is looked up.
    */
   reconcile(areaIds?: ReadonlySet<string>) {
     const ids = new Set(this.options.read().map((item) => this.keyOf(item.id)));
@@ -324,36 +364,61 @@ export class WorkItemQueue {
       }
     }
 
+    this.closeDrafts(areaIds);
+  }
+
+  /** Keeps what was typed in inputs that must close, as failed changes */
+  private closeDrafts(areaIds?: ReadonlySet<string>) {
     if (this.state.drafts.size === 0) {
       return;
     }
-    const present = new Set(this.view().items.map((item) => item.id));
+    const { items } = this.view();
+    const present = new Set(items.map((item) => item.id));
+    const parents = new Set(items.map((item) => item.parentWorkItemId));
+    const isPlaceGone = ({ areaId, parentWorkItemId }: WorkItemPlace) =>
+      (parentWorkItemId !== null && !present.has(parentWorkItemId)) || (areaIds !== undefined && !areaIds.has(areaId));
+
     for (const [id, draft] of this.state.drafts) {
-      const { kind, key, place, text } = draft;
-      const isPlaceGone =
-        place !== undefined &&
-        ((place.parentWorkItemId !== null && !present.has(place.parentWorkItemId)) || (areaIds !== undefined && !areaIds.has(place.areaId)));
-      if (kind === 'new' ? !isPlaceGone : present.has(key)) {
+      const { kind, key } = draft;
+      const isBranch = kind === 'estimate' && parents.has(key);
+      if (kind === 'new' ? !isPlaceGone(draft.place) : present.has(key) && !isBranch) {
         continue;
       }
       this.setDraft(id, undefined);
-      const base = { id: createIdempotencyKey(), key, state: 'failed', failure: goneFailure } as const;
-      const lastSeen = this.lastSeen.get(key);
-      if (text.trim() === '') {
-        continue;
-      }
-      if (kind === 'new' && place) {
-        this.set({ operations: [...this.state.operations, { ...base, kind: 'add', place, name: text.trim() }] });
-      } else if (lastSeen) {
-        const typed = { ...base, baseVersion: draft.baseVersion, lastSeen };
-        const operation: TypedOperation =
-          kind === 'name' ? { ...typed, kind: 'rename', name: text.trim() } : { ...typed, kind: 'describe', description: text };
+      const operation = this.failedFrom(draft, present.has(key) ? branchFailure : goneFailure);
+      if (operation) {
         this.set({ operations: [...this.state.operations, operation] });
       }
     }
   }
 
-  /** Remembers an item whose text is being edited, in case someone else deletes it meanwhile */
+  /** The content of an input that must close as a failed change, `undefined` when there is nothing to keep */
+  private failedFrom(draft: WorkItemDraft, failure: ChangeFailure): TypedOperation | undefined {
+    const { kind, key, baseVersion } = draft;
+    const base = { id: createIdempotencyKey(), key, state: 'failed', failure } as const;
+    const isEmpty = kind === 'estimate' ? estimateOf(draft.texts) === null : draft.text.trim() === '';
+    if (isEmpty) {
+      return undefined;
+    }
+    if (kind === 'new') {
+      return { ...base, kind: 'add', place: draft.place, name: draft.text.trim() };
+    }
+    const lastSeen = this.lastSeen.get(key);
+    if (!lastSeen) {
+      return undefined;
+    }
+    const typed = { ...base, baseVersion, lastSeen };
+    switch (kind) {
+      case 'name':
+        return { ...typed, kind: 'rename', name: draft.text.trim() };
+      case 'description':
+        return { ...typed, kind: 'describe', description: draft.text };
+      case 'estimate':
+        return { ...typed, kind: 'estimate', texts: draft.texts };
+    }
+  }
+
+  /** Remembers an item that is being edited, in case someone else deletes it meanwhile */
   readonly lastSeen = new Map<string, WorkItem>();
 
   /** Nothing typed or changed here is waiting to be stored */
@@ -435,6 +500,10 @@ export class WorkItemQueue {
 
   private push(operation: WorkItemOperation) {
     this.set({ operations: [...this.state.operations, operation] });
+    if (operation.kind === 'add' || operation.kind === 'move') {
+      // The new parent may have open numbers, whose inputs close now
+      this.closeDrafts();
+    }
     void this.run();
   }
 
@@ -462,24 +531,21 @@ export class WorkItemQueue {
     this.set({ reveal: { key, target, sequence: ++this.sequence } });
   }
 
-  private failedOf(key: string, field: 'name' | 'description'): TypedOperation[] {
+  private failedOf(key: string, field: WorkItemField): TypedOperation[] {
     return this.state.operations.filter(
       (operation): operation is TypedOperation =>
-        isTyped(operation) && operation.key === key && operation.state === 'failed' && (operation.kind === 'describe') === (field === 'description'),
+        isTyped(operation) && operation.key === key && operation.state === 'failed' && fieldOf(operation) === field,
     );
   }
 
-  /** The newest text replaces one that was not sent yet, and follows one that may be stored already */
+  /** The newest content replaces one that was not sent yet, and follows one that may be stored already */
   private changeText(
-    kind: 'rename' | 'describe',
+    kind: EditOperation['kind'],
     key: string,
     baseVersion: string | undefined,
-    create: (base: Omit<RenameOperation, 'kind' | 'name'>) => RenameOperation | DescribeOperation,
+    create: (base: Omit<RenameOperation, 'kind' | 'name'>) => EditOperation,
   ) {
-    const earlier = this.state.operations.filter((operation) => operation.key === key && operation.kind === kind).pop() as
-      | RenameOperation
-      | DescribeOperation
-      | undefined;
+    const earlier = this.state.operations.filter((operation): operation is EditOperation => operation.key === key && operation.kind === kind).pop();
     if (earlier && earlier.request === undefined) {
       this.replace({ ...create(earlier), state: 'waiting', failure: undefined });
       void this.run();
@@ -491,12 +557,10 @@ export class WorkItemQueue {
       return;
     }
     // A failed one goes first again, unchanged, because it may be stored
-    this.failedOf(key, kind === 'rename' ? 'name' : 'description').forEach((operation) =>
-      this.replace({ ...operation, state: 'waiting', failure: undefined }),
-    );
-    this.push(
-      create({ id: createIdempotencyKey(), key, state: 'waiting', baseVersion: earlier?.baseVersion ?? (baseVersion || lastSeen.version || undefined), lastSeen }),
-    );
+    const field = kind === 'rename' ? 'name' : kind === 'describe' ? 'description' : 'estimate';
+    this.failedOf(key, field).forEach((operation) => this.replace({ ...operation, state: 'waiting', failure: undefined }));
+    const seenVersion = baseVersion || (kind === 'estimate' ? lastSeen.estimateVersion : lastSeen.version) || undefined;
+    this.push(create({ id: createIdempotencyKey(), key, state: 'waiting', baseVersion: earlier?.baseVersion ?? seenVersion, lastSeen }));
   }
 
   private withDeleted(key: string, { areaId, parentWorkItemId }: WorkItemPlace, previousSiblingIds: readonly string[]): string[] {
@@ -529,10 +593,14 @@ export class WorkItemQueue {
     this.isRunning = true;
     let hasSent = false;
     try {
-      for (let operation = this.next(); operation && isSessionUsable() && !this.state.isProjectGone; operation = this.next()) {
+      while (this.next() && isSessionUsable() && !this.state.isProjectGone) {
         await this.options.cancelRefetch();
-        await this.send(operation);
-        hasSent = true;
+        // Chosen only now, because the person may have changed or discarded it while the fetch was stopping
+        const operation = this.next();
+        if (operation) {
+          await this.send(operation);
+          hasSent = true;
+        }
       }
     } finally {
       this.isRunning = false;
@@ -597,6 +665,11 @@ export class WorkItemQueue {
             : ({ description: operation.description, version } satisfies DescribeWorkItemBody);
         return { itemId, body };
       }
+      case 'estimate': {
+        const version = this.currentVersion(operation.baseVersion) ?? this.options.read().find((item) => item.id === itemId)?.estimateVersion;
+        const estimate = estimateOf(operation.texts);
+        return version === undefined || estimate === undefined ? undefined : { itemId, body: { estimate, version } satisfies EstimateWorkItemBody };
+      }
       case 'move': {
         const place = placeOf(operation.place);
         const afterItemId = operation.afterKeys.map((key) => this.idOf(key)).find((id) => id !== undefined) ?? null;
@@ -656,7 +729,17 @@ export class WorkItemQueue {
         if (item.version !== body.version) {
           this.nextVersions.set(body.version, item.version);
         }
+        // The estimate has a version of its own, and the answer may be older than a change of it
         await this.store((items) => editWorkItem(items, itemId, { name: item.name, description: item.description, version: item.version }));
+        break;
+      }
+      case 'estimate': {
+        const { itemId, body } = request as { itemId: string; body: EstimateWorkItemBody };
+        const { estimate, estimateVersion } = await sendEstimate(projectId, id, itemId, body);
+        if (estimateVersion !== body.version) {
+          this.nextVersions.set(body.version, estimateVersion);
+        }
+        await this.store((items) => editWorkItem(items, itemId, { estimate, estimateVersion }));
         break;
       }
       case 'move': {
@@ -721,6 +804,8 @@ export class WorkItemQueue {
       name: item.name,
       description: item.description,
       version: '',
+      estimate: toEstimate(item.estimate),
+      estimateVersion: '',
     }));
     const previousKeys = this.withDeleted(
       entry.key,
@@ -751,13 +836,32 @@ export class WorkItemQueue {
     this.set({
       deletes: this.state.deletes.filter((candidate) => candidate.id !== deletedId),
       // Unsaved text of the restored items is back with them
-      operations: [...this.state.operations, ...(entry?.typed ?? [])],
+      operations: [...this.state.operations, ...(entry?.typed ?? []).map((operation) => this.basedOnRestored(operation, items))],
     });
     this.options.notify({
       tone: 'success',
       title: `Restored ${entry?.title ?? 'the item'}`,
       description: atTopLevel ? 'Its former parent is gone or too deep, so it is now at the end of the top level of its area.' : undefined,
     });
+  }
+
+  /**
+   * A restored item has new versions, so a change typed before its delete would conflict with nothing but the undo.
+   * It counts as based on the restored item, unless that has content the person had not seen.
+   */
+  private basedOnRestored(operation: TypedOperation, restored: readonly WorkItem[]): TypedOperation {
+    const item = restored.find(({ id }) => this.keyOf(id) === operation.key);
+    if (operation.kind === 'add' || !item) {
+      return operation;
+    }
+    const { lastSeen } = operation;
+    const isSeen =
+      operation.kind === 'estimate'
+        ? isSameEstimate(item.estimate, lastSeen.estimate)
+        : item.name === lastSeen.name && item.description === lastSeen.description;
+    // A new request, because the former one names the deleted item
+    const renewed = { ...operation, id: createIdempotencyKey(), request: undefined };
+    return isSeen ? { ...renewed, baseVersion: undefined } : renewed;
   }
 
   /** Keeps typed text with the reason; takes back any other change and says why */
@@ -870,6 +974,10 @@ const withoutItems = (items: readonly WorkItem[], removed: readonly WorkItem[]) 
 
 const goneFailure: ChangeFailure = { reason: 'missing', message: 'This item was deleted by someone else.' };
 
+const branchFailure: ChangeFailure = { reason: 'refused', message: isBranchMessage };
+
+const changedCodes: readonly (string | undefined)[] = ['WorkItemChanged', 'WorkItemEstimateChanged'];
+
 function failureFor(error: unknown): ChangeFailure {
   if (error instanceof OutcomeUnknownError) {
     return { reason: 'unknown', message: noAnswerMessage };
@@ -877,7 +985,7 @@ function failureFor(error: unknown): ChangeFailure {
   if (isNotFound(error)) {
     return goneFailure;
   }
-  const reason = error instanceof ApiError && error.code === 'WorkItemChanged' ? 'changed' : 'refused';
+  const reason = error instanceof ApiError && changedCodes.includes(error.code) ? 'changed' : 'refused';
   return { reason, message: refusalMessage(error) };
 }
 

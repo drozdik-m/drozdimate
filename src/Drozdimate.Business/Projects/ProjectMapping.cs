@@ -1,4 +1,5 @@
 using Drozdimate.Business.Api.Projects;
+using Drozdimate.Business.Api.Projects.Estimation;
 using Drozdimate.Domain.Projects;
 using MartinDrozdik.DDD.Exceptions;
 
@@ -20,6 +21,13 @@ internal static class ProjectMapping
         Name = project.Name.Value,
         Description = project.Description.Value,
         Version = project.ConcurrencyToken,
+        Estimation = new EstimationSettingsModel
+        {
+            Correlation = project.EstimationSettings.Correlation.Value,
+            SpreadDivisor = project.EstimationSettings.SpreadDivisor.Value,
+            RangeConfidence = project.EstimationSettings.RangeConfidence.Value,
+            Version = project.EstimationConcurrencyToken,
+        },
     };
 
     /// <summary>

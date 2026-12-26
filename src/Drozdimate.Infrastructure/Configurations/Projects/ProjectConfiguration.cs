@@ -1,4 +1,5 @@
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure.Conversions.Projects;
 using Microsoft.EntityFrameworkCore;
@@ -51,6 +52,15 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
 
         // Every area change writes this column, so two area changes of one project never both succeed
         builder.Property(x => x.AreasConcurrencyToken).IsConcurrencyToken();
+
+        builder.ComplexProperty(x => x.EstimationSettings, settings =>
+        {
+            settings.Property(e => e.Correlation).HasColumnName("ItemCorrelation").HasConversion(ItemCorrelationConversion.Converter).HasPrecision(3, ItemCorrelation.MaxDecimals).IsRequired();
+            settings.Property(e => e.SpreadDivisor).HasColumnName("SpreadDivisor").HasConversion(SpreadDivisorConversion.Converter).HasPrecision(2, SpreadDivisor.MaxDecimals).IsRequired();
+            settings.Property(e => e.RangeConfidence).HasColumnName("RangeConfidence").HasConversion(RangeConfidenceConversion.Converter).HasPrecision(3, 0).IsRequired();
+        });
+
+        builder.Property(x => x.EstimationConcurrencyToken).IsConcurrencyToken();
 
         builder.Ignore(x => x.AreaShareTotal);
         builder.Ignore(x => x.HasCompleteAreaShares);

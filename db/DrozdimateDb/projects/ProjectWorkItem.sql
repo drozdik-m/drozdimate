@@ -16,9 +16,21 @@ CREATE TABLE [projects].[ProjectWorkItem]
     -- Plain text, stored exactly as entered; the limit is 5,000 UTF-16 code units, which DATALENGTH counts as 2 bytes each
     [Description]            NVARCHAR(MAX)     NOT NULL CONSTRAINT [CK_ProjectWorkItem_Description] CHECK (DATALENGTH([Description]) <= 10000),
 
-    -- Concurrency token
-    [ConcurrencyToken]       UNIQUEIDENTIFIER  NOT NULL,
+    -- Three-point estimate in man-hours; all NULL when the item is not estimated
+    [EstimateOptimistic]     DECIMAL(6, 2)     NULL,
+    [EstimatePessimistic]    DECIMAL(6, 2)     NULL,
+    [EstimateMostLikely]     DECIMAL(6, 2)     NULL,
 
+    -- Concurrency tokens
+    [ConcurrencyToken]       UNIQUEIDENTIFIER  NOT NULL,
+    [EstimateConcurrencyToken] UNIQUEIDENTIFIER NOT NULL,
+
+    -- All three numbers or none. A check that is unknown passes, so each number is tested for NULL explicitly
+    CONSTRAINT [CK_ProjectWorkItem_Estimate] CHECK (
+        ([EstimateOptimistic] IS NULL AND [EstimatePessimistic] IS NULL AND [EstimateMostLikely] IS NULL)
+        OR ([EstimateOptimistic] IS NOT NULL AND [EstimatePessimistic] IS NOT NULL AND [EstimateMostLikely] IS NOT NULL
+            AND [EstimateOptimistic] >= 0 AND [EstimateOptimistic] <= [EstimateMostLikely]
+            AND [EstimateMostLikely] <= [EstimatePessimistic] AND [EstimatePessimistic] <= 1000)),
     CONSTRAINT [CK_ProjectWorkItem_ParentWorkItemId] CHECK ([ParentWorkItemId] <> [Id]),
     CONSTRAINT [FK_ProjectWorkItem_WorkBreakdown_WorkBreakdownId] FOREIGN KEY ([WorkBreakdownId]) REFERENCES [projects].[WorkBreakdown] ([Id]) ON DELETE CASCADE,
     -- No cascade on the next two: SQL Server allows only one cascade path from a project to its items (error 1785)

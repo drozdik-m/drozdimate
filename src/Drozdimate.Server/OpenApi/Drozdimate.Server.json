@@ -1162,6 +1162,118 @@
         }
       }
     },
+    "/api/projects/{id}/estimation-settings": {
+      "put": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Edit a project's estimation settings",
+        "operationId": "UpdateProjectEstimationSettings",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEstimationSettingsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEstimationSettingsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEstimationSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects/{projectId}/work-items": {
       "get": {
         "tags": [
@@ -1537,6 +1649,137 @@
             "application/*+json": {
               "schema": {
                 "$ref": "#/components/schemas/DescribeWorkItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectWorkItemModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/projects/{projectId}/work-items/{itemId}/estimate": {
+      "put": {
+        "tags": [
+          "Project work items"
+        ],
+        "summary": "Estimate a work item",
+        "operationId": "EstimateProjectWorkItem",
+        "parameters": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Created once per action. Repeating the request with the same key returns the first answer and changes nothing.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstimateWorkItemRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstimateWorkItemRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstimateWorkItemRequest"
               }
             }
           },
@@ -2393,7 +2636,8 @@
           "id",
           "parentWorkItemId",
           "name",
-          "description"
+          "description",
+          "estimate"
         ],
         "type": "object",
         "properties": {
@@ -2413,6 +2657,16 @@
           },
           "description": {
             "type": "string"
+          },
+          "estimate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ThreePointEstimateModel"
+              }
+            ]
           }
         }
       },
@@ -2462,6 +2716,70 @@
         "properties": {
           "description": {
             "type": "string"
+          },
+          "version": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "EstimateWorkItemRequest": {
+        "title": "EstimateWorkItemRequest",
+        "required": [
+          "estimate",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "estimate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ThreePointEstimateModel"
+              }
+            ]
+          },
+          "version": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "EstimationSettingsModel": {
+        "title": "EstimationSettingsModel",
+        "required": [
+          "correlation",
+          "spreadDivisor",
+          "rangeConfidence",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "correlation": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "spreadDivisor": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "rangeConfidence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
           },
           "version": {
             "type": "string",
@@ -2744,7 +3062,8 @@
           "id",
           "name",
           "description",
-          "version"
+          "version",
+          "estimation"
         ],
         "type": "object",
         "properties": {
@@ -2761,6 +3080,9 @@
           "version": {
             "type": "string",
             "format": "uuid"
+          },
+          "estimation": {
+            "$ref": "#/components/schemas/EstimationSettingsModel"
           }
         }
       },
@@ -2774,7 +3096,9 @@
           "name",
           "description",
           "isBranch",
-          "version"
+          "version",
+          "estimate",
+          "estimateVersion"
         ],
         "type": "object",
         "properties": {
@@ -2811,6 +3135,20 @@
             "type": "boolean"
           },
           "version": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "estimate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ThreePointEstimateModel"
+              }
+            ]
+          },
+          "estimateVersion": {
             "type": "string",
             "format": "uuid"
           }
@@ -2915,7 +3253,8 @@
           "id",
           "parentWorkItemId",
           "name",
-          "description"
+          "description",
+          "estimate"
         ],
         "type": "object",
         "properties": {
@@ -2935,6 +3274,16 @@
           },
           "description": {
             "type": "string"
+          },
+          "estimate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ThreePointEstimateModel"
+              }
+            ]
           }
         }
       },
@@ -2986,6 +3335,81 @@
             "items": {
               "$ref": "#/components/schemas/ProjectAreaContentRequest"
             }
+          }
+        }
+      },
+      "ThreePointEstimateModel": {
+        "title": "ThreePointEstimateModel",
+        "required": [
+          "optimistic",
+          "pessimistic",
+          "mostLikely"
+        ],
+        "type": "object",
+        "properties": {
+          "optimistic": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "pessimistic": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "mostLikely": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "UpdateEstimationSettingsRequest": {
+        "title": "UpdateEstimationSettingsRequest",
+        "required": [
+          "correlation",
+          "spreadDivisor",
+          "rangeConfidence",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "correlation": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "spreadDivisor": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "rangeConfidence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "version": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       },

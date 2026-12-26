@@ -1,4 +1,5 @@
 using System.Net;
+using Drozdimate.Business.Api.Projects.Estimation;
 using Drozdimate.Business.Api.Projects.WorkItems;
 
 namespace Drozdimate.Server.Tests.Projects.WorkItems;
@@ -154,10 +155,48 @@ public sealed class RestoreProjectWorkItemsTests(ITestOutputHelper testOutputHel
         await scenario.AssertUnchangedAsync();
     }
 
+    [Fact]
+    public async Task An_undo_stores_every_estimate_again()
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateWithEstimatesAsync(_data);
+        var deleted = await DeleteAsync(scenario, "A");
+
+        // Act
+        var restored = await WorkItemScenario.ReadAsync<RestoredWorkItemsModel>(await RestoreAsync(scenario, deleted));
+
+        // Assert
+        Assert.Equal([10, 1, null], restored.Items.Select(e => e.Estimate?.Optimistic));
+        Assert.Equal([(10, 30, 20), (1, 6, 2.5m), null], await scenario.ReadEstimatesAsync(restored.Items.Select(e => e.Id)));
+    }
+
+    [Fact]
+    public async Task An_invalid_estimate_gets_400_and_nothing_is_restored()
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"]);
+        var root = Guid.NewGuid();
+        var copy = new DeletedWorkItemsModel
+        {
+            AreaId = scenario.Design,
+            ParentWorkItemId = null,
+            PreviousSiblingIds = [],
+            Items = [Item(root, null, "Root"), Item(Guid.NewGuid(), root, "Child", new ThreePointEstimateModel { Optimistic = 8, Pessimistic = 5, MostLikely = 6 })],
+        };
+
+        // Act
+        var response = await RestoreAsync(scenario, copy);
+
+        // Assert
+        await WorkItemScenario.AssertProblemAsync(response, HttpStatusCode.BadRequest, WorkItemErrorCodes.PessimisticBelowOptimistic);
+        await scenario.AssertUnchangedAsync();
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _data.DisposeAsync();
 
-    private static DeletedWorkItemModel Item(Guid id, Guid? parentId, string name) => new() { Id = id, ParentWorkItemId = parentId, Name = name, Description = string.Empty };
+    private static DeletedWorkItemModel Item(Guid id, Guid? parentId, string name, ThreePointEstimateModel? estimate = null)
+        => new() { Id = id, ParentWorkItemId = parentId, Name = name, Description = string.Empty, Estimate = estimate };
 
     private static async Task<DeletedWorkItemsModel> DeleteAsync(WorkItemScenario scenario, string item)
         => await WorkItemScenario.ReadAsync<DeletedWorkItemsModel>(await scenario.SendAsync(HttpMethod.Delete, $"/{scenario[item].Id}"));

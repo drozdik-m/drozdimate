@@ -1,5 +1,5 @@
 import { http, HttpResponse } from 'msw/http';
-import type { WorkItem } from '@/features/projects/api';
+import { toEstimate, type WorkItem } from '@/features/projects/api';
 import {
   addWorkItem,
   editWorkItem,
@@ -14,8 +14,8 @@ import { problem } from './msw';
 
 type Schemas = components['schemas'];
 
-/** The seven changes of the API */
-export type WorkItemAction = 'add' | 'rename' | 'describe' | 'move' | 'duplicate' | 'remove' | 'restore';
+/** The eight changes of the API */
+export type WorkItemAction = 'add' | 'rename' | 'describe' | 'estimate' | 'move' | 'duplicate' | 'remove' | 'restore';
 
 /** One received request */
 export interface SentWorkItemRequest {
@@ -39,7 +39,7 @@ const createId = () => `0193f0e0-0000-7000-8000-${String(nextId++).padStart(12, 
 /** A stored item with fresh ids */
 export function workItem(name: string, areaId: string, parentWorkItemId: string | null = null, description = ''): WorkItem {
   const id = createId();
-  return { id, areaId, parentWorkItemId, name, description, version: `${id}-v1` };
+  return { id, areaId, parentWorkItemId, name, description, version: `${id}-v1`, estimate: null, estimateVersion: `${id}-e1` };
 }
 
 /** The work items of one project as the server holds them, with its idempotency keys, versions and new ids after an undo */
@@ -88,6 +88,23 @@ export function workItemsServer(initial: readonly WorkItem[] = []) {
         state.items = editWorkItem(state.items, itemId, { ...values, version: `${itemId}-${createId()}` });
         break;
       }
+      case 'estimate': {
+        const { version, estimate: model } = body as Schemas['EstimateWorkItemRequest'];
+        const estimate = toEstimate(model);
+        // The page checks the numbers itself, so refused ones are a mistake of the page
+        const numbers = estimate ? [estimate.optimistic, estimate.mostLikely, estimate.pessimistic] : [];
+        if (numbers.some((number, index) => !(number >= (numbers[index - 1] ?? 0) && number <= 1000))) {
+          return problem(400, { code: 'ManHoursOutOfRange' });
+        }
+        if (state.items.some((other) => other.parentWorkItemId === itemId)) {
+          return problem(400, { code: 'WorkItemIsBranch' });
+        }
+        if (item?.estimateVersion !== version) {
+          return problem(409, { code: 'WorkItemEstimateChanged' });
+        }
+        state.items = editWorkItem(state.items, itemId, { estimate, estimateVersion: `${itemId}-${createId()}` });
+        break;
+      }
       case 'move': {
         const { afterItemId, ...place } = body as Schemas['MoveWorkItemRequest'];
         const next = moveWorkItem(state.items, itemId, place, afterItemId);
@@ -105,6 +122,7 @@ export function workItemsServer(initial: readonly WorkItem[] = []) {
           id: ids.get(original.id) ?? '',
           parentWorkItemId: original.id === itemId ? original.parentWorkItemId : (ids.get(original.parentWorkItemId ?? '') ?? null),
           version: createId(),
+          estimateVersion: createId(),
         }));
         const at = state.items.findIndex((other) => other.id === itemId) + 1;
         state.items = [...state.items.slice(0, at), ...copies, ...state.items.slice(at)];
@@ -116,7 +134,7 @@ export function workItemsServer(initial: readonly WorkItem[] = []) {
           areaId: items[0].areaId,
           parentWorkItemId: items[0].parentWorkItemId,
           previousSiblingIds: previousSiblingsOf(state.items, itemId),
-          items: items.map(({ id, parentWorkItemId, name, description }) => ({ id, parentWorkItemId, name, description })),
+          items: items.map(({ id, parentWorkItemId, name, description, estimate }) => ({ id, parentWorkItemId, name, description, estimate })),
         };
         state.items = removeWorkItem(state.items, itemId);
         return copy;
@@ -130,6 +148,8 @@ export function workItemsServer(initial: readonly WorkItem[] = []) {
           id: ids.get(deleted.id) ?? '',
           parentWorkItemId: index === 0 ? parentWorkItemId : (ids.get(deleted.parentWorkItemId ?? '') ?? null),
           version: createId(),
+          estimate: toEstimate(deleted.estimate),
+          estimateVersion: createId(),
         }));
         state.items = restoreWorkItem(state.items, restored, previousSiblingIds, 8);
         const stored = subtreeOf(state.items, restored[0].id);
@@ -190,6 +210,7 @@ export function workItemsServer(initial: readonly WorkItem[] = []) {
     http.post(root, handle('add')),
     http.put(`${root}/:itemId/name`, handle('rename')),
     http.put(`${root}/:itemId/description`, handle('describe')),
+    http.put(`${root}/:itemId/estimate`, handle('estimate')),
     http.put(`${root}/:itemId/place`, handle('move')),
     http.delete(`${root}/:itemId`, handle('remove')),
   ];

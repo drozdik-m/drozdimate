@@ -10,6 +10,11 @@ export function isProjectGone(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404;
 }
 
+/** Someone changed the estimation settings after this page loaded them; nothing was stored */
+export function isEstimationSettingsChanged(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'EstimationSettingsChanged';
+}
+
 /** The area holds more work items than the person agreed to delete with it; nothing was deleted */
 export function hasMoreWorkItems(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'ProjectAreaWorkItemsChanged';

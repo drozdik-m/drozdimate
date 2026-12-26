@@ -1,16 +1,46 @@
-import { useSuspenseQuery } from '@tanstack/react-query';
-import { projectQuery } from '../api';
+import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
+import { useLocation } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
+import { Prose } from '@/components/ui/Prose';
+import { projectQuery, useUpdateEstimationSettings } from '../api';
+import { CalculationExplained } from '../components/CalculationExplained';
 import { DeleteProjectArea } from '../components/DeleteProjectArea';
+import { EstimationSettingsForm } from '../components/EstimationSettingsForm';
 import { RenameProjectForm } from '../components/RenameProjectForm';
+import { SourceList } from '../components/SourceList';
+import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
+import { furtherReadingSources, furtherReadingText, furtherReadingTitle, introductionText } from '../estimation/settingsTexts';
+import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import styles from './ProjectSettingsPage.module.scss';
 
 export interface ProjectSettingsPageProps {
   projectId: string;
 }
 
-/** The Settings section of a project: its name, then the danger area */
+/** The parts of this section that notes in Work items link to, by the hash of the address */
+const linkedParts: readonly string[] = ['estimation', 'calculation'];
+
+/** The Settings section of a project: its name, how its ranges are calculated, then the danger area */
 export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
   const { data: project } = useSuspenseQuery(projectQuery(projectId));
+  const queryClient = useQueryClient();
+  const updateSettings = useUpdateEstimationSettings(projectId);
+  // One guard for both forms: two would ask twice
+  const [isNameDirty, setIsNameDirty] = useState(false);
+  const [areSettingsDirty, setAreSettingsDirty] = useState(false);
+  const blocker = useUnsavedChangesGuard(isNameDirty || areSettingsDirty);
+  const hash = useLocation({ select: (location) => location.hash });
+  // Read once: later the person has moved on, and a new render must not take them back
+  const [linkedPart] = useState(() => linkedParts.find((part) => part === hash));
+
+  useEffect(() => {
+    const target = linkedPart && document.getElementById(linkedPart);
+    if (target) {
+      // Not in jsdom
+      target.scrollIntoView?.({ block: 'start' });
+      target.focus({ preventScroll: true });
+    }
+  }, [linkedPart]);
 
   return (
     <div className={styles.Root}>
@@ -18,9 +48,35 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
         <h2 id="settings-name-heading" className={styles.Heading}>
           Name
         </h2>
-        <RenameProjectForm key={project.id} project={project} />
+        <RenameProjectForm key={project.id} project={project} onDirtyChange={setIsNameDirty} />
+      </section>
+      <section className={styles.Section} aria-labelledby="estimation">
+        <h2 id="estimation" className={styles.Heading} tabIndex={-1}>
+          Estimation
+        </h2>
+        <Prose>{introductionText}</Prose>
+        <EstimationSettingsForm
+          key={project.id}
+          settings={project.estimation}
+          onSave={async (settings) => (await updateSettings.mutateAsync(settings)).estimation}
+          onLoadLatest={async () => (await queryClient.fetchQuery({ ...projectQuery(project.id), staleTime: 0 })).estimation}
+          onDirtyChange={setAreSettingsDirty}
+        />
+        <div className={styles.Calculation}>
+          <CalculationExplained id="calculation" defaultOpen={linkedPart === 'calculation'} />
+        </div>
+        <Prose>
+          <h3>{furtherReadingTitle}</h3>
+          {furtherReadingText}
+          <SourceList sources={furtherReadingSources} />
+        </Prose>
       </section>
       <DeleteProjectArea project={project} />
+      <UnsavedChangesDialog
+        open={blocker.status === 'blocked'}
+        onStay={() => blocker.reset?.()}
+        onLeave={() => blocker.proceed?.()}
+      />
     </div>
   );
 }

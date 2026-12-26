@@ -90,10 +90,26 @@ interface DemoProps {
   collapsed?: string[];
   disabled?: boolean;
   scroll?: boolean;
+  /** Two number columns, exposed as a table */
+  table?: boolean;
 }
 
+const columnHeadings = (
+  <div role="row" className={styles.Row}>
+    <span role="columnheader" className={styles.Name}>
+      Name
+    </span>
+    <span role="columnheader" className={styles.Number}>
+      Letters
+    </span>
+    <span role="columnheader" className={styles.Number}>
+      Level
+    </span>
+  </div>
+);
+
 // The stories own the tree and accept every move, as the page does with its optimistic update
-function Demo({ areas: initial, onMove, maxDepth = 8, collapsed: initiallyCollapsed = [], disabled, scroll }: DemoProps) {
+function Demo({ areas: initial, onMove, maxDepth = 8, collapsed: initiallyCollapsed = [], disabled, scroll, table = false }: DemoProps) {
   const [areas, setAreas] = useState(initial);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set(initiallyCollapsed));
   const expand = (id: string | null) => setCollapsed((current) => new Set([...current].filter((name) => name !== id)));
@@ -113,6 +129,7 @@ function Demo({ areas: initial, onMove, maxDepth = 8, collapsed: initiallyCollap
         groups={groups}
         maxDepth={maxDepth}
         disabled={disabled}
+        semantics={table ? 'table' : 'list'}
         onExpand={expand}
         onMove={(move) => {
           onMove(move);
@@ -127,17 +144,31 @@ function Demo({ areas: initial, onMove, maxDepth = 8, collapsed: initiallyCollap
             id={group.id}
             label={`Items of ${group.label}`}
             heading={<h3 className={styles.Heading}>{group.collapsed ? `${group.label} (collapsed)` : group.label}</h3>}
+            columnHeadings={table && columnHeadings}
           >
             {group.rows.length > 0 &&
               group.rows.map((row) => (
                 <SortableTree.Item key={row.id} id={row.id} label={row.label} disabled={row.disabled}>
-                  <div className={styles.Row}>
-                    <SortableTree.Handle />
-                    <span className={styles.Name} style={{ '--depth': row.depth } as CSSProperties}>
-                      {row.label}
-                      {row.collapsed && <span className={styles.Muted}> (collapsed)</span>}
-                    </span>
+                  <div className={styles.Row} role={table ? 'row' : undefined}>
+                    <div className={styles.NameCell} role={table ? 'rowheader' : undefined}>
+                      <SortableTree.Handle />
+                      <span className={styles.Name} style={{ '--depth': row.depth } as CSSProperties}>
+                        {row.label}
+                        {row.collapsed && <span className={styles.Muted}> (collapsed)</span>}
+                      </span>
+                    </div>
+                    {table && (
+                      <>
+                        <span role="cell" className={styles.Number}>
+                          {row.label.length}
+                        </span>
+                        <span role="cell" className={styles.Number}>
+                          {row.depth}
+                        </span>
+                      </>
+                    )}
                   </div>
+                  {table && row.label === 'Reset' && <SortableTree.FullRow columns={3}>A message about this item.</SortableTree.FullRow>}
                 </SortableTree.Item>
               ))}
           </SortableTree.Group>
@@ -170,10 +201,9 @@ const announced = (canvasElement: HTMLElement, text: string) => waitFor(() => ex
 
 /** The visible rows with their levels, such as "2 Form" */
 const rows = (canvasElement: HTMLElement) =>
-  Array.from(canvasElement.querySelectorAll<HTMLElement>('li:not([hidden], [data-drop-area])')).map((item) => {
-    const name = item.querySelector<HTMLElement>('span[style]');
-    return `${name?.style.getPropertyValue('--depth')} ${name?.textContent}`;
-  });
+  Array.from(canvasElement.querySelectorAll<HTMLElement>('span[style*="--depth"]'))
+    .filter((name) => !name.closest('[hidden]'))
+    .map((name) => `${name.style.getPropertyValue('--depth')} ${name.textContent}`);
 
 const dropArea = (canvasElement: HTMLElement) => canvasElement.querySelector<HTMLElement>('[data-drop-area]');
 
@@ -416,5 +446,97 @@ export const TouchOnlyFromTheHandle: Story = {
     await expect(getComputedStyle(canvas.getByRole('button', { name: 'Move Login' })).touchAction).toBe('none');
     const row = canvasElement.querySelector('li');
     await expect(row && getComputedStyle(row).touchAction).toBe('auto');
+  },
+};
+
+/** Rows with columns are a table for screen readers, which then name the column of each number */
+export const Table: Story = {
+  args: { table: true },
+  play: async ({ canvas }) => {
+    const table = canvas.getByRole('table', { name: 'Items of Analysis' });
+    await expect(within(table).getAllByRole('columnheader').map((heading) => heading.textContent)).toEqual(['Name', 'Letters', 'Level']);
+    const row = within(table).getByRole('row', { name: /Form/ });
+    await expect(within(row).getByRole('rowheader')).toHaveTextContent('Form');
+    await expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['4', '2']);
+    await expect(within(table).getByRole('cell', { name: 'A message about this item.' })).toHaveAttribute('aria-colspan', '3');
+    // An empty group has no columns to name
+    await expect(canvas.queryByRole('table', { name: 'Items of Delivery' })).not.toBeInTheDocument();
+  },
+};
+
+const twoLongGroups = ['Analysis', 'Design'].map((name) => ({
+  name,
+  nodes: Array.from({ length: 30 }, (_, index) => ({ name: `${name} ${index + 1}` })),
+}));
+
+const scrollBox = (canvasElement: HTMLElement) => {
+  const box = canvasElement.querySelector<HTMLElement>(`.${styles.Scroll}`);
+  if (!box) throw new Error('The scroll box is missing');
+  return box;
+};
+
+/** The names of the columns stay while their group is scrolled, and leave with its last row. A focused row is never behind them */
+export const TableHeadingsStayVisible: Story = {
+  args: { table: true, scroll: true, areas: twoLongGroups },
+  play: async ({ canvas, canvasElement }) => {
+    const box = scrollBox(canvasElement);
+    const top = () => box.getBoundingClientRect().top;
+    const headingsOf = (group: string) =>
+      within(canvas.getByRole('table', { name: `Items of ${group}` })).getAllByRole('rowgroup')[0].getBoundingClientRect();
+
+    box.scrollTop = 400;
+    await waitFor(() => expect(Math.abs(headingsOf('Analysis').top - top())).toBeLessThan(1));
+
+    // Focus moves up to a row above the visible part, as with Shift and Tab
+    const handle = canvas.getByRole('button', { name: 'Move Analysis 5' });
+    handle.focus();
+    await waitFor(() => expect(handle.getBoundingClientRect().bottom).toBeLessThan(box.getBoundingClientRect().bottom));
+    await expect(handle.getBoundingClientRect().top).toBeGreaterThanOrEqual(headingsOf('Analysis').bottom);
+
+    box.scrollTop = box.scrollHeight;
+    await waitFor(() => expect(Math.abs(headingsOf('Design').top - top())).toBeLessThan(1));
+    await expect(headingsOf('Analysis').bottom).toBeLessThanOrEqual(top());
+  },
+};
+
+/** The drop area takes the place of a row in the table too, also under headings that stay */
+export const DraggingInATable: Story = {
+  args: { table: true, scroll: true, areas: twoLongGroups },
+  play: async (context) => {
+    const { args, canvas, canvasElement, userEvent } = context;
+    const box = scrollBox(canvasElement);
+    box.scrollTop = 400;
+    const visible = Array.from({ length: 30 }, (_, index) => canvas.getByRole('button', { name: `Move Analysis ${index + 1}` })).filter(
+      (handle) => handle.getBoundingClientRect().top > box.getBoundingClientRect().top + 60,
+    );
+    const name = visible[1].getAttribute('aria-label')?.slice('Move '.length) ?? '';
+    await pickUp(context, name);
+    await userEvent.keyboard('{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}');
+
+    const area = dropArea(canvasElement);
+    await expect(area?.tagName).toBe('DIV');
+    const headings = within(canvas.getByRole('table', { name: 'Items of Analysis' })).getAllByRole('rowgroup')[0];
+    await waitFor(() => expect(area?.getBoundingClientRect().top).toBeGreaterThanOrEqual(headings.getBoundingClientRect().bottom - 1));
+    await userEvent.keyboard(' ');
+
+    await waitFor(() => expect(args.onMove).toHaveBeenCalledOnce());
+    const position = Number(name.split(' ')[1]);
+    await expect(args.onMove).toHaveBeenCalledWith({ id: name, groupId: 'Analysis', parentId: null, afterId: `Analysis ${position - 7}` });
+  },
+};
+
+export const PointerInATable: Story = {
+  args: { table: true },
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    const { x } = await lift(userEvent, canvas.getByRole('button', { name: 'Move Report' }));
+    // Over the names of the columns: the first place of the group
+    const headings = within(canvas.getByRole('table', { name: 'Items of Analysis' })).getAllByRole('columnheader')[0];
+    await userEvent.pointer({ coords: { clientX: x, clientY: middleOf(headings).y } });
+    await announced(canvasElement, 'Position 1, level 1, in Analysis.');
+    await userEvent.pointer({ keys: '[/MouseLeft]', target: canvasElement });
+
+    await waitFor(() =>
+      expect(args.onMove).toHaveBeenCalledExactlyOnceWith({ id: 'Report', groupId: 'Analysis', parentId: null, afterId: null }),
+    );
   },
 };

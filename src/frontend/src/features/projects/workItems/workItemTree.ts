@@ -95,6 +95,15 @@ export function flattenWorkItems(items: readonly WorkItem[], collapsedIds: Reado
 /** The rows of one area, also of one without items */
 export const rowsOfArea = (areas: ReadonlyMap<string, WorkItemAreaRows>, areaId: string): WorkItemAreaRows => areas.get(areaId) ?? emptyArea;
 
+/**
+ * The leaf after an item among the visible rows of all areas, in display order. Branches and rows that `canEstimate` refuses are skipped.
+ * `undefined` after the last one.
+ */
+export function nextLeaf(rows: readonly WorkItemTreeRow[], id: string, canEstimate: (id: string) => boolean): string | undefined {
+  const index = rows.findIndex((row) => row.item.id === id);
+  return index < 0 ? undefined : rows.slice(index + 1).find((row) => !row.isBranch && canEstimate(row.item.id))?.item.id;
+}
+
 /** An item and everything under it, parents before their children, siblings in order */
 export function subtreeOf(items: readonly WorkItem[], id: string): WorkItem[] {
   const root = items.find((item) => item.id === id);
@@ -135,11 +144,11 @@ export function addWorkItem(items: readonly WorkItem[], item: WorkItem): readonl
   return isPlaceMissing(items, item) ? items : [...items, item];
 }
 
-/** Changes the name, description or version of an item */
+/** Changes the content or a version of an item */
 export function editWorkItem(
   items: readonly WorkItem[],
   id: string,
-  values: Partial<Pick<WorkItem, 'name' | 'description' | 'version'>>,
+  values: Partial<Pick<WorkItem, 'name' | 'description' | 'version' | 'estimate' | 'estimateVersion'>>,
 ): readonly WorkItem[] {
   return items.some((item) => item.id === id) ? items.map((item) => (item.id === id ? { ...item, ...values } : item)) : items;
 }
@@ -181,8 +190,9 @@ export function duplicateWorkItem(items: readonly WorkItem[], id: string, copyId
   const copies = subtreeOf(items, id).map((item) => ({
     ...item,
     id: copyOf(item.id),
-    // Known once the copy is stored; the original's version would make its first change conflict
+    // Known once the copy is stored; the original's versions would make its first change conflict
     version: '',
+    estimateVersion: '',
     parentWorkItemId: item.id === id || item.parentWorkItemId === null ? item.parentWorkItemId : copyOf(item.parentWorkItemId),
   }));
   return copies.length > 0 ? insertAfter(items, copies, id) : items;

@@ -8,7 +8,7 @@ import type { SortableMove } from '@/components/ui/SortableList';
 import type { components } from '@/lib/api/schema';
 import { holdSession } from '@/lib/api/sessionHold';
 import { setSignInNavigator } from '@/lib/api/signIn';
-import { anonymousUser, currentUser, defaultCurrentUser, problem, server } from '@/test/msw';
+import { anonymousUser, currentUser, defaultCurrentUser, defaultEstimationModel, problem, server } from '@/test/msw';
 import { workItem } from '@/test/workItemsServer';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { areaTemplates } from './areaTemplates';
@@ -47,7 +47,13 @@ interface Sent {
 const gardenId = '0193f0b6-0000-7000-8000-000000000001';
 const areasPath = `/projects/${gardenId}/areas`;
 
-const garden: Project = { id: gardenId, name: 'Garden', description: '', version: '0193f0c2-0000-7000-8000-000000000001' };
+const garden: Project = {
+  id: gardenId,
+  name: 'Garden',
+  description: '',
+  version: '0193f0c2-0000-7000-8000-000000000001',
+  estimation: defaultEstimationModel,
+};
 
 let nextId = 1;
 

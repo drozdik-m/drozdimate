@@ -50,6 +50,40 @@ export const Mobile: Story = {
   globals: { viewport: { value: 'mobile1', isRotated: false } },
 };
 
+type PlayContext = Parameters<NonNullable<Story['play']>>[0];
+
+const boxes = (canvas: PlayContext['canvas']) => ({
+  menu: canvas.getByRole('navigation').getBoundingClientRect(),
+  content: canvas.getByRole('heading', { name: 'Description' }).getBoundingClientRect(),
+});
+
+const expectMenuAbove = async ({ canvas }: PlayContext) => {
+  const { menu, content } = boxes(canvas);
+  await expect(menu.bottom).toBeLessThanOrEqual(content.top);
+  await expect(menu.left).toBeLessThanOrEqual(content.left);
+};
+
+/** A tablet held upright keeps the menu above, so the content has the whole width */
+export const Width768: Story = {
+  globals: { viewport: { value: 'width768', isRotated: false } },
+  play: expectMenuAbove,
+};
+
+/** So does a window over half of a large screen */
+export const Width960: Story = {
+  globals: { viewport: { value: 'width960', isRotated: false } },
+  play: expectMenuAbove,
+};
+
+export const Width1024: Story = {
+  globals: { viewport: { value: 'width1024', isRotated: false } },
+  play: async ({ canvas }) => {
+    const { menu, content } = boxes(canvas);
+    await expect(menu.right).toBeLessThanOrEqual(content.left);
+    await expect(menu.top).toBeLessThanOrEqual(content.top);
+  },
+};
+
 export const ManyItemsOnMobile: Story = {
   args: {
     items: ['Description', 'Settings', 'Members', 'Tasks', 'Calendar', 'Files', 'History', 'Integrations'],

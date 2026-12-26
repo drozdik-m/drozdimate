@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
   type Context,
   type CSSProperties,
   type ReactNode,
@@ -26,8 +27,12 @@ import { TreeDrag, type SortableTreeMove, type TreeDragState } from './treeDrag'
 const instructions =
   'To move an item, press Space or Enter on its handle. Use the up and down arrow keys to change its place, left and right to change its level, Space or Enter to drop it, or Escape to cancel.';
 
+/** What screen readers hear: lists of items, or tables whose rows have cells in named columns */
+export type SortableTreeSemantics = 'list' | 'table';
+
 interface RootContextValue {
   drag: TreeDrag;
+  semantics: SortableTreeSemantics;
   disabled: boolean;
   instructionsId: string;
 }
@@ -73,6 +78,11 @@ export interface SortableTreeRootProps {
   onDraggingChange?: (dragging: boolean) => void;
   /** Stops every drag */
   disabled?: boolean;
+  /**
+   * `table` when the rows have columns. The caller then gives the parts of each row their roles:
+   * one `row` with a `rowheader` and `cell`s, and a `FullRow` for everything below it
+   */
+  semantics?: SortableTreeSemantics;
   children: ReactNode;
   className?: string;
 }
@@ -82,7 +92,8 @@ export interface SortableTreeRootProps {
  * up and down choose the place, sideways the level among those possible there.
  * The rows make room where the item would land, as a dashed area at its level; their order changes only when the caller passes new `groups`.
  *
- * Set `--sortable-tree-indent` (one level) and `--sortable-tree-start` (where level 1 begins) to match the rows.
+ * Set `--sortable-tree-indent` (one level) and `--sortable-tree-start` (where level 1 begins) to match the rows,
+ * and `--sortable-tree-heading-size` (the height of the column headings) when the rows have columns.
  */
 export function SortableTreeRoot({
   groups,
@@ -91,6 +102,7 @@ export function SortableTreeRoot({
   onExpand,
   onDraggingChange,
   disabled = false,
+  semantics = 'list',
   children,
   className,
 }: SortableTreeRootProps) {
@@ -139,7 +151,10 @@ export function SortableTreeRoot({
     [drag],
   );
 
-  const rootContext = useMemo<RootContextValue>(() => ({ drag, disabled, instructionsId }), [drag, disabled, instructionsId]);
+  const rootContext = useMemo<RootContextValue>(
+    () => ({ drag, semantics, disabled, instructionsId }),
+    [drag, semantics, disabled, instructionsId],
+  );
 
   return (
     <RootContext value={rootContext}>
@@ -190,13 +205,15 @@ function Measure({ drag }: { drag: TreeDrag }) {
 }
 
 /** The place where the item would land, starting at its level. The announcements say the same, so it is hidden from screen readers */
-function DropArea({ drag }: { drag: TreeDrag }) {
+function DropArea({ drag, semantics }: Pick<RootContextValue, 'drag' | 'semantics'>) {
   const depth = useDragState(drag, (state) => state.target?.depth) ?? 1;
   const label = useDragState(drag, (state) => state.sourceLabel);
   const keyboard = useDragState(drag, (state) => state.keyboard);
 
+  const Row = semantics === 'table' ? 'div' : 'li';
+
   return (
-    <li
+    <Row
       aria-hidden="true"
       className={styles.DropArea}
       data-drop-area=""
@@ -206,7 +223,7 @@ function DropArea({ drag }: { drag: TreeDrag }) {
     >
       <span className={styles.DropLevel}>Level {depth}</span>
       <span className={styles.DropLabel}>{label}</span>
-    </li>
+    </Row>
   );
 }
 
@@ -245,6 +262,8 @@ export interface SortableTreeGroupProps {
   label: string;
   /** Shown above the rows, and marked while a drop would land in the collapsed group */
   heading: ReactNode;
+  /** In a table: the `row` with the names of the columns. It stays in view while the rows of its group are scrolled */
+  columnHeadings?: ReactNode;
   /** Below the rows, such as an input for a new item */
   footer?: ReactNode;
   /** The `Item` parts; leave them out while the group is collapsed or empty */
@@ -253,8 +272,8 @@ export interface SortableTreeGroupProps {
 }
 
 /** One group of rows with its heading */
-export function SortableTreeGroupPart({ id, label, heading, footer, children, className }: SortableTreeGroupProps) {
-  const { drag } = useRequiredContext(RootContext, 'Group');
+export function SortableTreeGroupPart({ id, label, heading, columnHeadings, footer, children, className }: SortableTreeGroupProps) {
+  const { drag, semantics } = useRequiredContext(RootContext, 'Group');
   const isTarget = useDragState(drag, (state) => state.targetGroupId === id);
   const endsWithGap = useDragState(drag, (state) => state.gap !== undefined && 'endOfGroupId' in state.gap && state.gap.endOfGroupId === id);
 
@@ -266,12 +285,24 @@ export function SortableTreeGroupPart({ id, label, heading, footer, children, cl
       <div ref={setHeading} className={styles.Heading} data-drop-target={isTarget || undefined}>
         {heading}
       </div>
-      {(children || endsWithGap) && (
-        <ul aria-label={label} className={styles.List}>
-          {children}
-          {endsWithGap && <DropArea drag={drag} />}
-        </ul>
-      )}
+      {(children || endsWithGap) &&
+        (semantics === 'table' ? (
+          <div role="table" aria-label={label} className={columnHeadings ? styles.withColumns : undefined}>
+            {/* Nothing to name in an empty group, which shows only where the item would land */}
+            {children && columnHeadings && (
+              <div role="rowgroup" className={styles.ColumnHeadings}>
+                {columnHeadings}
+              </div>
+            )}
+            {children}
+            {endsWithGap && <DropArea drag={drag} semantics={semantics} />}
+          </div>
+        ) : (
+          <ul aria-label={label} className={styles.List}>
+            {children}
+            {endsWithGap && <DropArea drag={drag} semantics={semantics} />}
+          </ul>
+        ))}
       {footer}
     </div>
   );
@@ -290,7 +321,7 @@ export interface SortableTreeItemProps {
 /** One row. Put a `SortableTree.Handle` inside it */
 export function SortableTreeItem({ id, label, disabled = false, children, className }: SortableTreeItemProps) {
   const root = useRequiredContext(RootContext, 'Item');
-  const { drag } = root;
+  const { drag, semantics } = root;
   const itemDisabled = root.disabled || disabled;
   const { ref, handleRef } = useDraggable({ id, disabled: itemDisabled });
   const isSource = useDragState(drag, (state) => state.sourceId === id);
@@ -312,18 +343,37 @@ export function SortableTreeItem({ id, label, disabled = false, children, classN
     [id, label, handleRef, itemDisabled],
   );
 
+  const Row = semantics === 'table' ? 'div' : 'li';
+
   return (
     <ItemContext value={itemContext}>
-      {followsGap && <DropArea drag={drag} />}
-      <li
+      {followsGap && <DropArea drag={drag} semantics={semantics} />}
+      <Row
         ref={setItem}
+        role={semantics === 'table' ? 'rowgroup' : undefined}
         className={cx(styles.Item, className)}
         data-drag-source={isSource ? (isAway ? 'away' : 'in-place') : undefined}
         hidden={isHidden}
       >
         {children}
-      </li>
+      </Row>
     </ItemContext>
+  );
+}
+
+export interface SortableTreeFullRowProps extends ComponentProps<'div'> {
+  /** How many columns the table has */
+  columns: number;
+}
+
+/** In a table: one cell across all columns, for what belongs to no column, such as an open text or a message */
+export function SortableTreeFullRow({ columns, children, ...props }: SortableTreeFullRowProps) {
+  return (
+    <div {...props} role="row">
+      <div role="cell" aria-colspan={columns}>
+        {children}
+      </div>
+    </div>
   );
 }
 

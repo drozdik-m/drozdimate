@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Drozdimate.Business.Api.Projects;
+using Drozdimate.Domain.Projects.Estimation;
 using MartinDrozdik.DDD.Testing;
 
 namespace Drozdimate.Server.Tests.Projects;
@@ -47,6 +48,27 @@ public sealed class CreateProjectTests(ITestOutputHelper testOutputHelper) : IAs
         Assert.Equal(me, Assert.Single(stored.Members).UserId);
         Assert.Equal(model.Version, stored.ConcurrencyToken);
         Assert.Equal(1, await ProjectTestData.CountMembershipsAsync(app, model.Id));
+    }
+
+    [Fact]
+    public async Task A_new_project_has_the_default_estimation_settings()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = _data.AppFor(me);
+
+        // Act
+        var response = await PostAsync(app, "Garden");
+
+        // Assert
+        var model = await response.Content.ReadFromJsonAsync<ProjectModel>(TestContext.Current.CancellationToken);
+        Assert.NotNull(model);
+        Assert.Equal((0.2m, 6m, 80), (model.Estimation.Correlation, model.Estimation.SpreadDivisor, model.Estimation.RangeConfidence));
+
+        var stored = await ProjectTestData.FindProjectAsync(app, model.Id);
+        Assert.NotNull(stored);
+        Assert.Equal(EstimationSettings.Default, stored.EstimationSettings);
+        Assert.Equal(model.Estimation.Version, stored.EstimationConcurrencyToken);
     }
 
     [Theory]

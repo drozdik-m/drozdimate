@@ -1,0 +1,79 @@
+@use 'mixins' as *;
+
+.Root {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: center;
+  min-inline-size: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+// As large as the text beside it: numbers of two sizes never share one middle
+.Expected {
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
+.Details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  color: var(--color-text-muted);
+
+  > span {
+    white-space: nowrap;
+  }
+}
+
+.Info {
+  --info-trigger-size: var(--work-item-control, var(--control-height-sm));
+
+  // The project total stands outside the tree and its sizes
+  @media (any-pointer: coarse) {
+    --info-trigger-size: var(--touch-target);
+  }
+}
+
+// The parts go into the tracks of the heading: E into its column, the sign beside it, and the rest before E
+.area {
+  // Small on touch screens too: "1002.5 MH" is a little wider than its column otherwise
+  font-size: var(--font-size-sm);
+
+  @include container-up(sm) {
+    display: contents;
+
+    .Expected {
+      grid-area: 1 / 5;
+      justify-self: end;
+      padding-inline-end: var(--space-2);
+      font-size: var(--font-size-sm);
+    }
+
+    .Info {
+      grid-area: 1 / 6;
+      justify-self: start;
+    }
+
+    // In the columns of O, P and M, which a heading does not need
+    .Details {
+      grid-area: 1 / 2 / auto / 5;
+      justify-content: flex-end;
+
+      // Room for an E of a million man-hours, which reaches out of its column
+      padding-inline-end: var(--space-5);
+      font-size: var(--font-size-sm);
+      text-align: end;
+    }
+
+    // Nothing to show in the column of E, so the text ends there
+    .Details:first-child {
+      grid-column-end: 6;
+      padding-inline-end: var(--space-2);
+    }
+  }
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

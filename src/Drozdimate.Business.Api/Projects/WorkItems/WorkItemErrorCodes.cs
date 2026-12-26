@@ -44,6 +44,36 @@ public static class WorkItemErrorCodes
     public const string RestoreInvalid = "WorkItemRestoreInvalid";
 
     /// <summary>
+    /// A number of an estimate is outside <see cref="Estimation.EstimationLimits.EffortMin"/> to <see cref="Estimation.EstimationLimits.EffortMax"/>.
+    /// </summary>
+    public const string EffortOutOfRange = "ManHoursOutOfRange";
+
+    /// <summary>
+    /// A number of an estimate has more than <see cref="Estimation.EstimationLimits.EffortMaxDecimals"/> decimal places.
+    /// </summary>
+    public const string EffortTooPrecise = "ManHoursTooPrecise";
+
+    /// <summary>
+    /// The pessimistic effort is below the optimistic one. The message is under <c>Pessimistic</c>.
+    /// </summary>
+    public const string PessimisticBelowOptimistic = "EstimatePessimisticBelowOptimistic";
+
+    /// <summary>
+    /// The most likely effort is not between the other two. The message is under <c>MostLikely</c>.
+    /// </summary>
+    public const string MostLikelyOutsideRange = "EstimateMostLikelyOutsideRange";
+
+    /// <summary>
+    /// The item to estimate has children, so its effort is the sum of theirs.
+    /// </summary>
+    public const string ItemIsBranch = "WorkItemIsBranch";
+
+    /// <summary>
+    /// Someone changed the estimate since the caller loaded the version it sent. Answered with 409 Conflict.
+    /// </summary>
+    public const string EstimateChanged = "WorkItemEstimateChanged";
+
+    /// <summary>
     /// Someone changed the name or description since the caller loaded the version it sent. Answered with 409 Conflict.
     /// </summary>
     public const string ItemChanged = "WorkItemChanged";

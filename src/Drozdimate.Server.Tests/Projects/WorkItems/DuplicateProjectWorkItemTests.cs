@@ -89,6 +89,37 @@ public sealed class DuplicateProjectWorkItemTests(ITestOutputHelper testOutputHe
         await scenario.AssertUnchangedAsync();
     }
 
+    [Fact]
+    public async Task The_copies_have_equal_estimates_with_versions_of_their_own()
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateWithEstimatesAsync(_data);
+
+        // Act
+        var copies = (await WorkItemScenario.ReadAsync<ProjectWorkItemsModel>(await DuplicateAsync(scenario, "A"))).Items;
+
+        // Assert
+        Assert.Equal([(10, 30, 20), (1, 6, 2.5m), null], await scenario.ReadEstimatesAsync(copies.Select(e => e.Id)));
+        Assert.Equal([10, 1, null], copies.Select(e => e.Estimate?.Optimistic));
+        string[] originals = ["A", "A1", "A2"];
+        Assert.Empty(copies.Select(e => e.EstimateVersion).Intersect(originals.Select(e => scenario[e].EstimateConcurrencyToken)));
+    }
+
+    [Fact]
+    public async Task An_estimate_of_the_copy_leaves_the_original_alone()
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateWithEstimatesAsync(_data);
+        var copy = Assert.Single((await WorkItemScenario.ReadAsync<ProjectWorkItemsModel>(await DuplicateAsync(scenario, "A1"))).Items);
+
+        // Act
+        var response = await scenario.SendAsync(HttpMethod.Put, $"/{copy.Id}/estimate", new EstimateWorkItemRequest { Estimate = null, Version = copy.EstimateVersion });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal([(1, 6, 2.5m), null], await scenario.ReadEstimatesAsync(scenario["A1"].Id, copy.Id));
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _data.DisposeAsync();
 

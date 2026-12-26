@@ -157,3 +157,56 @@ describe('useAppForm with a number field', () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 });
+
+function ConfidenceForm({ onSave }: { onSave: (confidence: number | null) => void }) {
+  const form = useAppForm({
+    defaultValues: { confidence: null as number | null },
+    validators: {
+      onChange: z.object({ confidence: z.number().nullable().refine((confidence) => confidence !== null, 'Choose one.') }),
+    },
+    onSubmit: ({ value }) => onSave(value.confidence),
+  });
+
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.handleSubmit();
+      }}
+    >
+      <form.AppField name="confidence">
+        {(field) => (
+          <field.RadioGroupField
+            label="Confidence"
+            options={[
+              { value: 50, label: '50 %' },
+              { value: 80, label: '80 %' },
+            ]}
+          />
+        )}
+      </form.AppField>
+      <form.AppForm>
+        <form.SubmitButton>Save</form.SubmitButton>
+      </form.AppForm>
+    </form>
+  );
+}
+
+describe('useAppForm with a choice', () => {
+  it('asks for a choice on submit, then submits the chosen value', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<ConfidenceForm onSave={onSave} />);
+
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Choose one.')).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+
+    await user.click(screen.getByText('80 %'));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.queryByText('Choose one.')).not.toBeInTheDocument();
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(80);
+  });
+});

@@ -1,7 +1,38 @@
 import type { components } from '@/lib/api/schema';
 
-/** One project with its current `version`, the token every save sends back */
-export type Project = components['schemas']['ProjectModel'];
+type ProjectModel = components['schemas']['ProjectModel'];
+
+/** The numbers that decide how wide the ranges of a project are, with a `version` of their own */
+export interface EstimationSettings {
+  /** 0 to 1 */
+  correlation: number;
+  /** 1 to 6 */
+  spreadDivisor: number;
+  /** Percent, one of `rangeConfidences` */
+  rangeConfidence: number;
+  version: string;
+}
+
+/** One project with its current `version`, the token saves of the name and the description send back */
+export interface Project extends Omit<ProjectModel, 'estimation'> {
+  estimation: EstimationSettings;
+}
+
+/**
+ * The generated types also allow numbers as strings, because the server would read those.
+ * This turns an answer into plain numbers once, at the API edge.
+ */
+export function toProject({ estimation, ...project }: ProjectModel): Project {
+  return {
+    ...project,
+    estimation: {
+      correlation: Number(estimation.correlation),
+      spreadDivisor: Number(estimation.spreadDivisor),
+      rangeConfidence: Number(estimation.rangeConfidence),
+      version: estimation.version,
+    },
+  };
+}
 
 /** A project in the home page list */
 export type ProjectListItem = components['schemas']['ProjectListModel'];
@@ -28,10 +59,7 @@ export interface ProjectAreas {
   items: ProjectArea[];
 }
 
-/**
- * The server sends whole numbers, but the generated types also allow strings, because the server would
- * read numbers written as strings. This turns an answer into plain numbers once, at the API edge.
- */
+/** Turns an answer into plain numbers once, at the API edge */
 export function toProjectAreas(model: ProjectAreasModel): ProjectAreas {
   return {
     version: model.version,
@@ -53,6 +81,18 @@ type ProjectWorkItemModel = components['schemas']['ProjectWorkItemModel'];
 /** The copy of a deleted item and everything under it, which an undo sends back */
 export type DeletedWorkItems = components['schemas']['DeletedWorkItemsModel'];
 
+/** The three numbers of an estimate, in man-hours */
+export interface ThreePointEstimate {
+  optimistic: number;
+  pessimistic: number;
+  mostLikely: number;
+}
+
+/** Turns the numbers of an answer into plain ones */
+export function toEstimate(model: components['schemas']['ThreePointEstimateModel'] | null): ThreePointEstimate | null {
+  return model && { optimistic: Number(model.optimistic), pessimistic: Number(model.pessimistic), mostLikely: Number(model.mostLikely) };
+}
+
 /** One work item. A list of them holds siblings in their order, so there is no position */
 export interface WorkItem {
   id: string;
@@ -63,11 +103,24 @@ export interface WorkItem {
   description: string;
   /** Changes with the name and the description, which send it back; a move keeps it */
   version: string;
+  /** `null` when the item is not estimated. A branch keeps the estimate it had as a leaf, which does not count */
+  estimate: ThreePointEstimate | null;
+  /** Changes only with the estimate, which sends it back */
+  estimateVersion: string;
 }
 
 /** Turns an answer into plain items once, at the API edge */
 export function toWorkItems(models: readonly ProjectWorkItemModel[]): WorkItem[] {
   return [...models]
     .sort((a, b) => Number(a.position) - Number(b.position))
-    .map(({ id, areaId, parentWorkItemId, name, description, version }) => ({ id, areaId, parentWorkItemId, name, description, version }));
+    .map(({ id, areaId, parentWorkItemId, name, description, version, estimate, estimateVersion }) => ({
+      id,
+      areaId,
+      parentWorkItemId,
+      name,
+      description,
+      version,
+      estimate: toEstimate(estimate),
+      estimateVersion,
+    }));
 }

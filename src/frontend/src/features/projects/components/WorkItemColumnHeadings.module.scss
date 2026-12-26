@@ -1,0 +1,78 @@
+@use 'mixins' as *;
+
+// The tracks of the rows below: name | O | P | M | E | actions. A narrow list has the name, and E at the end
+.Row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  min-block-size: var(--sortable-tree-heading-size);
+  padding-inline-end: var(--work-item-end);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-snug);
+  color: var(--color-text-muted);
+
+  @include container-up(sm) {
+    grid-template-columns: minmax(0, 1fr) repeat(4, var(--work-item-number-width)) var(--work-item-actions-width);
+  }
+}
+
+.Item {
+  align-self: end;
+  padding-block-end: var(--space-1);
+
+  // Where the block of a row on level 1 starts
+  padding-inline-start: calc(var(--sortable-tree-start) + var(--border-width));
+}
+
+.Number {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: end;
+  min-inline-size: var(--work-item-number-width);
+  padding-block-end: var(--space-1);
+  padding-inline-end: var(--space-2);
+  text-align: end;
+  white-space: nowrap;
+
+  &:not([data-column='expected']) {
+    display: none;
+
+    @include container-up(sm) {
+      display: grid;
+    }
+  }
+
+  > span:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.Unit {
+  // Room for the sign, which stands at the end of this line
+  padding-inline-end: calc(var(--icon-size-sm) + var(--space-1));
+  font-weight: var(--font-weight-regular);
+}
+
+.Number .Info {
+  position: absolute;
+  inset: 0;
+  align-items: flex-end;
+  justify-content: flex-end;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0 var(--space-2) var(--space-1) 0;
+}
+
+.Actions {
+  display: none;
+
+  @include container-up(sm) {
+    display: block;
+  }
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

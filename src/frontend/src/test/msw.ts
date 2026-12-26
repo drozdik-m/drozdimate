@@ -19,6 +19,14 @@ export const defaultCurrentUser: CurrentUser = {
   roles: ['user'],
 };
 
+/** The estimation settings of a new project, for fixtures of projects */
+export const defaultEstimationModel: components['schemas']['EstimationSettingsModel'] = {
+  correlation: 0.2,
+  spreadDivisor: 6,
+  rangeConfidence: 80,
+  version: '0193f0d0-0000-7000-8000-000000000001',
+};
+
 /**
  * Answers `GET /api/auth/me` with the default person, changed by `overrides`.
  */

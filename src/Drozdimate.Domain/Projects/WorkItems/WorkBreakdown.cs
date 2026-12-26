@@ -1,3 +1,4 @@
+using Drozdimate.Domain.Projects.Estimation;
 using MartinDrozdik.DDD.Errors;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Extensions;
@@ -51,6 +52,16 @@ public class WorkBreakdown : IDomainEntity<Guid>
     public const string ItemChangedErrorCode = "WorkItemChanged";
 
     /// <summary>
+    /// The code of an estimate change based on an older version of the estimate.
+    /// </summary>
+    public const string EstimateChangedErrorCode = "WorkItemEstimateChanged";
+
+    /// <summary>
+    /// The code of estimating an item that has children.
+    /// </summary>
+    public const string ItemIsBranchErrorCode = "WorkItemIsBranch";
+
+    /// <summary>
     /// The code of restoring a copy that is not a valid subtree.
     /// </summary>
     public const string RestoreInvalidErrorCode = "WorkItemRestoreInvalid";
@@ -79,7 +90,7 @@ public class WorkBreakdown : IDomainEntity<Guid>
     /// </summary>
     /// <remarks>
     /// The database checks it on save, so two people changing the structure at once cannot create a duplicate position or exceed a limit together.
-    /// A name or description change leaves it alone.
+    /// A change of a name, a description or an estimate leaves it alone.
     /// </remarks>
     public Guid ConcurrencyToken { get; private set; } = Guid.CreateVersion7();
 
@@ -127,6 +138,18 @@ public class WorkBreakdown : IDomainEntity<Guid>
     public int CountInArea(Guid areaId) => _items.Count(e => e.AreaId == areaId);
 
     /// <summary>
+    /// Gets the items without children, which are the ones that are estimated.
+    /// </summary>
+    /// <param name="areaId">The area, or <see langword="null"/> for all areas.</param>
+    /// <returns>The leaves, in no particular order.</returns>
+    public IEnumerable<ProjectWorkItem> LeavesOf(Guid? areaId = null)
+    {
+        // One look at every item: asking IsBranch for each would take the square of their number
+        var parentIds = _items.Select(e => e.ParentWorkItemId).ToHashSet();
+        return _items.Where(e => (areaId is null || e.AreaId == areaId) && !parentIds.Contains(e.Id));
+    }
+
+    /// <summary>
     /// Creates the breakdown of a new project, without items.
     /// </summary>
     /// <returns>The breakdown.</returns>
@@ -156,7 +179,7 @@ public class WorkBreakdown : IDomainEntity<Guid>
 
         EnsureRoomFor(1);
 
-        var item = ProjectWorkItem.Create(areaId, parentWorkItemId, SiblingsAt(areaId, parentWorkItemId).Count() + 1, name, WorkItemDescription.Empty);
+        var item = ProjectWorkItem.Create(areaId, parentWorkItemId, SiblingsAt(areaId, parentWorkItemId).Count() + 1, name, WorkItemDescription.Empty, estimate: null);
         _items.Add(item);
         ConcurrencyToken = Guid.CreateVersion7();
         return item;
@@ -187,6 +210,38 @@ public class WorkBreakdown : IDomainEntity<Guid>
     {
         var item = FindInVersion(itemId, expectedVersion);
         item.Describe(description);
+        return item;
+    }
+
+    /// <summary>
+    /// Stores, replaces or removes the estimate of a leaf.
+    /// </summary>
+    /// <param name="itemId">The item.</param>
+    /// <param name="estimate">The estimate, or <see langword="null"/> to remove it.</param>
+    /// <param name="expectedVersion">The estimate's version the person saw.</param>
+    /// <returns>The changed item.</returns>
+    internal ProjectWorkItem Estimate(Guid itemId, ThreePointEstimate? estimate, Guid expectedVersion)
+    {
+        var item = Find(itemId);
+
+        // Before the version, because loading the latest estimate would not help
+        if (IsBranch(itemId))
+        {
+            throw new ErrorBuilder()
+                .WithCode(ItemIsBranchErrorCode)
+                .WithMessage("Only items without children are estimated.")
+                .BuildValidationException();
+        }
+
+        if (item.EstimateConcurrencyToken != expectedVersion)
+        {
+            throw new ErrorBuilder()
+                .WithCode(EstimateChangedErrorCode)
+                .WithMessage("Someone changed the estimate since it was loaded.")
+                .BuildConflictException();
+        }
+
+        item.SetEstimate(estimate);
         return item;
     }
 
@@ -325,7 +380,7 @@ public class WorkBreakdown : IDomainEntity<Guid>
         ConcurrencyToken = Guid.CreateVersion7();
     }
 
-    private static DeletedWorkItem ToDeleted(ProjectWorkItem item) => new(item.Id, item.ParentWorkItemId, item.Name, item.Description);
+    private static DeletedWorkItem ToDeleted(ProjectWorkItem item) => new(item.Id, item.ParentWorkItemId, item.Name, item.Description, item.Estimate);
 
     /// <summary>
     /// Checks that a copy is one subtree, each parent before its children.
@@ -467,7 +522,7 @@ public class WorkBreakdown : IDomainEntity<Guid>
                 childCounts[parentId.Value] = position;
             }
 
-            var item = ProjectWorkItem.Create(place.AreaId, parentId, position, content.Name, content.Description);
+            var item = ProjectWorkItem.Create(place.AreaId, parentId, position, content.Name, content.Description, content.Estimate);
             created.Add(item);
             newIds.Add(content.Id, item.Id);
         }

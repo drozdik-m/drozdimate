@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { Prose } from '@/components/ui/Prose';
 import { cx } from '@/lib/cx';
 import styles from './MarkdownView.module.scss';
 
@@ -25,10 +26,10 @@ export function MarkdownView({ source, emptyText = 'Nothing to preview', classNa
   }
 
   return (
-    <div className={cx(styles.Root, className)}>
+    <Prose className={className}>
       <Suspense fallback={<LoadingState label="Loading preview" />}>
         <MarkdownRenderer source={source} />
       </Suspense>
-    </div>
+    </Prose>
   );
 }

@@ -4,6 +4,7 @@
 .Root {
   --sortable-tree-indent: var(--space-5);
   --sortable-tree-start: 0;
+  --sortable-tree-heading-size: var(--control-height-md);
 
   position: relative;
   min-inline-size: 0;
@@ -23,6 +24,22 @@
   padding: 0;
   margin: 0;
   list-style: none;
+}
+
+// The names of the columns stay at the top of the screen, or of the box the tree scrolls in, until the group ends.
+// Below everything that floats: the dragged row, popovers and notices
+.ColumnHeadings {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--z-raised);
+  min-block-size: var(--sortable-tree-heading-size);
+  background-color: var(--color-bg);
+}
+
+// The browser scrolls a focused control or a drop place into view: below the headings, not behind them
+.withColumns > :not(.ColumnHeadings),
+.withColumns > :not(.ColumnHeadings) :is(a, button, input, textarea, [tabindex]) {
+  scroll-margin-block-start: calc(var(--sortable-tree-heading-size) + var(--space-2));
 }
 
 .Item {

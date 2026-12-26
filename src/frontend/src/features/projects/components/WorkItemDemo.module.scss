@@ -1,0 +1,24 @@
+@use 'mixins' as *;
+@use './workItemSizes' as *;
+
+// The widths where rows change (research R-11). `phone` is a screen of 360 points without the page's edges
+.phone {
+  inline-size: 20.5rem;
+}
+
+.width40 {
+  inline-size: 40rem;
+}
+
+.width48 {
+  inline-size: 48rem;
+}
+
+.width64 {
+  inline-size: 64rem;
+}
+
+// The sizes of a touch screen on any computer. Doubled, so it wins over the tree's own values
+.touch.touch > * > * {
+  @include touch-sizes;
+}

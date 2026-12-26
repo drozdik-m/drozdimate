@@ -1,4 +1,5 @@
 using System.Globalization;
+using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.WorkItems;
 using MartinDrozdik.DDD.Errors;
 using MartinDrozdik.DDD.Exceptions;
@@ -15,6 +16,7 @@ namespace Drozdimate.Domain.Projects;
 /// Every change of the name, description or members regenerates <see cref="ConcurrencyToken"/>. An edit names the token it started from, so a member editing an old version gets an error instead of overwriting another member's save.
 /// Areas have their own versions: <see cref="AreasConcurrencyToken"/> for the list and <see cref="ProjectArea.ConcurrencyToken"/> for each area.
 /// Area changes leave <see cref="ConcurrencyToken"/> alone, so they never conflict with an edit of the name or description.
+/// The <see cref="EstimationSettings"/> have one too, <see cref="EstimationConcurrencyToken"/>, for the same reason.
 /// The work items are in the <see cref="WorkBreakdown"/>, which has its own versions too and is loaded only when needed.
 /// </remarks>
 public class Project : IAggregateRoot<Guid>
@@ -74,6 +76,11 @@ public class Project : IAggregateRoot<Guid>
     /// </summary>
     public const string AreaWorkItemsChangedErrorCode = "ProjectAreaWorkItemsChanged";
 
+    /// <summary>
+    /// The code of a change to the estimation settings based on an older version of them.
+    /// </summary>
+    public const string EstimationSettingsChangedErrorCode = "EstimationSettingsChanged";
+
     private readonly List<ProjectMember> _members = [];
 
     private readonly List<ProjectArea> _areas = [];
@@ -130,6 +137,16 @@ public class Project : IAggregateRoot<Guid>
     /// Saving an area never depends on it, so people can rebalance shares one area at a time. Estimate calculators require it.
     /// </remarks>
     public bool HasCompleteAreaShares => _areas.Count > 0 && AreaShareTotal == WorkloadShare.MaxPercent;
+
+    /// <summary>
+    /// Gets the numbers that decide how wide the project's ranges are.
+    /// </summary>
+    public EstimationSettings EstimationSettings { get; private set; } = EstimationSettings.Default;
+
+    /// <summary>
+    /// Gets the version of the estimation settings, regenerated when they change.
+    /// </summary>
+    public Guid EstimationConcurrencyToken { get; private set; } = Guid.CreateVersion7();
 
     /// <summary>
     /// Gets the project's work items, as one tree per area; <see langword="null"/> when they were not loaded.
@@ -208,6 +225,28 @@ public class Project : IAggregateRoot<Guid>
     }
 
     /// <summary>
+    /// The error for a save based on an older version of the estimation settings, or for one that kept losing against other saves of the project.
+    /// </summary>
+    /// <remarks>
+    /// The domain throws it when the version a person sent is not the current one. The business layer throws it too
+    /// when every attempt to save found that someone else saved the project in between. The web layer answers it with 409 Conflict.
+    /// </remarks>
+    /// <param name="cause">The database's concurrency exception, when the conflict was found on save.</param>
+    /// <returns>The exception, with code <see cref="EstimationSettingsChangedErrorCode"/>.</returns>
+    public static BusinessConflictException EstimationSettingsChangedException(Exception? cause = null)
+    {
+        var builder = new ErrorBuilder()
+            .WithCode(EstimationSettingsChangedErrorCode)
+            .WithMessage("Someone changed the estimation settings since they were loaded.");
+        if (cause is not null)
+        {
+            builder.WithCause(cause);
+        }
+
+        return builder.BuildConflictException();
+    }
+
+    /// <summary>
     /// Renames the project.
     /// </summary>
     /// <param name="name">The new name.</param>
@@ -235,6 +274,24 @@ public class Project : IAggregateRoot<Guid>
 
         Description = description;
         ConcurrencyToken = Guid.CreateVersion7();
+    }
+
+    /// <summary>
+    /// Replaces the estimation settings. Every range of the project follows; estimates and expected efforts stay as they are.
+    /// </summary>
+    /// <param name="settings">The new settings.</param>
+    /// <param name="expectedVersion">The <see cref="EstimationConcurrencyToken"/> the person saw when they started editing.</param>
+    /// <exception cref="BusinessConflictException">The settings changed since that version: code <see cref="EstimationSettingsChangedErrorCode"/>.</exception>
+    public void UpdateEstimationSettings(EstimationSettings settings, Guid expectedVersion)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        if (expectedVersion != EstimationConcurrencyToken)
+        {
+            throw EstimationSettingsChangedException();
+        }
+
+        EstimationSettings = settings;
+        EstimationConcurrencyToken = Guid.CreateVersion7();
     }
 
     /// <summary>
@@ -519,6 +576,19 @@ public class Project : IAggregateRoot<Guid>
     }
 
     /// <summary>
+    /// Stores, replaces or removes the estimate of a work item without children.
+    /// </summary>
+    /// <param name="itemId">The item.</param>
+    /// <param name="estimate">The estimate, or <see langword="null"/> to remove it.</param>
+    /// <param name="expectedVersion">The item's <see cref="ProjectWorkItem.EstimateConcurrencyToken"/> the person saw when they started editing.</param>
+    /// <returns>The item, with its new estimate version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such item.</exception>
+    /// <exception cref="BusinessRuleValidationException">The item has children: code <see cref="WorkItems.WorkBreakdown.ItemIsBranchErrorCode"/>.</exception>
+    /// <exception cref="BusinessConflictException">The estimate changed since that version: code <see cref="WorkItems.WorkBreakdown.EstimateChangedErrorCode"/>.</exception>
+    public ProjectWorkItem EstimateWorkItem(Guid itemId, ThreePointEstimate? estimate, Guid expectedVersion)
+        => LoadedWorkBreakdown.Estimate(itemId, estimate, expectedVersion);
+
+    /// <summary>
     /// Moves a work item with everything below it to another place, also in another area.
     /// </summary>
     /// <remarks>
@@ -580,6 +650,27 @@ public class Project : IAggregateRoot<Guid>
     }
 
     /// <summary>
+    /// Calculates the effort of the whole project from its work items without children.
+    /// </summary>
+    /// <remarks>
+    /// The range is narrower than the ranges of the areas added up, because surprises in different areas partly cancel out.
+    /// </remarks>
+    /// <returns>The total.</returns>
+    public EffortTotal CalculateEffort() => TotalOf(LoadedWorkBreakdown.LeavesOf());
+
+    /// <summary>
+    /// Calculates the effort of one area from its work items without children.
+    /// </summary>
+    /// <param name="areaId">The area.</param>
+    /// <returns>The total.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such area.</exception>
+    public EffortTotal CalculateAreaEffort(Guid areaId)
+    {
+        var workBreakdown = LoadedWorkBreakdown;
+        return TotalOf(workBreakdown.LeavesOf(FindArea(areaId).Id));
+    }
+
+    /// <summary>
     /// Compares area names the way the database's unique index does: ignoring letter case and character width.
     /// </summary>
     /// <remarks>
@@ -624,6 +715,9 @@ public class Project : IAggregateRoot<Guid>
             throw NameTakenException(name, nameof(ProjectArea.Name));
         }
     }
+
+    private EffortTotal TotalOf(IEnumerable<ProjectWorkItem> leaves)
+        => EffortTotal.Of(leaves.Select(e => e.Estimate?.ToEffort(EstimationSettings.SpreadDivisor)), EstimationSettings);
 
     private ProjectArea FindArea(Guid areaId)
         => _areas.Find(e => e.Id == areaId) ?? throw new BusinessNotFoundException("The area does not exist.");

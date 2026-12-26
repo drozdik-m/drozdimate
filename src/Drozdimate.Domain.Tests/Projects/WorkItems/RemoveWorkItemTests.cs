@@ -51,8 +51,14 @@ public class RemoveWorkItemTests
     [Fact]
     public void The_copy_has_every_content_property_of_an_item()
     {
-        // Arrange: the copy keeps the area once for all items and the order as the order of the list; a restored item gets a new version
-        string[] keptElsewhere = [nameof(ProjectWorkItem.AreaId), nameof(ProjectWorkItem.Position), nameof(ProjectWorkItem.ConcurrencyToken)];
+        // Arrange: the copy keeps the area once for all items and the order as the order of the list; a restored item gets new versions
+        string[] keptElsewhere =
+        [
+            nameof(ProjectWorkItem.AreaId),
+            nameof(ProjectWorkItem.Position),
+            nameof(ProjectWorkItem.ConcurrencyToken),
+            nameof(ProjectWorkItem.EstimateConcurrencyToken),
+        ];
 
         // Act
         var content = typeof(ProjectWorkItem).GetProperties().Select(e => e.Name).Except(keptElsewhere);
@@ -67,5 +73,35 @@ public class RemoveWorkItemTests
     {
         // Act & Assert
         Assert.Throws<BusinessNotFoundException>(() => new WorkItemTree("A").Project.RemoveWorkItem(Guid.CreateVersion7()));
+    }
+
+    [Fact]
+    public void The_copy_holds_every_estimate_also_a_kept_one()
+    {
+        // Arrange
+        var tree = WorkItemTree.WithEstimates();
+
+        // Act
+        var deleted = tree.Project.RemoveWorkItem(tree["A"].Id);
+
+        // Assert
+        Assert.Equal([WorkItemTree.Estimate(10, 30, 20), WorkItemTree.Estimate(1, 6, 2), null], deleted.Items.Select(e => e.Estimate));
+    }
+
+    [Fact]
+    public void Without_its_last_child_the_parent_can_change_its_own_estimate_again()
+    {
+        // Arrange
+        var tree = WorkItemTree.WithEstimates();
+        tree.Project.RemoveWorkItem(tree["A1"].Id);
+
+        // Act
+        tree.Project.RemoveWorkItem(tree["A2"].Id);
+        var kept = tree["A"].Estimate;
+        tree.SetEstimate("A", WorkItemTree.Estimate(1, 6, 2));
+
+        // Assert
+        Assert.Equal(WorkItemTree.Estimate(10, 30, 20), kept);
+        Assert.Equal(WorkItemTree.Estimate(1, 6, 2), tree["A"].Estimate);
     }
 }

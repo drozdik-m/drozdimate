@@ -1,4 +1,5 @@
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Estimation;
 using MartinDrozdik.DDD.Exceptions;
 
 namespace Drozdimate.Domain.Tests.Projects;
@@ -23,6 +24,17 @@ public class ProjectTests
         Assert.Equal(7, project.Id.Version);
         Assert.Equal(7, member.Id.Version);
         Assert.NotEqual(Guid.Empty, project.ConcurrencyToken);
+    }
+
+    [Fact]
+    public void Create_starts_with_the_default_estimation_settings()
+    {
+        // Act
+        var project = Project.Create(ProjectName.CreateOrThrow("Garden"), Creator);
+
+        // Assert
+        Assert.Equal(EstimationSettings.Default, project.EstimationSettings);
+        Assert.NotEqual(Guid.Empty, project.EstimationConcurrencyToken);
     }
 
     [Fact]

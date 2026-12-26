@@ -1,0 +1,142 @@
+@use 'mixins' as *;
+
+// Typography for running text: rendered Markdown, explanations and notes. The elements have no classes of their own,
+// so they are styled through descendant selectors inside .Root.
+
+.Root {
+  // Between two paragraphs, lists or tables
+  --prose-gap: var(--space-4);
+
+  // Beside list markers and inside table cells and code blocks; narrow screens need the width for the text
+  --prose-indent: var(--space-4);
+  --prose-inset: var(--space-2);
+
+  @include up(sm) {
+    --prose-indent: var(--space-5);
+    --prose-inset: var(--space-3);
+  }
+
+  min-inline-size: 0;
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-normal);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+
+  > :first-child {
+    margin-block-start: 0;
+  }
+
+  > :last-child {
+    margin-block-end: 0;
+  }
+
+  :where(p, ul, ol, blockquote, pre, hr) {
+    margin-block: 0 var(--prose-gap);
+  }
+
+  :where(h1, h2, h3, h4, h5, h6) {
+    margin-block: var(--space-6) var(--space-3);
+    font-weight: var(--font-weight-bold);
+    line-height: var(--line-height-tight);
+    letter-spacing: var(--letter-spacing-tight);
+  }
+
+  h1 {
+    font-size: var(--font-size-2xl);
+  }
+
+  h2 {
+    font-size: var(--font-size-xl);
+  }
+
+  h3 {
+    font-size: var(--font-size-lg);
+  }
+
+  :where(h4, h5, h6) {
+    font-size: var(--font-size-md);
+  }
+
+  :where(ul, ol) {
+    padding-inline-start: var(--prose-indent);
+  }
+
+  li + li {
+    margin-block-start: var(--space-1);
+  }
+
+  // GFM task lists: the checkbox replaces the bullet
+  ul:has(> li > input[type='checkbox']) {
+    padding-inline-start: 0;
+    list-style: none;
+  }
+
+  li > input[type='checkbox'] {
+    margin-inline-end: var(--space-2);
+  }
+
+  blockquote {
+    padding-inline-start: var(--space-4);
+    margin-inline: 0;
+    color: var(--color-text-muted);
+    border-inline-start: calc(var(--border-width) * 2) solid var(--color-border);
+  }
+
+  code {
+    padding: 0 var(--space-1);
+    font-family: var(--font-family-mono);
+    font-size: var(--font-size-sm);
+    background-color: var(--color-surface-sunken);
+    border-radius: var(--radius-sm);
+  }
+
+  pre {
+    padding: var(--space-3) var(--prose-inset);
+    overflow-x: auto;
+    background-color: var(--color-surface-sunken);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-sm);
+
+    code {
+      padding: 0;
+      background-color: transparent;
+      overflow-wrap: normal;
+    }
+  }
+
+  hr {
+    border: 0;
+    border-block-start: var(--border-width) solid var(--color-border);
+  }
+
+  table {
+    border-collapse: collapse;
+  }
+
+  :where(th, td) {
+    padding: var(--space-1) var(--prose-inset);
+    text-align: start;
+    border: var(--border-width) solid var(--color-border);
+    overflow-wrap: normal;
+  }
+
+  th {
+    font-weight: var(--font-weight-bold);
+    background-color: var(--color-surface-sunken);
+  }
+}
+
+// For notes and for guidance beside a field
+.sm {
+  --prose-gap: var(--space-2);
+
+  font-size: var(--font-size-sm);
+}
+
+.TableScroll {
+  @include focus-ring;
+
+  max-inline-size: 100%;
+  margin-block-end: var(--prose-gap);
+  overflow-x: auto;
+}

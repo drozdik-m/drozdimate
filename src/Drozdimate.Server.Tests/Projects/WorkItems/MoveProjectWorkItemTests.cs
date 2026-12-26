@@ -130,6 +130,36 @@ public sealed class MoveProjectWorkItemTests(ITestOutputHelper testOutputHelper)
         await scenario.AssertUnchangedAsync();
     }
 
+    [Fact]
+    public async Task A_move_to_another_area_keeps_every_estimate()
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateWithEstimatesAsync(_data);
+
+        // Act
+        await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(await MoveAsync(scenario, "A", scenario.Build, null, null));
+
+        // Assert
+        await scenario.AssertTreeAsync(scenario.Build, "A", " A1", " A2");
+        Assert.Equal([(10, 30, 20), (1, 6, 2.5m), null], await scenario.ReadEstimatesAsync(scenario["A"].Id, scenario["A1"].Id, scenario["A2"].Id));
+    }
+
+    [Fact]
+    public async Task Without_its_last_child_the_parent_has_its_own_estimate_again()
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateWithEstimatesAsync(_data);
+
+        // Act
+        await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(await MoveAsync(scenario, "A1", scenario.Design, null, null));
+        await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(await MoveAsync(scenario, "A2", scenario.Design, null, null));
+
+        // Assert
+        var list = await WorkItemScenario.ReadAsync<ProjectWorkItemsModel>(await scenario.SendAsync(HttpMethod.Get, string.Empty));
+        var parent = list.Items.Single(e => e.Name == "A");
+        Assert.Equal((false, 10, 30, 20), (parent.IsBranch, parent.Estimate?.Optimistic, parent.Estimate?.Pessimistic, parent.Estimate?.MostLikely));
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _data.DisposeAsync();
 

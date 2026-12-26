@@ -9,6 +9,7 @@ import { toWorkItems, type DeletedWorkItems, type WorkItem } from './types';
 export type AddWorkItemBody = components['schemas']['AddWorkItemRequest'];
 export type RenameWorkItemBody = components['schemas']['RenameWorkItemRequest'];
 export type DescribeWorkItemBody = components['schemas']['DescribeWorkItemRequest'];
+export type EstimateWorkItemBody = components['schemas']['EstimateWorkItemRequest'];
 export type MoveWorkItemBody = components['schemas']['MoveWorkItemRequest'];
 export type RestoreWorkItemsBody = components['schemas']['RestoreWorkItemsRequest'];
 
@@ -49,6 +50,15 @@ export async function sendRename(projectId: string, key: string, itemId: string,
 /** `PUT …/work-items/{itemId}/description` */
 export async function sendDescribe(projectId: string, key: string, itemId: string, body: DescribeWorkItemBody): Promise<WorkItem> {
   const result = await api.PUT('/api/projects/{projectId}/work-items/{itemId}/description', {
+    params: { path: { projectId, itemId }, header: header(key) },
+    body,
+  });
+  return toWorkItems([bodyOf(result)])[0];
+}
+
+/** `PUT …/work-items/{itemId}/estimate`: stores, replaces or removes the estimate */
+export async function sendEstimate(projectId: string, key: string, itemId: string, body: EstimateWorkItemBody): Promise<WorkItem> {
+  const result = await api.PUT('/api/projects/{projectId}/work-items/{itemId}/estimate', {
     params: { path: { projectId, itemId }, header: header(key) },
     body,
   });

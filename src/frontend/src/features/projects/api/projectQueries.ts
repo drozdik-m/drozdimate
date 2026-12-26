@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
 import { projectKeys } from './projectKeys';
-import { type Project, type ProjectAreas, type ProjectListItem, toProjectAreas, toWorkItems, type WorkItem } from './types';
+import { type Project, type ProjectAreas, type ProjectListItem, toProject, toProjectAreas, toWorkItems, type WorkItem } from './types';
 
 /** `GET /api/projects`: the signed-in person's projects, sorted by the server */
 export const projectListQuery = queryOptions({
@@ -28,7 +28,7 @@ export const projectQuery = (id: string) =>
       if (!data) {
         throw new ApiError(response.status);
       }
-      return data;
+      return toProject(data);
     },
     staleTime: 0,
   });

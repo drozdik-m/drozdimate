@@ -1,5 +1,6 @@
 using System.Net.Mime;
 using Drozdimate.Business.Api.Projects;
+using Drozdimate.Business.Api.Projects.Estimation;
 using Drozdimate.Business.Projects;
 using Drozdimate.Server.Authentication;
 using MartinDrozdik.DDD.Mediator;
@@ -134,4 +135,24 @@ public class ProjectsController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectModel> UpdateDescriptionAsync(Guid id, UpdateProjectDescriptionRequest request, CancellationToken cancellationToken)
         => mediator.SendCommand<UpdateProjectDescriptionCommand, ProjectModel>(new UpdateProjectDescriptionCommand(id, CurrentUserId, request), cancellationToken);
+
+    /// <summary>
+    /// Replaces the estimation settings of one of the signed-in person's projects.
+    /// </summary>
+    /// <param name="id">The project id.</param>
+    /// <param name="request">The settings and the version they were edited from.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The project with the new settings and their new version.</returns>
+    [HttpPut("{id:guid}/estimation-settings")]
+    [EndpointName("UpdateProjectEstimationSettings")]
+    [EndpointSummary("Edit a project's estimation settings")]
+    [ProducesResponseType<ProjectModel>(StatusCodes.Status200OK, MediaTypeNames.Application.Json)]
+    [ProducesResponseType<HttpValidationProblemDetails>(StatusCodes.Status400BadRequest, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
+    public Task<ProjectModel> UpdateEstimationSettingsAsync(Guid id, UpdateEstimationSettingsRequest request, CancellationToken cancellationToken)
+        => mediator.SendCommand<UpdateProjectEstimationSettingsCommand, ProjectModel>(new UpdateProjectEstimationSettingsCommand(id, CurrentUserId, request), cancellationToken);
 }

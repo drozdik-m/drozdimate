@@ -10,6 +10,8 @@ const item = (id: string, parentWorkItemId: string | null = null): WorkItem => (
   name: id,
   description: '',
   version: 'v1',
+  estimate: null,
+  estimateVersion: 'e1',
 });
 
 const names = ['a', 'b', 'c', 'd'];

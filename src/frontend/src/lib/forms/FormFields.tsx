@@ -1,8 +1,10 @@
 import {
   NumberField,
+  RadioGroupField,
   TextAreaField,
   TextField,
   type NumberFieldProps,
+  type RadioGroupFieldProps,
   type TextAreaFieldProps,
   type TextFieldProps,
 } from '@/components/ui/Field';
@@ -55,6 +57,25 @@ export function FormNumberField(props: BoundProps<NumberFieldProps>) {
 
   return (
     <NumberField
+      {...props}
+      name={field.name}
+      value={field.state.value}
+      onValueChange={(value) => {
+        clearServerError(field);
+        field.handleChange(value);
+      }}
+      onBlur={field.handleBlur}
+      error={visibleFieldError(field)}
+    />
+  );
+}
+
+/** RadioGroupField bound to the surrounding form.AppField; the value is `null` while nothing is chosen */
+export function FormRadioGroupField<Value extends string | number>(props: BoundProps<RadioGroupFieldProps<Value>>) {
+  const field = useFieldContext<Value | null>();
+
+  return (
+    <RadioGroupField<Value>
       {...props}
       name={field.name}
       value={field.state.value}

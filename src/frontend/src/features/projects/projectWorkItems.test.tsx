@@ -6,7 +6,7 @@ import { routeTree } from '@/app/router/routes';
 import type { SortableTreeRootProps } from '@/components/ui/SortableTree';
 import type { components } from '@/lib/api/schema';
 import { setSignInNavigator } from '@/lib/api/signIn';
-import { anonymousUser, currentUser, problem, projectList, server } from '@/test/msw';
+import { anonymousUser, currentUser, defaultEstimationModel, problem, projectList, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { workItem, workItemsServer } from '@/test/workItemsServer';
 import type { WorkItem } from './api';
@@ -37,7 +37,13 @@ const projectId = '0193f0b6-0000-7000-8000-000000000001';
 const path = `/projects/${projectId}/work-items`;
 const analysis = '0193f0d0-0000-7000-8000-0000000000a1';
 const design = '0193f0d0-0000-7000-8000-0000000000a2';
-const project: components['schemas']['ProjectModel'] = { id: projectId, name: 'Shop', description: '', version: 'v1' };
+const project: components['schemas']['ProjectModel'] = {
+  id: projectId,
+  name: 'Shop',
+  description: '',
+  version: 'v1',
+  estimation: defaultEstimationModel,
+};
 
 /** Login (Form (Fields), Reset), Report in Analysis; Sketches in Design */
 function sample() {
@@ -53,15 +59,16 @@ function sample() {
 interface StartOptions {
   areas?: { id: string; name: string }[];
   at?: string;
+  estimation?: typeof defaultEstimationModel;
 }
 
-async function start(items: readonly WorkItem[] = [], { areas = [{ id: analysis, name: 'Analysis' }, { id: design, name: 'Design' }], at = path }: StartOptions = {}) {
+async function start(items: readonly WorkItem[] = [], { areas = [{ id: analysis, name: 'Analysis' }, { id: design, name: 'Design' }], at = path, estimation = defaultEstimationModel }: StartOptions = {}) {
   const fake = workItemsServer(items);
   const api = { areas, projectStatus: 200 };
   server.use(
     currentUser(),
     projectList(),
-    http.get('*/api/projects/:id', () => (api.projectStatus === 200 ? HttpResponse.json(project) : problem(api.projectStatus))),
+    http.get('*/api/projects/:id', () => (api.projectStatus === 200 ? HttpResponse.json({ ...project, estimation }) : problem(api.projectStatus))),
     http.get('*/api/projects/:id/areas', () =>
       api.projectStatus === 200
         ? HttpResponse.json({
@@ -91,7 +98,7 @@ const rowElement = (name: string) => {
 
 /** The visible rows of an area with a dash per level below the first */
 const shown = (area = 'Analysis') =>
-  within(screen.queryByRole('list', { name: `Work items of ${area}` }) ?? document.createElement('ul'))
+  within(screen.queryByRole('table', { name: `Work items of ${area}` }) ?? document.createElement('div'))
     .queryAllByRole('button', { name: /^Move / })
     .map((handle) => {
       const row = handle.closest<HTMLElement>('[data-work-item]');
@@ -478,7 +485,7 @@ describe('User Story 2: a tree', () => {
     await start(sample());
     await click('Add child to Login');
     const input = await newInput('Login');
-    const rows = within(screen.getByRole('list', { name: 'Work items of Analysis' })).getAllByRole('listitem');
+    const rows = within(screen.getByRole('table', { name: 'Work items of Analysis' })).getAllByRole('rowgroup');
     const at = rows.findIndex((row) => row.contains(input));
     expect(within(rows[at - 1]).getByRole('button', { name: 'Move Reset' })).toBeInTheDocument();
     expect(within(rows[at + 1]).getByRole('button', { name: 'Move Report' })).toBeInTheDocument();
@@ -820,6 +827,661 @@ describe('User Story 6: duplicating', () => {
     expect(await toast('"Report" was not duplicated')).toBeInTheDocument();
     expect(screen.getByText('A project can have at most 1,000 work items.')).toBeInTheDocument();
     expect(shown().filter((name) => name === 'Report')).toHaveLength(1);
+  });
+});
+
+describe('estimating leaves', () => {
+  const estimate = (optimistic: number, pessimistic: number, mostLikely: number) => ({ optimistic, pessimistic, mostLikely });
+
+  /** The sample with estimates by name */
+  const estimated = (estimates: Record<string, WorkItem['estimate']>) =>
+    sample().map((item) => ({ ...item, estimate: estimates[item.name] ?? null }));
+
+  // jsdom shows the narrow list, where the expected effort is the button that opens the numbers
+  const estimateButton = (name: string) => screen.getByRole('button', { name: new RegExp(`^Estimate ${name}: `) });
+  const open = (name: string) => userEvent.click(estimateButton(name));
+  const number = (label: string, name: string) => screen.getByRole('textbox', { name: `${label} of ${name}` });
+  const openNumbers = () => screen.queryAllByRole('textbox').map((input) => input.getAttribute('aria-label'));
+  const storedEstimate = (fake: ReturnType<typeof workItemsServer>, name: string) => fake.byName(name)?.estimate;
+  const changeOnServer = (fake: ReturnType<typeof workItemsServer>, name: string, change: Partial<WorkItem>) => {
+    fake.state.items = fake.state.items.map((item) => (item.name === name ? { ...item, ...change } : item));
+  };
+
+  describe('User Story 1: entering numbers', () => {
+    it('stores twenty estimates by keyboard alone, across branches and areas', async () => {
+      const group = workItem('Group', analysis);
+      const names = Array.from({ length: 20 }, (_, index) => `Leaf ${index + 1}`);
+      const { fake } = await start([
+        ...names.slice(0, 5).map((name) => workItem(name, analysis)),
+        group,
+        ...names.slice(5, 12).map((name) => workItem(name, analysis, group.id)),
+        ...names.slice(12).map((name) => workItem(name, design)),
+      ]);
+      const release = fake.hold();
+
+      estimateButton('Leaf 1').focus();
+      await userEvent.keyboard('{Enter}');
+      for (const [index, name] of names.entries()) {
+        expect(number('Optimistic', name)).toHaveFocus();
+        await userEvent.keyboard(`${index}{Tab}${index + 9}{Tab}${index + 2}.5{Enter}`);
+      }
+
+      // Nothing waited for the server, and after the last leaf the keyboard goes on from it
+      expect(openNumbers()).toEqual([]);
+      expect(estimateButton('Leaf 20')).toHaveFocus();
+      expect(estimateButton('Leaf 1')).toHaveAccessibleName('Estimate Leaf 1: expected 3.2 man-hours');
+      release();
+      await waitFor(() => expect(sentActions(fake)).toHaveLength(20), { timeout: 5000 });
+      await waitFor(() => names.forEach((name, index) => expect(storedEstimate(fake, name)).toEqual(estimate(index, index + 9, index + 2.5))));
+    }, 20_000);
+
+    it('skips what is hidden and what is not stored yet, and stores nothing for unchanged numbers', async () => {
+      const { fake } = await start(estimated({ Report: estimate(1, 6, 2) }));
+      const release = fake.hold();
+      await click('Add work item to Analysis');
+      await userEvent.type(await newInput(), 'Later{Enter}{Escape}');
+      await userEvent.click(screen.getByRole('button', { name: 'Items under Login' }));
+      expect(shown()).toEqual(['Login', 'Report', 'Later']);
+      expect(estimateButton('Later')).toBeDisabled();
+
+      await open('Report');
+      expect(number('Optimistic', 'Report')).toHaveValue('1');
+      await userEvent.keyboard('{Enter}');
+
+      expect(openNumbers()).toEqual(['Optimistic of Sketches', 'Pessimistic of Sketches', 'Most likely of Sketches']);
+      expect(number('Optimistic', 'Sketches')).toHaveFocus();
+      release();
+      await waitFor(() => expect(stored(fake)).toContain('Later'));
+      expect(sentActions(fake)).toEqual(['add']);
+    });
+
+    it('stores when focus leaves the three inputs, not between them', async () => {
+      const { fake } = await start(sample());
+      await open('Report');
+      await userEvent.keyboard('0,5{Tab}6{Tab}2');
+      expect(sentActions(fake)).toEqual([]);
+
+      await userEvent.click(screen.getByRole('heading', { level: 1, name: 'Shop' }));
+
+      await waitFor(() => expect(storedEstimate(fake, 'Report')).toEqual(estimate(0.5, 6, 2)));
+      expect(openNumbers()).toEqual([]);
+    });
+
+    it('removes an estimate with three empty inputs', async () => {
+      const { fake } = await start(estimated({ Sketches: estimate(1, 6, 2) }));
+      await open('Sketches');
+      await userEvent.keyboard('{Delete}{Tab}{Delete}{Tab}{Delete}{Enter}');
+
+      expect(estimateButton('Sketches')).toHaveAccessibleName('Estimate Sketches: not estimated');
+      await waitFor(() => expect(storedEstimate(fake, 'Sketches')).toBeNull());
+    });
+
+    it('brings the old numbers back on Escape', async () => {
+      const { fake } = await start(estimated({ Report: estimate(1, 6, 2) }));
+      await open('Report');
+      await userEvent.keyboard('5{Tab}80{Escape}');
+
+      expect(openNumbers()).toEqual([]);
+      expect(estimateButton('Report')).toHaveAccessibleName('Estimate Report: expected 2.5 man-hours');
+      expect(estimateButton('Report')).toHaveFocus();
+      expect(sentActions(fake)).toEqual([]);
+    });
+
+    it.each([
+      ['5{Enter}', 'Enter the pessimistic and most likely effort too.', 'Pessimistic'],
+      ['5{Tab}8{Tab}3{Enter}', 'The most likely effort must be between 5 and 8.', 'Most likely'],
+      ['8{Tab}5{Tab}6{Enter}', 'The pessimistic effort cannot be below the optimistic one.', 'Pessimistic'],
+    ])('stays with a message and focus after "%s"', async (keys, message, field) => {
+      const { fake } = await start(sample());
+      await open('Report');
+      await userEvent.keyboard(keys);
+
+      expect(screen.getByRole('alert')).toHaveTextContent(`Not saved. ${message}`);
+      expect(number(field, 'Report')).toHaveFocus();
+      expect(number(field, 'Report')).toHaveAccessibleDescription(`Not saved. ${message}`);
+      expect(sentActions(fake)).toEqual([]);
+    });
+
+    it('keeps incomplete numbers open when focus leaves, and Enter in the leaf above leads back to them', async () => {
+      const { fake } = await start(sample());
+      await open('Report');
+      await userEvent.keyboard('5');
+      await open('Reset');
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter the pessimistic and most likely effort too.');
+
+      await userEvent.keyboard('1{Tab}6{Tab}2{Enter}');
+
+      expect(number('Optimistic', 'Report')).toHaveFocus();
+      expect(number('Optimistic', 'Report')).toHaveValue('5');
+      await waitFor(() => expect(storedEstimate(fake, 'Reset')).toEqual(estimate(1, 6, 2)));
+    });
+
+    it('does not hide incomplete numbers', async () => {
+      await start(sample());
+      await open('Reset');
+      await userEvent.keyboard('5');
+      await userEvent.click(screen.getByRole('button', { name: 'Items under Login' }));
+
+      expect(await toast('Finish the open text first')).toBeInTheDocument();
+      expect(number('Optimistic', 'Reset')).toHaveValue('5');
+    });
+
+    it('never closes open numbers when a new list arrives', async () => {
+      const { fake, queryClient } = await start(sample());
+      await open('Report');
+      await userEvent.keyboard('5');
+      changeOnServer(fake, 'Report', { name: 'Monthly report', version: 'v2' });
+      await act(() => queryClient.invalidateQueries());
+
+      await waitFor(() => expect(shown()).toContain('Monthly report'));
+      expect(number('Optimistic', 'Monthly report')).toHaveValue('5');
+      expect(number('Optimistic', 'Monthly report')).toHaveFocus();
+    });
+  });
+
+  describe('User Story 1: numbers that are not stored', () => {
+    it('keeps them in the row with a retry', async () => {
+      const { fake } = await start(estimated({ Report: estimate(1, 1, 1) }));
+      fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
+      await open('Report');
+      await userEvent.keyboard('1{Tab}6{Tab}2{Enter}');
+
+      expect(await screen.findByText('Not saved.')).toBeInTheDocument();
+      expect(estimateButton('Report')).toHaveAccessibleName('Estimate Report: expected 2.5 man-hours');
+      expect(storedEstimate(fake, 'Report')).toEqual(estimate(1, 1, 1));
+
+      await userEvent.click(screen.getByRole('button', { name: 'Retry the estimate of Report' }));
+      await waitFor(() => expect(storedEstimate(fake, 'Report')).toEqual(estimate(1, 6, 2)));
+      expect(screen.queryByText('Not saved.')).not.toBeInTheDocument();
+      expect(estimateButton('Report')).toHaveFocus();
+    });
+
+    it('opens with the failed numbers, and drops them when the stored ones are typed', async () => {
+      const { fake } = await start(estimated({ Report: estimate(1, 1, 1) }));
+      fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
+      await open('Report');
+      await userEvent.keyboard('1{Tab}6{Tab}2{Enter}');
+      await screen.findByText('Not saved.');
+
+      await open('Report');
+      expect(number('Pessimistic', 'Report')).toHaveValue('6');
+      await userEvent.keyboard('1{Tab}1{Tab}1{Enter}');
+
+      await waitFor(() => expect(screen.queryByText('Not saved.')).not.toBeInTheDocument());
+      expect(estimateButton('Report')).toHaveAccessibleName('Estimate Report: expected 1.0 man-hours');
+      expect(sentActions(fake)).toEqual(['estimate']);
+    });
+
+    it('explains that someone else changed the estimate, and loads theirs', async () => {
+      const { fake } = await start(sample());
+      await open('Report');
+      changeOnServer(fake, 'Report', { estimate: estimate(4, 14, 6), estimateVersion: 'e2' });
+      await userEvent.keyboard('1{Tab}6{Tab}2{Enter}');
+
+      const loadLatest = await screen.findByRole('button', { name: 'Load latest the estimate of Report' });
+      expect(loadLatest.parentElement).toHaveTextContent('Not saved. Someone changed this estimate after you opened it');
+      expect(estimateButton('Report')).toHaveAccessibleName('Estimate Report: expected 2.5 man-hours');
+      await userEvent.click(loadLatest);
+
+      await waitFor(() => expect(estimateButton('Report')).toHaveAccessibleName('Estimate Report: expected 7.0 man-hours'));
+      await waitFor(() => expect(estimateButton('Report')).toHaveFocus());
+    });
+
+    it('shows typed numbers as text when the item gets children meanwhile', async () => {
+      const { fake, queryClient } = await start(sample());
+      await open('Report');
+      await userEvent.keyboard('5');
+      fake.state.items = [...fake.state.items, workItem('Chart', analysis, fake.byName('Report')?.id)];
+      await act(() => queryClient.invalidateQueries());
+
+      expect(await screen.findByText('This item has children now, so it is not estimated itself.', { exact: false })).toBeInTheDocument();
+      expect(screen.getByText(/Your numbers: 5 \/ – \/ –/)).toBeInTheDocument();
+      expect(openNumbers()).toEqual([]);
+      expect(screen.queryByRole('button', { name: 'Retry the estimate of Report' })).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Discard the estimate of Report' }));
+      expect(screen.queryByText(/Your numbers/)).not.toBeInTheDocument();
+    });
+
+    it('keeps incomplete numbers of an item the person gives a child, and asks for the rest when it is a leaf again', async () => {
+      const { fake } = await start(sample());
+      await open('Report');
+      await userEvent.keyboard('5');
+      await click('Add child to Report');
+      await userEvent.type(await newInput('Report'), 'Chart{Enter}{Escape}');
+      expect(await screen.findByText(/Your numbers: 5 \/ – \/ –/)).toBeInTheDocument();
+      await waitFor(() => expect(stored(fake)).toContain('-Chart'));
+
+      await click('Delete Chart');
+      await userEvent.click(await screen.findByRole('button', { name: 'Retry the estimate of Report' }));
+
+      expect(number('Optimistic', 'Report')).toHaveValue('5');
+      expect(screen.getByText(/Enter the pessimistic and most likely effort too/)).toBeInTheDocument();
+      await userEvent.keyboard('{Tab}8{Tab}6{Enter}');
+      await waitFor(() => expect(storedEstimate(fake, 'Report')).toEqual(estimate(5, 8, 6)));
+    });
+
+    it.each([
+      ['a valid estimate', '1{Tab}6{Tab}2', '1 / 6 / 2', estimate(1, 6, 2)],
+      ['incomplete numbers', '1{Tab}6', '1 / 6 / –', null],
+    ])('keeps %s of an item that someone else deleted, and saves it as a new one', async (_, keys, line, expected) => {
+      const { fake, queryClient } = await start(sample());
+      await open('Report');
+      await userEvent.keyboard(keys);
+      const formerId = fake.byName('Report')?.id;
+      fake.state.items = fake.state.items.filter((item) => item.id !== formerId);
+      await act(() => queryClient.invalidateQueries());
+
+      expect(await screen.findByText(`Your numbers: ${line} (optimistic / pessimistic / most likely)`)).toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Save as new item' }));
+
+      await waitFor(() => expect(fake.byName('Report')).toBeDefined());
+      await waitFor(() => expect(storedEstimate(fake, 'Report')).toEqual(expected));
+      expect(fake.byName('Report')?.id).not.toBe(formerId);
+    });
+
+    it('asks before leaving with incomplete numbers, and staying keeps them', async () => {
+      const { router } = await start(sample());
+      await open('Report');
+      await userEvent.keyboard('5');
+      await go('Settings');
+
+      await userEvent.click(await screen.findByRole('button', { name: 'Stay' }, { timeout: 3000 }));
+      expect(router.state.location.pathname).toBe(path);
+      expect(number('Optimistic', 'Report')).toHaveValue('5');
+    });
+
+    it('waits for the same person after the end of the session', async () => {
+      const { fake } = await start(sample());
+      server.use(anonymousUser());
+      fake.fail('estimate', { status: 401 });
+      await open('Report');
+      await userEvent.keyboard('1{Tab}6{Tab}2{Enter}');
+
+      const banner = await screen.findByRole('region', { name: 'Session ended' });
+      expect(estimateButton('Report')).toHaveAccessibleName('Estimate Report: expected 2.5 man-hours');
+      server.use(currentUser());
+      await userEvent.click(within(banner).getByRole('button', { name: 'Continue' }));
+      await waitFor(() => expect(storedEstimate(fake, 'Report')).toEqual(estimate(1, 6, 2)));
+    });
+  });
+
+  describe('User Story 1: column headings', () => {
+    const headings = (area: string) =>
+      within(screen.queryByRole('table', { name: `Work items of ${area}` }) ?? document.createElement('div'))
+        .queryAllByRole('columnheader', { hidden: true })
+        .map((heading) => heading.getAttribute('aria-label') ?? heading.textContent);
+
+    it('names the columns and their unit in every expanded area with items', async () => {
+      await start(sample().filter((item) => item.areaId === analysis));
+
+      expect(headings('Analysis')).toEqual([
+        'Work item',
+        'Optimistic, in man-hours',
+        'Pessimistic, in man-hours',
+        'Most likely, in man-hours',
+        'Expected, in man-hours',
+        'Actions',
+      ]);
+      expect(headings('Design')).toEqual([]);
+    });
+
+    it('goes with the rows of a collapsed area', async () => {
+      await start(sample());
+      await userEvent.click(screen.getByRole('button', { name: 'Analysis' }));
+
+      await waitFor(() => expect(headings('Analysis')).toEqual([]));
+      expect(headings('Design')).toHaveLength(6);
+    });
+  });
+
+  describe('User Story 2: totals', () => {
+    const areaTotal = (areaId: string) => document.querySelector(`[data-area="${areaId}"]`)?.textContent ?? '';
+    /** The line above the areas */
+    const projectTotal = () =>
+      Array.from(screen.getByRole('region', { name: 'Work items' }).querySelectorAll('span'))
+        .filter((element) => /MH expected$|^Nothing estimated$|not estimated$/.test(element.textContent) && !element.closest('[data-area], [role="table"]'))
+        .filter((element, _, all) => !all.some((other) => other !== element && element.contains(other)))
+        .map((element) => element.textContent);
+    const sums = (name: string) =>
+      Array.from(rowElement(name).querySelectorAll('[data-estimate]')).map((cell) => cell.textContent.replace(/^Sum /, ''));
+
+    it('follow right after Enter, and count the stored estimate again when the store fails', async () => {
+      const { fake } = await start(estimated({ Fields: estimate(1, 6, 2), Report: estimate(1, 1, 1) }));
+      expect(sums('Login')).toEqual(['1', '6', '2', '2.5']);
+      expect(projectTotal()).toEqual(['3.5 MH expected', '2 of 4 not estimated']);
+      fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
+      const release = fake.hold();
+
+      await open('Reset');
+      await userEvent.keyboard('2{Tab}5{Tab}3');
+      expect(sums('Login')[3]).toBe('2.5');
+      await userEvent.keyboard('{Enter}');
+
+      expect(sums('Login')).toEqual(['3', '11', '5', '5.7']);
+      expect(sums('Form')).toEqual(['1', '6', '2', '2.5']);
+      expect(areaTotal(analysis)).toContain('6.7 MH expected');
+      expect(projectTotal()).toEqual(['6.7 MH expected', '1 of 4 not estimated']);
+
+      release();
+      await screen.findByText('Not saved.');
+      expect(sums('Login')).toEqual(['1', '6', '2', '2.5']);
+      expect(projectTotal()).toEqual(['3.5 MH expected', '2 of 4 not estimated']);
+    });
+
+    it('say that nothing is estimated instead of 0', async () => {
+      await start(sample());
+
+      expect(projectTotal()).toEqual(['Nothing estimated']);
+      expect(areaTotal(design)).toContain('Nothing estimated');
+      expect(rowElement('Login')).toHaveTextContent('nothing estimated');
+      expect(rowElement('Login')).not.toHaveTextContent(/\b0\b/);
+    });
+
+    it('are missing without items', async () => {
+      await start([]);
+
+      expect(projectTotal()).toEqual([]);
+      expect(areaTotal(analysis)).not.toMatch(/MH|estimated/);
+    });
+
+    it('open no input on a branch, and say how many leaves are missing', async () => {
+      await start(estimated({ Fields: estimate(1, 6, 2) }));
+      expect(within(rowElement('Login')).queryByRole('button', { name: /^(Estimate|Optimistic|Pessimistic|Most likely)/, hidden: true })).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'Expected of Login: sum 2.5 man-hours, 1 of 2 not estimated' }));
+
+      expect(await screen.findByRole('dialog', { name: 'About the expected effort of Login' })).toHaveTextContent('1 of 2 not estimated.');
+      expect(openNumbers()).toEqual([]);
+    });
+
+    it('stay while a branch or an area is collapsed', async () => {
+      await start(estimated({ Fields: estimate(1, 6, 2), Reset: estimate(2, 5, 3) }));
+      await userEvent.click(screen.getByRole('button', { name: 'Items under Login' }));
+      expect(sums('Login')).toEqual(['3', '11', '5', '5.7']);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Analysis' }));
+      await waitFor(() => expect(shown()).toEqual([]));
+      expect(areaTotal(analysis)).toContain('5.7 MH expected');
+      expect(areaTotal(analysis)).toContain('1 of 3 not estimated');
+    });
+  });
+});
+
+describe('what assistive technology hears about estimates (FR-025)', () => {
+  // Problems of the page are alerts in the row; refusals of the server arrive as messages, which are announced too
+  const live = () =>
+    Array.from(document.querySelectorAll('[role="alert"], [role="status"], [role="alertdialog"], [aria-live]'))
+      .map((element) => element.textContent)
+      .filter(Boolean);
+  const type = async (keys: string) => {
+    await userEvent.click(screen.getByRole('button', { name: /^Estimate Report: / }));
+    await userEvent.keyboard(keys);
+  };
+
+  it('is nothing for a stored estimate and new totals', async () => {
+    const { fake } = await start(sample());
+    await type('1{Tab}6{Tab}2{Enter}{Escape}');
+    await waitFor(() => expect(fake.byName('Report')?.estimate).toEqual({ optimistic: 1, pessimistic: 6, mostLikely: 2 }));
+
+    expect(screen.getByText('1.4 to 3.6 MH at 80 %')).toBeInTheDocument();
+    expect(live()).toEqual([]);
+  });
+
+  it('is the reason when numbers are refused, by the page and by the server', async () => {
+    const { fake } = await start(sample());
+    await type('8{Enter}');
+    await waitFor(() => expect(live().join()).toContain('Enter the pessimistic and most likely effort too.'));
+    expect(screen.getByRole('textbox', { name: 'Pessimistic of Report' })).toHaveAccessibleDescription(/Enter the pessimistic/);
+
+    fake.fail('estimate', { status: 409, code: 'WorkItemEstimateChanged' });
+    await userEvent.keyboard('9{Tab}8{Enter}{Escape}');
+    await waitFor(() => expect(live().join()).toContain('Someone changed this estimate after you opened it'));
+  });
+});
+
+describe('User Story 6: estimating on a phone', () => {
+  const button = (name: string) => screen.getByRole('button', { name });
+  const input = (label: string) => screen.getByRole('textbox', { name: `${label} of Report` });
+  const chooseEstimate = async () => {
+    await userEvent.click(button('Actions for Report'));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Estimate' }));
+    await waitFor(() => expect(input('Optimistic')).toHaveFocus());
+  };
+
+  it('opens the numbers from the menu, stores them with "Done" and returns the focus', async () => {
+    const { fake } = await start(sample());
+    await chooseEstimate();
+    expect(input('Optimistic')).toHaveAttribute('inputmode', 'decimal');
+    await userEvent.keyboard('1{Tab}6{Tab}2');
+    await userEvent.click(button('Done with the estimate of Report'));
+
+    await waitFor(() => expect(button('Estimate Report: expected 2.5 man-hours')).toHaveFocus());
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    await waitFor(() => expect(fake.byName('Report')?.estimate).toEqual({ optimistic: 1, pessimistic: 6, mostLikely: 2 }));
+  });
+
+  it('stores nothing with "Cancel" and shows the stored numbers again', async () => {
+    const { fake } = await start(sample().map((item) => ({ ...item, estimate: item.name === 'Report' ? { optimistic: 1, pessimistic: 6, mostLikely: 2 } : null })));
+    await userEvent.click(button('Estimate Report: expected 2.5 man-hours'));
+    await userEvent.keyboard('5');
+    await userEvent.click(button('Cancel the estimate of Report'));
+
+    await waitFor(() => expect(button('Estimate Report: expected 2.5 man-hours')).toHaveFocus());
+    expect(sentActions(fake)).toEqual([]);
+  });
+
+  it('leads back to numbers that are open because they cannot be stored', async () => {
+    await start(sample());
+    await chooseEstimate();
+    await userEvent.keyboard('8');
+    await userEvent.click(button('Done with the estimate of Report'));
+    await screen.findByText(/Enter the pessimistic and most likely effort too/);
+
+    await chooseEstimate();
+    expect(input('Optimistic')).toHaveValue('8');
+  });
+
+  it('offers no "Estimate" for a branch', async () => {
+    await start(sample());
+    await userEvent.click(button('Actions for Login'));
+
+    expect(await screen.findByRole('menuitem', { name: 'Description' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Estimate' })).not.toBeInTheDocument();
+  });
+});
+
+describe('User Story 4: ranges', () => {
+  /** Ten items of 1 / 6 / 2 in Analysis, and one without an estimate in Design */
+  const ten = () => [
+    ...Array.from({ length: 10 }, (_, index) => ({
+      ...workItem(`Item ${index + 1}`, analysis),
+      estimate: { optimistic: 1, pessimistic: 6, mostLikely: 2 },
+    })),
+    workItem('Sketches', design),
+  ];
+  const settingsPath = `/projects/${projectId}/settings`;
+  const areaTotal = (areaId: string) => document.querySelector(`[data-area="${areaId}"]`)?.textContent ?? '';
+  const openNote = async (name: string) => {
+    await userEvent.click(screen.getByRole('button', { name: `About the total of ${name}` }));
+    return screen.findByRole('dialog', { name: `About the total of ${name}` });
+  };
+
+  it('stand beside the expected effort, and the project names the confidence', async () => {
+    await start(ten());
+
+    expect(areaTotal(analysis)).toContain('25.0 MH expected');
+    expect(areaTotal(analysis)).toContain('19 to 31 MH');
+    expect(areaTotal(analysis)).not.toContain('80 %');
+    expect(areaTotal(design)).toContain('Nothing estimated');
+    expect(areaTotal(design)).not.toMatch(/\d to \d/);
+    expect(screen.getByText('19 to 31 MH at 80 %')).toBeInTheDocument();
+    expect(screen.getByText('1 of 11 not estimated')).toBeInTheDocument();
+  });
+
+  it('follow the settings of the project, which the notes name', async () => {
+    await start(ten(), { estimation: { ...defaultEstimationModel, correlation: 0, spreadDivisor: 2.6, rangeConfidence: 95 } });
+    // 1.96 × √10 × 5 ÷ 2.6
+    expect(screen.getByText('13 to 37 MH at 95 %')).toBeInTheDocument();
+
+    const ofProject = await openNote('the project');
+    expect(ofProject).toHaveTextContent('Items without an estimate are not included.');
+    expect(ofProject).toHaveTextContent('Do not add up the ranges of areas.');
+    expect(ofProject).toHaveTextContent('In use: confidence 95 %, correlation 0, spread divisor 2.6');
+    await userEvent.keyboard('{Escape}');
+
+    const ofArea = await openNote('Analysis');
+    expect(ofArea).toHaveTextContent('In use: confidence 95 %, correlation 0, spread divisor 2.6');
+    expect(ofArea).not.toHaveTextContent('Do not add up');
+  });
+
+  it('follow an estimate at once', async () => {
+    const { fake } = await start(ten());
+    const release = fake.hold();
+    await userEvent.click(screen.getByRole('button', { name: /^Estimate Sketches: / }));
+    await userEvent.keyboard('10{Tab}10{Tab}10{Enter}');
+
+    expect(screen.getByText('29 to 41 MH at 80 %')).toBeInTheDocument();
+    expect(areaTotal(design)).toContain('10 to 10 MH');
+    release();
+  });
+
+  it('link to the settings, with the keyboard too', async () => {
+    const { router } = await start(ten());
+    // The note opens on focus
+    act(() => screen.getByRole('button', { name: 'About the total of the project' }).focus());
+    const note = await screen.findByRole('dialog', { name: 'About the total of the project' });
+    // The way there with Tab needs a real browser: see the story LinksByKeyboard of Popover
+    act(() => within(note).getByRole('link', { name: 'Estimation settings' }).focus());
+    await userEvent.keyboard('{Enter}');
+
+    await waitFor(() => expect(router.state.location).toMatchObject({ pathname: settingsPath, hash: 'estimation' }));
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Estimation' })).toHaveFocus());
+    expect(screen.getByRole('button', { name: 'How it is calculated' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('link to the opened calculation', async () => {
+    await start(ten());
+    await userEvent.click(within(await openNote('Analysis')).getByRole('link', { name: 'How it is calculated' }));
+
+    const title = await screen.findByRole('button', { name: 'How it is calculated' });
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(title).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('ask before a link leaves typed numbers that are not stored', async () => {
+    const { fake, router } = await start(ten());
+    await userEvent.click(screen.getByRole('button', { name: /^Estimate Sketches: / }));
+    await userEvent.keyboard('4');
+    await userEvent.click(within(await openNote('the project')).getByRole('link', { name: 'Estimation settings' }));
+
+    expect(await screen.findByRole('alertdialog', { name: 'Leave without saving?' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Stay' }));
+    expect(router.state.location.pathname).toBe(path);
+    expect(screen.getByRole('textbox', { name: 'Optimistic of Sketches' })).toHaveValue('4');
+    expect(sentActions(fake)).toEqual([]);
+  });
+});
+
+describe('estimates in a changing tree', () => {
+  const kept = { optimistic: 10, pessimistic: 30, mostLikely: 20 };
+  const own = { optimistic: 1, pessimistic: 6, mostLikely: 2 };
+  /** Form keeps an estimate from the time before Fields, which has one too. Reset has none */
+  const estimated = () => sample().map((item) => ({ ...item, estimate: item.name === 'Form' ? kept : item.name === 'Fields' ? own : null }));
+
+  /** The four numbers of a row; the last one is the expected effort */
+  const numbers = (name: string, index = 0) => {
+    const row = screen.getAllByRole('button', { name: `Move ${name}` })[index]?.closest('[data-work-item]');
+    return Array.from(row?.querySelectorAll('[data-estimate]') ?? []).map((cell) => (cell.querySelector('span') ?? cell).textContent.replace(/^Sum /, ''));
+  };
+  const leaf = (name: string) => screen.getByRole('button', { name: new RegExp(`^Estimate ${name}: `) }).getAttribute('aria-label');
+  const type = async (name: string, keys: string) => {
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(`^Estimate ${name}: `) }));
+    await userEvent.keyboard(keys);
+  };
+  const branchButton = (name: string) => screen.getByRole('button', { name: new RegExp(`^Expected of ${name}: `) });
+
+  it('keeps the estimate of an item that gets its first child, and says so', async () => {
+    const { fake } = await start(sample());
+    await type('Report', '1{Tab}6{Tab}2{Enter}{Escape}');
+    await click('Add child to Report');
+    await userEvent.type(await newInput('Report'), 'Chart{Enter}{Escape}');
+
+    expect(branchButton('Report')).toHaveAccessibleName('Expected of Report: nothing estimated, has an own estimate');
+    await userEvent.click(branchButton('Report'));
+    const note = await screen.findByRole('dialog', { name: 'About the expected effort of Report' });
+    expect(note).toHaveTextContent('Nothing estimated.');
+    expect(note).toHaveTextContent('Own estimate 1 / 6 / 2 (optimistic / pessimistic / most likely). It counts again once this item has no children.');
+    await waitFor(() => expect(stored(fake)).toContain('-Chart'));
+    expect(fake.byName('Report')?.estimate).toEqual(own);
+  });
+
+  it('counts the kept estimate again once the last child is deleted, and not after the undo', async () => {
+    await start(estimated());
+    expect(numbers('Login')[3]).toBe('2.5');
+
+    await click('Delete Fields');
+    expect(leaf('Form')).toBe('Estimate Form: expected 20.0 man-hours');
+    expect(numbers('Login')).toEqual(['10', '30', '20', '20.0']);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(leaf('Fields')).toBe('Estimate Fields: expected 2.5 man-hours');
+    expect(numbers('Login')[3]).toBe('2.5');
+  });
+
+  it('moves the numbers with the last child into another area', async () => {
+    const { fake } = await start(estimated());
+    act(() => tree.root?.onMove({ id: fake.byName('Fields')?.id ?? '', groupId: design, parentId: null, afterId: null }));
+
+    expect(leaf('Form')).toBe('Estimate Form: expected 20.0 man-hours');
+    expect(leaf('Fields')).toBe('Estimate Fields: expected 2.5 man-hours');
+    expect(document.querySelector(`[data-area="${analysis}"]`)).toHaveTextContent('20.0 MH expected');
+    expect(document.querySelector(`[data-area="${design}"]`)).toHaveTextContent('2.5 MH expected');
+    await waitFor(() => expect(stored(fake, design)).toEqual(['Fields', 'Sketches']));
+    expect(fake.byName('Fields')?.estimate).toEqual(own);
+  });
+
+  it('deletes a branch and brings back every estimate, kept ones included', async () => {
+    const { fake } = await start(estimated());
+    await click('Delete Login');
+    expect(screen.queryByText('2.5 MH')).not.toBeInTheDocument();
+    await waitFor(() => expect(stored(fake)).toEqual(['Report']));
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(numbers('Login')).toEqual(['1', '6', '2', '2.5']);
+    await waitFor(() => expect(stored(fake)).toContain('Login'));
+    expect(['Login', 'Form', 'Fields', 'Reset'].map((name) => fake.byName(name)?.estimate)).toEqual([null, kept, own, null]);
+  });
+
+  it('counts the estimates of a copy at once', async () => {
+    const { fake } = await start(estimated());
+    const release = fake.hold();
+    await click('Duplicate Login');
+    await userEvent.keyboard('Logout{Enter}');
+
+    expect(numbers('Logout')).toEqual(['1', '6', '2', '2.5']);
+    expect(document.querySelector(`[data-area="${analysis}"]`)).toHaveTextContent('5.0 MH expected');
+    release();
+    await waitFor(() => expect(fake.state.items.filter((item) => item.name === 'Form').map((item) => item.estimate)).toEqual([kept, kept]));
+  });
+
+  it('copies the stored estimate and leaves typed numbers with their item, also through a delete and its undo', async () => {
+    const { fake } = await start(estimated());
+    fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
+    await type('Fields', '2{Tab}7{Tab}3{Enter}{Escape}');
+    await screen.findByText('Not saved.');
+
+    await click('Duplicate Fields');
+    await userEvent.keyboard('Copy{Enter}');
+    expect(leaf('Copy')).toBe('Estimate Copy: expected 2.5 man-hours');
+    expect(leaf('Fields')).toBe('Estimate Fields: expected 3.5 man-hours');
+
+    await click('Delete Fields');
+    expect(screen.queryByText('Not saved.')).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Retry the estimate of Fields' }));
+    await waitFor(() => expect(fake.byName('Fields')?.estimate).toEqual({ optimistic: 2, pessimistic: 7, mostLikely: 3 }));
+    expect(fake.byName('Copy')?.estimate).toEqual(own);
   });
 });
 

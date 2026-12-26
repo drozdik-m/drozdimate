@@ -1,11 +1,19 @@
 import { z } from 'zod';
+import { parseDecimal } from './estimation/parseDecimal';
 import {
   areaDescriptionMaxLength,
   areaNameMaxLength,
   areaShareMax,
   areaShareMin,
+  correlationMax,
+  correlationMaxDecimals,
+  correlationMin,
   descriptionMaxLength,
   nameMaxLength,
+  rangeConfidences,
+  spreadDivisorMax,
+  spreadDivisorMaxDecimals,
+  spreadDivisorMin,
   workItemDescriptionMaxLength,
   workItemNameMaxLength,
 } from './limits';
@@ -89,3 +97,30 @@ export const workItemDescriptionFormSchema = z.object({
     .string()
     .refine(atMost(workItemDescriptionMaxLength), `A work item description cannot be longer than ${workItemDescriptionMaxLength} characters.`),
 });
+
+/** The message for a correlation outside its limits, too precise or no number, as the server words it */
+export const correlationMessage = `The correlation must be from ${correlationMin} to ${correlationMax}, with at most ${correlationMaxDecimals} decimal places.`;
+
+/** The message for a spread divisor outside its limits, too precise or no number, as the server words it */
+export const spreadDivisorMessage = `The spread divisor must be from ${spreadDivisorMin} to ${spreadDivisorMax}, with at most ${spreadDivisorMaxDecimals} decimal place.`;
+
+/** A number typed with a comma or a point. Nothing is rounded: whatever breaks a limit is refused */
+const typedNumber = (min: number, max: number, maxDecimals: number, message: string) =>
+  z.string().transform((text, context) => {
+    const parsed = parseDecimal(text, maxDecimals);
+    if ('value' in parsed && parsed.value >= min && parsed.value <= max) {
+      return parsed.value;
+    }
+    context.addIssue({ code: 'custom', message });
+    return z.NEVER;
+  });
+
+/** The estimation settings: typed texts in, numbers out */
+export const estimationSettingsFormSchema = z.object({
+  correlation: typedNumber(correlationMin, correlationMax, correlationMaxDecimals, correlationMessage),
+  spreadDivisor: typedNumber(spreadDivisorMin, spreadDivisorMax, spreadDivisorMaxDecimals, spreadDivisorMessage),
+  rangeConfidence: z.number().refine((value) => rangeConfidences.some((allowed) => allowed === value), 'The range confidence must be 50, 80, 90 or 95 %.'),
+});
+
+/** The estimation settings as the form holds them */
+export type EstimationSettingsFormValues = z.input<typeof estimationSettingsFormSchema>;

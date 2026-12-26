@@ -81,4 +81,34 @@ public class DuplicateWorkItemTests
         // Act & Assert
         Assert.Throws<BusinessNotFoundException>(() => new WorkItemTree("A").Project.DuplicateWorkItem(Guid.CreateVersion7()));
     }
+
+    [Fact]
+    public void The_copies_have_equal_estimates_with_versions_of_their_own()
+    {
+        // Arrange
+        var tree = WorkItemTree.WithEstimates();
+        var versions = tree.Breakdown.Items.Select(e => e.EstimateConcurrencyToken).ToHashSet();
+
+        // Act
+        var copies = tree.Project.DuplicateWorkItem(tree["A"].Id);
+
+        // Assert: the kept estimate of the branch, the one of a leaf, and none
+        Assert.Equal([WorkItemTree.Estimate(10, 30, 20), WorkItemTree.Estimate(1, 6, 2), null], copies.Select(e => e.Estimate));
+        Assert.DoesNotContain(copies, e => versions.Contains(e.EstimateConcurrencyToken));
+    }
+
+    [Fact]
+    public void An_estimate_of_the_copy_leaves_the_original_alone()
+    {
+        // Arrange
+        var tree = WorkItemTree.WithEstimates();
+        var original = tree["A1"];
+        var copy = tree.Project.DuplicateWorkItem(original.Id)[0];
+
+        // Act
+        tree.Project.EstimateWorkItem(copy.Id, WorkItemTree.Estimate(2, 8, 4), copy.EstimateConcurrencyToken);
+
+        // Assert
+        Assert.Equal(WorkItemTree.Estimate(1, 6, 2), original.Estimate);
+    }
 }
