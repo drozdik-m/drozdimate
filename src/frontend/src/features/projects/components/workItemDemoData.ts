@@ -4,10 +4,10 @@ import type { WorkItemRowActions } from './WorkItemRow';
 
 // Stories only: items and actions for WorkItemDemo
 
-/** O, P and M in the order they are entered */
-export type DemoNumbers = readonly [optimistic: number, pessimistic: number, mostLikely: number];
+/** O, M and P in the order they are entered */
+export type DemoNumbers = readonly [optimistic: number, mostLikely: number, pessimistic: number];
 
-const toEstimate = ([optimistic, pessimistic, mostLikely]: DemoNumbers): ThreePointEstimate => ({ optimistic, pessimistic, mostLikely });
+const toEstimate = ([optimistic, mostLikely, pessimistic]: DemoNumbers): ThreePointEstimate => ({ optimistic, mostLikely, pessimistic });
 
 export interface DemoItemOptions {
   parent?: string;

@@ -14,12 +14,12 @@ public class ThreePointEstimateModel
     public required decimal Optimistic { get; init; }
 
     /// <summary>
-    /// Gets the effort if most things go wrong; not below <see cref="Optimistic"/>.
-    /// </summary>
-    public required decimal Pessimistic { get; init; }
-
-    /// <summary>
     /// Gets the most probable effort, from <see cref="Optimistic"/> to <see cref="Pessimistic"/>.
     /// </summary>
     public required decimal MostLikely { get; init; }
+
+    /// <summary>
+    /// Gets the effort if most things go wrong; not below <see cref="Optimistic"/>.
+    /// </summary>
+    public required decimal Pessimistic { get; init; }
 }

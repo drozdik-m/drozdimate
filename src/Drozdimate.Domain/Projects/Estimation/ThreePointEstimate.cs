@@ -11,7 +11,7 @@ namespace Drozdimate.Domain.Projects.Estimation;
 /// </summary>
 /// <remarks>
 /// They exist only together, so an estimate is never stored in parts.
-/// The order is optimistic, pessimistic, most likely everywhere: the person first thinks about the range and then picks a value in it.
+/// The order is optimistic, most likely, pessimistic everywhere, from the lowest to the highest, as the PERT formula is usually written.
 /// </remarks>
 public sealed class ThreePointEstimate : ValueObject
 {
@@ -25,11 +25,11 @@ public sealed class ThreePointEstimate : ValueObject
     /// </summary>
     public const string MostLikelyOutsideRangeErrorCode = "EstimateMostLikelyOutsideRange";
 
-    private ThreePointEstimate(ManHours optimistic, ManHours pessimistic, ManHours mostLikely)
+    private ThreePointEstimate(ManHours optimistic, ManHours mostLikely, ManHours pessimistic)
     {
         Optimistic = optimistic;
-        Pessimistic = pessimistic;
         MostLikely = mostLikely;
+        Pessimistic = pessimistic;
     }
 
     /// <summary>
@@ -38,27 +38,27 @@ public sealed class ThreePointEstimate : ValueObject
     public ManHours Optimistic { get; }
 
     /// <summary>
-    /// Gets the effort if most things go wrong, short of a disaster.
-    /// </summary>
-    public ManHours Pessimistic { get; }
-
-    /// <summary>
     /// Gets the effort the person considers the most probable.
     /// </summary>
     public ManHours MostLikely { get; }
 
     /// <summary>
+    /// Gets the effort if most things go wrong, short of a disaster.
+    /// </summary>
+    public ManHours Pessimistic { get; }
+
+    /// <summary>
     /// Creates an estimate.
     /// </summary>
     /// <param name="optimistic">The effort if everything goes well.</param>
-    /// <param name="pessimistic">The effort if most things go wrong.</param>
     /// <param name="mostLikely">The most probable effort.</param>
+    /// <param name="pessimistic">The effort if most things go wrong.</param>
     /// <returns>The estimate.</returns>
     /// <exception cref="BusinessRuleValidationException">
     /// The pessimistic effort is below the optimistic one (<see cref="PessimisticBelowOptimisticErrorCode"/>),
     /// or the most likely effort is not between them (<see cref="MostLikelyOutsideRangeErrorCode"/>).
     /// </exception>
-    public static ThreePointEstimate Create(ManHours optimistic, ManHours pessimistic, ManHours mostLikely)
+    public static ThreePointEstimate Create(ManHours optimistic, ManHours mostLikely, ManHours pessimistic)
     {
         ArgumentNullException.ThrowIfNull(optimistic);
         ArgumentNullException.ThrowIfNull(pessimistic);
@@ -76,7 +76,7 @@ public sealed class ThreePointEstimate : ValueObject
             throw RuleException(MostLikelyOutsideRangeErrorCode, nameof(MostLikely), message);
         }
 
-        return new ThreePointEstimate(optimistic, pessimistic, mostLikely);
+        return new ThreePointEstimate(optimistic, mostLikely, pessimistic);
     }
 
     /// <summary>
@@ -88,7 +88,7 @@ public sealed class ThreePointEstimate : ValueObject
     {
         ArgumentNullException.ThrowIfNull(spreadDivisor);
 
-        var (optimistic, pessimistic, mostLikely) = ((double)Optimistic.Value, (double)Pessimistic.Value, (double)MostLikely.Value);
+        var (optimistic, mostLikely, pessimistic) = ((double)Optimistic.Value, (double)MostLikely.Value, (double)Pessimistic.Value);
         return new ItemEffort(
             Expected: (optimistic + (4 * mostLikely) + pessimistic) / 6,
             Uncertainty: (pessimistic - optimistic) / (double)spreadDivisor.Value);
@@ -98,8 +98,8 @@ public sealed class ThreePointEstimate : ValueObject
     protected override IEnumerable<object?> GetEqualityComponents()
     {
         yield return Optimistic;
-        yield return Pessimistic;
         yield return MostLikely;
+        yield return Pessimistic;
     }
 
     private static BusinessRuleValidationException RuleException(string code, string property, string message)

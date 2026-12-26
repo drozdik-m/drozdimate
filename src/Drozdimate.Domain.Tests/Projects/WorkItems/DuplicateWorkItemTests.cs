@@ -93,7 +93,7 @@ public class DuplicateWorkItemTests
         var copies = tree.Project.DuplicateWorkItem(tree["A"].Id);
 
         // Assert: the kept estimate of the branch, the one of a leaf, and none
-        Assert.Equal([WorkItemTree.Estimate(10, 30, 20), WorkItemTree.Estimate(1, 6, 2), null], copies.Select(e => e.Estimate));
+        Assert.Equal([WorkItemTree.Estimate(10, 20, 30), WorkItemTree.Estimate(1, 2, 6), null], copies.Select(e => e.Estimate));
         Assert.DoesNotContain(copies, e => versions.Contains(e.EstimateConcurrencyToken));
     }
 
@@ -106,9 +106,9 @@ public class DuplicateWorkItemTests
         var copy = tree.Project.DuplicateWorkItem(original.Id)[0];
 
         // Act
-        tree.Project.EstimateWorkItem(copy.Id, WorkItemTree.Estimate(2, 8, 4), copy.EstimateConcurrencyToken);
+        tree.Project.EstimateWorkItem(copy.Id, WorkItemTree.Estimate(2, 4, 8), copy.EstimateConcurrencyToken);
 
         // Assert
-        Assert.Equal(WorkItemTree.Estimate(1, 6, 2), original.Estimate);
+        Assert.Equal(WorkItemTree.Estimate(1, 2, 6), original.Estimate);
     }
 }

@@ -32,7 +32,7 @@ internal static class WorkItemActions
             "add" => (HttpMethod.Post, string.Empty, new { areaId = scenario.Design, parentWorkItemId = item.Id, name = "New" }),
             "rename" => (HttpMethod.Put, $"/{item.Id}/name", new { name = "Renamed", version = item.ConcurrencyToken }),
             "describe" => (HttpMethod.Put, $"/{item.Id}/description", new { description = "Details.", version = item.ConcurrencyToken }),
-            "estimate" => (HttpMethod.Put, $"/{scenario["B"].Id}/estimate", new { estimate = new { optimistic = 1, pessimistic = 6, mostLikely = 2 }, version = scenario["B"].EstimateConcurrencyToken }),
+            "estimate" => (HttpMethod.Put, $"/{scenario["B"].Id}/estimate", new { estimate = new { optimistic = 1, mostLikely = 2, pessimistic = 6 }, version = scenario["B"].EstimateConcurrencyToken }),
             "move" => (HttpMethod.Put, $"/{item.Id}/place", new { areaId = scenario.Build, parentWorkItemId = (Guid?)null, afterItemId = (Guid?)null }),
             "duplicate" => (HttpMethod.Post, $"/{item.Id}/duplicate", null),
             "delete" => (HttpMethod.Delete, $"/{item.Id}", null),
@@ -41,7 +41,7 @@ internal static class WorkItemActions
                 areaId = scenario.Design,
                 parentWorkItemId = (Guid?)null,
                 previousSiblingIds = new[] { item.Id },
-                items = new[] { new { id = Guid.NewGuid(), parentWorkItemId = (Guid?)null, name = "Restored", description = string.Empty, estimate = new { optimistic = 1, pessimistic = 6, mostLikely = 2 } } },
+                items = new[] { new { id = Guid.NewGuid(), parentWorkItemId = (Guid?)null, name = "Restored", description = string.Empty, estimate = new { optimistic = 1, mostLikely = 2, pessimistic = 6 } } },
             }),
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown action."),
         };

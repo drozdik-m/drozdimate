@@ -185,7 +185,7 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
         var branches = breakdown.Items.Where(e => breakdown.IsBranch(e.Id)).ToList();
         var leaves = breakdown.LeavesOf().ToList();
         var numbers = leaves.Select(e => e.Estimate).OfType<ThreePointEstimate>()
-            .Select(e => (Optimistic: e.Optimistic.Value, Pessimistic: e.Pessimistic.Value, MostLikely: e.MostLikely.Value))
+            .Select(e => (Optimistic: e.Optimistic.Value, MostLikely: e.MostLikely.Value, Pessimistic: e.Pessimistic.Value))
             .ToList();
 
         Assert.Multiple(

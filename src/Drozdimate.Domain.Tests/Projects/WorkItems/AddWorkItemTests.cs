@@ -110,7 +110,7 @@ public class AddWorkItemTests
     {
         // Arrange
         var tree = new WorkItemTree("A");
-        tree.SetEstimate("A", WorkItemTree.Estimate(1, 6, 2));
+        tree.SetEstimate("A", WorkItemTree.Estimate(1, 2, 6));
         var version = tree["A"].EstimateConcurrencyToken;
 
         // Act
@@ -118,7 +118,7 @@ public class AddWorkItemTests
 
         // Assert
         Assert.Null(child.Estimate);
-        Assert.Equal(WorkItemTree.Estimate(1, 6, 2), tree["A"].Estimate);
+        Assert.Equal(WorkItemTree.Estimate(1, 2, 6), tree["A"].Estimate);
         Assert.Equal(version, tree["A"].EstimateConcurrencyToken);
     }
 }

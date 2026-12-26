@@ -186,7 +186,7 @@ public class MoveWorkItemTests
 
         // Assert
         Assert.False(tree.Breakdown.IsBranch(tree["A"].Id));
-        Assert.Equal(WorkItemTree.Estimate(10, 30, 20), tree["A"].Estimate);
+        Assert.Equal(WorkItemTree.Estimate(10, 20, 30), tree["A"].Estimate);
     }
 
     private static Guid? IdOf(WorkItemTree tree, string? name) => name is not null ? tree[name].Id : null;

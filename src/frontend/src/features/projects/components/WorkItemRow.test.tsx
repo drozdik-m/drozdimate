@@ -16,7 +16,7 @@ const login: WorkItem = {
   estimate: null,
   estimateVersion: 'e1',
 };
-const sums = { leafCount: 2, missingCount: 0, optimistic: 3, pessimistic: 11, mostLikely: 5, expected: 5.7 };
+const sums = { leafCount: 2, missingCount: 0, optimistic: 3, mostLikely: 5, pessimistic: 11, expected: 5.7 };
 const stored: WorkItemStatus = { isNew: false, isSaving: false, isDuplicating: false, isGone: false };
 
 function renderRow({ status, ...props }: Omit<Partial<WorkItemRowProps>, 'actions' | 'status'> & { status?: Partial<WorkItemStatus> } = {}) {
@@ -172,14 +172,14 @@ describe('WorkItemRow', () => {
   });
 
   it('is a table row with the item, its numbers and its actions', () => {
-    renderRow({ estimates: true, item: { ...login, estimate: { optimistic: 1, pessimistic: 6, mostLikely: 2 } } });
+    renderRow({ estimates: true, item: { ...login, estimate: { optimistic: 1, mostLikely: 2, pessimistic: 6 } } });
     const row = screen.getByRole('row');
     expect(within(row).getByRole('rowheader')).toHaveTextContent('Login');
     expect(within(row).getAllByRole('cell', { hidden: true })).toHaveLength(5);
   });
 
   it('offers what helps after a failed estimate, and shows the numbers', async () => {
-    const typedEstimate = { optimistic: '1', pessimistic: '6', mostLikely: '2' };
+    const typedEstimate = { optimistic: '1', mostLikely: '2', pessimistic: '6' };
     const actions = renderRow({ estimates: true, status: { typedEstimate, estimateFailure: { reason: 'refused', message: 'The reason.' } } });
     expect(screen.getByText(/The reason\./)).toHaveTextContent('Not saved.');
     expect(button('Pessimistic of Login: 6 man-hours')).toHaveAttribute('data-invalid', 'true');
@@ -191,23 +191,23 @@ describe('WorkItemRow', () => {
   });
 
   it('shows numbers typed for a leaf that became a branch as text, only to discard them', () => {
-    const typedEstimate = { optimistic: '1', pessimistic: '', mostLikely: '2' };
+    const typedEstimate = { optimistic: '1', mostLikely: '2', pessimistic: '' };
     renderRow({ estimates: true, isBranch: true, sums, status: { typedEstimate, estimateFailure: { reason: 'refused', message: 'It has children now.' } } });
 
-    expect(screen.getByText('Your numbers: 1 / – / 2 (optimistic / pessimistic / most likely)')).toBeInTheDocument();
+    expect(screen.getByText('Your numbers: 1 / 2 / – (optimistic / most likely / pessimistic)')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Retry the estimate of Login' })).not.toBeInTheDocument();
     expect(button('Discard the estimate of Login')).toBeInTheDocument();
   });
 
   it('keeps the numbers of an item someone else deleted', async () => {
-    const typedEstimate = { optimistic: '1', pessimistic: '6', mostLikely: '2' };
+    const typedEstimate = { optimistic: '1', mostLikely: '2', pessimistic: '6' };
     const actions = renderRow({
       estimates: true,
       status: { isGone: true, typedEstimate, estimateFailure: { reason: 'missing', message: 'This item was deleted by someone else.' } },
     });
 
     expect(screen.getByText(/Your estimate was not saved/)).toBeInTheDocument();
-    expect(screen.getByText(/Your numbers: 1 \/ 6 \/ 2/)).toBeInTheDocument();
+    expect(screen.getByText(/Your numbers: 1 \/ 2 \/ 6/)).toBeInTheDocument();
     await userEvent.click(button('Discard Login'));
     expect(actions.onDiscard).toHaveBeenCalledWith('login', 'estimate');
   });

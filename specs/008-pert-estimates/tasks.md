@@ -73,7 +73,7 @@ C2 Storybook review) before any page.
 - [X] T021 Turn `Project` into a mapped type with `toProject`, and add `estimate` and `estimateVersion` to `WorkItem` and `toWorkItems` in `src/frontend/src/features/projects/api/types.ts`. `toWorkItems` copies fields one by one, so a forgotten one is lost silently: cover both functions in a new `src/frontend/src/features/projects/api/types.test.ts`. Use `toProject` wherever an answer enters the cache: `projectQueries.ts`, `useCreateProject.ts`, `useRenameProject.ts` and `useUpdateProjectDescription.ts` in `src/frontend/src/features/projects/api/`, and `src/frontend/src/features/admin/api/useSeedTestProject.ts`. Repeat `EstimationLimits` in `src/frontend/src/features/projects/limits.ts`, give new items and copies an empty `estimateVersion` wherever `src/frontend/src/features/projects/workItems/` empties their `version` (`pendingWorkItems.ts`, `workItemQueue.ts`, `workItemTree.ts`), and complete the fixtures in `src/frontend/src/test/workItemsServer.ts` and in the tests and stories that no longer compile (after T020)
 - [X] T022 [P] Create `src/frontend/src/features/projects/estimation/parseDecimal.ts` with `parseDecimal.test.ts` as in R-08: comma and point, typed decimals counted, "1,000", "1 000", "+1", "1 MH" and "1.234" refused
 - [X] T023 [P] Create `src/frontend/src/features/projects/estimation/estimate.ts` with `estimate.test.ts`: three texts become an estimate, "remove", "unchanged", "incomplete" or a broken rule, each with its message and the number it is about (after T021, T022)
-- [X] T024 [P] Create `src/frontend/src/features/projects/estimation/effort.ts` with `effort.test.ts`: E of an estimate, rounding with halves up, and the texts for O, P, M, sums, E and a given range, following FR-023 and R-06, including 9.94, 9.96, 10, 9,999.96, 10,000 and 1,000,000 MH (after T021)
+- [X] T024 [P] Create `src/frontend/src/features/projects/estimation/effort.ts` with `effort.test.ts`: E of an estimate, rounding with halves up, and the texts for O, M, P, sums, E and a given range, following FR-023 and R-06, including 9.94, 9.96, 10, 9,999.96, 10,000 and 1,000,000 MH (after T021)
 
 ### Shared components
 
@@ -136,7 +136,7 @@ them with the branches, areas and project. Count the leaves without an estimate 
 
 ### Tests for User Story 2
 
-- [X] T050 [P] [US2] Write `src/frontend/src/features/projects/workItems/workItemTotals.test.ts`: sums of O, P, M and E, counts, the same leaves nested in different ways, kept, missing and deleted ones, areas and projects without items, unchanged sums keep their identity (R-17), and the leaves, missing leaves and expected efforts of `specs/008-pert-estimates/seed-estimates.md`
+- [X] T050 [P] [US2] Write `src/frontend/src/features/projects/workItems/workItemTotals.test.ts`: sums of O, M, P and E, counts, the same leaves nested in different ways, kept, missing and deleted ones, areas and projects without items, unchanged sums keep their identity (R-17), and the leaves, missing leaves and expected efforts of `specs/008-pert-estimates/seed-estimates.md`
 - [X] T051 [US2] Add the scenarios of User Story 2 to `src/frontend/src/features/projects/projectWorkItems.test.tsx`: totals right after Enter and again after a failed store, nothing estimated, no total without items, sums that open no input, collapsed branches and areas
 
 ### Implementation for User Story 2
@@ -253,6 +253,15 @@ the page never scrolls sideways.
 - [X] T087 Run the gates of `specs/008-pert-estimates/quickstart.md` section 5 (after all stories)
 - [X] T088 Run E1 to E17 and the manual checks of `specs/008-pert-estimates/quickstart.md`. List those that need a person for the developer instead of marking them as passed: opening the sources S2, S4 and S5 (SC-011), a screen reader, a touch device, the 3-minute entry of SC-001 (after T084, T087)
 - [X] T089 [P] Align the documents in `specs/008-pert-estimates/` with what was built, including the results for R-11, R-17 and the optional complex property
+
+---
+
+## Phase 10: Changes after the first review (2026-12-26)
+
+- [X] T090 Change the order of the three numbers to optimistic, most likely, pessimistic in the domain, contracts, seed, `src/frontend/src/features/projects/`, all tests and the documents (R-23). Regenerate `src/frontend/src/lib/api/schema.d.ts`. No database change
+- [X] T091 Add the copies of S1 to S3 with their origin and rights to `src/frontend/src/assets/sources/`, and let `src/frontend/src/features/projects/components/SourceList.tsx` link the copy and "Original" (R-24, FR-033), with `SourceList.test.tsx`
+- [X] T092 Explain the spread divisor with its formula in its setting and in "How it is calculated", first in `specs/008-pert-estimates/settings-texts.md`, then in `src/frontend/src/features/projects/estimation/settingsTexts.tsx` (FR-036)
+- [X] T093 Run the gates of `specs/008-pert-estimates/quickstart.md` section 5 again (after T090, T091, T092)
 
 ---
 

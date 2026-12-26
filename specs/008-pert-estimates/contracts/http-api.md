@@ -18,7 +18,7 @@ The first is in `ProjectWorkItemsController`, the second in `ProjectsController`
 ## Storing an estimate
 
 ```json
-{ "estimate": { "optimistic": 1, "pessimistic": 6, "mostLikely": 2 }, "version": "0197…" }
+{ "estimate": { "optimistic": 1, "mostLikely": 2, "pessimistic": 6 }, "version": "0197…" }
 ```
 
 - `version` is the item's `estimateVersion`, not its `version`.

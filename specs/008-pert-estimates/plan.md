@@ -94,6 +94,14 @@ shared UI components, 5 new and 3 changed feature components, 2 changed pages.
 9. **Phone**: "Done" and "Cancel" stand below the inputs
    ([R-10](./research.md#r-10-one-set-of-inputs-placed-by-css)).
 
+### Decided by the developer on 2026-12-26
+
+1. **Order**: optimistic, most likely, pessimistic everywhere
+   ([R-23](./research.md#r-23-the-order-optimistic-most-likely-pessimistic)).
+2. **Sources**: the app serves its own copies where the rights allow it, with the original beside them
+   ([R-24](./research.md#r-24-own-copies-of-the-sources)).
+3. **Spread divisor**: its setting shows its formula, and "How it is calculated" has a step for it.
+
 ### Follow from the spec or from research
 
 1. An estimate change repeats itself when it loses a race; a settings change does too
@@ -121,7 +129,7 @@ shared UI components, 5 new and 3 changed feature components, 2 changed pages.
 - **C2 (after the components and stories)**: the developer reviews all components listed in
   [frontend](./contracts/frontend.md#components) in Storybook at desktop, tablet and phone widths, including
   `Collapsible` (FR-037) and the visible changes above, together with the measured 1,000-row story.
-- **Before release**: a person opens every source link (SC-011). The addresses of S2, S4 and S5 refuse automated requests.
+- **Before release**: a person opens every source link (SC-011). The original addresses of S2, S4 and S5 refuse automated requests.
 
 **Order risks**, each proven by the first task of its layer:
 

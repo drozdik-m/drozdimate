@@ -85,7 +85,7 @@ public class RemoveWorkItemTests
         var deleted = tree.Project.RemoveWorkItem(tree["A"].Id);
 
         // Assert
-        Assert.Equal([WorkItemTree.Estimate(10, 30, 20), WorkItemTree.Estimate(1, 6, 2), null], deleted.Items.Select(e => e.Estimate));
+        Assert.Equal([WorkItemTree.Estimate(10, 20, 30), WorkItemTree.Estimate(1, 2, 6), null], deleted.Items.Select(e => e.Estimate));
     }
 
     [Fact]
@@ -98,10 +98,10 @@ public class RemoveWorkItemTests
         // Act
         tree.Project.RemoveWorkItem(tree["A2"].Id);
         var kept = tree["A"].Estimate;
-        tree.SetEstimate("A", WorkItemTree.Estimate(1, 6, 2));
+        tree.SetEstimate("A", WorkItemTree.Estimate(1, 2, 6));
 
         // Assert
-        Assert.Equal(WorkItemTree.Estimate(10, 30, 20), kept);
-        Assert.Equal(WorkItemTree.Estimate(1, 6, 2), tree["A"].Estimate);
+        Assert.Equal(WorkItemTree.Estimate(10, 20, 30), kept);
+        Assert.Equal(WorkItemTree.Estimate(1, 2, 6), tree["A"].Estimate);
     }
 }

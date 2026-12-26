@@ -141,7 +141,7 @@ public sealed class MoveProjectWorkItemTests(ITestOutputHelper testOutputHelper)
 
         // Assert
         await scenario.AssertTreeAsync(scenario.Build, "A", " A1", " A2");
-        Assert.Equal([(10, 30, 20), (1, 6, 2.5m), null], await scenario.ReadEstimatesAsync(scenario["A"].Id, scenario["A1"].Id, scenario["A2"].Id));
+        Assert.Equal([(10, 20, 30), (1, 2.5m, 6), null], await scenario.ReadEstimatesAsync(scenario["A"].Id, scenario["A1"].Id, scenario["A2"].Id));
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public sealed class MoveProjectWorkItemTests(ITestOutputHelper testOutputHelper)
         // Assert
         var list = await WorkItemScenario.ReadAsync<ProjectWorkItemsModel>(await scenario.SendAsync(HttpMethod.Get, string.Empty));
         var parent = list.Items.Single(e => e.Name == "A");
-        Assert.Equal((false, 10, 30, 20), (parent.IsBranch, parent.Estimate?.Optimistic, parent.Estimate?.Pessimistic, parent.Estimate?.MostLikely));
+        Assert.Equal((false, 10, 20, 30), (parent.IsBranch, parent.Estimate?.Optimistic, parent.Estimate?.MostLikely, parent.Estimate?.Pessimistic));
     }
 
     /// <inheritdoc />

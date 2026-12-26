@@ -167,7 +167,7 @@ public sealed class RestoreProjectWorkItemsTests(ITestOutputHelper testOutputHel
 
         // Assert
         Assert.Equal([10, 1, null], restored.Items.Select(e => e.Estimate?.Optimistic));
-        Assert.Equal([(10, 30, 20), (1, 6, 2.5m), null], await scenario.ReadEstimatesAsync(restored.Items.Select(e => e.Id)));
+        Assert.Equal([(10, 20, 30), (1, 2.5m, 6), null], await scenario.ReadEstimatesAsync(restored.Items.Select(e => e.Id)));
     }
 
     [Fact]
@@ -181,7 +181,7 @@ public sealed class RestoreProjectWorkItemsTests(ITestOutputHelper testOutputHel
             AreaId = scenario.Design,
             ParentWorkItemId = null,
             PreviousSiblingIds = [],
-            Items = [Item(root, null, "Root"), Item(Guid.NewGuid(), root, "Child", new ThreePointEstimateModel { Optimistic = 8, Pessimistic = 5, MostLikely = 6 })],
+            Items = [Item(root, null, "Root"), Item(Guid.NewGuid(), root, "Child", new ThreePointEstimateModel { Optimistic = 8, MostLikely = 6, Pessimistic = 5 })],
         };
 
         // Act

@@ -619,9 +619,9 @@ export interface components {
             /** Format: double */
             optimistic: number | string;
             /** Format: double */
-            pessimistic: number | string;
-            /** Format: double */
             mostLikely: number | string;
+            /** Format: double */
+            pessimistic: number | string;
         };
         /** UpdateEstimationSettingsRequest */
         UpdateEstimationSettingsRequest: {

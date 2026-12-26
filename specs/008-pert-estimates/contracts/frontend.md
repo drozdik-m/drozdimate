@@ -50,7 +50,7 @@ changes to the page instead of guarding them itself.
 | `estimation/parseDecimal.ts` | Text to number or to the reason why not ([R-08](../research.md#r-08-typed-numbers-are-read-by-an-own-parser)) |
 | `estimation/estimate.ts` | The three texts to an estimate, "remove", "incomplete" or a broken rule, with the messages |
 | `estimation/effort.ts` | Effort of an estimate, totals, range, rounding and number texts ([R-06](../research.md#r-06-how-the-numbers-are-calculated)) |
-| `estimation/settingsTexts.tsx`, `notes.tsx`, `sources.ts` | The texts of [settings-texts.md](../settings-texts.md), word for word |
+| `estimation/settingsTexts.tsx`, `notes.tsx`, `sources.ts` | The texts of [settings-texts.md](../settings-texts.md), word for word, and the own copies of the sources ([R-24](../research.md#r-24-own-copies-of-the-sources)) |
 | `workItems/workItemTotals.ts` | One walk over the items: sums of branches, totals of areas and the project, missing leaves |
 | `workItems/pendingWorkItems.ts`, `workItemQueue.ts`, `workItemMessages.ts` | The operation `estimate`, its draft and its messages ([R-09](../research.md#r-09-estimates-in-the-save-queue)) |
 | `workItems/workItemTree.ts` | `duplicateWorkItem` copies the estimate; `nextLeaf(rows, key)` finds the leaf Enter leads to |
@@ -95,11 +95,11 @@ changes to the page instead of guarding them itself.
 
 ### What rows and totals show
 
-- **Leaf**: O, P and M as entered. E with one decimal, or "–" with the hidden text "not estimated". In a narrow list, where
+- **Leaf**: O, M and P as entered. E with one decimal, or "–" with the hidden text "not estimated". In a narrow list, where
   E is the button that opens the inputs, it says "Estimate" instead of "–".
 - **Branch**: grey sums with the hidden word "Sum". Without an estimated leaf below, all four show "–". E has a mark
   for missing estimates and a dotted underline for a kept one. The note says "2 of 7 not estimated." or "Nothing
-  estimated.", and "Own estimate 32 / 112 / 48 (optimistic / pessimistic / most likely). It counts again once this item has
+  estimated.", and "Own estimate 32 / 48 / 112 (optimistic / most likely / pessimistic). It counts again once this item has
   no children."
 - **Totals** count stored estimates and those on their way. Failed, incomplete and deleted rows do not count.
 - **Range**: whole numbers when E is shown as 10.0 MH or more, else one decimal. The low end is at least 0. Equal ends
@@ -125,6 +125,6 @@ changes to the page instead of guarding them itself.
 | `workItemQueue.test.ts` (extended) | Consecutive changes of one estimate; rename and estimate of one item; lost answer; 409; refused branch; item deleted while typing; save as new; undo and duplicate with estimates; an ended session |
 | `EstimateCells.test.tsx` | Keyboard, focus, labels, messages, sums without inputs; E while typing, incomplete and after a failure; "Done" and "Cancel"; the signs of missing and kept estimates |
 | `projectWorkItems.test.tsx` (extended) | Twenty estimates by keyboard alone; totals after each kind of change; column headings by role; notes and their links; leaving with typed numbers; an area and a project without items |
-| `projectSettings.test.tsx` (new) | Texts, limits and messages; "Use defaults"; conflict; one guard for two forms; collapsed formula; both hashes with focus; every source with its address |
+| `projectSettings.test.tsx` (new) | Texts, limits and messages; "Use defaults"; conflict; one guard for two forms; collapsed formula; both hashes with focus; every source with its copy and its original |
 | `Collapsible`, `Prose`, `RadioGroupField`, `Popover`, `SortableTree`, `SectionLayout` tests and stories | States, keyboard, roles; `MarkdownView` unchanged; the heading stays visible and never covers the focused row; where the menu stands at 768 and 1024 points |
 | Texts | One test compares the rendered texts with `settings-texts.md`, so the two cannot drift apart. `vitest.config.ts` has to allow reading that folder |

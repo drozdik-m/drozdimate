@@ -16,16 +16,16 @@ public sealed class EstimateProjectWorkItemTests(ITestOutputHelper testOutputHel
     private readonly ProjectTestData _data = new(testOutputHelper);
 
     /// <summary>
-    /// Gets valid numbers: optimistic, pessimistic, most likely.
+    /// Gets valid numbers: optimistic, most likely, pessimistic.
     /// </summary>
     public static TheoryData<decimal, decimal, decimal> Allowed => new()
     {
-        { 1, 6, 2 },
+        { 1, 2, 6 },
         { 0, 0, 0 },
         { 5, 5, 5 },
-        { 1, 6, 1 },
+        { 1, 1, 6 },
         { 1, 6, 6 },
-        { 0.25m, 1_000, 2.75m },
+        { 0.25m, 2.75m, 1_000 },
         { 1_000, 1_000, 1_000 },
     };
 
@@ -34,37 +34,37 @@ public sealed class EstimateProjectWorkItemTests(ITestOutputHelper testOutputHel
     /// </summary>
     public static TheoryData<decimal, decimal, decimal, string> Refused => new()
     {
-        { -0.01m, 6, 2, WorkItemErrorCodes.EffortOutOfRange },
-        { -2, -1, -1.5m, WorkItemErrorCodes.EffortOutOfRange },
-        { 1, 1_000.01m, 2, WorkItemErrorCodes.EffortOutOfRange },
-        { 1, 6, 1_001, WorkItemErrorCodes.EffortOutOfRange },
-        { 0.125m, 6, 2, WorkItemErrorCodes.EffortTooPrecise },
-        { 1, 6.001m, 2, WorkItemErrorCodes.EffortTooPrecise },
-        { 1, 6, 2.555m, WorkItemErrorCodes.EffortTooPrecise },
-        { 8, 5, 6, WorkItemErrorCodes.PessimisticBelowOptimistic },
-        { 5, 8, 3, WorkItemErrorCodes.MostLikelyOutsideRange },
-        { 5, 8, 8.01m, WorkItemErrorCodes.MostLikelyOutsideRange },
+        { -0.01m, 2, 6, WorkItemErrorCodes.EffortOutOfRange },
+        { -2, -1.5m, -1, WorkItemErrorCodes.EffortOutOfRange },
+        { 1, 2, 1_000.01m, WorkItemErrorCodes.EffortOutOfRange },
+        { 1, 1_001, 6, WorkItemErrorCodes.EffortOutOfRange },
+        { 0.125m, 2, 6, WorkItemErrorCodes.EffortTooPrecise },
+        { 1, 2, 6.001m, WorkItemErrorCodes.EffortTooPrecise },
+        { 1, 2.555m, 6, WorkItemErrorCodes.EffortTooPrecise },
+        { 8, 6, 5, WorkItemErrorCodes.PessimisticBelowOptimistic },
+        { 5, 3, 8, WorkItemErrorCodes.MostLikelyOutsideRange },
+        { 5, 8.01m, 8, WorkItemErrorCodes.MostLikelyOutsideRange },
     };
 
     [Theory]
     [MemberData(nameof(Allowed))]
-    public async Task The_estimate_is_stored_with_a_new_version_of_its_own(decimal optimistic, decimal pessimistic, decimal mostLikely)
+    public async Task The_estimate_is_stored_with_a_new_version_of_its_own(decimal optimistic, decimal mostLikely, decimal pessimistic)
     {
         // Arrange
         await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A", "B"]);
         var item = scenario["A"];
 
         // Act
-        var response = await SendAsync(scenario, item.Id, (optimistic, pessimistic, mostLikely), item.EstimateConcurrencyToken);
+        var response = await SendAsync(scenario, item.Id, (optimistic, mostLikely, pessimistic), item.EstimateConcurrencyToken);
 
         // Assert
         var model = await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(response);
         Assert.Equal((item.Id, item.ConcurrencyToken), (model.Id, model.Version));
-        Assert.Equal((optimistic, pessimistic, mostLikely), (model.Estimate?.Optimistic, model.Estimate?.Pessimistic, model.Estimate?.MostLikely));
+        Assert.Equal((optimistic, mostLikely, pessimistic), (model.Estimate?.Optimistic, model.Estimate?.MostLikely, model.Estimate?.Pessimistic));
         Assert.NotEqual(item.EstimateConcurrencyToken, model.EstimateVersion);
 
         var stored = (await scenario.ReadStoredAsync()).Items.ToDictionary(e => e.Name.Value);
-        Assert.Equal(ProjectTestData.Estimate(optimistic, pessimistic, mostLikely), stored["A"].Estimate);
+        Assert.Equal(ProjectTestData.Estimate(optimistic, mostLikely, pessimistic), stored["A"].Estimate);
         Assert.Equal((item.ConcurrencyToken, model.EstimateVersion), (stored["A"].ConcurrencyToken, stored["A"].EstimateConcurrencyToken));
         Assert.Null(stored["B"].Estimate);
     }
@@ -73,11 +73,11 @@ public sealed class EstimateProjectWorkItemTests(ITestOutputHelper testOutputHel
     public async Task An_estimate_is_replaced_and_then_removed()
     {
         // Arrange
-        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"], arrange: project => ProjectTestData.EstimateItem(project, "A", 1, 6, 2));
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"], arrange: project => ProjectTestData.EstimateItem(project, "A", 1, 2, 6));
         var item = scenario["A"];
 
         // Act
-        var replaced = await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(await SendAsync(scenario, item.Id, (2, 8, 4), item.EstimateConcurrencyToken));
+        var replaced = await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(await SendAsync(scenario, item.Id, (2, 4, 8), item.EstimateConcurrencyToken));
         var removed = await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(await SendAsync(scenario, item.Id, null, replaced.EstimateVersion));
 
         // Assert
@@ -91,15 +91,15 @@ public sealed class EstimateProjectWorkItemTests(ITestOutputHelper testOutputHel
     public async Task The_same_numbers_again_are_stored_with_a_new_version()
     {
         // Arrange
-        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"], arrange: project => ProjectTestData.EstimateItem(project, "A", 1, 6, 2));
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"], arrange: project => ProjectTestData.EstimateItem(project, "A", 1, 2, 6));
         var item = scenario["A"];
 
         // Act
-        var model = await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(await SendAsync(scenario, item.Id, (1, 6, 2), item.EstimateConcurrencyToken));
+        var model = await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(await SendAsync(scenario, item.Id, (1, 2, 6), item.EstimateConcurrencyToken));
 
         // Assert
         Assert.NotEqual(item.EstimateConcurrencyToken, model.EstimateVersion);
-        Assert.Equal(ProjectTestData.Estimate(1, 6, 2), await ReadEstimateAsync(scenario, "A"));
+        Assert.Equal(ProjectTestData.Estimate(1, 2, 6), await ReadEstimateAsync(scenario, "A"));
     }
 
     [Fact]
@@ -110,11 +110,11 @@ public sealed class EstimateProjectWorkItemTests(ITestOutputHelper testOutputHel
         var deepest = $"L{WorkItemLimits.MaxLevels}";
 
         // Act
-        var response = await SendAsync(scenario, scenario[deepest].Id, (1, 6, 2), scenario[deepest].EstimateConcurrencyToken);
+        var response = await SendAsync(scenario, scenario[deepest].Id, (1, 2, 6), scenario[deepest].EstimateConcurrencyToken);
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(ProjectTestData.Estimate(1, 6, 2), await ReadEstimateAsync(scenario, deepest));
+        Assert.Equal(ProjectTestData.Estimate(1, 2, 6), await ReadEstimateAsync(scenario, deepest));
     }
 
     [Fact]
@@ -125,11 +125,11 @@ public sealed class EstimateProjectWorkItemTests(ITestOutputHelper testOutputHel
         Assert.Equal(HttpStatusCode.OK, (await scenario.SendAsync(HttpMethod.Delete, $"/{scenario["A1"].Id}")).StatusCode);
 
         // Act
-        var response = await SendAsync(scenario, scenario["A"].Id, (1, 6, 2), scenario["A"].EstimateConcurrencyToken);
+        var response = await SendAsync(scenario, scenario["A"].Id, (1, 2, 6), scenario["A"].EstimateConcurrencyToken);
 
         // Assert
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(ProjectTestData.Estimate(1, 6, 2), await ReadEstimateAsync(scenario, "A"));
+        Assert.Equal(ProjectTestData.Estimate(1, 2, 6), await ReadEstimateAsync(scenario, "A"));
     }
 
     [Fact]
@@ -141,13 +141,13 @@ public sealed class EstimateProjectWorkItemTests(ITestOutputHelper testOutputHel
 
         // Act
         var responses = await Task.WhenAll(
-            SendAsync(scenario, a.Id, (1, 6, 2), a.EstimateConcurrencyToken),
-            SendAsync(scenario, b.Id, (2, 5, 3), b.EstimateConcurrencyToken));
+            SendAsync(scenario, a.Id, (1, 2, 6), a.EstimateConcurrencyToken),
+            SendAsync(scenario, b.Id, (2, 3, 5), b.EstimateConcurrencyToken));
 
         // Assert
         Assert.All(responses, e => Assert.Equal(HttpStatusCode.OK, e.StatusCode));
-        Assert.Equal(ProjectTestData.Estimate(1, 6, 2), await ReadEstimateAsync(scenario, "A"));
-        Assert.Equal(ProjectTestData.Estimate(2, 5, 3), await ReadEstimateAsync(scenario, "B"));
+        Assert.Equal(ProjectTestData.Estimate(1, 2, 6), await ReadEstimateAsync(scenario, "A"));
+        Assert.Equal(ProjectTestData.Estimate(2, 3, 5), await ReadEstimateAsync(scenario, "B"));
     }
 
     [Fact]
@@ -159,23 +159,23 @@ public sealed class EstimateProjectWorkItemTests(ITestOutputHelper testOutputHel
 
         // Act
         var responses = await Task.WhenAll(
-            SendAsync(scenario, item.Id, (1, 6, 2), item.EstimateConcurrencyToken),
+            SendAsync(scenario, item.Id, (1, 2, 6), item.EstimateConcurrencyToken),
             scenario.SendAsync(HttpMethod.Put, $"/{item.Id}/name", new RenameWorkItemRequest { Name = "Renamed", Version = item.ConcurrencyToken }));
 
         // Assert
         Assert.All(responses, e => Assert.Equal(HttpStatusCode.OK, e.StatusCode));
-        Assert.Equal(ProjectTestData.Estimate(1, 6, 2), await ReadEstimateAsync(scenario, "Renamed"));
+        Assert.Equal(ProjectTestData.Estimate(1, 2, 6), await ReadEstimateAsync(scenario, "Renamed"));
     }
 
     [Theory]
     [MemberData(nameof(Refused))]
-    public async Task Numbers_that_break_a_rule_get_400_and_nothing_is_stored(decimal optimistic, decimal pessimistic, decimal mostLikely, string code)
+    public async Task Numbers_that_break_a_rule_get_400_and_nothing_is_stored(decimal optimistic, decimal mostLikely, decimal pessimistic, string code)
     {
         // Arrange
         await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"]);
 
         // Act
-        var response = await SendAsync(scenario, scenario["A"].Id, (optimistic, pessimistic, mostLikely), scenario["A"].EstimateConcurrencyToken);
+        var response = await SendAsync(scenario, scenario["A"].Id, (optimistic, mostLikely, pessimistic), scenario["A"].EstimateConcurrencyToken);
 
         // Assert
         await WorkItemScenario.AssertProblemAsync(response, HttpStatusCode.BadRequest, code);
@@ -184,13 +184,13 @@ public sealed class EstimateProjectWorkItemTests(ITestOutputHelper testOutputHel
 
     [Theory]
     [InlineData("optimistic")]
-    [InlineData("pessimistic")]
     [InlineData("mostLikely")]
+    [InlineData("pessimistic")]
     public async Task An_estimate_without_one_of_its_numbers_gets_400(string missing)
     {
         // Arrange
         await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"]);
-        var numbers = new JsonObject { ["optimistic"] = 1, ["pessimistic"] = 6, ["mostLikely"] = 2 };
+        var numbers = new JsonObject { ["optimistic"] = 1, ["mostLikely"] = 2, ["pessimistic"] = 6 };
         numbers.Remove(missing);
 
         // Act
@@ -207,7 +207,7 @@ public sealed class EstimateProjectWorkItemTests(ITestOutputHelper testOutputHel
     public async Task A_request_without_the_estimate_property_gets_400_instead_of_removing_the_estimate()
     {
         // Arrange
-        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"], arrange: project => ProjectTestData.EstimateItem(project, "A", 1, 6, 2));
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"], arrange: project => ProjectTestData.EstimateItem(project, "A", 1, 2, 6));
 
         // Act
         var response = await SendJsonAsync(scenario, new JsonObject { ["version"] = scenario["A"].EstimateConcurrencyToken });
@@ -225,13 +225,13 @@ public sealed class EstimateProjectWorkItemTests(ITestOutputHelper testOutputHel
         // Arrange: a kept estimate, from the time before the item had a child
         await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"], arrange: project =>
         {
-            ProjectTestData.EstimateItem(project, "A", 1, 6, 2);
+            ProjectTestData.EstimateItem(project, "A", 1, 2, 6);
             project.AddWorkItem(project.Areas.First().Id, project.WorkBreakdown?.Items.Single().Id, WorkItemName.CreateOrThrow("A1"));
         });
         var item = scenario["A"];
 
         // Act
-        var response = await SendAsync(scenario, item.Id, remove ? null : (2, 8, 4), item.EstimateConcurrencyToken);
+        var response = await SendAsync(scenario, item.Id, remove ? null : (2, 4, 8), item.EstimateConcurrencyToken);
 
         // Assert
         await WorkItemScenario.AssertProblemAsync(response, HttpStatusCode.BadRequest, WorkItemErrorCodes.ItemIsBranch);
@@ -244,14 +244,14 @@ public sealed class EstimateProjectWorkItemTests(ITestOutputHelper testOutputHel
         // Arrange
         await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"]);
         var item = scenario["A"];
-        await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(await SendAsync(scenario, item.Id, (1, 6, 2), item.EstimateConcurrencyToken));
+        await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(await SendAsync(scenario, item.Id, (1, 2, 6), item.EstimateConcurrencyToken));
 
         // Act
-        var response = await SendAsync(scenario, item.Id, (2, 8, 4), item.EstimateConcurrencyToken);
+        var response = await SendAsync(scenario, item.Id, (2, 4, 8), item.EstimateConcurrencyToken);
 
         // Assert
         await WorkItemScenario.AssertProblemAsync(response, HttpStatusCode.Conflict, WorkItemErrorCodes.EstimateChanged);
-        Assert.Equal(ProjectTestData.Estimate(1, 6, 2), await ReadEstimateAsync(scenario, "A"));
+        Assert.Equal(ProjectTestData.Estimate(1, 2, 6), await ReadEstimateAsync(scenario, "A"));
     }
 
     [Fact]
@@ -261,7 +261,7 @@ public sealed class EstimateProjectWorkItemTests(ITestOutputHelper testOutputHel
         await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"]);
 
         // Act
-        var response = await SendAsync(scenario, Guid.NewGuid(), (1, 6, 2), Guid.NewGuid());
+        var response = await SendAsync(scenario, Guid.NewGuid(), (1, 2, 6), Guid.NewGuid());
 
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
@@ -275,23 +275,23 @@ public sealed class EstimateProjectWorkItemTests(ITestOutputHelper testOutputHel
         await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"]);
         var item = scenario["A"];
         var key = Guid.NewGuid().ToString();
-        await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(await SendAsync(scenario, item.Id, (1, 6, 2), item.EstimateConcurrencyToken, key));
+        await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(await SendAsync(scenario, item.Id, (1, 2, 6), item.EstimateConcurrencyToken, key));
 
         // Act
-        var response = await SendAsync(scenario, item.Id, (2, 8, 4), item.EstimateConcurrencyToken, key);
+        var response = await SendAsync(scenario, item.Id, (2, 4, 8), item.EstimateConcurrencyToken, key);
 
         // Assert
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(ProjectTestData.Estimate(1, 6, 2), await ReadEstimateAsync(scenario, "A"));
+        Assert.Equal(ProjectTestData.Estimate(1, 2, 6), await ReadEstimateAsync(scenario, "A"));
     }
 
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _data.DisposeAsync();
 
-    private static Task<HttpResponseMessage> SendAsync(WorkItemScenario scenario, Guid itemId, (decimal Optimistic, decimal Pessimistic, decimal MostLikely)? numbers, Guid version, string? key = null)
+    private static Task<HttpResponseMessage> SendAsync(WorkItemScenario scenario, Guid itemId, (decimal Optimistic, decimal MostLikely, decimal Pessimistic)? numbers, Guid version, string? key = null)
     {
-        var estimate = numbers is var (optimistic, pessimistic, mostLikely)
-            ? new ThreePointEstimateModel { Optimistic = optimistic, Pessimistic = pessimistic, MostLikely = mostLikely }
+        var estimate = numbers is var (optimistic, mostLikely, pessimistic)
+            ? new ThreePointEstimateModel { Optimistic = optimistic, MostLikely = mostLikely, Pessimistic = pessimistic }
             : null;
         return scenario.SendAsync(HttpMethod.Put, $"/{itemId}/estimate", new EstimateWorkItemRequest { Estimate = estimate, Version = version }, key);
     }

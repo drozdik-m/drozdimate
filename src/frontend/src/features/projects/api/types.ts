@@ -84,13 +84,13 @@ export type DeletedWorkItems = components['schemas']['DeletedWorkItemsModel'];
 /** The three numbers of an estimate, in man-hours */
 export interface ThreePointEstimate {
   optimistic: number;
-  pessimistic: number;
   mostLikely: number;
+  pessimistic: number;
 }
 
 /** Turns the numbers of an answer into plain ones */
 export function toEstimate(model: components['schemas']['ThreePointEstimateModel'] | null): ThreePointEstimate | null {
-  return model && { optimistic: Number(model.optimistic), pessimistic: Number(model.pessimistic), mostLikely: Number(model.mostLikely) };
+  return model && { optimistic: Number(model.optimistic), mostLikely: Number(model.mostLikely), pessimistic: Number(model.pessimistic) };
 }
 
 /** One work item. A list of them holds siblings in their order, so there is no position */

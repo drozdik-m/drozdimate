@@ -24,7 +24,7 @@ public class EstimateWorkItemTests
         var tree = new WorkItemTree("A", "B");
         var (item, other) = (tree["A"], tree["B"]);
         var (estimateVersion, itemVersion, structureVersion) = (item.EstimateConcurrencyToken, item.ConcurrencyToken, tree.Breakdown.ConcurrencyToken);
-        var estimate = WorkItemTree.Estimate(1, 6, 2);
+        var estimate = WorkItemTree.Estimate(1, 2, 6);
 
         // Act
         var changed = tree.Project.EstimateWorkItem(item.Id, estimate, estimateVersion);
@@ -44,7 +44,7 @@ public class EstimateWorkItemTests
         // Arrange
         var tree = new WorkItemTree("A");
         var item = tree["A"];
-        tree.Project.EstimateWorkItem(item.Id, WorkItemTree.Estimate(1, 6, 2), item.EstimateConcurrencyToken);
+        tree.Project.EstimateWorkItem(item.Id, WorkItemTree.Estimate(1, 2, 6), item.EstimateConcurrencyToken);
 
         // Act & Assert
         tree.Project.EstimateWorkItem(item.Id, WorkItemTree.Estimate(0, 0, 0), item.EstimateConcurrencyToken);
@@ -62,7 +62,7 @@ public class EstimateWorkItemTests
         // Arrange
         var tree = new WorkItemTree("A", "B");
         var item = tree["A"];
-        tree.Project.EstimateWorkItem(item.Id, WorkItemTree.Estimate(1, 6, 2), item.EstimateConcurrencyToken);
+        tree.Project.EstimateWorkItem(item.Id, WorkItemTree.Estimate(1, 2, 6), item.EstimateConcurrencyToken);
         var version = item.EstimateConcurrencyToken;
 
         // Act
@@ -71,7 +71,7 @@ public class EstimateWorkItemTests
         tree.Project.MoveWorkItem(item.Id, tree.Build, null, null);
 
         // Assert
-        Assert.Equal(WorkItemTree.Estimate(1, 6, 2), item.Estimate);
+        Assert.Equal(WorkItemTree.Estimate(1, 2, 6), item.Estimate);
         Assert.Equal(version, item.EstimateConcurrencyToken);
     }
 
@@ -82,14 +82,14 @@ public class EstimateWorkItemTests
         var tree = new WorkItemTree("A");
         var item = tree["A"];
         var outdated = item.EstimateConcurrencyToken;
-        tree.Project.EstimateWorkItem(item.Id, WorkItemTree.Estimate(1, 6, 2), outdated);
+        tree.Project.EstimateWorkItem(item.Id, WorkItemTree.Estimate(1, 2, 6), outdated);
 
         // Act
         var exception = Assert.Throws<BusinessConflictException>(() => tree.Project.EstimateWorkItem(item.Id, null, outdated));
 
         // Assert
         Assert.Equal(WorkBreakdown.EstimateChangedErrorCode, exception.Code?.Key);
-        Assert.Equal(WorkItemTree.Estimate(1, 6, 2), item.Estimate);
+        Assert.Equal(WorkItemTree.Estimate(1, 2, 6), item.Estimate);
     }
 
     [Theory]
@@ -100,16 +100,16 @@ public class EstimateWorkItemTests
         // Arrange
         var tree = new WorkItemTree("A");
         var item = tree["A"];
-        tree.Project.EstimateWorkItem(item.Id, WorkItemTree.Estimate(4, 14, 6), item.EstimateConcurrencyToken);
+        tree.Project.EstimateWorkItem(item.Id, WorkItemTree.Estimate(4, 6, 14), item.EstimateConcurrencyToken);
         tree.Project.AddWorkItem(tree.Design, item.Id, WorkItemTree.Name("A1"));
-        ThreePointEstimate? estimate = remove ? null : WorkItemTree.Estimate(1, 6, 2);
+        ThreePointEstimate? estimate = remove ? null : WorkItemTree.Estimate(1, 2, 6);
 
         // Act
         var exception = Assert.Throws<BusinessRuleValidationException>(() => tree.Project.EstimateWorkItem(item.Id, estimate, item.EstimateConcurrencyToken));
 
         // Assert
         Assert.Equal(WorkBreakdown.ItemIsBranchErrorCode, exception.Code?.Key);
-        Assert.Equal(WorkItemTree.Estimate(4, 14, 6), item.Estimate);
+        Assert.Equal(WorkItemTree.Estimate(4, 6, 14), item.Estimate);
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public class EstimateWorkItemTests
         var tree = new WorkItemTree("A", " A1");
 
         // Act
-        var exception = Assert.Throws<BusinessRuleValidationException>(() => tree.Project.EstimateWorkItem(tree["A"].Id, WorkItemTree.Estimate(1, 6, 2), Guid.CreateVersion7()));
+        var exception = Assert.Throws<BusinessRuleValidationException>(() => tree.Project.EstimateWorkItem(tree["A"].Id, WorkItemTree.Estimate(1, 2, 6), Guid.CreateVersion7()));
 
         // Assert
         Assert.Equal(WorkBreakdown.ItemIsBranchErrorCode, exception.Code?.Key);
@@ -134,10 +134,10 @@ public class EstimateWorkItemTests
         tree.Project.RemoveWorkItem(tree["A1"].Id);
 
         // Act
-        tree.Project.EstimateWorkItem(item.Id, WorkItemTree.Estimate(1, 6, 2), item.EstimateConcurrencyToken);
+        tree.Project.EstimateWorkItem(item.Id, WorkItemTree.Estimate(1, 2, 6), item.EstimateConcurrencyToken);
 
         // Assert
-        Assert.Equal(WorkItemTree.Estimate(1, 6, 2), item.Estimate);
+        Assert.Equal(WorkItemTree.Estimate(1, 2, 6), item.Estimate);
     }
 
     [Fact]

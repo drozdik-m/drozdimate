@@ -211,9 +211,12 @@ describe('User Story 5: tuning the calculation', () => {
     await openSettings();
     await retype(correlation(), '0.5');
 
-    const sources = screen.getAllByRole('link').filter((link) => link.getAttribute('href')?.startsWith('https://'));
-    expect(sources.length).toBeGreaterThanOrEqual(6);
-    for (const source of sources) {
+    const links = screen.getAllByRole('link');
+    const originals = links.filter((link) => link.getAttribute('href')?.startsWith('https://'));
+    const copies = links.filter((link) => /\.pdf(#page=\d+)?$/.test(link.getAttribute('href') ?? '') && !originals.includes(link));
+    expect(originals).toHaveLength(6);
+    expect(copies).toHaveLength(4);
+    for (const source of [...originals, ...copies]) {
       expect(source).toHaveAttribute('target', '_blank');
     }
     await userEvent.click(calculation());
@@ -224,7 +227,7 @@ describe('User Story 5: tuning the calculation', () => {
   it('changes the ranges in Work items without a reload, and no expected effort', async () => {
     const items = Array.from({ length: 10 }, (_, index) => ({
       ...workItem(`Item ${index + 1}`, analysis),
-      estimate: { optimistic: 1, pessimistic: 6, mostLikely: 2 },
+      estimate: { optimistic: 1, mostLikely: 2, pessimistic: 6 },
     }));
     await openSettings();
     server.use(

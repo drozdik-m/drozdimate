@@ -43,8 +43,8 @@ internal static class ProjectWorkItemMapping
             : new ThreePointEstimateModel
             {
                 Optimistic = estimate.Optimistic.Value,
-                Pessimistic = estimate.Pessimistic.Value,
                 MostLikely = estimate.MostLikely.Value,
+                Pessimistic = estimate.Pessimistic.Value,
             };
 
     /// <summary>
@@ -69,7 +69,7 @@ internal static class ProjectWorkItemMapping
     public static ThreePointEstimate? ToEstimate(ThreePointEstimateModel? model)
         => model is null
             ? null
-            : ThreePointEstimate.Create(ManHours.CreateOrThrow(model.Optimistic), ManHours.CreateOrThrow(model.Pessimistic), ManHours.CreateOrThrow(model.MostLikely));
+            : ThreePointEstimate.Create(ManHours.CreateOrThrow(model.Optimistic), ManHours.CreateOrThrow(model.MostLikely), ManHours.CreateOrThrow(model.Pessimistic));
 
     /// <summary>
     /// Maps several work items, in their order.

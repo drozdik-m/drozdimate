@@ -61,8 +61,8 @@ internal static class TestProjectSeed
     private static ThreePointEstimate ToEstimate(SeedEstimate estimate)
         => ThreePointEstimate.Create(
             ManHours.CreateOrThrow(estimate.Optimistic),
-            ManHours.CreateOrThrow(estimate.Pessimistic),
-            ManHours.CreateOrThrow(estimate.MostLikely));
+            ManHours.CreateOrThrow(estimate.MostLikely),
+            ManHours.CreateOrThrow(estimate.Pessimistic));
 
     /// <summary>
     /// Gives a text the line breaks a browser sends.

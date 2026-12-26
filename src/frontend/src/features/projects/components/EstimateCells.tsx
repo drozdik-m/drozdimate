@@ -56,8 +56,8 @@ function expectedOf(texts: EstimateTexts): number | undefined {
 }
 
 /**
- * The cells O, P, M and E of a row: numbers to edit on a leaf, sums on a branch (FR-009, FR-010, FR-034).
- * One set of inputs for every width: a narrow list hides O, P and M, and shows them below the name while they are open (research R-10).
+ * The cells O, M, P and E of a row: numbers to edit on a leaf, sums on a branch (FR-009, FR-010, FR-034).
+ * One set of inputs for every width: a narrow list hides O, M and P, and shows them below the name while they are open (research R-10).
  * Closed cells are plain elements, because there can be a thousand rows (research R-17).
  */
 export function EstimateCells({ item, sums, openAt, locked = false, typed, actions, ...problem }: EstimateCellsProps) {
@@ -157,7 +157,7 @@ function ClosedCells({ item: { id, name }, texts, notStored, locked, actions }: 
               disabled={locked}
               data-invalid={notStored || undefined}
               aria-label={`${estimateLabels[field]} of ${name}: ${texts[field] === '' ? 'empty' : inManHours(texts[field])}`}
-              // Without an estimate, the range comes first
+              // Without an estimate, entering starts with the first number
               onClick={() => actions.onEstimateOpen(id, isEmpty ? 'optimistic' : field)}
             >
               {texts[field]}
@@ -310,7 +310,7 @@ function BranchCells({ item: { name, estimate }, sums }: { item: WorkItem; sums:
   const missingText = isNothingEstimated ? 'Nothing estimated.' : missingCount > 0 ? `${missingCount} of ${leafCount} not estimated.` : undefined;
   const keptText =
     estimate &&
-    `Own estimate ${estimateText(estimate)} (optimistic / pessimistic / most likely). It counts again once this item has no children.`;
+    `Own estimate ${estimateText(estimate)} (optimistic / most likely / pessimistic). It counts again once this item has no children.`;
   const shown = isNothingEstimated ? '–' : expectedText(expected);
 
   const value = isNothingEstimated ? (

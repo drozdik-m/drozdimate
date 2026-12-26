@@ -5,19 +5,19 @@ import { effortOf, effortText, expectedEffort, expectedText, rangeOf, rangeText 
 
 describe('expectedEffort', () => {
   it.each([
-    [1, 6, 2, 2.5],
-    [0.5, 1.5, 1, 1],
+    [1, 2, 6, 2.5],
+    [0.5, 1, 1.5, 1],
     [3, 3, 3, 3],
     [0, 0, 0, 0],
-    [0, 6, 0, 1],
-  ])('of %d / %d / %d is %d', (optimistic, pessimistic, mostLikely, expected) => {
-    expect(expectedEffort({ optimistic, pessimistic, mostLikely })).toBeCloseTo(expected, 12);
+    [0, 0, 6, 1],
+  ])('of %d / %d / %d is %d', (optimistic, mostLikely, pessimistic, expected) => {
+    expect(expectedEffort({ optimistic, mostLikely, pessimistic })).toBeCloseTo(expected, 12);
   });
 });
 
 describe('rangeOf', () => {
-  const estimate = ([optimistic, pessimistic, mostLikely]: readonly number[]): ThreePointEstimate => ({ optimistic, pessimistic, mostLikely });
-  const times = (count: number) => Array.from({ length: count }, () => [1, 6, 2]);
+  const estimate = ([optimistic, mostLikely, pessimistic]: readonly number[]): ThreePointEstimate => ({ optimistic, mostLikely, pessimistic });
+  const times = (count: number) => Array.from({ length: count }, () => [1, 2, 6]);
 
   // The table of FR-018, in its order
   it.each([
@@ -28,8 +28,8 @@ describe('rangeOf', () => {
     [times(10), 0.2, 2.6, 80, '25.0', '12 to 38'],
     [times(10), 0.2, 6, 95, '25.0', '16 to 34'],
     [times(300), 0.2, 6, 80, '750.0', '606 to 894'],
-    [[[1, 6, 2], [0.5, 1.5, 1], [3, 3, 3], [0, 0, 0]], 0.2, 6, 80, '6.5', '5.4 to 7.6'],
-    [[[0, 6, 0]], 0.2, 6, 80, '1.0', '0.0 to 2.3'],
+    [[[1, 2, 6], [0.5, 1, 1.5], [3, 3, 3], [0, 0, 0]], 0.2, 6, 80, '6.5', '5.4 to 7.6'],
+    [[[0, 0, 6]], 0.2, 6, 80, '1.0', '0.0 to 2.3'],
   ])('row %#: correlation %d, divisor %d, confidence %d', (numbers, ...row) => {
     const [correlation, spreadDivisor, rangeConfidence, expected, range] = row;
     const efforts = numbers.map((each) => effortOf(estimate(each), { spreadDivisor }));
@@ -81,7 +81,7 @@ describe('expectedText', () => {
   });
 
   it('rounds halves up, also when the binary sum is a little lower', () => {
-    const items = Array.from({ length: 3 }, () => expectedEffort({ optimistic: 0.47, pessimistic: 0.51, mostLikely: 0.48 }));
+    const items = Array.from({ length: 3 }, () => expectedEffort({ optimistic: 0.47, mostLikely: 0.48, pessimistic: 0.51 }));
 
     expect(expectedText(items.reduce((sum, effort) => sum + effort, 0))).toBe('1.5');
     expect(expectedText(0.25)).toBe('0.3');

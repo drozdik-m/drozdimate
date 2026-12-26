@@ -45,8 +45,8 @@ public sealed class ProjectWorkItemConfiguration : IEntityTypeConfiguration<Proj
         {
             estimate.IsRequired(false);
             estimate.Property(e => e.Optimistic).HasColumnName("EstimateOptimistic").HasConversion(ManHoursConversion.Converter).HasPrecision(6, ManHours.MaxDecimals).IsRequired();
-            estimate.Property(e => e.Pessimistic).HasColumnName("EstimatePessimistic").HasConversion(ManHoursConversion.Converter).HasPrecision(6, ManHours.MaxDecimals).IsRequired();
             estimate.Property(e => e.MostLikely).HasColumnName("EstimateMostLikely").HasConversion(ManHoursConversion.Converter).HasPrecision(6, ManHours.MaxDecimals).IsRequired();
+            estimate.Property(e => e.Pessimistic).HasColumnName("EstimatePessimistic").HasConversion(ManHoursConversion.Converter).HasPrecision(6, ManHours.MaxDecimals).IsRequired();
         });
 
         // Separate from the item's version, so estimating and describing an item at once does not conflict

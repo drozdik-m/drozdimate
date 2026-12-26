@@ -55,7 +55,9 @@ describe('EstimationSettingsForm', () => {
     expect(divisor()).toHaveAccessibleDescription(/How much you trust your optimistic and pessimistic numbers/);
     expect(correlation()).not.toHaveAccessibleDescription(/common rule of thumb/);
     expect(screen.getByRole('heading', { level: 3, name: 'How to choose for Spread divisor' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Christian Smart/ })).toHaveAttribute('target', '_blank');
+    for (const link of [/^Christian Smart/, /^Original of Christian Smart/]) {
+      expect(screen.getByRole('link', { name: link })).toHaveAttribute('target', '_blank');
+    }
   });
 
   it('stores typed numbers with a comma or a point, with the version they were edited from', async () => {

@@ -176,8 +176,8 @@ describe('duplicateWorkItem', () => {
 });
 
 describe('estimates of a copied, removed and restored subtree', () => {
-  const kept = { optimistic: 10, pessimistic: 30, mostLikely: 20 };
-  const own = { optimistic: 1, pessimistic: 6, mostLikely: 2 };
+  const kept = { optimistic: 10, mostLikely: 20, pessimistic: 30 };
+  const own = { optimistic: 1, mostLikely: 2, pessimistic: 6 };
   /** `form` keeps an estimate from the time before it had a child */
   const estimated = sample.map((item) => ({ ...item, estimate: item.id === 'form' ? kept : item.id === 'fields' ? own : null }));
   const estimates = (items: readonly WorkItem[]) => items.map((item) => [item.id, item.estimate, item.estimateVersion]);

@@ -39,10 +39,10 @@ internal sealed class WorkItemTree
     public static WorkItemTree WithEstimates()
     {
         var tree = new WorkItemTree("A");
-        tree.SetEstimate("A", Estimate(10, 30, 20));
+        tree.SetEstimate("A", Estimate(10, 20, 30));
         tree.Project.AddWorkItem(tree.Design, tree["A"].Id, Name("A1"));
         tree.Project.AddWorkItem(tree.Design, tree["A"].Id, Name("A2"));
-        tree.SetEstimate("A1", Estimate(1, 6, 2));
+        tree.SetEstimate("A1", Estimate(1, 2, 6));
         tree.AddAll(tree.Design, "B");
         return tree;
     }
@@ -51,8 +51,8 @@ internal sealed class WorkItemTree
 
     public static WorkItemDescription Text(string text) => WorkItemDescription.CreateOrThrow(text);
 
-    public static ThreePointEstimate Estimate(decimal optimistic, decimal pessimistic, decimal mostLikely)
-        => ThreePointEstimate.Create(ManHours.CreateOrThrow(optimistic), ManHours.CreateOrThrow(pessimistic), ManHours.CreateOrThrow(mostLikely));
+    public static ThreePointEstimate Estimate(decimal optimistic, decimal mostLikely, decimal pessimistic)
+        => ThreePointEstimate.Create(ManHours.CreateOrThrow(optimistic), ManHours.CreateOrThrow(mostLikely), ManHours.CreateOrThrow(pessimistic));
 
     /// <summary>
     /// Estimates a leaf, whatever its version.

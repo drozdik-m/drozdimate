@@ -17,7 +17,7 @@ import {
   settingTexts,
   type EstimationSettingName,
 } from './settingsTexts';
-import { sources, type SourceReference } from './sources';
+import { sources, type Source, type SourceReference } from './sources';
 
 const lines = specification.split(/\r?\n/);
 
@@ -141,14 +141,18 @@ describe('the texts about estimation', () => {
     expect(furtherReadingSources).toEqual(sourcesOf(furtherReadingTitle));
   });
 
-  it('have the title and address of every source', () => {
+  it('have the title, the address and the copy of every source', () => {
     const rows = section('Sources')
       .filter((line) => /^\| S\d/.test(line))
       .map((line) => line.split('|').map((cell) => cell.trim()))
-      .map(([, id, title, address]) => [id, { title, address }]);
+      .map(([, id, title, address, copy]) => [id, { title, address, copy: copy.startsWith('none') ? undefined : copy }]);
 
     expect(rows).toHaveLength(5);
-    expect(sources).toEqual(Object.fromEntries(rows));
+    const shownSources = Object.entries<Source>(sources).map(([id, { title, address, copy }]) => [
+      id,
+      { title, address, copy: copy?.address.split('/').pop() },
+    ]);
+    expect(Object.fromEntries(shownSources)).toEqual(Object.fromEntries(rows));
   });
 });
 

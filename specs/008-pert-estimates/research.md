@@ -76,7 +76,7 @@ unit tests of the browser both compare the totals of [seed-estimates.md](./seed-
 
 **What the domain offers**: `Project.CalculateEffort()` and `Project.CalculateAreaEffort(areaId)` (FR-027). No endpoint
 of this feature calls them; the first caller is the next feature that needs totals on the server. They are part of this
-feature because FR-029 asks for tested rules and Principle I puts the rules into the domain. The sums of O, P and M on
+feature because FR-029 asks for tested rules and Principle I puts the rules into the domain. The sums of O, M and P on
 branches exist only in the browser, because they are an overview of this page.
 
 **Alternative considered**: totals only from the server. All seven item changes and the new one would return the sums of
@@ -94,9 +94,9 @@ are the same type.
   "10.0 MH" always stands beside whole numbers, also when the exact value is 9.96.
 - From 10,000 MH on, sums and expected efforts are shown in whole man-hours. The largest possible sum, 1,000,000, then
   has 7 digits and fits the column.
-- **Halves round up**: three items of 0.47 / 0.51 / 0.48 add up to 1.45, but the binary sum is 1.4499999999999997 and
+- **Halves round up**: three items of 0.47 / 0.48 / 0.51 add up to 1.45, but the binary sum is 1.4499999999999997 and
   would round down. In a check of 1,600 sums, 4 were rounded wrongly. Adding 1e-9 before rounding corrected all of them.
-- Totals take a list of `ItemEffort(Expected, Uncertainty)` and know nothing about O, P and M (FR-026).
+- Totals take a list of `ItemEffort(Expected, Uncertainty)` and know nothing about O, M and P (FR-026).
 - `EffortTotal` holds no numbers when nothing is estimated, so 0 cannot be shown by mistake (FR-015).
 - The sums Σσ, Σσ² and ΣE are added leaf by leaf, so nesting cannot change the result (FR-016).
 
@@ -226,7 +226,7 @@ anything); `treegrid` (expects arrow keys between cells, which conflicts with th
 **Decision**: `EffortSummary` shows expected effort, range and missing estimates in both places.
 
 - **Area heading**, from 40rem: the same grid tracks as a row. E stands in the E column, and its (i) icon in the track
-  of the actions, so it is directly beside E. Range and missing estimates stand before E in the tracks of O, P and M, which
+  of the actions, so it is directly beside E. Range and missing estimates stand before E in the tracks of O, M and P, which
   a heading does not need. The rest shares the name track and wraps. "Add work item" therefore moves from the end of the
   line to the item count.
 - **Area heading**, narrower: the summary is a line under the name.
@@ -375,9 +375,9 @@ scrolls away with the end of its group, so only one is visible at a time.
 - It takes about 36 points of height with a mouse and 44 on touch screens. On a 1920 by 1080 screen about 25 rows stay
   visible; SC-003 of feature 005 requires 20.
 
-**Alternative considered**: a heading that scrolls away. The inputs have no visible labels in the row, and the order
-O, P, M differs from what most people know. Swapping P and M is always refused, but a single number typed into the wrong
-column can pass: 1 / 6 / 2 with a new M of 3 typed into P becomes a valid 1 / 3 / 2.
+**Alternative considered**: a heading that scrolls away. The inputs have no visible labels in the row. Swapping P and M is
+always refused, but a single number typed into the wrong column can pass: 1 / 2 / 6 with a new M of 3 typed into P becomes
+a valid 1 / 2 / 3.
 
 ## R-22 The section menu moves above the content below 64rem
 
@@ -398,3 +398,28 @@ and 1024 points, so checkpoint C2 covers them.
 
 **Alternatives considered**: keeping the menu (tablets and half-screen windows would lose the inputs in the row); a
 narrower left column (would have to shrink from 256 to 32 points at 768).
+
+## R-23 The order optimistic, most likely, pessimistic
+
+**Decision** (*decided by the developer* on 2026-12-26): every place uses the order O, M, P: columns, inputs, texts,
+messages, contracts, factories, seed and tests.
+
+- `estimateFields` holds the order for the browser. Columns, keyboard, phone inputs and messages follow it.
+- The order of the checks stays: P below O is reported first, because no M could be right then.
+- `ThreePointEstimate.Create` takes three values of one type, so the compiler does not notice swapped arguments. The rule
+  O ≤ M ≤ P refuses every swap of different numbers.
+- The columns of `ProjectWorkItem.sql` keep their old order. Moving them would make the next publish rebuild the table, and
+  nothing reads columns by position.
+
+## R-24 Own copies of the sources
+
+**Decision** (*decided by the developer* on 2026-12-26): the PDFs are in `src/frontend/src/assets/sources`, imported by
+`estimation/sources.ts`.
+
+- Vite puts them into the build under a name with a hash. A missing file fails the build; in `public/` the server would
+  answer with the start page instead.
+- They are about 7 MB together and load only when someone opens one.
+- `#page=` opens the guide of 474 pages at the named page. Its printed page 158 is page 170 of the file.
+- The fonts of the app and of the sign-in page have been served by the app since feature 001.
+
+**Alternative considered**: links to web.archive.org. They need no copies, but depend on another site.

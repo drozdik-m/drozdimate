@@ -2,16 +2,16 @@ import type { ThreePointEstimate } from '../api';
 import { effortMax, effortMaxDecimals, effortMin } from '../limits';
 import { parseDecimal } from './parseDecimal';
 
-/** The numbers of an estimate in the order people enter them: first the range, then a value in it */
-export const estimateFields = ['optimistic', 'pessimistic', 'mostLikely'] as const;
+/** The numbers of an estimate in the order people read and enter them, from the lowest to the highest */
+export const estimateFields = ['optimistic', 'mostLikely', 'pessimistic'] as const;
 
 export type EstimateField = (typeof estimateFields)[number];
 
 /** The names of the numbers, as the columns show them */
 export const estimateLabels: Readonly<Record<EstimateField, string>> = {
   optimistic: 'Optimistic',
-  pessimistic: 'Pessimistic',
   mostLikely: 'Most likely',
+  pessimistic: 'Pessimistic',
 };
 
 /** The three numbers as typed */
@@ -31,8 +31,8 @@ export type EstimateReading =
 export function toEstimateTexts(estimate: ThreePointEstimate | null): EstimateTexts {
   return {
     optimistic: estimate ? String(estimate.optimistic) : '',
-    pessimistic: estimate ? String(estimate.pessimistic) : '',
     mostLikely: estimate ? String(estimate.mostLikely) : '',
+    pessimistic: estimate ? String(estimate.pessimistic) : '',
   };
 }
 
@@ -45,7 +45,7 @@ export function estimateOf(texts: EstimateTexts): ThreePointEstimate | null | un
   return reading.kind === 'estimate' ? reading.estimate : reading.kind === 'unchanged' ? null : undefined;
 }
 
-/** The three texts in one line, such as "1 / 6 / 2", with a dash for each empty one */
+/** The three texts in one line, such as "1 / 2 / 6", with a dash for each empty one */
 export const estimateTextsLine = (texts: EstimateTexts) => estimateFields.map((field) => texts[field].trim() || '–').join(' / ');
 
 const nameOf = (field: EstimateField) => estimateLabels[field].toLowerCase();
@@ -79,18 +79,18 @@ export function readEstimate(texts: EstimateTexts, stored: ThreePointEstimate | 
   if (missing.length === estimateFields.length) {
     return { kind: stored ? 'remove' : 'unchanged' };
   }
-  const { optimistic, pessimistic, mostLikely } = values;
-  if (optimistic === undefined || pessimistic === undefined || mostLikely === undefined) {
+  const { optimistic, mostLikely, pessimistic } = values;
+  if (optimistic === undefined || mostLikely === undefined || pessimistic === undefined) {
     return { kind: 'incomplete', field: missing[0], message: `Enter the ${missing.map(nameOf).join(' and ')} effort too.` };
   }
 
-  // The range first: without a valid one, no most likely effort could be right
+  // The range is checked first: without a valid one, no most likely effort could be right
   if (pessimistic < optimistic) {
     return invalid('pessimistic', 'The pessimistic effort cannot be below the optimistic one.');
   }
   if (mostLikely < optimistic || mostLikely > pessimistic) {
     return invalid('mostLikely', `The most likely effort must be between ${optimistic} and ${pessimistic}.`);
   }
-  const estimate = { optimistic, pessimistic, mostLikely };
+  const estimate = { optimistic, mostLikely, pessimistic };
   return isSameEstimate(estimate, stored) ? { kind: 'unchanged' } : { kind: 'estimate', estimate };
 }

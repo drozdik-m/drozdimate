@@ -78,8 +78,8 @@ public sealed class DeleteProjectWorkItemTests(ITestOutputHelper testOutputHelpe
 
         // Assert
         Assert.Equal(
-            [("A", 10, 30, 20), ("A1", 1, 6, 2.5m), ("A2", null, null, null)],
-            deleted.Items.Select(e => (e.Name, e.Estimate?.Optimistic, e.Estimate?.Pessimistic, e.Estimate?.MostLikely)));
+            [("A", 10, 20, 30), ("A1", 1, 2.5m, 6), ("A2", null, null, null)],
+            deleted.Items.Select(e => (e.Name, e.Estimate?.Optimistic, e.Estimate?.MostLikely, e.Estimate?.Pessimistic)));
     }
 
     /// <inheritdoc />

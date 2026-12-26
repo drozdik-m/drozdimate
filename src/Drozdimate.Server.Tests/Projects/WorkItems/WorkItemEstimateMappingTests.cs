@@ -15,21 +15,21 @@ public sealed class WorkItemEstimateMappingTests(ITestOutputHelper testOutputHel
     private readonly ProjectTestData _data = new(testOutputHelper);
 
     /// <summary>
-    /// Gets numbers the domain never writes: optimistic, pessimistic, most likely.
+    /// Gets numbers the domain never writes: optimistic, most likely, pessimistic.
     /// </summary>
     public static TheoryData<decimal?, decimal?, decimal?> Refused => new()
     {
-        { null, 6, 2 },
-        { 1, null, 2 },
-        { 1, 6, null },
+        { null, 2, 6 },
+        { 1, 2, null },
+        { 1, null, 6 },
         { 1, null, null },
-        { null, 6, null },
-        { null, null, 2 },
-        { 6, 1, 2 },
-        { 1, 6, 0.99m },
-        { 1, 6, 6.01m },
-        { -1, 6, 2 },
-        { 1, 1_000.01m, 2 },
+        { null, null, 6 },
+        { null, 2, null },
+        { 6, 2, 1 },
+        { 1, 0.99m, 6 },
+        { 1, 6.01m, 6 },
+        { -1, 2, 6 },
+        { 1, 2, 1_000.01m },
     };
 
     [Fact]
@@ -40,7 +40,7 @@ public sealed class WorkItemEstimateMappingTests(ITestOutputHelper testOutputHel
         var id = scenario["A"].Id;
         Assert.Null(await ReadAsync(scenario, id));
 
-        ThreePointEstimate?[] steps = [ProjectTestData.Estimate(1, 6, 2), ProjectTestData.Estimate(0.25m, 1_000, 2.5m), null, ProjectTestData.Estimate(0, 0, 0)];
+        ThreePointEstimate?[] steps = [ProjectTestData.Estimate(1, 2, 6), ProjectTestData.Estimate(0.25m, 2.5m, 1_000), null, ProjectTestData.Estimate(0, 0, 0)];
         foreach (var estimate in steps)
         {
             // Act
@@ -73,7 +73,7 @@ public sealed class WorkItemEstimateMappingTests(ITestOutputHelper testOutputHel
 
     [Theory]
     [MemberData(nameof(Refused))]
-    public async Task The_database_refuses_an_incomplete_or_wrong_estimate(decimal? optimistic, decimal? pessimistic, decimal? mostLikely)
+    public async Task The_database_refuses_an_incomplete_or_wrong_estimate(decimal? optimistic, decimal? mostLikely, decimal? pessimistic)
     {
         // Arrange
         await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"]);

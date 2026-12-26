@@ -831,7 +831,7 @@ describe('User Story 6: duplicating', () => {
 });
 
 describe('estimating leaves', () => {
-  const estimate = (optimistic: number, pessimistic: number, mostLikely: number) => ({ optimistic, pessimistic, mostLikely });
+  const estimate = (optimistic: number, mostLikely: number, pessimistic: number) => ({ optimistic, mostLikely, pessimistic });
 
   /** The sample with estimates by name */
   const estimated = (estimates: Record<string, WorkItem['estimate']>) =>
@@ -863,7 +863,7 @@ describe('estimating leaves', () => {
       await userEvent.keyboard('{Enter}');
       for (const [index, name] of names.entries()) {
         expect(number('Optimistic', name)).toHaveFocus();
-        await userEvent.keyboard(`${index}{Tab}${index + 9}{Tab}${index + 2}.5{Enter}`);
+        await userEvent.keyboard(`${index}{Tab}${index + 2}.5{Tab}${index + 9}{Enter}`);
       }
 
       // Nothing waited for the server, and after the last leaf the keyboard goes on from it
@@ -872,11 +872,11 @@ describe('estimating leaves', () => {
       expect(estimateButton('Leaf 1')).toHaveAccessibleName('Estimate Leaf 1: expected 3.2 man-hours');
       release();
       await waitFor(() => expect(sentActions(fake)).toHaveLength(20), { timeout: 5000 });
-      await waitFor(() => names.forEach((name, index) => expect(storedEstimate(fake, name)).toEqual(estimate(index, index + 9, index + 2.5))));
+      await waitFor(() => names.forEach((name, index) => expect(storedEstimate(fake, name)).toEqual(estimate(index, index + 2.5, index + 9))));
     }, 20_000);
 
     it('skips what is hidden and what is not stored yet, and stores nothing for unchanged numbers', async () => {
-      const { fake } = await start(estimated({ Report: estimate(1, 6, 2) }));
+      const { fake } = await start(estimated({ Report: estimate(1, 2, 6) }));
       const release = fake.hold();
       await click('Add work item to Analysis');
       await userEvent.type(await newInput(), 'Later{Enter}{Escape}');
@@ -888,7 +888,7 @@ describe('estimating leaves', () => {
       expect(number('Optimistic', 'Report')).toHaveValue('1');
       await userEvent.keyboard('{Enter}');
 
-      expect(openNumbers()).toEqual(['Optimistic of Sketches', 'Pessimistic of Sketches', 'Most likely of Sketches']);
+      expect(openNumbers()).toEqual(['Optimistic of Sketches', 'Most likely of Sketches', 'Pessimistic of Sketches']);
       expect(number('Optimistic', 'Sketches')).toHaveFocus();
       release();
       await waitFor(() => expect(stored(fake)).toContain('Later'));
@@ -898,17 +898,17 @@ describe('estimating leaves', () => {
     it('stores when focus leaves the three inputs, not between them', async () => {
       const { fake } = await start(sample());
       await open('Report');
-      await userEvent.keyboard('0,5{Tab}6{Tab}2');
+      await userEvent.keyboard('0,5{Tab}2{Tab}6');
       expect(sentActions(fake)).toEqual([]);
 
       await userEvent.click(screen.getByRole('heading', { level: 1, name: 'Shop' }));
 
-      await waitFor(() => expect(storedEstimate(fake, 'Report')).toEqual(estimate(0.5, 6, 2)));
+      await waitFor(() => expect(storedEstimate(fake, 'Report')).toEqual(estimate(0.5, 2, 6)));
       expect(openNumbers()).toEqual([]);
     });
 
     it('removes an estimate with three empty inputs', async () => {
-      const { fake } = await start(estimated({ Sketches: estimate(1, 6, 2) }));
+      const { fake } = await start(estimated({ Sketches: estimate(1, 2, 6) }));
       await open('Sketches');
       await userEvent.keyboard('{Delete}{Tab}{Delete}{Tab}{Delete}{Enter}');
 
@@ -917,7 +917,7 @@ describe('estimating leaves', () => {
     });
 
     it('brings the old numbers back on Escape', async () => {
-      const { fake } = await start(estimated({ Report: estimate(1, 6, 2) }));
+      const { fake } = await start(estimated({ Report: estimate(1, 2, 6) }));
       await open('Report');
       await userEvent.keyboard('5{Tab}80{Escape}');
 
@@ -928,9 +928,9 @@ describe('estimating leaves', () => {
     });
 
     it.each([
-      ['5{Enter}', 'Enter the pessimistic and most likely effort too.', 'Pessimistic'],
-      ['5{Tab}8{Tab}3{Enter}', 'The most likely effort must be between 5 and 8.', 'Most likely'],
-      ['8{Tab}5{Tab}6{Enter}', 'The pessimistic effort cannot be below the optimistic one.', 'Pessimistic'],
+      ['5{Enter}', 'Enter the most likely and pessimistic effort too.', 'Most likely'],
+      ['5{Tab}3{Tab}8{Enter}', 'The most likely effort must be between 5 and 8.', 'Most likely'],
+      ['8{Tab}6{Tab}5{Enter}', 'The pessimistic effort cannot be below the optimistic one.', 'Pessimistic'],
     ])('stays with a message and focus after "%s"', async (keys, message, field) => {
       const { fake } = await start(sample());
       await open('Report');
@@ -947,13 +947,13 @@ describe('estimating leaves', () => {
       await open('Report');
       await userEvent.keyboard('5');
       await open('Reset');
-      expect(screen.getByRole('alert')).toHaveTextContent('Enter the pessimistic and most likely effort too.');
+      expect(screen.getByRole('alert')).toHaveTextContent('Enter the most likely and pessimistic effort too.');
 
-      await userEvent.keyboard('1{Tab}6{Tab}2{Enter}');
+      await userEvent.keyboard('1{Tab}2{Tab}6{Enter}');
 
       expect(number('Optimistic', 'Report')).toHaveFocus();
       expect(number('Optimistic', 'Report')).toHaveValue('5');
-      await waitFor(() => expect(storedEstimate(fake, 'Reset')).toEqual(estimate(1, 6, 2)));
+      await waitFor(() => expect(storedEstimate(fake, 'Reset')).toEqual(estimate(1, 2, 6)));
     });
 
     it('does not hide incomplete numbers', async () => {
@@ -984,14 +984,14 @@ describe('estimating leaves', () => {
       const { fake } = await start(estimated({ Report: estimate(1, 1, 1) }));
       fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
       await open('Report');
-      await userEvent.keyboard('1{Tab}6{Tab}2{Enter}');
+      await userEvent.keyboard('1{Tab}2{Tab}6{Enter}');
 
       expect(await screen.findByText('Not saved.')).toBeInTheDocument();
       expect(estimateButton('Report')).toHaveAccessibleName('Estimate Report: expected 2.5 man-hours');
       expect(storedEstimate(fake, 'Report')).toEqual(estimate(1, 1, 1));
 
       await userEvent.click(screen.getByRole('button', { name: 'Retry the estimate of Report' }));
-      await waitFor(() => expect(storedEstimate(fake, 'Report')).toEqual(estimate(1, 6, 2)));
+      await waitFor(() => expect(storedEstimate(fake, 'Report')).toEqual(estimate(1, 2, 6)));
       expect(screen.queryByText('Not saved.')).not.toBeInTheDocument();
       expect(estimateButton('Report')).toHaveFocus();
     });
@@ -1000,7 +1000,7 @@ describe('estimating leaves', () => {
       const { fake } = await start(estimated({ Report: estimate(1, 1, 1) }));
       fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
       await open('Report');
-      await userEvent.keyboard('1{Tab}6{Tab}2{Enter}');
+      await userEvent.keyboard('1{Tab}2{Tab}6{Enter}');
       await screen.findByText('Not saved.');
 
       await open('Report');
@@ -1015,8 +1015,8 @@ describe('estimating leaves', () => {
     it('explains that someone else changed the estimate, and loads theirs', async () => {
       const { fake } = await start(sample());
       await open('Report');
-      changeOnServer(fake, 'Report', { estimate: estimate(4, 14, 6), estimateVersion: 'e2' });
-      await userEvent.keyboard('1{Tab}6{Tab}2{Enter}');
+      changeOnServer(fake, 'Report', { estimate: estimate(4, 6, 14), estimateVersion: 'e2' });
+      await userEvent.keyboard('1{Tab}2{Tab}6{Enter}');
 
       const loadLatest = await screen.findByRole('button', { name: 'Load latest the estimate of Report' });
       expect(loadLatest.parentElement).toHaveTextContent('Not saved. Someone changed this estimate after you opened it');
@@ -1056,14 +1056,14 @@ describe('estimating leaves', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Retry the estimate of Report' }));
 
       expect(number('Optimistic', 'Report')).toHaveValue('5');
-      expect(screen.getByText(/Enter the pessimistic and most likely effort too/)).toBeInTheDocument();
-      await userEvent.keyboard('{Tab}8{Tab}6{Enter}');
-      await waitFor(() => expect(storedEstimate(fake, 'Report')).toEqual(estimate(5, 8, 6)));
+      expect(screen.getByText(/Enter the most likely and pessimistic effort too/)).toBeInTheDocument();
+      await userEvent.keyboard('{Tab}6{Tab}8{Enter}');
+      await waitFor(() => expect(storedEstimate(fake, 'Report')).toEqual(estimate(5, 6, 8)));
     });
 
     it.each([
-      ['a valid estimate', '1{Tab}6{Tab}2', '1 / 6 / 2', estimate(1, 6, 2)],
-      ['incomplete numbers', '1{Tab}6', '1 / 6 / –', null],
+      ['a valid estimate', '1{Tab}2{Tab}6', '1 / 2 / 6', estimate(1, 2, 6)],
+      ['incomplete numbers', '1{Tab}2', '1 / 2 / –', null],
     ])('keeps %s of an item that someone else deleted, and saves it as a new one', async (_, keys, line, expected) => {
       const { fake, queryClient } = await start(sample());
       await open('Report');
@@ -1072,7 +1072,7 @@ describe('estimating leaves', () => {
       fake.state.items = fake.state.items.filter((item) => item.id !== formerId);
       await act(() => queryClient.invalidateQueries());
 
-      expect(await screen.findByText(`Your numbers: ${line} (optimistic / pessimistic / most likely)`)).toBeInTheDocument();
+      expect(await screen.findByText(`Your numbers: ${line} (optimistic / most likely / pessimistic)`)).toBeInTheDocument();
       await userEvent.click(screen.getByRole('button', { name: 'Save as new item' }));
 
       await waitFor(() => expect(fake.byName('Report')).toBeDefined());
@@ -1096,13 +1096,13 @@ describe('estimating leaves', () => {
       server.use(anonymousUser());
       fake.fail('estimate', { status: 401 });
       await open('Report');
-      await userEvent.keyboard('1{Tab}6{Tab}2{Enter}');
+      await userEvent.keyboard('1{Tab}2{Tab}6{Enter}');
 
       const banner = await screen.findByRole('region', { name: 'Session ended' });
       expect(estimateButton('Report')).toHaveAccessibleName('Estimate Report: expected 2.5 man-hours');
       server.use(currentUser());
       await userEvent.click(within(banner).getByRole('button', { name: 'Continue' }));
-      await waitFor(() => expect(storedEstimate(fake, 'Report')).toEqual(estimate(1, 6, 2)));
+      await waitFor(() => expect(storedEstimate(fake, 'Report')).toEqual(estimate(1, 2, 6)));
     });
   });
 
@@ -1118,8 +1118,8 @@ describe('estimating leaves', () => {
       expect(headings('Analysis')).toEqual([
         'Work item',
         'Optimistic, in man-hours',
-        'Pessimistic, in man-hours',
         'Most likely, in man-hours',
+        'Pessimistic, in man-hours',
         'Expected, in man-hours',
         'Actions',
       ]);
@@ -1147,25 +1147,25 @@ describe('estimating leaves', () => {
       Array.from(rowElement(name).querySelectorAll('[data-estimate]')).map((cell) => cell.textContent.replace(/^Sum /, ''));
 
     it('follow right after Enter, and count the stored estimate again when the store fails', async () => {
-      const { fake } = await start(estimated({ Fields: estimate(1, 6, 2), Report: estimate(1, 1, 1) }));
-      expect(sums('Login')).toEqual(['1', '6', '2', '2.5']);
+      const { fake } = await start(estimated({ Fields: estimate(1, 2, 6), Report: estimate(1, 1, 1) }));
+      expect(sums('Login')).toEqual(['1', '2', '6', '2.5']);
       expect(projectTotal()).toEqual(['3.5 MH expected', '2 of 4 not estimated']);
       fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
       const release = fake.hold();
 
       await open('Reset');
-      await userEvent.keyboard('2{Tab}5{Tab}3');
+      await userEvent.keyboard('2{Tab}3{Tab}5');
       expect(sums('Login')[3]).toBe('2.5');
       await userEvent.keyboard('{Enter}');
 
-      expect(sums('Login')).toEqual(['3', '11', '5', '5.7']);
-      expect(sums('Form')).toEqual(['1', '6', '2', '2.5']);
+      expect(sums('Login')).toEqual(['3', '5', '11', '5.7']);
+      expect(sums('Form')).toEqual(['1', '2', '6', '2.5']);
       expect(areaTotal(analysis)).toContain('6.7 MH expected');
       expect(projectTotal()).toEqual(['6.7 MH expected', '1 of 4 not estimated']);
 
       release();
       await screen.findByText('Not saved.');
-      expect(sums('Login')).toEqual(['1', '6', '2', '2.5']);
+      expect(sums('Login')).toEqual(['1', '2', '6', '2.5']);
       expect(projectTotal()).toEqual(['3.5 MH expected', '2 of 4 not estimated']);
     });
 
@@ -1186,8 +1186,8 @@ describe('estimating leaves', () => {
     });
 
     it('open no input on a branch, and say how many leaves are missing', async () => {
-      await start(estimated({ Fields: estimate(1, 6, 2) }));
-      expect(within(rowElement('Login')).queryByRole('button', { name: /^(Estimate|Optimistic|Pessimistic|Most likely)/, hidden: true })).not.toBeInTheDocument();
+      await start(estimated({ Fields: estimate(1, 2, 6) }));
+      expect(within(rowElement('Login')).queryByRole('button', { name: /^(Estimate|Optimistic|Most likely|Pessimistic)/, hidden: true })).not.toBeInTheDocument();
 
       await userEvent.click(screen.getByRole('button', { name: 'Expected of Login: sum 2.5 man-hours, 1 of 2 not estimated' }));
 
@@ -1196,9 +1196,9 @@ describe('estimating leaves', () => {
     });
 
     it('stay while a branch or an area is collapsed', async () => {
-      await start(estimated({ Fields: estimate(1, 6, 2), Reset: estimate(2, 5, 3) }));
+      await start(estimated({ Fields: estimate(1, 2, 6), Reset: estimate(2, 3, 5) }));
       await userEvent.click(screen.getByRole('button', { name: 'Items under Login' }));
-      expect(sums('Login')).toEqual(['3', '11', '5', '5.7']);
+      expect(sums('Login')).toEqual(['3', '5', '11', '5.7']);
 
       await userEvent.click(screen.getByRole('button', { name: 'Analysis' }));
       await waitFor(() => expect(shown()).toEqual([]));
@@ -1221,8 +1221,8 @@ describe('what assistive technology hears about estimates (FR-025)', () => {
 
   it('is nothing for a stored estimate and new totals', async () => {
     const { fake } = await start(sample());
-    await type('1{Tab}6{Tab}2{Enter}{Escape}');
-    await waitFor(() => expect(fake.byName('Report')?.estimate).toEqual({ optimistic: 1, pessimistic: 6, mostLikely: 2 }));
+    await type('1{Tab}2{Tab}6{Enter}{Escape}');
+    await waitFor(() => expect(fake.byName('Report')?.estimate).toEqual({ optimistic: 1, mostLikely: 2, pessimistic: 6 }));
 
     expect(screen.getByText('1.4 to 3.6 MH at 80 %')).toBeInTheDocument();
     expect(live()).toEqual([]);
@@ -1231,11 +1231,11 @@ describe('what assistive technology hears about estimates (FR-025)', () => {
   it('is the reason when numbers are refused, by the page and by the server', async () => {
     const { fake } = await start(sample());
     await type('8{Enter}');
-    await waitFor(() => expect(live().join()).toContain('Enter the pessimistic and most likely effort too.'));
-    expect(screen.getByRole('textbox', { name: 'Pessimistic of Report' })).toHaveAccessibleDescription(/Enter the pessimistic/);
+    await waitFor(() => expect(live().join()).toContain('Enter the most likely and pessimistic effort too.'));
+    expect(screen.getByRole('textbox', { name: 'Most likely of Report' })).toHaveAccessibleDescription(/Enter the most likely/);
 
     fake.fail('estimate', { status: 409, code: 'WorkItemEstimateChanged' });
-    await userEvent.keyboard('9{Tab}8{Enter}{Escape}');
+    await userEvent.keyboard('8{Tab}9{Enter}{Escape}');
     await waitFor(() => expect(live().join()).toContain('Someone changed this estimate after you opened it'));
   });
 });
@@ -1253,16 +1253,16 @@ describe('User Story 6: estimating on a phone', () => {
     const { fake } = await start(sample());
     await chooseEstimate();
     expect(input('Optimistic')).toHaveAttribute('inputmode', 'decimal');
-    await userEvent.keyboard('1{Tab}6{Tab}2');
+    await userEvent.keyboard('1{Tab}2{Tab}6');
     await userEvent.click(button('Done with the estimate of Report'));
 
     await waitFor(() => expect(button('Estimate Report: expected 2.5 man-hours')).toHaveFocus());
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
-    await waitFor(() => expect(fake.byName('Report')?.estimate).toEqual({ optimistic: 1, pessimistic: 6, mostLikely: 2 }));
+    await waitFor(() => expect(fake.byName('Report')?.estimate).toEqual({ optimistic: 1, mostLikely: 2, pessimistic: 6 }));
   });
 
   it('stores nothing with "Cancel" and shows the stored numbers again', async () => {
-    const { fake } = await start(sample().map((item) => ({ ...item, estimate: item.name === 'Report' ? { optimistic: 1, pessimistic: 6, mostLikely: 2 } : null })));
+    const { fake } = await start(sample().map((item) => ({ ...item, estimate: item.name === 'Report' ? { optimistic: 1, mostLikely: 2, pessimistic: 6 } : null })));
     await userEvent.click(button('Estimate Report: expected 2.5 man-hours'));
     await userEvent.keyboard('5');
     await userEvent.click(button('Cancel the estimate of Report'));
@@ -1276,7 +1276,7 @@ describe('User Story 6: estimating on a phone', () => {
     await chooseEstimate();
     await userEvent.keyboard('8');
     await userEvent.click(button('Done with the estimate of Report'));
-    await screen.findByText(/Enter the pessimistic and most likely effort too/);
+    await screen.findByText(/Enter the most likely and pessimistic effort too/);
 
     await chooseEstimate();
     expect(input('Optimistic')).toHaveValue('8');
@@ -1292,11 +1292,11 @@ describe('User Story 6: estimating on a phone', () => {
 });
 
 describe('User Story 4: ranges', () => {
-  /** Ten items of 1 / 6 / 2 in Analysis, and one without an estimate in Design */
+  /** Ten items of 1 / 2 / 6 in Analysis, and one without an estimate in Design */
   const ten = () => [
     ...Array.from({ length: 10 }, (_, index) => ({
       ...workItem(`Item ${index + 1}`, analysis),
-      estimate: { optimistic: 1, pessimistic: 6, mostLikely: 2 },
+      estimate: { optimistic: 1, mostLikely: 2, pessimistic: 6 },
     })),
     workItem('Sketches', design),
   ];
@@ -1384,8 +1384,8 @@ describe('User Story 4: ranges', () => {
 });
 
 describe('estimates in a changing tree', () => {
-  const kept = { optimistic: 10, pessimistic: 30, mostLikely: 20 };
-  const own = { optimistic: 1, pessimistic: 6, mostLikely: 2 };
+  const kept = { optimistic: 10, mostLikely: 20, pessimistic: 30 };
+  const own = { optimistic: 1, mostLikely: 2, pessimistic: 6 };
   /** Form keeps an estimate from the time before Fields, which has one too. Reset has none */
   const estimated = () => sample().map((item) => ({ ...item, estimate: item.name === 'Form' ? kept : item.name === 'Fields' ? own : null }));
 
@@ -1403,7 +1403,7 @@ describe('estimates in a changing tree', () => {
 
   it('keeps the estimate of an item that gets its first child, and says so', async () => {
     const { fake } = await start(sample());
-    await type('Report', '1{Tab}6{Tab}2{Enter}{Escape}');
+    await type('Report', '1{Tab}2{Tab}6{Enter}{Escape}');
     await click('Add child to Report');
     await userEvent.type(await newInput('Report'), 'Chart{Enter}{Escape}');
 
@@ -1411,7 +1411,7 @@ describe('estimates in a changing tree', () => {
     await userEvent.click(branchButton('Report'));
     const note = await screen.findByRole('dialog', { name: 'About the expected effort of Report' });
     expect(note).toHaveTextContent('Nothing estimated.');
-    expect(note).toHaveTextContent('Own estimate 1 / 6 / 2 (optimistic / pessimistic / most likely). It counts again once this item has no children.');
+    expect(note).toHaveTextContent('Own estimate 1 / 2 / 6 (optimistic / most likely / pessimistic). It counts again once this item has no children.');
     await waitFor(() => expect(stored(fake)).toContain('-Chart'));
     expect(fake.byName('Report')?.estimate).toEqual(own);
   });
@@ -1422,7 +1422,7 @@ describe('estimates in a changing tree', () => {
 
     await click('Delete Fields');
     expect(leaf('Form')).toBe('Estimate Form: expected 20.0 man-hours');
-    expect(numbers('Login')).toEqual(['10', '30', '20', '20.0']);
+    expect(numbers('Login')).toEqual(['10', '20', '30', '20.0']);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     expect(leaf('Fields')).toBe('Estimate Fields: expected 2.5 man-hours');
@@ -1448,7 +1448,7 @@ describe('estimates in a changing tree', () => {
     await waitFor(() => expect(stored(fake)).toEqual(['Report']));
 
     await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
-    expect(numbers('Login')).toEqual(['1', '6', '2', '2.5']);
+    expect(numbers('Login')).toEqual(['1', '2', '6', '2.5']);
     await waitFor(() => expect(stored(fake)).toContain('Login'));
     expect(['Login', 'Form', 'Fields', 'Reset'].map((name) => fake.byName(name)?.estimate)).toEqual([null, kept, own, null]);
   });
@@ -1459,7 +1459,7 @@ describe('estimates in a changing tree', () => {
     await click('Duplicate Login');
     await userEvent.keyboard('Logout{Enter}');
 
-    expect(numbers('Logout')).toEqual(['1', '6', '2', '2.5']);
+    expect(numbers('Logout')).toEqual(['1', '2', '6', '2.5']);
     expect(document.querySelector(`[data-area="${analysis}"]`)).toHaveTextContent('5.0 MH expected');
     release();
     await waitFor(() => expect(fake.state.items.filter((item) => item.name === 'Form').map((item) => item.estimate)).toEqual([kept, kept]));
@@ -1468,7 +1468,7 @@ describe('estimates in a changing tree', () => {
   it('copies the stored estimate and leaves typed numbers with their item, also through a delete and its undo', async () => {
     const { fake } = await start(estimated());
     fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
-    await type('Fields', '2{Tab}7{Tab}3{Enter}{Escape}');
+    await type('Fields', '2{Tab}3{Tab}7{Enter}{Escape}');
     await screen.findByText('Not saved.');
 
     await click('Duplicate Fields');
@@ -1480,7 +1480,7 @@ describe('estimates in a changing tree', () => {
     expect(screen.queryByText('Not saved.')).not.toBeInTheDocument();
     await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Retry the estimate of Fields' }));
-    await waitFor(() => expect(fake.byName('Fields')?.estimate).toEqual({ optimistic: 2, pessimistic: 7, mostLikely: 3 }));
+    await waitFor(() => expect(fake.byName('Fields')?.estimate).toEqual({ optimistic: 2, mostLikely: 3, pessimistic: 7 }));
     expect(fake.byName('Copy')?.estimate).toEqual(own);
   });
 });

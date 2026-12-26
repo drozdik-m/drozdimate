@@ -5,14 +5,14 @@ import { WorkItemDemo, type WorkItemDemoProps } from './WorkItemDemo';
 import { demoItem, type DemoNumbers } from './workItemDemoData';
 
 const login = [
-  demoItem('Login', { estimate: [4, 12, 6] }),
+  demoItem('Login', { estimate: [4, 6, 12] }),
   demoItem('Form', { parent: 'Login', description: 'Two fields and a button.\n\nThe password can be shown.' }),
-  demoItem('Fields', { parent: 'Form', estimate: [1, 6, 2] }),
+  demoItem('Fields', { parent: 'Form', estimate: [1, 2, 6] }),
   demoItem('Reset', { parent: 'Login', name: 'Password reset' }),
-  demoItem('Report', { estimate: [2.5, 8, 4] }),
+  demoItem('Report', { estimate: [2.5, 4, 8] }),
 ];
 const eightLevels = Array.from({ length: 8 }, (_, index) =>
-  demoItem(`${index + 1}`, { parent: index === 0 ? undefined : `${index}`, name: `Item on level ${index + 1}`, estimate: index === 7 ? [1, 6, 2] : undefined }),
+  demoItem(`${index + 1}`, { parent: index === 0 ? undefined : `${index}`, name: `Item on level ${index + 1}`, estimate: index === 7 ? [1, 2, 6] : undefined }),
 );
 
 const meta = {
@@ -97,7 +97,7 @@ export const DeletedBySomeoneElse: Story = {
       Import: {
         isGone: true,
         estimateFailure: { reason: 'missing', message: 'This item was deleted by someone else.' },
-        typedEstimate: { optimistic: '1', pessimistic: '6', mostLikely: '' },
+        typedEstimate: { optimistic: '1', mostLikely: '', pessimistic: '6' },
       },
     },
   },
@@ -125,7 +125,7 @@ export const Narrow: Story = {
       await expect(heading.getBoundingClientRect().right).toBe(expected[0].right);
     }
     const headings = canvas.getAllByRole('columnheader').map((heading) => heading.getAttribute('aria-label') ?? heading.textContent);
-    await expect(headings.filter((heading) => /Work item|Expected|Optimistic|Pessimistic|Most likely/.test(heading))).toEqual([
+    await expect(headings.filter((heading) => /Work item|Expected|Optimistic|Most likely|Pessimistic/.test(heading))).toEqual([
       'Work item',
       'Expected, in man-hours',
     ]);
@@ -154,7 +154,7 @@ export const NarrowEditing: Story = {
     await waitFor(() => expect(input('Optimistic')).toHaveFocus());
     const row = rowOf(canvasElement, '8');
     const tree = row.closest('[role="table"]') as HTMLElement;
-    for (const label of ['Optimistic', 'Pessimistic', 'Most likely']) {
+    for (const label of ['Optimistic', 'Most likely', 'Pessimistic']) {
       await expect(input(label).inputMode).toBe('decimal');
       await expect(within(row).getByText(label)).toBeVisible();
       await expect(input(label).getBoundingClientRect().top).toBeGreaterThan((row.querySelector('[data-part="name"]') as HTMLElement).getBoundingClientRect().bottom - 1);
@@ -173,8 +173,8 @@ export const NarrowEditing: Story = {
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Estimate' }));
     await waitFor(() => expect(input('Optimistic')).toHaveFocus());
     await retype('Optimistic', '2');
-    await retype('Pessimistic', '7');
     await retype('Most likely', '3');
+    await retype('Pessimistic', '7');
     await userEvent.click(canvas.getByRole('button', { name: 'Done with the estimate of Item on level 8' }));
     await waitFor(async () => expect(await expectedButton('3.5')).toHaveFocus());
   },
@@ -184,20 +184,20 @@ const twoAreas = [
   ...eightLevels,
   demoItem('Report', { estimate: [1000, 1000, 1000] }),
   demoItem('Sketches', { area: 'Design' }),
-  demoItem('Icons', { parent: 'Sketches', area: 'Design', estimate: [0.25, 999.75, 1.5] }),
-  demoItem('Photos', { parent: 'Sketches', area: 'Design', estimate: [0, 0.5, 0.25] }),
+  demoItem('Icons', { parent: 'Sketches', area: 'Design', estimate: [0.25, 1.5, 999.75] }),
+  demoItem('Photos', { parent: 'Sketches', area: 'Design', estimate: [0, 0.25, 0.5] }),
 ];
 /** The widest number someone can type in good faith: it is above the limit, so it is not stored */
 const tooMuch: WorkItemDemoProps['statuses'] = {
   Photos: {
-    typedEstimate: { optimistic: '1000.25', pessimistic: '1000.25', mostLikely: '1000.25' },
+    typedEstimate: { optimistic: '1000.25', mostLikely: '1000.25', pessimistic: '1000.25' },
     estimateFailure: { reason: 'refused', message: 'An effort must be from 0 to 1,000 man-hours.' },
   },
 };
 
 /** Every number column has one place on all levels and in all areas, a name on level 8 has 80 points, and "1000.25" fits (FR-009, SC-009) */
 const expectColumns: Story['play'] = async ({ canvasElement }) => {
-  for (const column of ['optimistic', 'pessimistic', 'mostLikely', 'expected']) {
+  for (const column of ['optimistic', 'mostLikely', 'pessimistic', 'expected']) {
     const boxes = Array.from(canvasElement.querySelectorAll(`[data-estimate="${column}"]`)).map((cell) => cell.getBoundingClientRect());
     await expect(boxes).toHaveLength(twoAreas.length);
     await expect(new Set(boxes.map(({ left, right }) => `${left} ${right}`)).size).toBe(1);
@@ -238,7 +238,7 @@ export const NarrowTouch: Story = {
 
 // As SC-004 asks: 1,000 items over 6 areas and 4 levels, all expanded.
 // 67 trees of ten items, 7 of them leaves, and 330 leaves on the top level: 799 estimated leaves and 201 branches
-const sampleNumbers: DemoNumbers = [1, 6, 2];
+const sampleNumbers: DemoNumbers = [1, 2, 6];
 const thousand = [
   ...Array.from({ length: 67 }, (_, branch) => {
     const area = `Area ${(branch % 6) + 1}`;

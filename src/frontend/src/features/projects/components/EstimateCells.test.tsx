@@ -7,8 +7,8 @@ import type { EffortSums } from '../estimation/effort';
 import type { EstimateField, EstimateTexts } from '../estimation/estimate';
 import { EstimateCells } from './EstimateCells';
 
-const estimate = (optimistic: number, pessimistic: number, mostLikely: number): ThreePointEstimate => ({ optimistic, pessimistic, mostLikely });
-const texts = (optimistic: string, pessimistic: string, mostLikely: string): EstimateTexts => ({ optimistic, pessimistic, mostLikely });
+const estimate = (optimistic: number, mostLikely: number, pessimistic: number): ThreePointEstimate => ({ optimistic, mostLikely, pessimistic });
+const texts = (optimistic: string, mostLikely: string, pessimistic: string): EstimateTexts => ({ optimistic, mostLikely, pessimistic });
 
 const login: WorkItem = {
   id: 'login',
@@ -66,19 +66,19 @@ function renderCells({ item = login, ...props }: HarnessProps = {}) {
   return { ...spies, show: (current: WorkItem) => rerender(<Harness current={current} />) };
 }
 
-// jsdom knows no container widths, so it shows the narrow list, which hides O, P and M while they are closed
+// jsdom knows no container widths, so it shows the narrow list, which hides O, M and P while they are closed
 const button = (name: string | RegExp) => screen.getByRole('button', { name, hidden: true });
 const input = (name: string) => screen.getByRole('textbox', { name: `${name} of Login` });
 const expected = () => document.querySelector('[data-estimate="expected"]');
 const inputs = () => screen.queryAllByRole('textbox');
 
-const estimated = { ...login, estimate: estimate(1, 6, 2) };
+const estimated = { ...login, estimate: estimate(1, 2, 6) };
 
 describe('EstimateCells of a leaf', () => {
   it('shows that nothing is entered, without a 0', () => {
     renderCells();
 
-    for (const name of ['Optimistic', 'Pessimistic', 'Most likely']) {
+    for (const name of ['Optimistic', 'Most likely', 'Pessimistic']) {
       expect(button(`${name} of Login: empty`)).toHaveTextContent(/^$/);
     }
     expect(expected()).toHaveTextContent('not estimated');
@@ -89,8 +89,8 @@ describe('EstimateCells of a leaf', () => {
     renderCells({ item: estimated });
 
     expect(button('Optimistic of Login: 1 man-hour')).toHaveTextContent('1');
-    expect(button('Pessimistic of Login: 6 man-hours')).toHaveTextContent('6');
     expect(button('Most likely of Login: 2 man-hours')).toHaveTextContent('2');
+    expect(button('Pessimistic of Login: 6 man-hours')).toHaveTextContent('6');
     expect(expected()).toHaveTextContent('2.5');
   });
 
@@ -125,16 +125,16 @@ describe('EstimateCells of a leaf', () => {
     const { onEstimate, onEstimateClose, onEstimateDraft } = renderCells();
     await userEvent.click(button(/^Optimistic/));
 
-    await userEvent.keyboard('1{Tab}6{Tab}');
-    expect(input('Most likely')).toHaveFocus();
+    await userEvent.keyboard('1{Tab}2{Tab}');
+    expect(input('Pessimistic')).toHaveFocus();
     expect(expected()).toHaveTextContent('not estimated');
-    expect(onEstimateDraft).toHaveBeenLastCalledWith(login, texts('1', '6', ''), 'e1');
-    await userEvent.keyboard('2');
+    expect(onEstimateDraft).toHaveBeenLastCalledWith(login, texts('1', '2', ''), 'e1');
+    await userEvent.keyboard('6');
     expect(expected()).toHaveTextContent('2.5');
     expect(onEstimate).not.toHaveBeenCalled();
 
     await userEvent.keyboard('{Enter}');
-    expect(onEstimate).toHaveBeenCalledExactlyOnceWith('login', texts('1', '6', '2'), 'e1');
+    expect(onEstimate).toHaveBeenCalledExactlyOnceWith('login', texts('1', '2', '6'), 'e1');
     expect(onEstimateClose).toHaveBeenCalledExactlyOnceWith('login', true);
     expect(onEstimateDraft).toHaveBeenLastCalledWith(login, undefined, 'e1');
   });
@@ -146,7 +146,7 @@ describe('EstimateCells of a leaf', () => {
 
     await userEvent.click(button('Elsewhere'));
 
-    expect(onEstimate).toHaveBeenCalledExactlyOnceWith('login', texts('1', '8', '2'), 'e1');
+    expect(onEstimate).toHaveBeenCalledExactlyOnceWith('login', texts('1', '2', '8'), 'e1');
     expect(onEstimateClose).toHaveBeenCalledExactlyOnceWith('login', false);
     expect(button('Elsewhere')).toHaveFocus();
   });
@@ -185,13 +185,14 @@ describe('EstimateCells of a leaf', () => {
   });
 
   it.each([
-    ['1{Tab}6', 'Most likely', 'Enter the most likely effort too.'],
-    ['{Tab}6', 'Optimistic', 'Enter the optimistic and most likely effort too.'],
-    ['5{Tab}8{Tab}3', 'Most likely', 'The most likely effort must be between 5 and 8.'],
-    ['8{Tab}5{Tab}6', 'Pessimistic', 'The pessimistic effort cannot be below the optimistic one.'],
-    ['1{Tab}1001{Tab}3', 'Pessimistic', 'An effort must be from 0 to 1,000 man-hours.'],
-    ['1{Tab}6{Tab}2.125', 'Most likely', 'An effort can have at most 2 decimal places.'],
-    ['1h{Tab}6{Tab}2', 'Optimistic', 'Enter the optimistic effort as a plain number, such as 2 or 0.5.'],
+    ['1{Tab}2', 'Pessimistic', 'Enter the pessimistic effort too.'],
+    ['1{Tab}{Tab}6', 'Most likely', 'Enter the most likely effort too.'],
+    ['{Tab}2', 'Optimistic', 'Enter the optimistic and pessimistic effort too.'],
+    ['5{Tab}3{Tab}8', 'Most likely', 'The most likely effort must be between 5 and 8.'],
+    ['8{Tab}6{Tab}5', 'Pessimistic', 'The pessimistic effort cannot be below the optimistic one.'],
+    ['1{Tab}3{Tab}1001', 'Pessimistic', 'An effort must be from 0 to 1,000 man-hours.'],
+    ['1{Tab}2.125{Tab}6', 'Most likely', 'An effort can have at most 2 decimal places.'],
+    ['1h{Tab}2{Tab}6', 'Optimistic', 'Enter the optimistic effort as a plain number, such as 2 or 0.5.'],
   ])('keeps "%s" open and leads to the number the message is about', async (keys, field, message) => {
     const { onEstimate, onEstimateClose } = renderCells();
     await userEvent.click(button(/^Optimistic/));
@@ -208,17 +209,17 @@ describe('EstimateCells of a leaf', () => {
   it('stays open with its message when focus leaves, and stores once the numbers are right', async () => {
     const { onEstimate } = renderCells();
     await userEvent.click(button(/^Optimistic/));
-    await userEvent.keyboard('1{Tab}6');
+    await userEvent.keyboard('1{Tab}2');
     await userEvent.click(button('Elsewhere'));
 
     expect(button('Elsewhere')).toHaveFocus();
-    expect(input('Pessimistic')).toHaveValue('6');
-    expect(screen.getByText('Enter the most likely effort too.')).toBeInTheDocument();
+    expect(input('Most likely')).toHaveValue('2');
+    expect(screen.getByText('Enter the pessimistic effort too.')).toBeInTheDocument();
 
-    await userEvent.type(input('Most likely'), '2');
-    expect(screen.queryByText('Enter the most likely effort too.')).not.toBeInTheDocument();
+    await userEvent.type(input('Pessimistic'), '6');
+    expect(screen.queryByText('Enter the pessimistic effort too.')).not.toBeInTheDocument();
     await userEvent.keyboard('{Enter}');
-    expect(onEstimate).toHaveBeenCalledExactlyOnceWith('login', texts('1', '6', '2'), 'e1');
+    expect(onEstimate).toHaveBeenCalledExactlyOnceWith('login', texts('1', '2', '6'), 'e1');
   });
 
   it('keeps typed numbers and their version when the list is refreshed', async () => {
@@ -226,28 +227,28 @@ describe('EstimateCells of a leaf', () => {
     await userEvent.click(button(/^Optimistic/));
     await userEvent.keyboard('2');
 
-    act(() => show({ ...estimated, estimate: estimate(3, 30, 3), estimateVersion: 'e2' }));
+    act(() => show({ ...estimated, estimate: estimate(3, 3, 30), estimateVersion: 'e2' }));
     expect(input('Optimistic')).toHaveValue('2');
     expect(input('Pessimistic')).toHaveValue('6');
     await userEvent.keyboard('{Enter}');
 
-    expect(onEstimate).toHaveBeenCalledExactlyOnceWith('login', texts('2', '6', '2'), 'e1');
+    expect(onEstimate).toHaveBeenCalledExactlyOnceWith('login', texts('2', '2', '6'), 'e1');
   });
 
   it('shows numbers that failed to store, with their own expected effort, and edits them further', async () => {
-    const { onEstimate, onEstimateDrop } = renderCells({ item: estimated, typed: texts('2', '9', '4') });
+    const { onEstimate, onEstimateDrop } = renderCells({ item: estimated, typed: texts('2', '4', '9') });
 
     expect(button('Optimistic of Login: 2 man-hours')).toHaveAttribute('data-invalid', 'true');
     expect(expected()).toHaveTextContent('4.5');
 
     await userEvent.click(button(/^Optimistic/));
     await userEvent.keyboard('3{Enter}');
-    expect(onEstimate).toHaveBeenCalledExactlyOnceWith('login', texts('3', '9', '4'), 'e1');
+    expect(onEstimate).toHaveBeenCalledExactlyOnceWith('login', texts('3', '4', '9'), 'e1');
     expect(onEstimateDrop).not.toHaveBeenCalled();
   });
 
   it('drops the failed numbers when the stored ones are typed again', async () => {
-    const { onEstimate, onEstimateDrop } = renderCells({ item: estimated, typed: texts('2', '6', '2') });
+    const { onEstimate, onEstimateDrop } = renderCells({ item: estimated, typed: texts('2', '2', '6') });
     await userEvent.click(button(/^Optimistic/));
     await userEvent.keyboard('1{Enter}');
 
@@ -274,20 +275,20 @@ describe('EstimateCells of a leaf', () => {
     await userEvent.click(open());
     await userEvent.keyboard('2');
     await userEvent.click(button('Done with the estimate of Login'));
-    expect(onEstimate).toHaveBeenCalledExactlyOnceWith('login', texts('2', '6', '2'), 'e1');
+    expect(onEstimate).toHaveBeenCalledExactlyOnceWith('login', texts('2', '2', '6'), 'e1');
     // Not the next leaf: "Done" does what leaving does
     expect(onEstimateClose).toHaveBeenLastCalledWith('login', false);
   });
 });
 
 describe('EstimateCells of a branch', () => {
-  const sums: EffortSums = { leafCount: 2, missingCount: 0, optimistic: 3, pessimistic: 11, mostLikely: 5, expected: 34 / 6 };
+  const sums: EffortSums = { leafCount: 2, missingCount: 0, optimistic: 3, mostLikely: 5, pessimistic: 11, expected: 34 / 6 };
   const cellTexts = () => screen.getAllByRole('cell', { hidden: true }).map((cell) => cell.textContent);
 
   it('shows sums and no input', async () => {
     renderCells({ sums });
 
-    expect(cellTexts()).toEqual(['Sum 3', 'Sum 11', 'Sum 5', 'Sum 5.7']);
+    expect(cellTexts()).toEqual(['Sum 3', 'Sum 5', 'Sum 11', 'Sum 5.7']);
     await userEvent.click(screen.getByText('11'));
     expect(inputs()).toHaveLength(0);
     // Nothing to say, so nothing to open
@@ -304,7 +305,7 @@ describe('EstimateCells of a branch', () => {
   });
 
   it('has another sign for a kept estimate', async () => {
-    renderCells({ item: { ...login, estimate: estimate(32, 112, 48) }, sums });
+    renderCells({ item: { ...login, estimate: estimate(32, 48, 112) }, sums });
 
     const sign = button('Expected of Login: sum 5.7 man-hours, has an own estimate');
     expect(sign).toHaveAttribute('data-kept');
@@ -312,31 +313,31 @@ describe('EstimateCells of a branch', () => {
     await userEvent.click(sign);
 
     expect(await screen.findByRole('dialog')).toHaveTextContent(
-      'Own estimate 32 / 112 / 48 (optimistic / pessimistic / most likely). It counts again once this item has no children.',
+      'Own estimate 32 / 48 / 112 (optimistic / most likely / pessimistic). It counts again once this item has no children.',
     );
   });
 
   it('says both in one note', async () => {
-    renderCells({ item: { ...login, estimate: estimate(1, 2, 1.5) }, sums: { ...sums, leafCount: 3, missingCount: 1 } });
+    renderCells({ item: { ...login, estimate: estimate(1, 1.5, 2) }, sums: { ...sums, leafCount: 3, missingCount: 1 } });
 
     const sign = button('Expected of Login: sum 5.7 man-hours, 1 of 3 not estimated, has an own estimate');
     expect(sign).toHaveAttribute('data-kept');
     expect(sign).toHaveAttribute('data-missing');
     await userEvent.click(sign);
 
-    expect(await screen.findByRole('dialog')).toHaveTextContent(/1 of 3 not estimated\.\s+Own estimate 1 \/ 2 \/ 1\.5/);
+    expect(await screen.findByRole('dialog')).toHaveTextContent(/1 of 3 not estimated\.\s+Own estimate 1 \/ 1\.5 \/ 2/);
   });
 
   it('says that nothing is estimated instead of 0', () => {
-    renderCells({ sums: { leafCount: 2, missingCount: 2, optimistic: 0, pessimistic: 0, mostLikely: 0, expected: 0 } });
+    renderCells({ sums: { leafCount: 2, missingCount: 2, optimistic: 0, mostLikely: 0, pessimistic: 0, expected: 0 } });
 
     expect(cellTexts().slice(0, 3)).toEqual(['–nothing estimated', '–nothing estimated', '–nothing estimated']);
     expect(button('Expected of Login: nothing estimated')).toHaveTextContent('–');
   });
 
   it('shows large sums without decimals', () => {
-    renderCells({ sums: { ...sums, optimistic: 9999.75, pessimistic: 10_000.4, mostLikely: 1_000_000, expected: 10_000.4 } });
+    renderCells({ sums: { ...sums, optimistic: 9999.75, mostLikely: 1_000_000, pessimistic: 10_000.4, expected: 10_000.4 } });
 
-    expect(cellTexts()).toEqual(['Sum 9999.75', 'Sum 10000', 'Sum 1000000', 'Sum 10000']);
+    expect(cellTexts()).toEqual(['Sum 9999.75', 'Sum 1000000', 'Sum 10000', 'Sum 10000']);
   });
 });

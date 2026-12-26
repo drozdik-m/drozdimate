@@ -52,7 +52,7 @@ export interface WorkItemRowProps {
   describing?: boolean;
   /** The area is gone, so a deleted item cannot be saved as a new one */
   areaGone?: boolean;
-  /** Shows the columns O, P, M and E, the same in every row of a list */
+  /** Shows the columns O, M, P and E, the same in every row of a list */
   estimates?: boolean;
   /** What the leaves below a branch add up to. Pass the same object while the numbers stay the same */
   sums?: EffortSums;
@@ -350,7 +350,7 @@ function Problem({ columns, children }: { columns: number; children: ReactNode }
 }
 
 function TypedEstimate({ texts }: { texts: NonNullable<WorkItemStatus['typedEstimate']> }) {
-  return <p>Your numbers: {estimateTextsLine(texts)} (optimistic / pessimistic / most likely)</p>;
+  return <p>Your numbers: {estimateTextsLine(texts)} (optimistic / most likely / pessimistic)</p>;
 }
 
 interface FailureActionsProps {

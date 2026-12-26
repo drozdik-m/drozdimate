@@ -17,7 +17,7 @@ public class ProjectEffortTests
         // Arrange
         var tree = new WorkItemTree("A", " A1", " A2", "B");
         tree.AddAll(tree.Build, "C");
-        tree.SetEstimate("A1", WorkItemTree.Estimate(1, 6, 2));
+        tree.SetEstimate("A1", WorkItemTree.Estimate(1, 2, 6));
         tree.SetEstimate("B", WorkItemTree.Estimate(3, 3, 3));
         tree.SetEstimate("C", WorkItemTree.Estimate(4, 4, 4));
 
@@ -38,9 +38,9 @@ public class ProjectEffortTests
         var nested = new WorkItemTree("X", " Y", "  A", "  Z", "   B", " C", "D");
         foreach (var tree in new[] { flat, nested })
         {
-            tree.SetEstimate("A", WorkItemTree.Estimate(1, 6, 2));
-            tree.SetEstimate("B", WorkItemTree.Estimate(2, 5, 3));
-            tree.SetEstimate("C", WorkItemTree.Estimate(4, 14, 6));
+            tree.SetEstimate("A", WorkItemTree.Estimate(1, 2, 6));
+            tree.SetEstimate("B", WorkItemTree.Estimate(2, 3, 5));
+            tree.SetEstimate("C", WorkItemTree.Estimate(4, 6, 14));
         }
 
         // Act & Assert

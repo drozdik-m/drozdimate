@@ -3342,8 +3342,8 @@
         "title": "ThreePointEstimateModel",
         "required": [
           "optimistic",
-          "pessimistic",
-          "mostLikely"
+          "mostLikely",
+          "pessimistic"
         ],
         "type": "object",
         "properties": {
@@ -3355,7 +3355,7 @@
             ],
             "format": "double"
           },
-          "pessimistic": {
+          "mostLikely": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "number",
@@ -3363,7 +3363,7 @@
             ],
             "format": "double"
           },
-          "mostLikely": {
+          "pessimistic": {
             "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?$",
             "type": [
               "number",

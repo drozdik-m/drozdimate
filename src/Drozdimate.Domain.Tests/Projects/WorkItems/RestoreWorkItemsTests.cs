@@ -186,7 +186,7 @@ public class RestoreWorkItemsTests
         var restored = tree.Project.RestoreWorkItems(deleted);
 
         // Assert
-        Assert.Equal([WorkItemTree.Estimate(10, 30, 20), WorkItemTree.Estimate(1, 6, 2), null], restored.Items.Select(e => e.Estimate));
+        Assert.Equal([WorkItemTree.Estimate(10, 20, 30), WorkItemTree.Estimate(1, 2, 6), null], restored.Items.Select(e => e.Estimate));
         Assert.DoesNotContain(restored.Items, e => versions.Contains(e.EstimateConcurrencyToken));
     }
 

@@ -6,7 +6,7 @@ namespace Drozdimate.Domain.Tests.Projects.Estimation;
 public class EffortTotalTests
 {
     /// <summary>
-    /// Gets the table of FR-018: number of leaves of 1 / 6 / 2, correlation, spread divisor, confidence, expected effort, uncertainty, and the ends of the range.
+    /// Gets the table of FR-018: number of leaves of 1 / 2 / 6, correlation, spread divisor, confidence, expected effort, uncertainty, and the ends of the range.
     /// </summary>
     public static TheoryData<int, decimal, decimal, int, double, double, double, double> Rows => new()
     {
@@ -27,7 +27,7 @@ public class EffortTotalTests
         var settings = Settings(correlation, divisor, confidence);
 
         // Act
-        var total = EffortTotal.Of(Enumerable.Repeat(WorkItemTree.Estimate(1, 6, 2).ToEffort(settings.SpreadDivisor), leaves), settings);
+        var total = EffortTotal.Of(Enumerable.Repeat(WorkItemTree.Estimate(1, 2, 6).ToEffort(settings.SpreadDivisor), leaves), settings);
 
         // Assert
         Assert.Equal((leaves, leaves), (total.LeafCount, total.EstimatedLeafCount));
@@ -40,8 +40,8 @@ public class EffortTotalTests
         // Arrange
         ThreePointEstimate[] estimates =
         [
-            WorkItemTree.Estimate(1, 6, 2),
-            WorkItemTree.Estimate(0.5m, 1.5m, 1),
+            WorkItemTree.Estimate(1, 2, 6),
+            WorkItemTree.Estimate(0.5m, 1, 1.5m),
             WorkItemTree.Estimate(3, 3, 3),
             WorkItemTree.Estimate(0, 0, 0),
         ];
@@ -58,7 +58,7 @@ public class EffortTotalTests
     public void The_low_end_is_never_below_zero()
     {
         // Act
-        var total = EffortTotal.Of([WorkItemTree.Estimate(0, 6, 0).ToEffort(EstimationSettings.Default.SpreadDivisor)], EstimationSettings.Default);
+        var total = EffortTotal.Of([WorkItemTree.Estimate(0, 0, 6).ToEffort(EstimationSettings.Default.SpreadDivisor)], EstimationSettings.Default);
 
         // Assert
         AssertEffort(total, 1.0, 1.00, 0.0, 2.3);

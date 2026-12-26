@@ -13,7 +13,7 @@ items above it, "…" shortens a long name. "–" means not estimated. The estim
 | Area with some | UX and UI design, Backend development, Frontend development, Integrations |
 | Area with none | Data migration; Documentation, training and handover to customer care |
 | Branch with missing estimates below it | "Meter readings", "Wireframes", "Payment gateway" |
-| Branch with a kept estimate | Backend development → "Invoices": 32 / 112 / 48 |
+| Branch with a kept estimate | Backend development → "Invoices": 32 / 48 / 112 |
 | 0 / 0 / 0 | "Proof of concept: billing API" |
 | Three equal numbers | "Weekly status meetings" |
 | Two decimals | "Kick-off" |
@@ -41,162 +41,162 @@ At correlation 0.2, spread divisor 6 and confidence 80 %. The seed test and the 
 
 "Others" has no items. Two branches to compare by hand:
 
-| Branch | O | P | M | Expected | Not estimated |
+| Branch | O | M | P | Expected | Not estimated |
 |--------|---|---|---|----------|---------------|
-| Backend development → Invoices | 24 | 88 | 40 | 45.3 | 0 of 2 |
-| Backend development → Meter readings | 52 | 288 | 92 | 118.0 | 2 of 7 |
+| Backend development → Invoices | 24 | 40 | 88 | 45.3 | 0 of 2 |
+| Backend development → Meter readings | 52 | 92 | 288 | 118.0 | 2 of 7 |
 
 ## Estimates
 
 ### Analysis
 
-| Item | O | P | M |
+| Item | O | M | P |
 |------|---|---|---|
-| Interviews with stakeholders → Customer care | 8 | 24 | 12 |
-| Interviews with stakeholders → Finance | 4 | 16 | 8 |
-| Interviews with stakeholders → Network operations | 4 | 16 | 8 |
-| Map the current meter reading process | 16 | 48 | 24 |
-| Requirements document → Functional requirements | 40 | 120 | 64 |
-| Requirements document → Non-functional requirements | 16 | 48 | 24 |
-| Requirements document → Glossary | 4 | 16 | 8 |
-| GDPR assessment | 16 | 80 | 32 |
-| Scope sign-off | 4 | 24 | 8 |
+| Interviews with stakeholders → Customer care | 8 | 12 | 24 |
+| Interviews with stakeholders → Finance | 4 | 8 | 16 |
+| Interviews with stakeholders → Network operations | 4 | 8 | 16 |
+| Map the current meter reading process | 16 | 24 | 48 |
+| Requirements document → Functional requirements | 40 | 64 | 120 |
+| Requirements document → Non-functional requirements | 16 | 24 | 48 |
+| Requirements document → Glossary | 4 | 8 | 16 |
+| GDPR assessment | 16 | 32 | 80 |
+| Scope sign-off | 4 | 8 | 24 |
 
 ### UX and UI design
 
-| Item | O | P | M |
+| Item | O | M | P |
 |------|---|---|---|
-| User research → Interviews with 8 households | 32 | 80 | 48 |
-| User research → Interviews with 3 property managers | 12 | 40 | 16 |
-| Wireframes → Sign-in and registration | 8 | 24 | 16 |
-| Wireframes → Meter reading → Phone | 8 | 32 | 16 |
+| User research → Interviews with 8 households | 32 | 48 | 80 |
+| User research → Interviews with 3 property managers | 12 | 16 | 40 |
+| Wireframes → Sign-in and registration | 8 | 16 | 24 |
+| Wireframes → Meter reading → Phone | 8 | 16 | 32 |
 | Wireframes → Meter reading → Desktop | – | – | – |
-| Wireframes → Invoices | 8 | 24 | 12 |
-| Visual design → Design system | 40 | 120 | 64 |
-| Usability test (first) | 24 | 64 | 32 |
+| Wireframes → Invoices | 8 | 12 | 24 |
+| Visual design → Design system | 40 | 64 | 120 |
+| Usability test (first) | 24 | 32 | 64 |
 | Usability test (second) | – | – | – |
 
 ### Architecture
 
-| Item | O | P | M |
+| Item | O | M | P |
 |------|---|---|---|
-| Context and container diagrams | 8 | 32 | 16 |
-| Security concept | 16 | 64 | 32 |
-| Decision: how to store meter photos | 4 | 24 | 8 |
-| SSO | 16 | 80 | 24 |
+| Context and container diagrams | 8 | 16 | 32 |
+| Security concept | 16 | 32 | 64 |
+| Decision: how to store meter photos | 4 | 8 | 24 |
+| SSO | 16 | 24 | 80 |
 | Proof of concept: billing API | 0 | 0 | 0 |
 
 ### Backend development
 
-| Item | O | P | M |
+| Item | O | M | P |
 |------|---|---|---|
-| Accounts and sign-in → Registration with customer number | 24 | 80 | 40 |
-| Accounts and sign-in → Sign-in | 16 | 64 | 24 |
-| Accounts and sign-in → Password reset | 8 | 32 | 16 |
-| Accounts and sign-in → Shared access … → Invite by e-mail | 16 | 48 | 24 |
-| Accounts and sign-in → Shared access … → Revoke access | 4 | 16 | 8 |
-| Meter readings → … → Load limits from the yearly table (level 8) | 4 | 24 | 8 |
+| Accounts and sign-in → Registration with customer number | 24 | 40 | 80 |
+| Accounts and sign-in → Sign-in | 16 | 24 | 64 |
+| Accounts and sign-in → Password reset | 8 | 16 | 32 |
+| Accounts and sign-in → Shared access … → Invite by e-mail | 16 | 24 | 48 |
+| Accounts and sign-in → Shared access … → Revoke access | 4 | 8 | 16 |
+| Meter readings → … → Load limits from the yearly table (level 8) | 4 | 8 | 24 |
 | Meter readings → … → Let customer care override the limit … (level 8) | – | – | – |
-| Meter readings → … → Suspected leak | 8 | 120 | 24 |
-| Meter readings → … → Reject readings lower than the last one | 8 | 32 | 12 |
-| Meter readings → Accept a reading → Store the meter photo | 16 | 64 | 24 |
-| Meter readings → Reading history | 16 | 48 | 24 |
+| Meter readings → … → Suspected leak | 8 | 24 | 120 |
+| Meter readings → … → Reject readings lower than the last one | 8 | 12 | 32 |
+| Meter readings → Accept a reading → Store the meter photo | 16 | 24 | 64 |
+| Meter readings → Reading history | 16 | 24 | 48 |
 | Meter readings → Bulk import for property managers | – | – | – |
-| Invoices → Invoice list | 16 | 48 | 24 |
-| Invoices → Download as PDF | 8 | 40 | 16 |
-| Contracts → Change of contact details | 8 | 32 | 16 |
-| Contracts → Moving house | 32 | 128 | 56 |
-| Contracts → Change of payment method | 16 | 64 | 24 |
-| Notifications → E-mail templates → Reminder to send a reading | 4 | 16 | 8 |
-| Notifications → E-mail templates → New invoice | 4 | 16 | 8 |
-| Notifications → E-mail templates → Planned outage | 4 | 16 | 8 |
-| Notifications → Text messages | 16 | 72 | 32 |
-| Audit log | 16 | 56 | 24 |
+| Invoices → Invoice list | 16 | 24 | 48 |
+| Invoices → Download as PDF | 8 | 16 | 40 |
+| Contracts → Change of contact details | 8 | 16 | 32 |
+| Contracts → Moving house | 32 | 56 | 128 |
+| Contracts → Change of payment method | 16 | 24 | 64 |
+| Notifications → E-mail templates → Reminder to send a reading | 4 | 8 | 16 |
+| Notifications → E-mail templates → New invoice | 4 | 8 | 16 |
+| Notifications → E-mail templates → Planned outage | 4 | 8 | 16 |
+| Notifications → Text messages | 16 | 32 | 72 |
+| Audit log | 16 | 24 | 56 |
 
 ### Frontend development
 
-| Item | O | P | M |
+| Item | O | M | P |
 |------|---|---|---|
-| Application shell → Navigation | 8 | 32 | 16 |
-| Application shell → Error pages | 4 | 16 | 8 |
-| Pages → Overview | 16 | 48 | 24 |
-| Pages → Sign-in | 8 | 24 | 12 |
-| Pages → Registration | 16 | 48 | 24 |
-| Pages → Password reset | 4 | 16 | 8 |
-| Pages → Send a reading | 32 | 112 | 48 |
-| Pages → Reading history | 24 | 72 | 40 |
-| Pages → Invoices | 12 | 40 | 20 |
-| Pages → Invoice detail | 8 | 32 | 16 |
-| Pages → Payment result | 4 | 16 | 8 |
-| Pages → Contracts | 8 | 32 | 16 |
-| Pages → Moving house | 24 | 96 | 40 |
+| Application shell → Navigation | 8 | 16 | 32 |
+| Application shell → Error pages | 4 | 8 | 16 |
+| Pages → Overview | 16 | 24 | 48 |
+| Pages → Sign-in | 8 | 12 | 24 |
+| Pages → Registration | 16 | 24 | 48 |
+| Pages → Password reset | 4 | 8 | 16 |
+| Pages → Send a reading | 32 | 48 | 112 |
+| Pages → Reading history | 24 | 40 | 72 |
+| Pages → Invoices | 12 | 20 | 40 |
+| Pages → Invoice detail | 8 | 16 | 32 |
+| Pages → Payment result | 4 | 8 | 16 |
+| Pages → Contracts | 8 | 16 | 32 |
+| Pages → Moving house | 24 | 40 | 96 |
 | Pages → Outage map | – | – | – |
 | Pages → Outage detail | – | – | – |
-| Pages → Notification settings | 8 | 32 | 16 |
-| Pages → Household members | 16 | 48 | 24 |
-| Pages → Help and contact | 4 | 12 | 8 |
-| Back office … → Customer search | 16 | 56 | 24 |
-| Back office … → Queue … → Filter & sort | 8 | 32 | 16 |
-| Back office … → Queue … → Approve or return with a comment | 12 | 40 | 20 |
+| Pages → Notification settings | 8 | 16 | 32 |
+| Pages → Household members | 16 | 24 | 48 |
+| Pages → Help and contact | 4 | 8 | 12 |
+| Back office … → Customer search | 16 | 24 | 56 |
+| Back office … → Queue … → Filter & sort | 8 | 16 | 32 |
+| Back office … → Queue … → Approve or return with a comment | 12 | 20 | 40 |
 | Back office … → Outage editor | – | – | – |
-| Show customer texts safely … | 4 | 16 | 8 |
-| Czech, English and Ukrainian (Українська) texts | 24 | 96 | 40 |
+| Show customer texts safely … | 4 | 8 | 16 |
+| Czech, English and Ukrainian (Українська) texts | 24 | 40 | 96 |
 
 ### Integrations
 
-| Item | O | P | M |
+| Item | O | M | P |
 |------|---|---|---|
-| Billing system → Send accepted readings | 24 | 96 | 40 |
-| Billing system → Receive invoices | 32 | 144 | 56 |
-| Billing system → Retry failed transfers | 8 | 48 | 16 |
-| Customer register → Read customers and meters | 24 | 96 | 40 |
+| Billing system → Send accepted readings | 24 | 40 | 96 |
+| Billing system → Receive invoices | 32 | 56 | 144 |
+| Billing system → Retry failed transfers | 8 | 16 | 48 |
+| Customer register → Read customers and meters | 24 | 40 | 96 |
 | Map server | – | – | – |
-| Payment gateway → Start a payment | 8 | 40 | 16 |
-| Payment gateway → Process the callback | 16 | 72 | 24 |
+| Payment gateway → Start a payment | 8 | 16 | 40 |
+| Payment gateway → Process the callback | 16 | 24 | 72 |
 | Payment gateway → Daily reconciliation | – | – | – |
 
 ### Data migration
 
-| Item | O | P | M |
+| Item | O | M | P |
 |------|---|---|---|
 | All 4 items | – | – | – |
 
 ### Testing
 
-| Item | O | P | M |
+| Item | O | M | P |
 |------|---|---|---|
-| Test plan | 8 | 32 | 16 |
-| Test data | 16 | 64 | 24 |
-| Automated end-to-end tests | 40 | 144 | 72 |
-| Performance test | 24 | 80 | 40 |
-| Penetration test | 32 | 96 | 48 |
-| Accessibility audit | 16 | 48 | 24 |
-| Acceptance testing with the utility | 40 | 160 | 80 |
-| Bug fixing | 80 | 360 | 160 |
+| Test plan | 8 | 16 | 32 |
+| Test data | 16 | 24 | 64 |
+| Automated end-to-end tests | 40 | 72 | 144 |
+| Performance test | 24 | 40 | 80 |
+| Penetration test | 32 | 48 | 96 |
+| Accessibility audit | 16 | 24 | 48 |
+| Acceptance testing with the utility | 40 | 80 | 160 |
+| Bug fixing | 80 | 160 | 360 |
 
 ### DevOps and infrastructure
 
-| Item | O | P | M |
+| Item | O | M | P |
 |------|---|---|---|
-| Environments → Test | 8 | 32 | 16 |
-| Environments → Staging | 8 | 32 | 12 |
-| Environments → Production | 16 | 64 | 24 |
-| Build and release pipeline | 16 | 64 | 24 |
-| Monitoring and alerts | 12 | 48 | 24 |
-| Backups → Restore drill | 4 | 24 | 8 |
+| Environments → Test | 8 | 16 | 32 |
+| Environments → Staging | 8 | 12 | 32 |
+| Environments → Production | 16 | 24 | 64 |
+| Build and release pipeline | 16 | 24 | 64 |
+| Monitoring and alerts | 12 | 24 | 48 |
+| Backups → Restore drill | 4 | 8 | 24 |
 
 ### Project management
 
-| Item | O | P | M |
+| Item | O | M | P |
 |------|---|---|---|
-| Kick-off | 2.25 | 8 | 4 |
+| Kick-off | 2.25 | 4 | 8 |
 | Weekly status meetings | 96 | 96 | 96 |
-| Risk register | 8 | 32 | 16 |
-| Bug fixing | 16 | 80 | 32 |
+| Risk register | 8 | 16 | 32 |
+| Bug fixing | 16 | 32 | 80 |
 
 ### Documentation, training and handover to customer care
 
-| Item | O | P | M |
+| Item | O | M | P |
 |------|---|---|---|
 | Training for call centre staff | – | – | – |
 

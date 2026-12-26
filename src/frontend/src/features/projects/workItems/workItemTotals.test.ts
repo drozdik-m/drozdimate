@@ -6,7 +6,7 @@ import { defaultEstimation } from '../limits';
 import type { WorkItemStatus } from './pendingWorkItems';
 import { totalWorkItems as totalWithSettings, type WorkItemTotals } from './workItemTotals';
 
-/** Reads lines such as "  form 1/6/2": two spaces per level, with O/P/M where the item has an estimate of its own */
+/** Reads lines such as "  form 1/2/6": two spaces per level, with O/M/P where the item has an estimate of its own */
 function tree(text: string, areaId = 'area'): WorkItem[] {
   const path: string[] = [];
   return text
@@ -25,7 +25,7 @@ function tree(text: string, areaId = 'area'): WorkItem[] {
 const totalWorkItems = (items: readonly WorkItem[], statuses?: ReadonlyMap<string, WorkItemStatus>, previous?: WorkItemTotals) =>
   totalWithSettings(items, defaultEstimation, statuses, previous);
 
-const estimate = (optimistic: number, pessimistic: number, mostLikely: number): ThreePointEstimate => ({ optimistic, pessimistic, mostLikely });
+const estimate = (optimistic: number, mostLikely: number, pessimistic: number): ThreePointEstimate => ({ optimistic, mostLikely, pessimistic });
 
 const item = (id: string, areaId: string, parentWorkItemId: string | null, own: ThreePointEstimate | null): WorkItem => ({
   id,
@@ -41,8 +41,8 @@ const item = (id: string, areaId: string, parentWorkItemId: string | null, own: 
 const sample = tree(`
 login
   form
-    fields 1/6/2
-    buttons 2/5/3
+    fields 1/2/6
+    buttons 2/3/5
   reset
 report 0/0/0`);
 
@@ -50,7 +50,7 @@ describe('totalWorkItems', () => {
   it('adds up the leaves below each branch, in its area and in the project', () => {
     const { branches, areas, project } = totalWorkItems([...sample, ...tree('sketches 4/4/4', 'design')]);
 
-    expect(branches.get('form')).toEqual({ leafCount: 2, missingCount: 0, optimistic: 3, pessimistic: 11, mostLikely: 5, expected: 2.5 + 19 / 6 });
+    expect(branches.get('form')).toEqual({ leafCount: 2, missingCount: 0, optimistic: 3, mostLikely: 5, pessimistic: 11, expected: 2.5 + 19 / 6 });
     expect(expectedText(branches.get('form')?.expected ?? 0)).toBe('5.7');
     expect(branches.get('login')).toEqual({ ...branches.get('form'), leafCount: 3, missingCount: 1 });
     expect([...branches.keys()]).toEqual(['login', 'form']);
@@ -65,17 +65,17 @@ describe('totalWorkItems', () => {
   });
 
   it('has the same totals however the leaves are nested', () => {
-    const flat = tree('a 1/6/2\nb 2/5/3\nc 4/14/6\nd');
-    const nested = tree('x\n  y\n    a 1/6/2\n    z\n      b 2/5/3\n  c 4/14/6\nd');
+    const flat = tree('a 1/2/6\nb 2/3/5\nc 4/6/14\nd');
+    const nested = tree('x\n  y\n    a 1/2/6\n    z\n      b 2/3/5\n  c 4/6/14\nd');
 
     const [first, second] = [totalWorkItems(flat), totalWorkItems(nested)];
     expect(second.project).toEqual(first.project);
     expect(second.areas).toEqual(first.areas);
-    expect(second.branches.get('x')).toMatchObject({ leafCount: 3, optimistic: 7, pessimistic: 25, mostLikely: 11 });
+    expect(second.branches.get('x')).toMatchObject({ leafCount: 3, optimistic: 7, mostLikely: 11, pessimistic: 25 });
   });
 
   it('does not count the kept estimate of a branch until it is a leaf again', () => {
-    const split = tree('login 10/30/20\n  form 1/6/2');
+    const split = tree('login 10/20/30\n  form 1/2/6');
 
     expect(totalWorkItems(split).project).toMatchObject({ leafCount: 1, missingCount: 0, expected: 2.5 });
     expect(totalWorkItems(split.slice(0, 1)).project).toMatchObject({ leafCount: 1, missingCount: 0, expected: 20 });
@@ -94,7 +94,7 @@ describe('totalWorkItems', () => {
   });
 
   it('gives areas and the project a range by the settings, and none when nothing is estimated', () => {
-    const items = [...sample, ...tree('sketches 4/8/6', 'design'), ...tree('plan', 'testing')];
+    const items = [...sample, ...tree('sketches 4/6/8', 'design'), ...tree('plan', 'testing')];
     const { areas, project } = totalWorkItems(items);
     const wider = totalWithSettings(items, { correlation: 1, spreadDivisor: 1, rangeConfidence: 95 });
 
@@ -164,8 +164,8 @@ describe('totalWorkItems with the estimates of the Test Project', () => {
   });
 
   it.each([
-    ['Invoices', { optimistic: 24, pessimistic: 88, mostLikely: 40, missingCount: 0, leafCount: 2 }, '45.3'],
-    ['Meter readings', { optimistic: 52, pessimistic: 288, mostLikely: 92, missingCount: 2, leafCount: 7 }, '118.0'],
+    ['Invoices', { optimistic: 24, mostLikely: 40, pessimistic: 88, missingCount: 0, leafCount: 2 }, '45.3'],
+    ['Meter readings', { optimistic: 52, mostLikely: 92, pessimistic: 288, missingCount: 2, leafCount: 7 }, '118.0'],
   ])('the branch %s', (name, sums, expected) => {
     const branch = result.branches.get(`Backend development/${name}`);
 

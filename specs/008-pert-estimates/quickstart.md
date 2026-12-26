@@ -24,9 +24,9 @@ items. For E9 to E12, sign in as `admin` / `admin` and run "Seed Test Project" o
 | # | Steps | Expected | Covers |
 | --- | --- | --- | --- |
 | E1 | Open "Work items" | A table heading with four columns and (i) icons; empty boxes, no 0; the total says that nothing is estimated | US1-1, 10, 11 |
-| E2 | Click O of the first item, type `1`, Tab, `6`, Tab, `2`, Enter; repeat for all ten; reload | E shows 2.5 as soon as M is typed, the total follows after Enter: 25.0 MH, 19 to 31 MH at 80 %. No row moved | US1-2 to 4, US4-2, SC-001 |
+| E2 | Click O of the first item, type `1`, Tab, `2`, Tab, `6`, Enter; repeat for all ten; reload | E shows 2.5 as soon as P is typed, the total follows after Enter: 25.0 MH, 19 to 31 MH at 80 %. No row moved | US1-2 to 4, US4-2, SC-001 |
 | E3 | Type `0,5`; then `1,000`; then `-1` | The comma is accepted; the two others are refused with a message | Edge cases |
-| E4 | Fill only O and press Enter; then O 5, P 8, M 3; then O 8, P 5 | Nothing stored, numbers stay, E shows "–", a message each time, focus on the number it is about | US1-6, 7 |
+| E4 | Fill only O and press Enter; then O 5, M 3, P 8; then O 8, M 6, P 5 | Nothing stored, numbers stay, E shows "–", a message each time, focus on the number it is about | US1-6, 7 |
 | E5 | Escape in an open row; empty all three and press Enter | Old numbers back; estimate removed, the total says "1 of 10 not estimated" | US1-5, 8, US2-4 |
 | E6 | Add two children to an estimated item and estimate them; point at E of the parent; delete both children | Grey sums; the note shows the kept estimate; it counts again | US2-1, 7, US3-1 to 3 |
 | E7 | Delete an estimated branch, "Undo"; duplicate it; move it into another area | All numbers are there; totals follow within a second | US3-4 to 6, SC-003, SC-005 |
@@ -37,7 +37,7 @@ items. For E9 to E12, sign in as `admin` / `admin` and run "Seed Test Project" o
 | E12 | Settings: correlation `0.4`, "Save", return to Work items | The project range is 2046 to 3012 MH; every expected effort is as before; a message confirms the save | US5-3, SC-007 |
 | E13 | Correlation `2`; empty; "Use defaults"; switch section without saving | Messages; defaults shown but not stored; a warning | US5-4 to 6 |
 | E14 | Two tabs: save settings in both. Then rename the project in one and save settings in the other | The second save is refused with "Load latest"; the last one is stored | US5-7, FR-021 |
-| E15 | Follow every source link | Each opens the named document in a new tab | FR-033, SC-011 |
+| E15 | Follow every source link, copies and originals | Each opens the named document in a new tab, the copy of the guide at the named page | FR-033, SC-011 |
 | E16 | 360 points wide: read totals, open level 8 through the menu and by tapping E, change the estimate | Name and E in each row, labelled inputs below, no sideways scroll; "Cancel" brings the old numbers back, "Done" stores | US6, SC-009 |
 | E17 | Type numbers and click a section link before they can be stored; type numbers and end the session as in 005 (W20) | The dialog asks; the page stays and nothing is lost | FR-011 |
 

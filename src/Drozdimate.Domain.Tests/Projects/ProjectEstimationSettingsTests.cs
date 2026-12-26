@@ -17,7 +17,7 @@ public class ProjectEstimationSettingsTests
     {
         // Arrange
         var tree = new WorkItemTree("A");
-        tree.SetEstimate("A", WorkItemTree.Estimate(1, 6, 2));
+        tree.SetEstimate("A", WorkItemTree.Estimate(1, 2, 6));
         var project = tree.Project;
         var (version, estimationVersion, structureVersion, estimateVersion) = (project.ConcurrencyToken, project.EstimationConcurrencyToken, tree.Breakdown.ConcurrencyToken, tree["A"].EstimateConcurrencyToken);
         var before = project.CalculateEffort().Effort;
@@ -30,7 +30,7 @@ public class ProjectEstimationSettingsTests
         Assert.Equal(Changed, project.EstimationSettings);
         Assert.NotEqual(estimationVersion, project.EstimationConcurrencyToken);
         Assert.Equal((version, structureVersion, estimateVersion), (project.ConcurrencyToken, tree.Breakdown.ConcurrencyToken, tree["A"].EstimateConcurrencyToken));
-        Assert.Equal(WorkItemTree.Estimate(1, 6, 2), tree["A"].Estimate);
+        Assert.Equal(WorkItemTree.Estimate(1, 2, 6), tree["A"].Estimate);
         Assert.Equal(before?.Expected, after?.Expected);
         Assert.True(after?.High > before?.High);
     }

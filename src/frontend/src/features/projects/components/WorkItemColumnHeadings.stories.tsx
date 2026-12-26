@@ -5,7 +5,7 @@ import { WorkItemDemo } from './WorkItemDemo';
 import { demoItem } from './workItemDemoData';
 
 // Shown above rows, because the tree sets the widths of both
-const items = [demoItem('Login'), demoItem('Fields', { parent: 'Login', estimate: [1, 6, 2] }), demoItem('Report', { estimate: [2.5, 8, 4] })];
+const items = [demoItem('Login'), demoItem('Fields', { parent: 'Login', estimate: [1, 2, 6] }), demoItem('Report', { estimate: [2.5, 4, 8] })];
 
 const meta = {
   title: 'Projects/WorkItemColumnHeadings',
@@ -27,8 +27,8 @@ export const FourColumns: Story = {
     await expect(namesOf(canvasElement)).toEqual([
       'Work item',
       'Optimistic, in man-hours',
-      'Pessimistic, in man-hours',
       'Most likely, in man-hours',
+      'Pessimistic, in man-hours',
       'Expected, in man-hours',
       'Actions',
     ]);
@@ -38,7 +38,7 @@ export const FourColumns: Story = {
   },
 };
 
-/** The notes of O, P and M go with their columns */
+/** The notes of O, M and P go with their columns */
 export const TwoColumns: Story = {
   args: { width: 'phone' },
   play: async ({ canvasElement }) => {
@@ -51,7 +51,7 @@ export const TwoColumns: Story = {
 export const Touch: Story = {
   args: { touch: true },
   play: async ({ canvas }) => {
-    for (const name of ['Optimistic', 'Pessimistic', 'Most likely', 'Expected']) {
+    for (const name of ['Optimistic', 'Most likely', 'Pessimistic', 'Expected']) {
       const { width, height } = canvas.getByRole('button', { name: `About ${name}` }).getBoundingClientRect();
       await expect(Math.min(width, height)).toBeGreaterThanOrEqual(44);
     }

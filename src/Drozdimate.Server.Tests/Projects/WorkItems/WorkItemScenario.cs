@@ -73,12 +73,12 @@ internal sealed class WorkItemScenario : IAsyncDisposable
 
         static void Estimate(Project project)
         {
-            ProjectTestData.EstimateItem(project, "A", 10, 30, 20);
+            ProjectTestData.EstimateItem(project, "A", 10, 20, 30);
             var design = project.Areas.First().Id;
             var parent = project.AddWorkItem(design, BreakdownOf(project).Items[0].Id, WorkItemName.CreateOrThrow("A1")).ParentWorkItemId;
             project.AddWorkItem(design, parent, WorkItemName.CreateOrThrow("A2"));
             project.AddWorkItem(design, null, WorkItemName.CreateOrThrow("B"));
-            ProjectTestData.EstimateItem(project, "A1", 1, 6, 2.5m);
+            ProjectTestData.EstimateItem(project, "A1", 1, 2.5m, 6);
         }
     }
 
@@ -188,17 +188,17 @@ internal sealed class WorkItemScenario : IAsyncDisposable
     }
 
     /// <summary>
-    /// Reads the estimates as stored now, as optimistic / pessimistic / most likely.
+    /// Reads the estimates as stored now, as optimistic / most likely / pessimistic.
     /// </summary>
     /// <param name="ids">The items.</param>
     /// <returns>The numbers in the order of the items, or <see langword="null"/> for an item without an estimate.</returns>
-    public async Task<IEnumerable<(decimal Optimistic, decimal Pessimistic, decimal MostLikely)?>> ReadEstimatesAsync(params IEnumerable<Guid> ids)
+    public async Task<IEnumerable<(decimal Optimistic, decimal MostLikely, decimal Pessimistic)?>> ReadEstimatesAsync(params IEnumerable<Guid> ids)
     {
         var items = (await ReadStoredAsync()).Items.ToDictionary(e => e.Id);
         return [.. ids.Select(id => NumbersOf(items[id].Estimate))];
 
         static (decimal, decimal, decimal)? NumbersOf(ThreePointEstimate? estimate)
-            => estimate is null ? null : (estimate.Optimistic.Value, estimate.Pessimistic.Value, estimate.MostLikely.Value);
+            => estimate is null ? null : (estimate.Optimistic.Value, estimate.MostLikely.Value, estimate.Pessimistic.Value);
     }
 
     /// <summary>

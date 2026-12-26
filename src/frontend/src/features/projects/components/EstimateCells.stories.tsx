@@ -6,7 +6,7 @@ import { demoActions, demoItem } from './workItemDemoData';
 
 // Shown in rows, whose grid the cells are part of
 const empty = demoItem('Login');
-const estimated = demoItem('Login', { estimate: [1, 6, 2] });
+const estimated = demoItem('Login', { estimate: [1, 2, 6] });
 
 const meta = {
   title: 'Projects/EstimateCells',
@@ -43,7 +43,7 @@ export const LeafAfterEscape: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: /^Optimistic of Login/ }));
     await userEvent.keyboard('{Tab}9{Escape}');
-    await expect(canvas.getByRole('button', { name: 'Pessimistic of Login: 6 man-hours' })).toHaveFocus();
+    await expect(canvas.getByRole('button', { name: 'Most likely of Login: 2 man-hours' })).toHaveFocus();
   },
 };
 
@@ -84,9 +84,9 @@ const typeInto = async (canvasElement: HTMLElement, keys: string) => {
 export const LeafIncomplete: Story = {
   args: { items: [empty] },
   play: async ({ canvas, canvasElement }) => {
-    await typeInto(canvasElement, '1{Tab}6{Enter}');
-    await expect(canvas.getByText(/Enter the most likely effort too\./)).toBeVisible();
-    await expect(canvas.getByRole('textbox', { name: 'Most likely of Login' })).toHaveFocus();
+    await typeInto(canvasElement, '1{Tab}2{Enter}');
+    await expect(canvas.getByText(/Enter the pessimistic effort too\./)).toBeVisible();
+    await expect(canvas.getByRole('textbox', { name: 'Pessimistic of Login' })).toHaveFocus();
   },
 };
 export const LeafIncompletePhone: Story = { args: { items: [empty], ...phone }, play: LeafIncomplete.play };
@@ -94,7 +94,7 @@ export const LeafIncompletePhone: Story = { args: { items: [empty], ...phone }, 
 export const LeafWrongOrder: Story = {
   args: { items: [empty] },
   play: async ({ canvas, canvasElement }) => {
-    await typeInto(canvasElement, '5{Tab}8{Tab}3{Enter}');
+    await typeInto(canvasElement, '5{Tab}3{Tab}8{Enter}');
     await expect(canvas.getByText(/The most likely effort must be between 5 and 8\./)).toBeVisible();
   },
 };
@@ -102,7 +102,7 @@ export const LeafWrongOrderPhone: Story = { args: { items: [empty], ...phone }, 
 
 const notSaved = {
   Login: {
-    typedEstimate: { optimistic: '2', pessimistic: '9', mostLikely: '4' },
+    typedEstimate: { optimistic: '2', mostLikely: '4', pessimistic: '9' },
     estimateFailure: { reason: 'unknown', message: 'The server could not be reached.' },
   },
 } as const;
@@ -118,7 +118,7 @@ export const LeafChangedBySomeoneElsePhone: Story = { args: { statuses: changedE
 export const LeafNotStoredYet: Story = { args: { items: [empty], statuses: { Login: { isNew: true, isSaving: true } } } };
 export const LeafNotStoredYetPhone: Story = { args: { ...LeafNotStoredYet.args, ...phone } };
 
-const sums = branch(demoItem('Fields', { parent: 'Login', estimate: [1, 6, 2] }), demoItem('Reset', { parent: 'Login', estimate: [2, 5, 3] }));
+const sums = branch(demoItem('Fields', { parent: 'Login', estimate: [1, 2, 6] }), demoItem('Reset', { parent: 'Login', estimate: [2, 3, 5] }));
 export const BranchSums: Story = { args: { items: sums } };
 export const BranchSumsPhone: Story = { args: { items: sums, ...phone } };
 
@@ -132,11 +132,11 @@ export const BranchMissing: Story = {
 };
 export const BranchMissingPhone: Story = { args: { items: missing, ...phone } };
 
-const kept = [demoItem('Login', { estimate: [32, 112, 48] }), ...sums.slice(1)];
+const kept = [demoItem('Login', { estimate: [32, 48, 112] }), ...sums.slice(1)];
 export const BranchKept: Story = { args: { items: kept } };
 export const BranchKeptPhone: Story = { args: { items: kept, ...phone } };
 
-const both = [demoItem('Login', { estimate: [32, 112, 48] }), ...missing.slice(1)];
+const both = [demoItem('Login', { estimate: [32, 48, 112] }), ...missing.slice(1)];
 export const BranchMissingAndKept: Story = { args: { items: both } };
 export const BranchMissingAndKeptPhone: Story = { args: { items: both, ...phone } };
 
@@ -145,7 +145,7 @@ export const BranchNothingEstimated: Story = { args: { items: nothing } };
 export const BranchNothingEstimatedPhone: Story = { args: { items: nothing, ...phone } };
 
 /** Above any real project: a thousand leaves of 1,000 man-hours are the most there can be */
-const large = branch(...Array.from({ length: 12 }, (_, index) => demoItem(`Part ${index + 1}`, { parent: 'Login', estimate: [999.75, 1000, 999.75] })));
+const large = branch(...Array.from({ length: 12 }, (_, index) => demoItem(`Part ${index + 1}`, { parent: 'Login', estimate: [999.75, 999.75, 1000] })));
 export const BranchTenThousandAndMore: Story = {
   args: { items: large, collapsed: ['Login'] },
   play: async ({ canvas }) => {

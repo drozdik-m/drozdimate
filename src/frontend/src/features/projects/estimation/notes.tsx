@@ -41,19 +41,19 @@ export function ColumnNote({ column, projectId }: ColumnNoteProps) {
           </ul>
         </>
       )}
-      {column === 'pessimistic' && (
-        <>
-          <p>The effort if most things go wrong, short of a disaster.</p>
-          <ul>
-            <li>On a branch: the sum of its items. All going wrong at once is unlikely.</li>
-          </ul>
-        </>
-      )}
       {column === 'mostLikely' && (
         <>
           <p>The effort you consider the most probable, within your range.</p>
           <ul>
             <li>On a branch: the sum of its items.</li>
+          </ul>
+        </>
+      )}
+      {column === 'pessimistic' && (
+        <>
+          <p>The effort if most things go wrong, short of a disaster.</p>
+          <ul>
+            <li>On a branch: the sum of its items. All going wrong at once is unlikely.</li>
           </ul>
         </>
       )}

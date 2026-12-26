@@ -22,15 +22,15 @@ export interface WorkItemTotals {
   project: WorkItemTotal;
 }
 
-const noSums = (): EffortSums => ({ leafCount: 0, missingCount: 0, optimistic: 0, pessimistic: 0, mostLikely: 0, expected: 0 });
+const noSums = (): EffortSums => ({ leafCount: 0, missingCount: 0, optimistic: 0, mostLikely: 0, pessimistic: 0, expected: 0 });
 const noTotal = (): WorkItemTotal => ({ leafCount: 0, missingCount: 0, expected: 0 });
 
 const isSame = (a: EffortSums, b: EffortSums) =>
   a.leafCount === b.leafCount &&
   a.missingCount === b.missingCount &&
   a.optimistic === b.optimistic &&
-  a.pessimistic === b.pessimistic &&
   a.mostLikely === b.mostLikely &&
+  a.pessimistic === b.pessimistic &&
   a.expected === b.expected;
 
 /**
@@ -84,8 +84,8 @@ export function totalWorkItems(
       sums.expected += expected;
       if (estimate) {
         sums.optimistic += estimate.optimistic;
-        sums.pessimistic += estimate.pessimistic;
         sums.mostLikely += estimate.mostLikely;
+        sums.pessimistic += estimate.pessimistic;
       }
     }
   }

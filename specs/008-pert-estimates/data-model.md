@@ -11,7 +11,7 @@ Extends the `Project` aggregate of features 003 to 005 ([data model](../005-work
 | Type | Rules | Codes (detail key) |
 | --- | --- | --- |
 | `ManHours` (`decimal`) | 0 to 1,000; at most 2 decimals | `ManHoursOutOfRange`, `ManHoursTooPrecise` (`ManHours`) |
-| `ThreePointEstimate` | `Optimistic`, `Pessimistic`, `MostLikely` (`ManHours`); O ≤ P is checked first, then O ≤ M ≤ P | `EstimatePessimisticBelowOptimistic` (`Pessimistic`), `EstimateMostLikelyOutsideRange` (`MostLikely`) |
+| `ThreePointEstimate` | `Optimistic`, `MostLikely`, `Pessimistic` (`ManHours`); O ≤ P is checked first, then O ≤ M ≤ P | `EstimatePessimisticBelowOptimistic` (`Pessimistic`), `EstimateMostLikelyOutsideRange` (`MostLikely`) |
 | `ItemCorrelation` (`decimal`) | 0 to 1; at most 2 decimals | `CorrelationOutOfRange`, `CorrelationTooPrecise` (`Correlation`) |
 | `SpreadDivisor` (`decimal`) | 1 to 6; at most 1 decimal | `SpreadDivisorOutOfRange`, `SpreadDivisorTooPrecise` (`SpreadDivisor`) |
 | `RangeConfidence` (`int`, percent) | 50, 80, 90 or 95. `Factor` is 0.674, 1.282, 1.645 or 1.960 | `RangeConfidenceNotAllowed` (`RangeConfidence`) |
@@ -137,7 +137,7 @@ unknown, so without these tests an estimate with one missing number would pass.
 
 | Type | Fields |
 | --- | --- |
-| `Estimation/ThreePointEstimateModel` | `Optimistic`, `Pessimistic`, `MostLikely`. Used in requests and answers |
+| `Estimation/ThreePointEstimateModel` | `Optimistic`, `MostLikely`, `Pessimistic`. Used in requests and answers |
 | `Estimation/EstimationSettingsModel` | `Correlation`, `SpreadDivisor`, `RangeConfidence`, `Version` |
 | `Estimation/UpdateEstimationSettingsRequest` | The same fields |
 | `Estimation/EstimationLimits` | Limits and decimals of all numbers, the allowed confidences and the defaults |

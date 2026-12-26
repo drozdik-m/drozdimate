@@ -110,24 +110,24 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
     /// <param name="project">The project, with its breakdown.</param>
     /// <param name="itemName">The name of the item, a leaf.</param>
     /// <param name="optimistic">The optimistic effort.</param>
-    /// <param name="pessimistic">The pessimistic effort.</param>
     /// <param name="mostLikely">The most likely effort.</param>
-    public static void EstimateItem(Project project, string itemName, decimal optimistic, decimal pessimistic, decimal mostLikely)
+    /// <param name="pessimistic">The pessimistic effort.</param>
+    public static void EstimateItem(Project project, string itemName, decimal optimistic, decimal mostLikely, decimal pessimistic)
     {
         ArgumentNullException.ThrowIfNull(project);
         var item = project.WorkBreakdown?.Items.Single(e => e.Name.Value == itemName) ?? throw new InvalidOperationException("Not loaded.");
-        project.EstimateWorkItem(item.Id, Estimate(optimistic, pessimistic, mostLikely), item.EstimateConcurrencyToken);
+        project.EstimateWorkItem(item.Id, Estimate(optimistic, mostLikely, pessimistic), item.EstimateConcurrencyToken);
     }
 
     /// <summary>
     /// Creates an estimate.
     /// </summary>
     /// <param name="optimistic">The optimistic effort.</param>
-    /// <param name="pessimistic">The pessimistic effort.</param>
     /// <param name="mostLikely">The most likely effort.</param>
+    /// <param name="pessimistic">The pessimistic effort.</param>
     /// <returns>The estimate.</returns>
-    public static ThreePointEstimate Estimate(decimal optimistic, decimal pessimistic, decimal mostLikely)
-        => ThreePointEstimate.Create(ManHours.CreateOrThrow(optimistic), ManHours.CreateOrThrow(pessimistic), ManHours.CreateOrThrow(mostLikely));
+    public static ThreePointEstimate Estimate(decimal optimistic, decimal mostLikely, decimal pessimistic)
+        => ThreePointEstimate.Create(ManHours.CreateOrThrow(optimistic), ManHours.CreateOrThrow(mostLikely), ManHours.CreateOrThrow(pessimistic));
 
     /// <summary>
     /// Counts the areas of a project, read directly from the database.

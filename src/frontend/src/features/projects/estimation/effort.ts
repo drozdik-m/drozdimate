@@ -33,7 +33,7 @@ const wholeRangeFrom = 10;
 const wholeNumberFrom = 10_000;
 
 /** The expected effort of one item by the PERT formula */
-export const expectedEffort = ({ optimistic, pessimistic, mostLikely }: ThreePointEstimate): number =>
+export const expectedEffort = ({ optimistic, mostLikely, pessimistic }: ThreePointEstimate): number =>
   (optimistic + 4 * mostLikely + pessimistic) / 6;
 
 /** What totals need to know about an estimate */

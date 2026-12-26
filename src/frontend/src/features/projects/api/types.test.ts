@@ -11,7 +11,7 @@ const model: components['schemas']['ProjectWorkItemModel'] = {
   description: 'Form',
   isBranch: false,
   version: 'v1',
-  estimate: { optimistic: '1', pessimistic: 6, mostLikely: '2.5' },
+  estimate: { optimistic: '1', mostLikely: '2.5', pessimistic: 6 },
   estimateVersion: 'e1',
 };
 
@@ -45,18 +45,18 @@ describe('toWorkItems', () => {
         name: 'Login',
         description: 'Form',
         version: 'v1',
-        estimate: { optimistic: 1, pessimistic: 6, mostLikely: 2.5 },
+        estimate: { optimistic: 1, mostLikely: 2.5, pessimistic: 6 },
         estimateVersion: 'e1',
       },
     ]);
   });
 
   it('keeps "not estimated" apart from an estimate of 0', () => {
-    const zero = { ...model, id: 'zero', position: 2, estimate: { optimistic: 0, pessimistic: 0, mostLikely: 0 } };
+    const zero = { ...model, id: 'zero', position: 2, estimate: { optimistic: 0, mostLikely: 0, pessimistic: 0 } };
 
     expect(toWorkItems([zero, { ...model, estimate: null }]).map(({ id, estimate }) => [id, estimate])).toEqual([
       ['login', null],
-      ['zero', { optimistic: 0, pessimistic: 0, mostLikely: 0 }],
+      ['zero', { optimistic: 0, mostLikely: 0, pessimistic: 0 }],
     ]);
   });
 });

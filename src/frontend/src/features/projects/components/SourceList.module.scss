@@ -1,0 +1,5 @@
+@use 'mixins' as *;
+
+.SrOnly {
+  @include visually-hidden;
+}

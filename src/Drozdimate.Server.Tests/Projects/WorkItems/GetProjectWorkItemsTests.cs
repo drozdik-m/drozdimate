@@ -41,8 +41,8 @@ public sealed class GetProjectWorkItemsTests(ITestOutputHelper testOutputHelper)
         // Arrange
         await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A", "B", "C"], arrange: project =>
         {
-            ProjectTestData.EstimateItem(project, "A", 0.25m, 1_000, 2.5m);
-            ProjectTestData.EstimateItem(project, "B", 4, 14, 6);
+            ProjectTestData.EstimateItem(project, "A", 0.25m, 2.5m, 1_000);
+            ProjectTestData.EstimateItem(project, "B", 4, 6, 14);
             var branch = project.WorkBreakdown!.Items.Single(e => e.Name.Value == "B");
             project.AddWorkItem(branch.AreaId, branch.Id, WorkItemName.CreateOrThrow("B1"));
         });
@@ -52,15 +52,15 @@ public sealed class GetProjectWorkItemsTests(ITestOutputHelper testOutputHelper)
 
         // Assert
         var items = (await WorkItemScenario.ReadAsync<ProjectWorkItemsModel>(response)).Items.ToDictionary(e => e.Name);
-        Assert.Equal((0.25m, 1_000m, 2.5m), Numbers("A"));
-        Assert.Equal((4m, 14m, 6m), Numbers("B"));
+        Assert.Equal((0.25m, 2.5m, 1_000m), Numbers("A"));
+        Assert.Equal((4m, 6m, 14m), Numbers("B"));
         Assert.True(items["B"].IsBranch);
         Assert.Null(items["B1"].Estimate);
         Assert.Null(items["C"].Estimate);
         Assert.All(items.Values, e => Assert.Equal(scenario[e.Name].EstimateConcurrencyToken, e.EstimateVersion));
 
-        (decimal? Optimistic, decimal? Pessimistic, decimal? MostLikely) Numbers(string name)
-            => (items[name].Estimate?.Optimistic, items[name].Estimate?.Pessimistic, items[name].Estimate?.MostLikely);
+        (decimal? Optimistic, decimal? MostLikely, decimal? Pessimistic) Numbers(string name)
+            => (items[name].Estimate?.Optimistic, items[name].Estimate?.MostLikely, items[name].Estimate?.Pessimistic);
     }
 
     [Fact]

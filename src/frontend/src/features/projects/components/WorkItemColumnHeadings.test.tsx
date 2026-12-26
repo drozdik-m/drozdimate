@@ -17,8 +17,8 @@ describe('WorkItemColumnHeadings', () => {
     ).toEqual([
       'Work item',
       'Optimistic, in man-hours',
-      'Pessimistic, in man-hours',
       'Most likely, in man-hours',
+      'Pessimistic, in man-hours',
       'Expected, in man-hours',
       'Actions',
     ]);

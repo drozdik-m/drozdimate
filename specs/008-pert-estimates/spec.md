@@ -18,7 +18,7 @@
   relevant sources. The paper "Robust Default Correlation for Cost Risk Analysis" by Christian Smart, supplied by the
   user, is the source for the correlation.
 - Q: In which order are the three numbers entered? → A: Optimistic, pessimistic, most likely. The member first thinks
-  about the range and only then picks the most likely value within it.
+  about the range and only then picks the most likely value within it. *Changed on 2026-12-26, see below.*
 - Q: What do branches show? → A: The sums of what is below them, in grey and less visible than the numbers of leaves,
   not editable. They serve as an overview of deep trees.
 - Q: Where are the numbers entered? → A: Quickly, in the row of the item, in evenly spaced columns next to its name. The
@@ -31,12 +31,22 @@
   windows. Do they get the phone layout? → A: No. On screens narrower than 1024 points the menu moves above the content,
   so the inputs stay in the row.
 - Q: Does the table heading of an area stay visible while a long area is scrolled? → A: Yes. The inputs in the row have no
-  visible labels, and the order O, P, M is easy to confuse.
+  visible labels, so the columns are easy to confuse.
 - Q: When does the expected effort of a row change while its numbers are edited? → A: While typing, as soon as all three
   are valid. Totals follow when the member confirms.
 - Q: In which unit is effort? → A: In man-hours, with at most 1,000 per number.
 - Q: How does a member finish on a phone, whose keyboard may have no Enter and has no Escape? → A: With "Done" and
   "Cancel" below the inputs.
+
+### Session 2026-12-26
+
+- Q: In which order are the three numbers entered and shown? → A: Optimistic, most likely, pessimistic. It is the order people
+  know from the PERT formula.
+- Q: What happens when a source moves or disappears? → A: The app serves its own copy wherever the rights allow it, and links
+  the original beside it. The same goes for every file the app links later, and for fonts. The book of McConnell is only
+  linked, because it is on sale.
+- Q: Where does the spread divisor enter the calculation? → A: The setting shows its formula with an example, and "How it is
+  calculated" has a step of its own for it. Both say that the 6 in the formula of the expected effort is another one.
 
 ## Terms Used in This Spec
 
@@ -46,8 +56,8 @@
 - **Man-hour** (shortened to **MH**): the work one person does in one hour. All effort is in man-hours.
 - **Estimate**: the three numbers a member enters for a leaf, always shown and entered in this order:
   - **Optimistic** (**O**): the effort if everything goes well.
-  - **Pessimistic** (**P**): the effort if most things go wrong, short of a disaster.
   - **Most likely** (**M**): the effort the member considers the most probable.
+  - **Pessimistic** (**P**): the effort if most things go wrong, short of a disaster.
 - **Expected effort** (**E**): the one number calculated from an estimate, and the sum of such numbers.
 - **Uncertainty**: how far the actual effort may lie from the expected effort, as a standard deviation in
   man-hours.
@@ -76,17 +86,17 @@ click, reload, and see the same numbers and the expected effort of each.
 
 **Acceptance Scenarios**:
 
-1. **Given** a leaf without an estimate, **When** its row is shown, **Then** the O, P, M and E columns show that
+1. **Given** a leaf without an estimate, **When** its row is shown, **Then** the O, M, P and E columns show that
    nothing is entered, and none of them shows 0.
 2. **Given** a leaf, **When** the member clicks O, P or M, or focuses it and presses Enter, **Then** all three
    become inputs in the same place, and neither the row nor its neighbors move. The chosen one has focus; on a leaf
-   without an estimate it is always O, so the range comes first. A number already there is selected, so typing
+   without an estimate it is always O, the first one. A number already there is selected, so typing
    replaces it.
-3. **Given** the open inputs, **When** the member enters O 1, P 6 and M 2 and presses Enter, **Then** the estimate is
+3. **Given** the open inputs, **When** the member enters O 1, M 2 and P 6 and presses Enter, **Then** the estimate is
    stored, E shows 2.5, and the inputs of the next visible leaf open with focus on O, without waiting for the
    store to finish. After the last visible leaf the inputs close. **When** nothing was changed or entered, Enter leads
    on in the same way and stores nothing.
-4. **Given** the open inputs, **When** the member moves from O to P to M, **Then** nothing is stored yet, and E shows the
+4. **Given** the open inputs, **When** the member moves from O to M to P, **Then** nothing is stored yet, and E shows the
    result as soon as all three numbers are valid. Until then it shows that there is none.
    **When** focus leaves the three inputs, **Then** the estimate is stored.
 5. **Given** the open inputs, **When** the member presses Escape, **Then** the stored numbers and their E return and the
@@ -94,7 +104,7 @@ click, reload, and see the same numbers and the expected effort of each.
 6. **Given** only one or two filled inputs, **When** the member presses Enter or focus leaves them, **Then** nothing
    is stored, the typed numbers stay in the row marked as not saved, and a message asks for the missing ones. After
    Enter, focus moves to the first missing number instead of the next leaf.
-7. **Given** O 5, P 8 and M 3, **When** the member confirms them, **Then** nothing is stored, the numbers stay, and a
+7. **Given** O 5, M 3 and P 8, **When** the member confirms them, **Then** nothing is stored, the numbers stay, and a
    message says that the most likely effort must be between 5 and 8. **Given** O 8 and P 5, the message says that the
    pessimistic effort cannot be below the optimistic one. After Enter, focus moves to the number the message is about.
 8. **Given** a leaf with an estimate, **When** the member empties all three inputs and confirms, **Then** the
@@ -102,7 +112,7 @@ click, reload, and see the same numbers and the expected effort of each.
 9. **Given** an estimate that fails to store, **When** the failure is reported, **Then** the typed numbers stay in
    the row, marked as not saved, with a retry.
 10. **Given** an expanded area with items, **When** it is shown, **Then** a table heading between the area's heading and
-    its first item names the columns: "Work item", "Optimistic", "Pessimistic", "Most likely" and "Expected", and says
+    its first item names the columns: "Work item", "Optimistic", "Most likely", "Pessimistic" and "Expected", and says
     that the numbers are man-hours. **When** the member scrolls through the area, **Then** the table heading stays visible
     at the top of the screen until the area ends.
 11. **Given** a table heading, **When** the member points at, focuses or taps the (i) icon of a number column, **Then** a
@@ -125,9 +135,9 @@ compare them with the branches, areas and project. Count the leaves without an e
 
 **Acceptance Scenarios**:
 
-1. **Given** a branch with estimated leaves below it, **When** its row is shown, **Then** each of O, P, M and E is the
-   sum of that number over all estimated leaves in its subtree. A branch above leaves of 1 / 6 / 2 and 2 / 5 / 3 shows
-   3, 11, 5 and an E of 5.7.
+1. **Given** a branch with estimated leaves below it, **When** its row is shown, **Then** each of O, M, P and E is the
+   sum of that number over all estimated leaves in its subtree. A branch above leaves of 1 / 2 / 6 and 2 / 3 / 5 shows
+   3, 5, 11 and an E of 5.7.
 2. **Given** an area, **When** its heading is shown, **Then** it shows the area's expected effort, also while the
    area is collapsed.
 3. **Given** the section, **When** it is shown, **Then** the project's expected effort is shown above the areas.
@@ -187,7 +197,7 @@ ranges, so this comes second.
 
 1. **Given** an area with estimated leaves, **When** its heading is shown, **Then** it shows the range next to the
    expected effort. The project total does the same and also names the confidence.
-2. **Given** ten leaves estimated 1 / 6 / 2 (O / P / M) and default settings, **When** the total is shown, **Then** it
+2. **Given** ten leaves estimated 1 / 2 / 6 (O / M / P) and default settings, **When** the total is shown, **Then** it
    reads 25.0 MH with a range of 19 to 31 MH. It is not 10 to 60, the sums of all optimistic and all pessimistic
    efforts.
 3. **Given** a total with leaves that are not estimated, **When** its range is shown, **Then** the number of leaves not
@@ -247,10 +257,10 @@ that the page never scrolls sideways.
 
 **Acceptance Scenarios**:
 
-1. **Given** a phone width, **When** the list is shown, **Then** every row shows its name and E, the O, P and M columns
+1. **Given** a phone width, **When** the list is shown, **Then** every row shows its name and E, the O, M and P columns
    are hidden, and the table heading of each area names the two columns shown.
 2. **Given** a leaf on a phone, **When** the member taps its E or chooses "Estimate" among the row's actions,
-   **Then** labelled O, P and M inputs unfold below the row, as the description does, and follow the rules of User
+   **Then** labelled O, M and P inputs unfold below the row, as the description does, and follow the rules of User
    Story 1.
 3. **Given** a phone, **When** the inputs open, **Then** the keyboard for decimal numbers is offered.
 4. **Given** the open inputs on a phone, **When** the member taps "Done", **Then** the estimate is stored and the inputs
@@ -299,7 +309,7 @@ that the page never scrolls sideways.
 **Estimates**
 
 - **FR-001**: A member MUST be able to give a leaf an estimate, replace it and remove it. An estimate consists of O,
-  P and M in man-hours and MUST be stored and removed as a whole, never in parts.
+  M and P in man-hours and MUST be stored and removed as a whole, never in parts.
 - **FR-002**: Each number MUST be from 0 to 1,000 with at most two decimals, and O ≤ M ≤ P MUST hold. A refusal MUST
   name the rule that was broken.
 - **FR-003**: Only leaves MAY be estimated. The numbers of a branch MUST NOT be editable, MUST NOT look editable, and
@@ -318,7 +328,7 @@ that the page never scrolls sideways.
 
 **Entering estimates**
 
-- **FR-009**: Every row MUST show the columns O, P, M and E, in this order, in the same line as the name, between the
+- **FR-009**: Every row MUST show the columns O, M, P and E, in this order, in the same line as the name, between the
   name and the actions, in the column grid of feature 005 (FR-013). The four columns MUST have the same width and
   spacing in every row, on every level and in every area. When space is short, the name MUST be shortened, not the
   columns. The name MUST keep at least 80 points on level 8. To make room, the row actions MAY gather in their menu
@@ -332,15 +342,15 @@ that the page never scrolls sideways.
   whose names stand exactly above their columns. A collapsed area and an area without items MUST NOT show it. Assistive
   technology MUST get it as the heading of the columns. While an area is scrolled, its table heading MUST stay visible
   at the top of the screen until the area ends. It MUST NOT cover the row that has keyboard focus.
-- **FR-010**: O, P and M of a leaf MUST be editable in its row as one group, as in User Story 1 (scenarios 2 to 8). They
-  MUST look like inputs before they are clicked, also when empty, and one click MUST be enough to type. The order O, P,
-  M MUST be the same for columns, keyboard, assistive technology and the inputs on a phone. Consecutive leaves MUST be
+- **FR-010**: O, M and P of a leaf MUST be editable in its row as one group, as in User Story 1 (scenarios 2 to 8). They
+  MUST look like inputs before they are clicked, also when empty, and one click MUST be enough to type. The order O, M,
+  P MUST be the same for columns, keyboard, assistive technology and the inputs on a phone. Consecutive leaves MUST be
   estimable with the keyboard alone, without waiting for the previous one to be stored. The E of a leaf MUST always
   belong to the numbers visible in its row, also while they are typed or could not be stored. When they are incomplete or
   break a rule, E MUST show no number.
 - **FR-011**: Typed numbers MUST never be lost silently. The rules of feature 005 for failed stores, leaving the page
   and an ended session (FR-027, FR-039) MUST apply to them.
-- **FR-012**: In a list narrower than 640 points, rows MUST show E, and O, P and M MUST be edited below the row as in
+- **FR-012**: In a list narrower than 640 points, rows MUST show E, and O, M and P MUST be edited below the row as in
   User Story 6. The name MUST keep at least 80 points of width on level 8 at 360 points (feature 005, FR-013); a row
   MAY take a second line for this.
 
@@ -367,17 +377,17 @@ that the page never scrolls sideways.
   that on a branch they mean "everything goes well" and "most things go wrong" for all items at once, which is unlikely.
 - **FR-018**: The calculation MUST give these results:
 
-  | # | Estimated leaves (O / P / M) | Correlation | Divisor | Confidence | E | Uncertainty | Range |
+  | # | Estimated leaves (O / M / P) | Correlation | Divisor | Confidence | E | Uncertainty | Range |
   |---|------------------------------|-------------|---------|------------|---|-------------|-------|
-  | 1 | One 1 / 6 / 2 | 0.2 | 6 | 80 % | 2.5 | 0.83 | 1.4 to 3.6 |
-  | 2 | Ten 1 / 6 / 2 | 0.2 | 6 | 80 % | 25.0 | 4.41 | 19 to 31 |
-  | 3 | Ten 1 / 6 / 2 | 0 | 6 | 80 % | 25.0 | 2.64 | 22 to 28 |
-  | 4 | Ten 1 / 6 / 2 | 1 | 6 | 80 % | 25.0 | 8.33 | 14 to 36 |
-  | 5 | Ten 1 / 6 / 2 | 0.2 | 2.6 | 80 % | 25.0 | 10.18 | 12 to 38 |
-  | 6 | Ten 1 / 6 / 2 | 0.2 | 6 | 95 % | 25.0 | 4.41 | 16 to 34 |
-  | 7 | 300 times 1 / 6 / 2 | 0.2 | 6 | 80 % | 750.0 | 112.55 | 606 to 894 |
-  | 8 | 1 / 6 / 2, 0.5 / 1.5 / 1, 3 / 3 / 3, 0 / 0 / 0 | 0.2 | 6 | 80 % | 6.5 | 0.88 | 5.4 to 7.6 |
-  | 9 | One 0 / 6 / 0 | 0.2 | 6 | 80 % | 1.0 | 1.00 | 0.0 to 2.3 |
+  | 1 | One 1 / 2 / 6 | 0.2 | 6 | 80 % | 2.5 | 0.83 | 1.4 to 3.6 |
+  | 2 | Ten 1 / 2 / 6 | 0.2 | 6 | 80 % | 25.0 | 4.41 | 19 to 31 |
+  | 3 | Ten 1 / 2 / 6 | 0 | 6 | 80 % | 25.0 | 2.64 | 22 to 28 |
+  | 4 | Ten 1 / 2 / 6 | 1 | 6 | 80 % | 25.0 | 8.33 | 14 to 36 |
+  | 5 | Ten 1 / 2 / 6 | 0.2 | 2.6 | 80 % | 25.0 | 10.18 | 12 to 38 |
+  | 6 | Ten 1 / 2 / 6 | 0.2 | 6 | 95 % | 25.0 | 4.41 | 16 to 34 |
+  | 7 | 300 times 1 / 2 / 6 | 0.2 | 6 | 80 % | 750.0 | 112.55 | 606 to 894 |
+  | 8 | 1 / 2 / 6, 0.5 / 1 / 1.5, 3 / 3 / 3, 0 / 0 / 0 | 0.2 | 6 | 80 % | 6.5 | 0.88 | 5.4 to 7.6 |
+  | 9 | One 0 / 0 / 6 | 0.2 | 6 | 80 % | 1.0 | 1.00 | 0.0 to 2.3 |
 
 **Estimation settings**
 
@@ -395,15 +405,19 @@ that the page never scrolls sideways.
   statistics. Assistive technology MUST get the description together with its field.
 - **FR-036**: The "Estimation" part MUST contain a section "How it is calculated" with the text of
   [settings-texts.md](./settings-texts.md), which is collapsed whenever Settings opens, unless a link led to it. It
-  MUST start with the formula of one item and an example, and give the rule for combining uncertainties last. Formulas
-  MUST use the words shown on the page instead of symbols such as O or σ, and MUST wrap on a phone.
+  MUST start with the formula of one item and an example, and give the rule for combining uncertainties last. It MUST say
+  where each of the three settings enters the calculation, and that the 6 of the expected effort is not the spread divisor.
+  Formulas MUST use the words shown on the page instead of symbols such as O or σ, and MUST wrap on a phone.
 - **FR-037**: The collapsible section MUST be a reusable component with a title and any content. Its title MUST work as a
   button for mouse, touch and keyboard, show whether the section is open without relying on color, and tell assistive
   technology the same. It MUST respect the reduced-motion setting. The developer approves it in the workshop before it is
   used.
 - **FR-033**: Sources MUST be links that open in a new tab and show author, title and year, so a source can still be
   found when its address stops working. Where a source disagrees with a default, the text MUST say so. The application
-  MUST link to the documents and MUST NOT contain copies of them.
+  MUST serve its own copy of a document wherever the rights allow it: the title then opens the copy, at the page the text
+  names, and a second link "Original" opens the publisher's address. A document that is sold or whose notice forbids copies
+  MUST only be linked. The origin and the rights of each copy MUST be recorded beside it. The same applies to every file the
+  application links or loads, fonts included.
 - **FR-021**: The settings MUST be edited in an "Estimation" part of the project's Settings, with its own "Save" and
   "Use defaults" actions, as in User Story 5. Saving them MUST NOT conflict with a change of the project's name,
   description, areas or work items, and MUST be confirmed with a message as for the name.
@@ -412,7 +426,7 @@ that the page never scrolls sideways.
 
 **Showing numbers**
 
-- **FR-023**: O, P and M, their sums and the settings MUST be shown without trailing zeros and with at most two decimals.
+- **FR-023**: O, M and P, their sums and the settings MUST be shown without trailing zeros and with at most two decimals.
   E MUST be shown with one decimal. The ends of a range MUST be whole man-hours when the expected effort is shown as
   10.0 MH or more, and have one decimal below that. Sums and expected efforts of 10,000 MH or more MUST be shown in whole
   man-hours, so they fit their column. Halves round up. Calculations MUST NOT use rounded numbers.
@@ -424,7 +438,7 @@ that the page never scrolls sideways.
   table heading, the total of each area and the total of the project. It MUST open a small note with the text of
   [settings-texts.md](./settings-texts.md) on hover, focus and tap. Rows MUST NOT have such an icon, so they stay slim and
   their (i) icon keeps meaning "description" (feature 005, FR-019). On touch input, the icons MUST be at least 44 by 44
-  points. Where O, P and M are hidden (FR-012), their three notes are not offered.
+  points. Where O, M and P are hidden (FR-012), their three notes are not offered.
 - **FR-039**: Notes on "Expected" and on totals MUST link to the explanation in Settings, as in User Story 4 (scenario 5).
   The links MUST be reachable by mouse, touch and keyboard while the note is open. Following one MUST move focus to the
   explanation, and MUST ask first when typed text is not stored (feature 005, FR-027).
@@ -437,7 +451,7 @@ that the page never scrolls sideways.
 **Later techniques and sample data**
 
 - **FR-026**: Totals of expected effort and ranges MUST depend only on the expected effort and the uncertainty of each
-  leaf, never directly on O, P or M, so a later technique only has to provide those two numbers. The sums of O, P and M
+  leaf, never directly on O, P or M, so a later technique only has to provide those two numbers. The sums of O, M and P
   on branches belong to this technique alone.
 - **FR-027**: Expected effort, uncertainty, range and number of missing estimates of areas and the project MUST be
   available to later features, such as reports, and MUST be the same wherever they are shown.
@@ -461,11 +475,11 @@ that the page never scrolls sideways.
 ### Key Entities
 
 - **Work item** (existing, feature 005): gains an optional estimate.
-- **Estimate**: optimistic, pessimistic and most likely effort in man-hours, and a version marker that detects outdated
+- **Estimate**: optimistic, most likely and pessimistic effort in man-hours, and a version marker that detects outdated
   changes. Belongs to one work item. Expected effort and uncertainty are calculated from it.
 - **Estimation settings**: correlation, spread divisor and range confidence of one project, with a version marker.
 - **Total**: expected effort, uncertainty, range, number of leaves and number of leaves without an estimate, for an
-  area or the project. A branch has the sums of O, P, M and E and the same two counts. Calculated, never entered.
+  area or the project. A branch has the sums of O, M, P and E and the same two counts. Calculated, never entered.
 
 ## Success Criteria *(mandatory)*
 
@@ -484,13 +498,13 @@ that the page never scrolls sideways.
 - **SC-007**: In 100 % of tested cases, a change of the estimation settings leaves every expected effort the same.
 - **SC-008**: In every tested project with leaves that are not estimated, the project total says how many.
 - **SC-009**: Every operation can be completed with the keyboard alone and at phone width (about 360 points), with no
-  horizontal page overflow. O, P, M and E and their headings line up across all levels and
+  horizontal page overflow. O, M, P and E and their headings line up across all levels and
   areas where they are shown.
 - **SC-010**: In 100 % of tested cases a non-member cannot see or change estimates or estimation settings.
 - **SC-012**: Changing one number of an existing estimate takes one click, typing and Enter where the inputs are in the
   row.
 - **SC-011**: Each of the three settings shows a description, guidance, an example and at least one source. Before
-  release, a person has opened every source link and it led to the named document.
+  release, a person has opened every source link, copies and originals, and it led to the named document.
 
 ## Assumptions
 
@@ -506,12 +520,14 @@ that the page never scrolls sideways.
   The text of the setting says so. All of them come from space and defence projects, not software.
 - **Why a divisor of 6**: it is the textbook PERT value. People's ranges are usually too narrow, so experienced teams
   will lower it. The setting exists for them.
-- **Sources are linked, not copied**: the repository is public and the papers carry no licence that allows
-  redistribution. The user's document is the same file as the public one at the linked address.
+- **Which sources are copied**: decided by the user on 2026-12-26. The guide of the US government may be reproduced
+  freely. The papers of Smart and Jørgensen carry no notice and no licence; their publishers offer them for free. The paper
+  of 1959 is sold by its publisher, as is the book, so both are only linked. The user's document is the same file as the
+  public one at the linked address.
 - **Approximation**: ranges assume that totals are spread evenly around the expected effort. For a few items with very
   uneven numbers the range is rough; for example, its low end can lie below the sum of the optimistic efforts.
-- **Order O, P, M**: the PERT formula is usually written in the order O, M, P. Members enter the range first on purpose,
-  so that their most likely value does not narrow it. The formula itself does not change.
+- **Order O, M, P**: the PERT formula is usually written in this order, from the lowest to the highest number. The first
+  version asked for the range first, so that the most likely value does not narrow it; the user preferred the familiar order.
 - **Enter continues with the next leaf**: this differs from renaming, where Enter closes the input, because estimates
   are usually entered down the list.
 - **One icon per total**: expected effort, range and missing estimates of a total share one (i) icon, because they stand
@@ -521,7 +537,7 @@ that the page never scrolls sideways.
   windows narrower than about 700 points. Everywhere else the inputs are in the row.
 - **No "Cancel" on tablets**: where the inputs are in the row, there is no room for buttons. Without a key for Escape, a
   member types the old number again.
-- **No notes on O, P and M on a phone**: the inputs there have full labels, and a phone is for small corrections.
+- **No notes on O, M and P on a phone**: the inputs there have full labels, and a phone is for small corrections.
 - **No undo for changed or removed estimates**: three short numbers are retyped in seconds, and removing them takes
   emptying all three.
 - **Limits**: 1,000 MH per number is about 125 working days of one person; larger work is split into items. Two decimals

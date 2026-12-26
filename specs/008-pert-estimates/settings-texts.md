@@ -4,7 +4,7 @@
 
 These are the exact texts of the "Estimation" part of the project's Settings. "Source" lines are links that open in a
 new tab. The numbers in the examples follow the calculation rules of the spec, with the other two settings at their
-defaults. Estimates are written in the order optimistic / pessimistic / most likely.
+defaults. Estimates are written in the order optimistic / most likely / pessimistic.
 
 The notes behind the (i) icons in the Work items section are at the [end of the texts](#notes-in-work-items).
 
@@ -13,7 +13,7 @@ The notes behind the (i) icons in the Work items section are at the [end of the 
 > These numbers control how wide the ranges are. They never change your estimates or the expected effort.
 >
 > - Not sure? Keep the defaults.
-> - Examples are written as optimistic / pessimistic / most likely, such as 1 / 6 / 2.
+> - Examples are written as optimistic / most likely / pessimistic, such as 1 / 2 / 6.
 
 ## Correlation between items
 
@@ -38,7 +38,7 @@ The notes behind the (i) icons in the Work items section are at the [end of the 
 
 **Example**
 
-> 100 items of 1 / 6 / 2, 250 MH expected:
+> 100 items of 1 / 2 / 6, 250 MH expected:
 >
 > - **0**: 239 to 261 MH
 > - **0.2**: 201 to 299 MH
@@ -52,6 +52,14 @@ The notes behind the (i) icons in the Work items section are at the [end of the 
 **Description**
 
 > How much you trust your optimistic and pessimistic numbers. Lower number, wider ranges.
+>
+> It turns the gap between these two numbers into the uncertainty of an item. Ranges are calculated from that:
+>
+> `Uncertainty of an item = (pessimistic − optimistic) ÷ spread divisor`
+>
+> - Example 1 / 2 / 6 with 6: (6 − 1) ÷ 6 = 0.83 MH
+> - The same item with 2.6: (6 − 1) ÷ 2.6 = 1.92 MH
+> - The PERT formula has another 6, in the expected effort. That one never changes.
 
 **How to choose**
 
@@ -70,7 +78,7 @@ The notes behind the (i) icons in the Work items section are at the [end of the 
 
 **Example**
 
-> 100 items of 1 / 6 / 2, 250 MH expected:
+> 100 items of 1 / 2 / 6, 250 MH expected:
 >
 > - **6**: 201 to 299 MH
 > - **2.6**: 138 to 362 MH
@@ -101,7 +109,7 @@ The notes behind the (i) icons in the Work items section are at the [end of the 
 
 **Example**
 
-> 100 items of 1 / 6 / 2, 250 MH expected:
+> 100 items of 1 / 2 / 6, 250 MH expected:
 >
 > - **50 %**: 224 to 276 MH
 > - **80 %**: 201 to 299 MH
@@ -118,8 +126,8 @@ own lines.
 >
 > `Expected = (optimistic + 4 × most likely + pessimistic) ÷ 6`
 >
-> - The classic PERT formula.
-> - Example 1 / 6 / 2: (1 + 4 × 2 + 6) ÷ 6 = **2.5 MH**
+> - The classic PERT formula. Its 6 is fixed and is not the spread divisor.
+> - Example 1 / 2 / 6: (1 + 4 × 2 + 6) ÷ 6 = **2.5 MH**
 >
 > **2. Many items**
 >
@@ -127,16 +135,22 @@ own lines.
 >
 > - Ten such items: 10 × 2.5 = **25 MH**
 >
-> **3. The range**
+> **3. The uncertainty of an item**
 >
 > `Uncertainty of an item = (pessimistic − optimistic) ÷ spread divisor`
 >
+> - Your spread divisor goes in here. Classic PERT always divides by 6, the default.
+> - Example 1 / 2 / 6 with 6: (6 − 1) ÷ 6 = **0.83 MH**
+> - The same item with 2.6: (6 − 1) ÷ 2.6 = **1.92 MH**
+>
+> **4. The range**
+>
 > `Range = total ± factor × combined uncertainty`
 >
-> - One item: (6 − 1) ÷ 6 = 0.83 MH
-> - Ten items combined, at a correlation of 0.2: 4.4 MH
-> - Factor: 0.67 for 50 %, 1.28 for 80 %, 1.65 for 90 % and 1.96 for 95 %
+> - The factor follows from the range confidence: 0.67 for 50 %, 1.28 for 80 %, 1.65 for 90 % and 1.96 for 95 %
+> - Ten such items combined, with a spread divisor of 6 and a correlation of 0.2: 4.4 MH
 > - Range at 80 %: 25 ± 1.28 × 4.4 = **19 to 31 MH**
+> - The same ten items with a spread divisor of 2.6: **12 to 38 MH**
 > - Never below 0. With only a few items, it is a rough guide.
 >
 > **How uncertainties are combined**
@@ -163,17 +177,17 @@ the place in Settings.
 >
 > - On a branch: the sum of its items. All going well at once is unlikely.
 
-**Pessimistic** (table heading)
-
-> The effort if most things go wrong, short of a disaster.
->
-> - On a branch: the sum of its items. All going wrong at once is unlikely.
-
 **Most likely** (table heading)
 
 > The effort you consider the most probable, within your range.
 >
 > - On a branch: the sum of its items.
+
+**Pessimistic** (table heading)
+
+> The effort if most things go wrong, short of a disaster.
+>
+> - On a branch: the sum of its items. All going wrong at once is unlikely.
 
 **Expected** (table heading)
 
@@ -210,13 +224,16 @@ the place in Settings.
 
 ## Sources
 
-| # | Shown as | Address |
-|---|----------|---------|
-| S1 | Christian Smart: Robust Default Correlation for Cost Risk Analysis (2013) | https://www.iceaaonline.com/wp-content/uploads/2014/10/Smart-RobustDefaultCorrelation.pdf |
-| S2 | US Government Accountability Office: Cost Estimating and Assessment Guide (2020) | https://www.gao.gov/products/gao-20-195g |
-| S3 | Magne Jørgensen: The Ignorance of Confidence Levels in Minimum-Maximum Software Development Effort Intervals (2014) | https://cms.simula.no/sites/default/files/publications/Simula.simula.2500.pdf |
-| S4 | Malcolm, Roseboom, Clark, Fazar: Application of a Technique for Research and Development Program Evaluation (1959), the origin of PERT | https://doi.org/10.1287/opre.7.5.646 |
-| S5 | Steve McConnell: Software Estimation: Demystifying the Black Art (2006) | https://www.oreilly.com/library/view/software-estimation-demystifying/0735605351/ |
+The title opens the app's own copy, in `src/frontend/src/assets/sources`, and "Original" beside it opens the address. Without
+a copy, the title opens the address. A page number leads to that page of the copy.
+
+| # | Shown as | Address | Copy |
+|---|----------|---------|------|
+| S1 | Christian Smart: Robust Default Correlation for Cost Risk Analysis (2013) | https://www.iceaaonline.com/wp-content/uploads/2014/10/Smart-RobustDefaultCorrelation.pdf | smart-robust-default-correlation-2013.pdf |
+| S2 | US Government Accountability Office: Cost Estimating and Assessment Guide (2020) | https://www.gao.gov/products/gao-20-195g | gao-20-195g-cost-estimating-guide-2020.pdf |
+| S3 | Magne Jørgensen: The Ignorance of Confidence Levels in Minimum-Maximum Software Development Effort Intervals (2014) | https://cms.simula.no/sites/default/files/publications/Simula.simula.2500.pdf | jorgensen-ignorance-of-confidence-levels-2014.pdf |
+| S4 | Malcolm, Roseboom, Clark, Fazar: Application of a Technique for Research and Development Program Evaluation (1959), the origin of PERT | https://doi.org/10.1287/opre.7.5.646 | none: sold by its publisher |
+| S5 | Steve McConnell: Software Estimation: Demystifying the Black Art (2006) | https://www.oreilly.com/library/view/software-estimation-demystifying/0735605351/ | none: a book on sale |
 
 ## What was checked
 
@@ -234,4 +251,6 @@ Checked on 2026-12-23:
   2021).
 - **S5**: not read. It is listed as further reading, and no text above relies on it.
 - The addresses of S2, S4 and S5 refuse automated requests, so a person has to open them once before release.
+- **Copies** (2026-12-26): S2 is the copy of the US Department of Energy, with the pages 158 and 159 as pages 170 and 171 of
+  the file. Origin and rights of each copy are in `src/frontend/src/assets/sources/README.md`.
 - The divisors follow from the normal distribution: twice the k of FR-017 for the same percentage.

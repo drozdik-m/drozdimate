@@ -139,23 +139,23 @@ internal static class TestProjectContent
             {
                 Children =
                 [
-                    new("Customer care", "Two sessions: one with call centre staff, one with the branch office.", Estimate: new(8, 24, 12)),
-                    new("Finance", Estimate: new(4, 16, 8)),
-                    new("Network operations", Estimate: new(4, 16, 8)),
+                    new("Customer care", "Two sessions: one with call centre staff, one with the branch office.", Estimate: new(8, 12, 24)),
+                    new("Finance", Estimate: new(4, 8, 16)),
+                    new("Network operations", Estimate: new(4, 8, 16)),
                 ],
             },
-            new("Map the current meter reading process", "Include the paper card and the phone line. Ask for the numbers of the last campaign.", Estimate: new(16, 48, 24)),
+            new("Map the current meter reading process", "Include the paper card and the phone line. Ask for the numbers of the last campaign.", Estimate: new(16, 24, 48)),
             new("Requirements document", "Reviewed by the utility in two rounds.")
             {
                 Children =
                 [
-                    new("Functional requirements", Estimate: new(40, 120, 64)),
-                    new("Non-functional requirements", "Response times, availability, accessibility and data retention.", Estimate: new(16, 48, 24)),
-                    new("Glossary", Estimate: new(4, 16, 8)),
+                    new("Functional requirements", Estimate: new(40, 64, 120)),
+                    new("Non-functional requirements", "Response times, availability, accessibility and data retention.", Estimate: new(16, 24, 48)),
+                    new("Glossary", Estimate: new(4, 8, 16)),
                 ],
             },
-            new("GDPR assessment", GdprAssessment, Estimate: new(16, 80, 32)),
-            new("Scope sign-off", Estimate: new(4, 24, 8)),
+            new("GDPR assessment", GdprAssessment, Estimate: new(16, 32, 80)),
+            new("Scope sign-off", Estimate: new(4, 8, 24)),
         ],
     };
 
@@ -170,34 +170,34 @@ internal static class TestProjectContent
             {
                 Children =
                 [
-                    new("Interviews with 8 households", Estimate: new(32, 80, 48)),
-                    new("Interviews with 3 property managers", "They look after up to 400 meters each, so they need bulk entry.", Estimate: new(12, 40, 16)),
+                    new("Interviews with 8 households", Estimate: new(32, 48, 80)),
+                    new("Interviews with 3 property managers", "They look after up to 400 meters each, so they need bulk entry.", Estimate: new(12, 16, 40)),
                 ],
             },
             new("Wireframes")
             {
                 Children =
                 [
-                    new("Sign-in and registration", Estimate: new(8, 24, 16)),
+                    new("Sign-in and registration", Estimate: new(8, 16, 24)),
                     new("Meter reading")
                     {
                         Children =
                         [
-                            new("Phone", Estimate: new(8, 32, 16)),
+                            new("Phone", Estimate: new(8, 16, 32)),
                             new("Desktop"),
                         ],
                     },
-                    new("Invoices", Estimate: new(8, 24, 12)),
+                    new("Invoices", Estimate: new(8, 12, 24)),
                 ],
             },
             new("Visual design")
             {
                 Children =
                 [
-                    new("Design system", Estimate: new(40, 120, 64)),
+                    new("Design system", Estimate: new(40, 64, 120)),
                 ],
             },
-            new("Usability test", Estimate: new(24, 64, 32)),
+            new("Usability test", Estimate: new(24, 32, 64)),
             new("Usability test", "Second round, after the changes from the first one are in the prototype."),
         ],
     };
@@ -209,10 +209,10 @@ internal static class TestProjectContent
     {
         Items =
         [
-            new("Context and container diagrams", Estimate: new(8, 32, 16)),
-            new("Security concept", "Threat model, roles, session handling and audit log.", Estimate: new(16, 64, 32)),
-            new("Decision: how to store meter photos", Estimate: new(4, 24, 8)),
-            new("SSO", Estimate: new(16, 80, 24)),
+            new("Context and container diagrams", Estimate: new(8, 16, 32)),
+            new("Security concept", "Threat model, roles, session handling and audit log.", Estimate: new(16, 32, 64)),
+            new("Decision: how to store meter photos", Estimate: new(4, 8, 24)),
+            new("SSO", Estimate: new(16, 24, 80)),
             new("Proof of concept: billing API", Estimate: new(0, 0, 0)),
         ],
     };
@@ -228,15 +228,15 @@ internal static class TestProjectContent
             {
                 Children =
                 [
-                    new("Registration with customer number", "The customer number and the number of any past invoice must match.", Estimate: new(24, 80, 40)),
-                    new("Sign-in", Estimate: new(16, 64, 24)),
-                    new("Password reset", Estimate: new(8, 32, 16)),
+                    new("Registration with customer number", "The customer number and the number of any past invoice must match.", Estimate: new(24, 40, 80)),
+                    new("Sign-in", Estimate: new(16, 24, 64)),
+                    new("Password reset", Estimate: new(8, 16, 32)),
                     new("Shared access for household members")
                     {
                         Children =
                         [
-                            new("Invite by e-mail", Estimate: new(16, 48, 24)),
-                            new("Revoke access", Estimate: new(4, 16, 8)),
+                            new("Invite by e-mail", Estimate: new(16, 24, 48)),
+                            new("Revoke access", Estimate: new(4, 8, 16)),
                         ],
                     },
                 ],
@@ -269,42 +269,42 @@ internal static class TestProjectContent
                                                             {
                                                                 Children =
                                                                 [
-                                                                    new("Load limits from the yearly table", Estimate: new(4, 24, 8)),
+                                                                    new("Load limits from the yearly table", Estimate: new(4, 8, 24)),
                                                                     new("Let customer care override the limit for a single meter and record who changed it and why", "The override ends with the next accepted reading."),
                                                                 ],
                                                             },
                                                         ],
                                                     },
-                                                    new("Suspected leak", Estimate: new(8, 120, 24)),
+                                                    new("Suspected leak", Estimate: new(8, 24, 120)),
                                                 ],
                                             },
                                         ],
                                     },
-                                    new("Reject readings lower than the last one", "Except after a meter replacement.", Estimate: new(8, 32, 12)),
+                                    new("Reject readings lower than the last one", "Except after a meter replacement.", Estimate: new(8, 12, 32)),
                                 ],
                             },
-                            new("Store the meter photo", Estimate: new(16, 64, 24)),
+                            new("Store the meter photo", Estimate: new(16, 24, 64)),
                         ],
                     },
-                    new("Reading history", Estimate: new(16, 48, 24)),
+                    new("Reading history", Estimate: new(16, 24, 48)),
                     new("Bulk import for property managers", BulkImport),
                 ],
             },
-            new("Invoices", Estimate: new(32, 112, 48))
+            new("Invoices", Estimate: new(32, 48, 112))
             {
                 Children =
                 [
-                    new("Invoice list", Estimate: new(16, 48, 24)),
-                    new("Download as PDF", Estimate: new(8, 40, 16)),
+                    new("Invoice list", Estimate: new(16, 24, 48)),
+                    new("Download as PDF", Estimate: new(8, 16, 40)),
                 ],
             },
             new("Contracts")
             {
                 Children =
                 [
-                    new("Change of contact details", Estimate: new(8, 32, 16)),
-                    new("Moving house", "Closes the contract at the old address and opens one at the new address.", Estimate: new(32, 128, 56)),
-                    new("Change of payment method", Estimate: new(16, 64, 24)),
+                    new("Change of contact details", Estimate: new(8, 16, 32)),
+                    new("Moving house", "Closes the contract at the old address and opens one at the new address.", Estimate: new(32, 56, 128)),
+                    new("Change of payment method", Estimate: new(16, 24, 64)),
                 ],
             },
             new("Notifications")
@@ -315,15 +315,15 @@ internal static class TestProjectContent
                     {
                         Children =
                         [
-                            new("Reminder to send a reading", Estimate: new(4, 16, 8)),
-                            new("New invoice", Estimate: new(4, 16, 8)),
-                            new("Planned outage", Estimate: new(4, 16, 8)),
+                            new("Reminder to send a reading", Estimate: new(4, 8, 16)),
+                            new("New invoice", Estimate: new(4, 8, 16)),
+                            new("Planned outage", Estimate: new(4, 8, 16)),
                         ],
                     },
-                    new("Text messages", Estimate: new(16, 72, 32)),
+                    new("Text messages", Estimate: new(16, 32, 72)),
                 ],
             },
-            new("Audit log", Estimate: new(16, 56, 24)),
+            new("Audit log", Estimate: new(16, 24, 56)),
         ],
     };
 
@@ -338,50 +338,50 @@ internal static class TestProjectContent
             {
                 Children =
                 [
-                    new("Navigation", Estimate: new(8, 32, 16)),
-                    new("Error pages", Estimate: new(4, 16, 8)),
+                    new("Navigation", Estimate: new(8, 16, 32)),
+                    new("Error pages", Estimate: new(4, 8, 16)),
                 ],
             },
             new("Pages", "One item per page. Loading, empty and error states are part of each.")
             {
                 Children =
                 [
-                    new("Overview", Estimate: new(16, 48, 24)),
-                    new("Sign-in", Estimate: new(8, 24, 12)),
-                    new("Registration", Estimate: new(16, 48, 24)),
-                    new("Password reset", Estimate: new(4, 16, 8)),
-                    new("Send a reading", Estimate: new(32, 112, 48)),
-                    new("Reading history", "Chart and table. The table is the accessible alternative.", Estimate: new(24, 72, 40)),
-                    new("Invoices", Estimate: new(12, 40, 20)),
-                    new("Invoice detail", Estimate: new(8, 32, 16)),
-                    new("Payment result", Estimate: new(4, 16, 8)),
-                    new("Contracts", Estimate: new(8, 32, 16)),
-                    new("Moving house", Estimate: new(24, 96, 40)),
+                    new("Overview", Estimate: new(16, 24, 48)),
+                    new("Sign-in", Estimate: new(8, 12, 24)),
+                    new("Registration", Estimate: new(16, 24, 48)),
+                    new("Password reset", Estimate: new(4, 8, 16)),
+                    new("Send a reading", Estimate: new(32, 48, 112)),
+                    new("Reading history", "Chart and table. The table is the accessible alternative.", Estimate: new(24, 40, 72)),
+                    new("Invoices", Estimate: new(12, 20, 40)),
+                    new("Invoice detail", Estimate: new(8, 16, 32)),
+                    new("Payment result", Estimate: new(4, 8, 16)),
+                    new("Contracts", Estimate: new(8, 16, 32)),
+                    new("Moving house", Estimate: new(24, 40, 96)),
                     new("Outage map"),
                     new("Outage detail"),
-                    new("Notification settings", Estimate: new(8, 32, 16)),
-                    new("Household members", Estimate: new(16, 48, 24)),
-                    new("Help and contact", Estimate: new(4, 12, 8)),
+                    new("Notification settings", Estimate: new(8, 16, 32)),
+                    new("Household members", Estimate: new(16, 24, 48)),
+                    new("Help and contact", Estimate: new(4, 8, 12)),
                 ],
             },
             new("Back office for customer care")
             {
                 Children =
                 [
-                    new("Customer search", Estimate: new(16, 56, 24)),
+                    new("Customer search", Estimate: new(16, 24, 56)),
                     new("Queue of rejected readings")
                     {
                         Children =
                         [
-                            new("Filter & sort", Estimate: new(8, 32, 16)),
-                            new("Approve or return with a comment", Estimate: new(12, 40, 20)),
+                            new("Filter & sort", Estimate: new(8, 16, 32)),
+                            new("Approve or return with a comment", Estimate: new(12, 20, 40)),
                         ],
                     },
                     new("Outage editor"),
                 ],
             },
-            new("Show customer texts safely, e.g. \"<b>Novák & Sons</b>\"", "A name such as <script>alert('hi')</script> must appear as text.", Estimate: new(4, 16, 8)),
-            new("Czech, English and Ukrainian (Українська) texts", "Příliš žluťoučký kůň úpěl ďábelské ódy. Use this sentence to check fonts. 💧", Estimate: new(24, 96, 40)),
+            new("Show customer texts safely, e.g. \"<b>Novák & Sons</b>\"", "A name such as <script>alert('hi')</script> must appear as text.", Estimate: new(4, 8, 16)),
+            new("Czech, English and Ukrainian (Українська) texts", "Příliš žluťoučký kůň úpěl ďábelské ódy. Use this sentence to check fonts. 💧", Estimate: new(24, 40, 96)),
         ],
     };
 
@@ -402,16 +402,16 @@ internal static class TestProjectContent
             {
                 Children =
                 [
-                    new("Send accepted readings", Estimate: new(24, 96, 40)),
-                    new("Receive invoices", "Nightly export at 02:00. Late files must not block the portal.", Estimate: new(32, 144, 56)),
-                    new("Retry failed transfers", Estimate: new(8, 48, 16)),
+                    new("Send accepted readings", Estimate: new(24, 40, 96)),
+                    new("Receive invoices", "Nightly export at 02:00. Late files must not block the portal.", Estimate: new(32, 56, 144)),
+                    new("Retry failed transfers", Estimate: new(8, 16, 48)),
                 ],
             },
             new("Customer register")
             {
                 Children =
                 [
-                    new("Read customers and meters", Estimate: new(24, 96, 40)),
+                    new("Read customers and meters", Estimate: new(24, 40, 96)),
                 ],
             },
             new("Map server"),
@@ -419,8 +419,8 @@ internal static class TestProjectContent
             {
                 Children =
                 [
-                    new("Start a payment", Estimate: new(8, 40, 16)),
-                    new("Process the callback", Estimate: new(16, 72, 24)),
+                    new("Start a payment", Estimate: new(8, 16, 40)),
+                    new("Process the callback", Estimate: new(16, 24, 72)),
                     new("Daily reconciliation"),
                 ],
             },
@@ -448,14 +448,14 @@ internal static class TestProjectContent
     {
         Items =
         [
-            new("Test plan", Estimate: new(8, 32, 16)),
-            new("Test data", Estimate: new(16, 64, 24)),
-            new("Automated end-to-end tests", "Sign-in, sending a reading and paying an invoice.", Estimate: new(40, 144, 72)),
-            new("Performance test", "2,000 people sending a reading within 10 minutes, as on the last day of the campaign.", Estimate: new(24, 80, 40)),
-            new("Penetration test", Estimate: new(32, 96, 48)),
-            new("Accessibility audit", Estimate: new(16, 48, 24)),
-            new("Acceptance testing with the utility", Estimate: new(40, 160, 80)),
-            new("Bug fixing", Estimate: new(80, 360, 160)),
+            new("Test plan", Estimate: new(8, 16, 32)),
+            new("Test data", Estimate: new(16, 24, 64)),
+            new("Automated end-to-end tests", "Sign-in, sending a reading and paying an invoice.", Estimate: new(40, 72, 144)),
+            new("Performance test", "2,000 people sending a reading within 10 minutes, as on the last day of the campaign.", Estimate: new(24, 40, 80)),
+            new("Penetration test", Estimate: new(32, 48, 96)),
+            new("Accessibility audit", Estimate: new(16, 24, 48)),
+            new("Acceptance testing with the utility", Estimate: new(40, 80, 160)),
+            new("Bug fixing", Estimate: new(80, 160, 360)),
         ],
     };
 
@@ -470,18 +470,18 @@ internal static class TestProjectContent
             {
                 Children =
                 [
-                    new("Test", Estimate: new(8, 32, 16)),
-                    new("Staging", Estimate: new(8, 32, 12)),
-                    new("Production", Estimate: new(16, 64, 24)),
+                    new("Test", Estimate: new(8, 16, 32)),
+                    new("Staging", Estimate: new(8, 12, 32)),
+                    new("Production", Estimate: new(16, 24, 64)),
                 ],
             },
-            new("Build and release pipeline", Estimate: new(16, 64, 24)),
-            new("Monitoring and alerts", Estimate: new(12, 48, 24)),
+            new("Build and release pipeline", Estimate: new(16, 24, 64)),
+            new("Monitoring and alerts", Estimate: new(12, 24, 48)),
             new("Backups")
             {
                 Children =
                 [
-                    new("Restore drill", "A backup counts only after it was restored once.", Estimate: new(4, 24, 8)),
+                    new("Restore drill", "A backup counts only after it was restored once.", Estimate: new(4, 8, 24)),
                 ],
             },
         ],
@@ -494,10 +494,10 @@ internal static class TestProjectContent
     {
         Items =
         [
-            new("Kick-off", Estimate: new(2.25m, 8, 4)),
+            new("Kick-off", Estimate: new(2.25m, 4, 8)),
             new("Weekly status meetings", Estimate: new(96, 96, 96)),
-            new("Risk register", Estimate: new(8, 32, 16)),
-            new("Bug fixing", "Reserve for coordination of fixes after launch.", Estimate: new(16, 80, 32)),
+            new("Risk register", Estimate: new(8, 16, 32)),
+            new("Bug fixing", "Reserve for coordination of fixes after launch.", Estimate: new(16, 32, 80)),
         ],
     };
 
