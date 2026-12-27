@@ -2,8 +2,10 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using Drozdimate.Business.Api.Projects;
+using Drozdimate.Business.Api.Projects.Documents;
 using Drozdimate.Business.Api.Projects.WorkItems;
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure;
@@ -66,7 +68,7 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
     [InlineData("`WM-000000-00`", "inline code")]
     [InlineData("\n\n    { \"meter\"", "a code block")]
     [InlineData("\n|--------|", "a table")]
-    public async Task The_description_shows_every_kind_of_formatting(string markdown, string kind)
+    public async Task The_project_brief_shows_every_kind_of_formatting(string markdown, string kind)
     {
         // Arrange
         var me = await _data.CreateUserAsync();
@@ -76,7 +78,53 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
         var project = await SeedAsync(app);
 
         // Assert
-        Assert.True(project.Description.Value.Contains(markdown, StringComparison.Ordinal), $"The description should contain {kind}.");
+        var brief = DocumentsOf(project)[0];
+        Assert.Equal("Project brief", brief.Name.Value);
+        Assert.True(ContentOf(brief).Contains(markdown, StringComparison.Ordinal), $"The project brief should contain {kind}.");
+    }
+
+    [Fact]
+    public async Task The_documents_cover_every_situation()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+
+        // Act
+        var project = await SeedAsync(app);
+
+        // Assert, numbered as in FR-030 of feature 009. Situation 1 has its own test
+        var documents = DocumentsOf(project);
+        var current = documents.Where(e => e.State == ProjectDocumentState.Current).ToList();
+        Assert.Equal(
+            [
+                "Project brief",
+                "Requirements v2",
+                "Requirements v1",
+                "Kick-off meeting",
+                "Billing interface: how meter readings are sent, corrected or refused, and how invoices are read back",
+                "Glossary",
+                "Assumptions and open questions",
+                "Texts in three languages",
+                "Accessibility statement",
+            ],
+            documents.Select(e => e.Name.Value));
+        Assert.All(documents, e => Assert.Equal(me, e.LastChange.UserId));
+
+        var filled = documents.Where(e => ContentOf(e).Length > 0).ToList();
+        Assert.Multiple(
+            () => AssertDocument(2, documents.Except(current).Single().Name.Value == "Requirements v1"),
+            () => AssertDocument(3, documents.Exists(e => e.ShortDescription.Value.Length == 0 && e.Origin.Value.Length == 0 && ContentOf(e).Length == 0)),
+            () => AssertDocument(4, filled.Exists(e => e.ShortDescription.Value.Length == 0) && filled.Exists(e => e.Origin.Value.Length == 0)),
+            () => AssertDocument(5, documents.Exists(e => e.ShortDescription.Value.Contains("**", StringComparison.Ordinal))),
+            () => AssertDocument(6, documents.Exists(e => HasAddress(e.Origin)) && documents.Exists(e => e.Origin.Value.Length > 0 && !HasAddress(e.Origin))),
+            () => AssertDocument(7, documents.Exists(e => e.Name.Value.Length == ProjectDocumentLimits.NameMaxLength)),
+            () => AssertDocument(8, documents.Exists(e => ContentOf(e).Length >= 10_000)),
+            () => AssertDocument(9, documents.Exists(e => e.Origin.Value.Contains("💧", StringComparison.Ordinal)
+                && ContentOf(e).Contains("žluťoučký", StringComparison.Ordinal)
+                && ContentOf(e).Contains("Дякуємо", StringComparison.Ordinal)
+                && ContentOf(e).Contains("<script>", StringComparison.Ordinal))),
+            () => AssertDocument(10, documents.Exists(e => e.Name.Value == "Glossary") && documents.Exists(e => e.Name.Value.StartsWith("Assumptions", StringComparison.Ordinal))));
     }
 
     [Fact]
@@ -245,7 +293,7 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
         // Assert
         string[] texts =
         [
-            project.Description.Value,
+            .. DocumentsOf(project).SelectMany(e => new[] { e.ShortDescription.Value, ContentOf(e) }),
             .. project.Areas.Select(e => e.Description.Value),
             .. BreakdownOf(project).Items.Select(e => e.Description.Value),
         ];
@@ -276,6 +324,8 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
         var firstNow = await ReadStoredAsync(app, first.Id);
         Assert.Equal("Mine now", firstNow.Name.Value);
         Assert.Equal(VersionsOf(first), VersionsOf(firstNow));
+        Assert.Equal(DocumentsOf(first).Select(e => (e.Id, e.ConcurrencyToken)), DocumentsOf(firstNow).Select(e => (e.Id, e.ConcurrencyToken)));
+        Assert.Equal(DocumentsOf(first).Select(e => e.Name.Value), DocumentsOf(second).Select(e => e.Name.Value));
     }
 
     [Fact]
@@ -353,6 +403,9 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
     private static void AssertSituation(int number, bool isCovered)
         => Assert.True(isCovered, $"No work item shows situation {number} of FR-017.");
 
+    private static void AssertDocument(int number, bool isCovered)
+        => Assert.True(isCovered, $"No document shows situation {number} of FR-030.");
+
     private static void AssertEstimated(string situation, bool isCovered)
         => Assert.True(isCovered, $"The estimates should cover {situation}.");
 
@@ -367,12 +420,26 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
         return (name, total.LeafCount, total.LeafCount - total.EstimatedLeafCount, effort);
     }
 
+    private static bool HasAddress(ProjectDocumentOrigin origin) => origin.Value.Contains("https://", StringComparison.Ordinal);
+
     private static bool HasDescription(ProjectWorkItem item) => item.Description.Value.Length > 0;
 
     private static WorkBreakdown BreakdownOf(Project project)
     {
         Assert.NotNull(project.WorkBreakdown);
         return project.WorkBreakdown;
+    }
+
+    private static List<ProjectDocument> DocumentsOf(Project project)
+    {
+        Assert.NotNull(project.Documents);
+        return [.. project.Documents];
+    }
+
+    private static string ContentOf(ProjectDocument document)
+    {
+        Assert.NotNull(document.Content);
+        return document.Content.Text.Value;
     }
 
     private static Dictionary<Guid, Guid> VersionsOf(Project project)
@@ -395,6 +462,8 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
             .AsNoTracking()
             .AsSplitQuery()
             .Include(e => e.WorkBreakdown)
+            .Include(e => e.Documents!)
+            .ThenInclude(e => e.Content)
             .SingleAsync(e => e.Id == id, TestContext.Current.CancellationToken);
 
     private static async Task<List<ProjectListModel>> ListAsync(TestedApp<Program> app)

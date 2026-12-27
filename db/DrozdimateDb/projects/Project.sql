@@ -5,9 +5,6 @@ CREATE TABLE [projects].[Project]
     -- Business
     [Name]                   NVARCHAR(100)     NOT NULL CONSTRAINT [CK_Project_Name] CHECK (LEN([Name]) > 0),
 
-    -- Markdown, stored exactly as entered; the limit is 50,000 UTF-16 code units, which DATALENGTH counts as 2 bytes each
-    [Description]            NVARCHAR(MAX)     NOT NULL CONSTRAINT [CK_Project_Description] CHECK (DATALENGTH([Description]) <= 100000),
-
     -- Estimation settings
     [ItemCorrelation]        DECIMAL(3, 2)     NOT NULL CONSTRAINT [CK_Project_ItemCorrelation] CHECK ([ItemCorrelation] BETWEEN 0 AND 1),
     [SpreadDivisor]          DECIMAL(2, 1)     NOT NULL CONSTRAINT [CK_Project_SpreadDivisor] CHECK ([SpreadDivisor] BETWEEN 1 AND 6),
@@ -21,4 +18,5 @@ CREATE TABLE [projects].[Project]
     [ConcurrencyToken]       UNIQUEIDENTIFIER  NOT NULL,
     [AreasConcurrencyToken]  UNIQUEIDENTIFIER  NOT NULL,
     [EstimationConcurrencyToken] UNIQUEIDENTIFIER NOT NULL,
+    [DocumentsConcurrencyToken] UNIQUEIDENTIFIER NOT NULL,
 );

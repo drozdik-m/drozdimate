@@ -16,3 +16,9 @@
     margin: 0;
   }
 }
+
+.Actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

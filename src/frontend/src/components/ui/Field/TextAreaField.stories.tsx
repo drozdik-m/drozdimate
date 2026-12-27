@@ -48,6 +48,16 @@ export const LongText: Story = {
   args: { value: longMarkdown },
 };
 
+/** The page scrolls, not the box */
+export const UnlimitedHeight: Story = {
+  args: { value: longMarkdown, unlimitedHeight: true },
+  play: async ({ canvas }) => {
+    const box = canvas.getByRole('textbox', { name: 'Description' });
+    await expect(box.scrollHeight).toBeLessThanOrEqual(box.clientHeight + 1);
+    await expect(box.clientHeight).toBeGreaterThan(window.innerHeight);
+  },
+};
+
 export const NearLimit: Story = {
   args: { value: 'd'.repeat(46_000) },
 };
@@ -55,7 +65,7 @@ export const NearLimit: Story = {
 export const OverLimit: Story = {
   args: {
     value: 'd'.repeat(50_250),
-    error: 'A project description cannot be longer than 50000 characters.',
+    error: 'This text cannot be longer than 50000 characters.',
   },
 };
 

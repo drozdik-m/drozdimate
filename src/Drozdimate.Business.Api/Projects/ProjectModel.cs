@@ -18,11 +18,6 @@ public class ProjectModel
     public required string Name { get; init; } = string.Empty;
 
     /// <summary>
-    /// Gets the Markdown description, exactly as saved; empty when there is none.
-    /// </summary>
-    public required string Description { get; init; } = string.Empty;
-
-    /// <summary>
     /// Gets the version of the project's content. Edits send it back; the server refuses an edit with <see cref="ProjectErrorCodes.Changed"/> when someone saved in between.
     /// </summary>
     public required Guid Version { get; init; }

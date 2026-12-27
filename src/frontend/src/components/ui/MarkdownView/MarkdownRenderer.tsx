@@ -47,9 +47,35 @@ function MarkdownTable({ children }: ComponentPropsWithoutRef<'table'>) {
   return <ProseTable>{children}</ProseTable>;
 }
 
+/**
+ * The headings of a text stand below the headings of the page, which end at level 2, so they rank from level 3 on.
+ * HTML has six levels; the two below them are told to assistive technology only. The look stays that of the written level.
+ */
+function headingOf(writtenLevel: 1 | 2 | 3 | 4 | 5 | 6) {
+  const level = writtenLevel + 2;
+
+  return function MarkdownHeading({ children }: ComponentPropsWithoutRef<'h1'>) {
+    if (level > 6) {
+      return (
+        <div role="heading" aria-level={level} data-look={writtenLevel}>
+          {children}
+        </div>
+      );
+    }
+    const Heading = `h${level}` as 'h3' | 'h4' | 'h5' | 'h6';
+    return <Heading data-look={writtenLevel}>{children}</Heading>;
+  };
+}
+
 // Each component reads only the props it needs, so react-markdown's `node` never reaches the DOM
 const components: Components = {
   a: MarkdownLink,
+  h1: headingOf(1),
+  h2: headingOf(2),
+  h3: headingOf(3),
+  h4: headingOf(4),
+  h5: headingOf(5),
+  h6: headingOf(6),
   input: MarkdownCheckbox,
   img: MarkdownImage,
   table: MarkdownTable,

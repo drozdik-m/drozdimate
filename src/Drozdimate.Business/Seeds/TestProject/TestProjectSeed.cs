@@ -1,4 +1,5 @@
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.WorkItems;
 
@@ -16,11 +17,15 @@ internal static class TestProjectSeed
     /// Builds a new project; the caller stores it.
     /// </summary>
     /// <param name="userId">The user record of the person who becomes the only member.</param>
-    /// <returns>The project with its description, areas and work items.</returns>
-    public static Project Create(Guid userId)
+    /// <param name="now">The current time.</param>
+    /// <returns>The project with its documents, areas and work items.</returns>
+    public static Project Create(Guid userId, DateTimeOffset now)
     {
         var project = Project.Create(ProjectName.CreateOrThrow(TestProjectContent.Name), userId);
-        project.UpdateDescription(ProjectDescription.CreateOrThrow(Normalize(TestProjectContent.Description)), project.ConcurrencyToken);
+        foreach (var document in TestProjectContent.Documents)
+        {
+            AddDocument(project, document, userId, now);
+        }
 
         var seedAreas = TestProjectContent.Areas;
         project.SetUpAreas([.. seedAreas.Select(ToDefinition)]);
@@ -30,6 +35,19 @@ internal static class TestProjectSeed
         }
 
         return project;
+    }
+
+    private static void AddDocument(Project project, SeedDocument seedDocument, Guid userId, DateTimeOffset now)
+    {
+        var definition = new ProjectDocumentDefinition(
+            ProjectDocumentName.CreateOrThrow(seedDocument.Name),
+            ProjectDocumentShortDescription.CreateOrThrow(Normalize(seedDocument.ShortDescription)),
+            ProjectDocumentOrigin.CreateOrThrow(seedDocument.Origin),
+            ProjectDocumentText.CreateOrThrow(Normalize(seedDocument.Content)));
+        var document = project.AddDocument(definition, userId, now);
+
+        // A new document is current already, and marking it so changes nothing
+        project.MarkDocument(document.Id, seedDocument.State, userId, now);
     }
 
     private static ProjectAreaDefinition ToDefinition(SeedArea area)

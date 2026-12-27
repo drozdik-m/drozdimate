@@ -13,7 +13,7 @@ export interface EstimationSettings {
   version: string;
 }
 
-/** One project with its current `version`, the token saves of the name and the description send back */
+/** One project with its current `version`, the token that saving the name sends back */
 export interface Project extends Omit<ProjectModel, 'estimation'> {
   estimation: EstimationSettings;
 }
@@ -123,4 +123,52 @@ export function toWorkItems(models: readonly ProjectWorkItemModel[]): WorkItem[]
       estimate: toEstimate(estimate),
       estimateVersion,
     }));
+}
+
+type ProjectDocumentListModel = components['schemas']['ProjectDocumentListModel'];
+
+export type ProjectDocumentState = components['schemas']['ProjectDocumentStateModel'];
+
+/** One document in the list of a project, without its content */
+export interface ProjectDocumentListItem {
+  id: string;
+  name: string;
+  /** Markdown; may be empty */
+  shortDescription: string;
+  /** Where the document came from; may be empty */
+  origin: string;
+  state: ProjectDocumentState;
+  /** 1 to the number of documents */
+  position: number;
+  /** When and by whom the texts or the state were changed last; a move does not count */
+  lastChangedAt: string;
+  lastChangedBy: string;
+  /** Changes with the texts only; saves and deletes send it back */
+  version: string;
+}
+
+export interface ProjectDocument extends ProjectDocumentListItem {
+  /** Markdown; may be empty */
+  content: string;
+}
+
+/** All documents of a project in their order, with the list `version` that moves send back */
+export interface ProjectDocuments {
+  version: string;
+  items: ProjectDocumentListItem[];
+}
+
+/** Turns an answer into plain numbers once, at the API edge */
+export function toProjectDocumentItem(model: ProjectDocumentListModel): ProjectDocumentListItem {
+  return { ...model, position: Number(model.position) };
+}
+
+/** Turns an answer into plain numbers once, at the API edge */
+export function toProjectDocument(model: components['schemas']['ProjectDocumentModel']): ProjectDocument {
+  return { ...model, position: Number(model.position) };
+}
+
+/** Turns an answer into plain numbers once, at the API edge */
+export function toProjectDocuments(model: components['schemas']['ProjectDocumentsModel']): ProjectDocuments {
+  return { version: model.version, items: model.items.map(toProjectDocumentItem) };
 }

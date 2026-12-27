@@ -44,13 +44,13 @@
   transition-timing-function: var(--easing-standard);
 
   @media (hover: hover) {
-    &:hover:not([data-selected], [data-disabled]) {
+    &:hover:not([data-active], [data-disabled]) {
       color: var(--color-text);
       background-color: var(--color-ghost-hover);
     }
   }
 
-  &[data-selected] {
+  &[data-active] {
     font-weight: var(--font-weight-bold);
     color: var(--color-text);
     background-color: var(--color-surface);

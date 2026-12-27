@@ -4,7 +4,7 @@ import { Breadcrumbs, type BreadcrumbItem } from '@/components/ui/Breadcrumbs';
 
 /**
  * The router marks a link to the current address with aria-current="page".
- * On Description, the project's crumb has that address, but only the last crumb is the current page.
+ * On the overview of the documents, the project's crumb has that address, but only the last crumb is the current page.
  */
 const CrumbLink = createLink(({ children, ...props }: ComponentPropsWithRef<'a'>) => (
   <a {...props} aria-current={undefined}>
@@ -22,9 +22,10 @@ export function RouteBreadcrumbs() {
       continue;
     }
 
-    const { icon: Icon, text: Text, opens } = breadcrumb;
+    const { icon: Icon, text: Text, fallbackText, opens } = breadcrumb;
     // A name from data is unknown until the route has loaded
-    if (typeof Text !== 'string' && status !== 'success') {
+    const isUnknown = typeof Text !== 'string' && status !== 'success';
+    if (isUnknown && fallbackText === undefined) {
       return null;
     }
 
@@ -32,7 +33,7 @@ export function RouteBreadcrumbs() {
     items.push({
       id: routeId,
       icon: <Icon />,
-      text: typeof Text === 'string' ? Text : <Text params={params} />,
+      text: isUnknown ? fallbackText : typeof Text === 'string' ? Text : <Text params={params} fallbackText={fallbackText} />,
       href,
       render: <CrumbLink to={href} />,
     });

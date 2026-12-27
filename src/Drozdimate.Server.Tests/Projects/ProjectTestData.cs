@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Infrastructure;
 using Drozdimate.Infrastructure.Databases;
@@ -9,6 +10,7 @@ using Drozdimate.Server.Tests.Users;
 using MartinDrozdik.DDD.Testing;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Drozdimate.Server.Tests.Projects;
 
@@ -22,6 +24,11 @@ namespace Drozdimate.Server.Tests.Projects;
 /// <param name="testOutputHelper">The output of the test using the data.</param>
 public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsyncDisposable
 {
+    /// <summary>
+    /// The time of the last change of documents this class stores, clearly before any test runs.
+    /// </summary>
+    public static readonly DateTimeOffset DocumentsAddedAt = new(2026, 1, 15, 8, 30, 0, TimeSpan.Zero);
+
     /// <summary>
     /// How often a deadlock victim tries again. Test classes run in parallel, so storing and cleaning up can deadlock each other.
     /// </summary>
@@ -74,6 +81,41 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
         await StoreAsync(app, project);
         return project;
     }
+
+    /// <summary>
+    /// Stores a project of <paramref name="creatorId"/> with documents, added through the domain as a member would.
+    /// </summary>
+    /// <param name="app">The app under test.</param>
+    /// <param name="name">The project name.</param>
+    /// <param name="creatorId">The only member, who also is the last person to change every document.</param>
+    /// <param name="documents">The documents' names and states, in their order. The other texts are derived from the name.</param>
+    /// <returns>The stored project.</returns>
+    public static async Task<Project> CreateProjectWithDocumentsAsync(TestedApp<Program> app, string name, Guid creatorId, params (string Name, ProjectDocumentState State)[] documents)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        ArgumentNullException.ThrowIfNull(documents);
+
+        var project = Project.Create(ProjectName.CreateOrThrow(name), creatorId);
+        foreach (var (documentName, state) in documents)
+        {
+            var document = project.AddDocument(DocumentDefinition(documentName), creatorId, DocumentsAddedAt);
+            project.MarkDocument(document.Id, state, creatorId, DocumentsAddedAt);
+        }
+
+        await StoreAsync(app, project);
+        return project;
+    }
+
+    /// <summary>
+    /// The texts of a document that has all of them.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The texts.</returns>
+    public static ProjectDocumentDefinition DocumentDefinition(string name) => new(
+        ProjectDocumentName.CreateOrThrow(name),
+        ProjectDocumentShortDescription.CreateOrThrow($"About *{name}*"),
+        ProjectDocumentOrigin.CreateOrThrow($"https://example.com/{Uri.EscapeDataString(name)}"),
+        ProjectDocumentText.CreateOrThrow($"# {name}\n\nThe text of {name}."));
 
     /// <summary>
     /// Stores a project built through the domain.
@@ -159,6 +201,37 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
     }
 
     /// <summary>
+    /// Reads a project as stored now, with its documents and their contents, untracked.
+    /// </summary>
+    /// <param name="app">The app under test.</param>
+    /// <param name="id">The project id.</param>
+    /// <returns>The project, or <see langword="null"/> when it does not exist.</returns>
+    public static Task<Project?> FindProjectWithDocumentsAsync(TestedApp<Program> app, Guid id)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.GetScopedService<AppDomainContext>().Projects
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(e => e.Documents!)
+            .ThenInclude(e => e.Content)
+            .SingleOrDefaultAsync(e => e.Id == id, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Counts the stored contents of documents, which may be deleted themselves.
+    /// </summary>
+    /// <param name="app">The app under test.</param>
+    /// <param name="documentIds">The ids of the documents.</param>
+    /// <returns>The number of content rows.</returns>
+    public static Task<int> CountContentsAsync(TestedApp<Program> app, IEnumerable<Guid> documentIds)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.GetScopedService<AppDomainContext>()
+            .Set<ProjectDocumentContent>()
+            .CountAsync(e => documentIds.Contains(EF.Property<Guid>(e, "DocumentId")), TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
     /// Counts the memberships of a project, read directly from the database.
     /// </summary>
     /// <param name="app">The app under test.</param>
@@ -170,6 +243,34 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
         return app.GetScopedService<AppDomainContext>()
             .Set<ProjectMember>()
             .CountAsync(e => EF.Property<Guid>(e, "ProjectId") == projectId, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Deletes a project with one SQL statement, which relies on the cascade of the database alone.
+    /// </summary>
+    /// <remarks>
+    /// Test classes delete projects in parallel, and the cascade to members, areas, work items and documents can deadlock two of them.
+    /// On small tables SQL Server prefers to scan the items of every project for the cascade. The hint, which EF cannot express,
+    /// makes it look the rows up by key, so the locks stay on this project. A victim may still try again.
+    /// </remarks>
+    /// <param name="context">The domain context.</param>
+    /// <param name="projectId">The project id.</param>
+    /// <returns>A task.</returns>
+    public static async Task DeleteWithOneStatementAsync(AppDomainContext context, Guid projectId)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        for (var attempt = 1; attempt <= DeadlockAttempts; attempt++)
+        {
+            try
+            {
+                await context.Database.ExecuteSqlAsync($"DELETE FROM [projects].[Project] WHERE [Id] = {projectId} OPTION (LOOP JOIN)", CancellationToken.None);
+                break;
+            }
+            catch (Exception exception) when (attempt < DeadlockAttempts && SqlDeadlock.IsVictim(exception))
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100 * attempt), CancellationToken.None);
+            }
+        }
     }
 
     /// <summary>
@@ -216,6 +317,13 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
     }
 
     /// <summary>
+    /// The e-mail address of a person signed in with <see cref="SignInAsync"/>.
+    /// </summary>
+    /// <param name="subject">The person's subject.</param>
+    /// <returns>The address.</returns>
+    public static string EmailOf(string subject) => $"{subject}@drozdimate.test";
+
+    /// <summary>
     /// Creates a user record, as a first sign-in does, using its own short-lived app.
     /// </summary>
     /// <returns>The id of the record.</returns>
@@ -232,6 +340,27 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
     /// <returns>The id of the record.</returns>
     public Task<Guid> CreateUserAsync(TestedApp<Program> app)
         => UserTestData.SignInAsync(app, _users.Request(UserTestData.NewSubject(), UserTestData.NewEmail()));
+
+    /// <summary>
+    /// Records a sign-in of a person with a name, using its own short-lived app. A second one with the same subject renames the person.
+    /// </summary>
+    /// <param name="subject">The person's subject, from <see cref="UserTestData.NewSubject"/>.</param>
+    /// <param name="displayName">The name; <see langword="null"/> for a person without one.</param>
+    /// <returns>The id of the record. The e-mail address is <see cref="EmailOf"/> the subject.</returns>
+    public async Task<Guid> SignInAsync(string subject, string? displayName)
+    {
+        await using var app = new ServerAppBuilder(testOutputHelper).Build();
+        return await UserTestData.SignInAsync(app, _users.Request(subject, EmailOf(subject), displayName));
+    }
+
+    /// <summary>
+    /// An app signed in as <paramref name="userId"/> whose clock stands still until the test moves it.
+    /// </summary>
+    /// <param name="userId">The person's record id.</param>
+    /// <param name="time">The clock.</param>
+    /// <returns>The app; the caller disposes it.</returns>
+    public TestedApp<Program> AppFor(Guid userId, FakeTimeProvider time)
+        => new ServerAppBuilder(testOutputHelper).WithSession([AppRoles.User], userId).WithFakeTime(time).Build();
 
     /// <summary>
     /// An app signed in as <paramref name="userId"/>.
@@ -258,23 +387,9 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
             var requesters = await userIds.ToListAsync(CancellationToken.None);
             await context.Set<IdempotentRequest>().Where(e => requesters.Contains(e.UserId)).ExecuteDeleteAsync(CancellationToken.None);
 
-            // Test classes clean up in parallel, and the cascade to members, areas and work items can deadlock two of them.
-            // On small tables SQL Server prefers to scan the items of every project for the cascade. The hint, which EF cannot express,
-            // makes it look the rows up by key, so the locks stay on this project. A victim may still try again
             foreach (var projectId in projectIds)
             {
-                for (var attempt = 1; attempt <= DeadlockAttempts; attempt++)
-                {
-                    try
-                    {
-                        await context.Database.ExecuteSqlAsync($"DELETE FROM [projects].[Project] WHERE [Id] = {projectId} OPTION (LOOP JOIN)", CancellationToken.None);
-                        break;
-                    }
-                    catch (Exception exception) when (attempt < DeadlockAttempts && SqlDeadlock.IsVictim(exception))
-                    {
-                        await Task.Delay(TimeSpan.FromMilliseconds(100 * attempt), CancellationToken.None);
-                    }
-                }
+                await DeleteWithOneStatementAsync(context, projectId);
             }
         }
 

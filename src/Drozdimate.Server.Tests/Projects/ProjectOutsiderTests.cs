@@ -29,7 +29,6 @@ public sealed class ProjectOutsiderTests(ITestOutputHelper testOutputHelper) : I
         {
             await client.GetAsync(path, cancellationToken),
             await client.PutAsJsonAsync($"{path}/name", new { name = "Taken", version = project.ConcurrencyToken }, cancellationToken),
-            await client.PutAsJsonAsync($"{path}/description", new { description = "Taken", version = project.ConcurrencyToken }, cancellationToken),
             await client.PutAsJsonAsync($"{path}/estimation-settings", new { correlation = 0.4, spreadDivisor = 2, rangeConfidence = 95, version = project.EstimationConcurrencyToken }, cancellationToken),
             await client.DeleteAsync(path, cancellationToken),
         };
@@ -42,7 +41,6 @@ public sealed class ProjectOutsiderTests(ITestOutputHelper testOutputHelper) : I
         var stored = await ProjectTestData.FindProjectAsync(app, project.Id);
         Assert.NotNull(stored);
         Assert.Equal("Garden", stored.Name.Value);
-        Assert.Equal(string.Empty, stored.Description.Value);
         Assert.Equal(project.ConcurrencyToken, stored.ConcurrencyToken);
         Assert.Equal(project.EstimationSettings, stored.EstimationSettings);
         Assert.Equal(2, await ProjectTestData.CountMembershipsAsync(app, project.Id));

@@ -34,22 +34,26 @@
     margin-block: 0 var(--prose-gap);
   }
 
-  :where(h1, h2, h3, h4, h5, h6) {
+  :where(h1, h2, h3, h4, h5, h6, [role='heading']) {
     margin-block: var(--space-6) var(--space-3);
     font-weight: var(--font-weight-bold);
     line-height: var(--line-height-tight);
     letter-spacing: var(--letter-spacing-tight);
   }
 
-  h1 {
+  // data-look: a heading that ranks lower in the page than its writer made it, such as in Markdown, keeps its look
+  h1,
+  [data-look='1'] {
     font-size: var(--font-size-2xl);
   }
 
-  h2 {
+  h2,
+  [data-look='2'] {
     font-size: var(--font-size-xl);
   }
 
-  h3 {
+  h3,
+  [data-look='3'] {
     font-size: var(--font-size-lg);
   }
 

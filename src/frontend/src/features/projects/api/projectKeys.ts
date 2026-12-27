@@ -7,4 +7,10 @@ export const projectKeys = {
   areas: (id: string) => [...projectKeys.detail(id), 'areas'] as const,
   /** Every work item of the project, in all its areas */
   workItems: (id: string) => [...projectKeys.detail(id), 'work-items'] as const,
+  /** The document list and every single document */
+  documents: (id: string) => [...projectKeys.detail(id), 'documents'] as const,
+  /** All documents of the project without their contents. Beside the single ones, so a saved text does not load the list again */
+  documentList: (id: string) => [...projectKeys.documents(id), 'list'] as const,
+  /** One document with its content */
+  document: (id: string, documentId: string) => [...projectKeys.documents(id), 'detail', documentId] as const,
 };

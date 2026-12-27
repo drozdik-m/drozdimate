@@ -39,7 +39,6 @@ public sealed class CreateProjectTests(ITestOutputHelper testOutputHelper) : IAs
         var model = await response.Content.ReadFromJsonAsync<ProjectModel>(TestContext.Current.CancellationToken);
         Assert.NotNull(model);
         Assert.Equal("Garden", model.Name);
-        Assert.Equal(string.Empty, model.Description);
         Assert.NotEqual(Guid.Empty, model.Version);
         Assert.Equal($"/api/projects/{model.Id}", response.Headers.Location?.AbsolutePath);
 

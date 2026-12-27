@@ -24,3 +24,18 @@ export function hasMoreWorkItems(error: unknown): boolean {
 export function isProjectAreaChanged(error: unknown): boolean {
   return error instanceof ApiError && (error.code === 'ProjectAreaChanged' || error.code === 'ProjectAreasChanged');
 }
+
+/** Someone changed the texts of the document after this page loaded them; nothing was stored or deleted */
+export function isProjectDocumentChanged(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'ProjectDocumentChanged';
+}
+
+/** Others kept changing the documents while the server tried; nothing was changed and another try can work */
+export function isProjectDocumentsBusy(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'ProjectDocumentsBusy';
+}
+
+/** The project already has as many documents as it can; nothing was added */
+export function isProjectDocumentLimitReached(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'ProjectDocumentLimitReached';
+}

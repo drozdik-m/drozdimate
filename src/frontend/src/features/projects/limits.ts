@@ -4,9 +4,6 @@
 /** The longest project name, after trimming */
 export const nameMaxLength = 100;
 
-/** The longest project description */
-export const descriptionMaxLength = 50_000;
-
 // Equal to ProjectAreaLimits in Drozdimate.Business.Api/Projects/Areas.
 
 /** The longest area name, after trimming */
@@ -23,6 +20,23 @@ export const areaShareMax = 100;
 
 /** The most areas a project can have */
 export const maxAreas = 20;
+
+// Equal to ProjectDocumentLimits in Drozdimate.Business.Api/Projects/Documents.
+
+/** The longest document name, after trimming */
+export const documentNameMaxLength = 100;
+
+/** The longest short description of a document */
+export const documentShortDescriptionMaxLength = 1_000;
+
+/** The longest origin of a document, after trimming */
+export const documentOriginMaxLength = 1_000;
+
+/** The longest content of a document */
+export const documentContentMaxLength = 200_000;
+
+/** The most documents a project can have */
+export const maxDocuments = 50;
 
 // Equal to WorkItemLimits in Drozdimate.Business.Api/Projects/WorkItems.
 

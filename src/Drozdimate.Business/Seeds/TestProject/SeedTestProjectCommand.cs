@@ -20,12 +20,13 @@ public record SeedTestProjectCommand(Guid UserId) : ICommand<ProjectModel>;
 /// Handles <see cref="SeedTestProjectCommand"/>.
 /// </summary>
 /// <param name="context">The domain context.</param>
-public class SeedTestProjectCommandHandler(AppDomainContext context) : ICommandHandler<SeedTestProjectCommand, ProjectModel>
+/// <param name="timeProvider">The clock.</param>
+public class SeedTestProjectCommandHandler(AppDomainContext context, TimeProvider timeProvider) : ICommandHandler<SeedTestProjectCommand, ProjectModel>
 {
     /// <inheritdoc />
     public async Task<ProjectModel> HandleAsync(SeedTestProjectCommand command, CancellationToken cancellationToken)
     {
-        var project = TestProjectSeed.Create(command.UserId);
+        var project = TestProjectSeed.Create(command.UserId, timeProvider.GetUtcNow());
 
         // One save is one transaction, so either everything is stored or nothing
         context.Projects.Add(project);

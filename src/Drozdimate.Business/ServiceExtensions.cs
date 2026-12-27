@@ -1,11 +1,13 @@
 using Drozdimate.Business.Api.Projects;
 using Drozdimate.Business.Api.Projects.Areas;
+using Drozdimate.Business.Api.Projects.Documents;
 using Drozdimate.Business.Api.Projects.WorkItems;
 using Drozdimate.Business.Api.Users;
 using Drozdimate.Business.Idempotency;
 using Drozdimate.Business.Options;
 using Drozdimate.Business.Projects;
 using Drozdimate.Business.Projects.Areas;
+using Drozdimate.Business.Projects.Documents;
 using Drozdimate.Business.Projects.WorkItems;
 using Drozdimate.Business.Seeds.TestProject;
 using Drozdimate.Business.Users;
@@ -48,7 +50,6 @@ public static class ServiceExtensions
             config.WithCommand<CreateProjectCommand, ProjectModel, CreateProjectCommandHandler>(integration);
             config.WithCommand<RenameProjectCommand, ProjectModel, RenameProjectCommandHandler>(integration);
             config.WithCommand<DeleteProjectCommand, DeleteProjectCommandHandler>(integration);
-            config.WithCommand<UpdateProjectDescriptionCommand, ProjectModel, UpdateProjectDescriptionCommandHandler>(integration);
             config.WithCommand<UpdateProjectEstimationSettingsCommand, ProjectModel, UpdateProjectEstimationSettingsCommandHandler>(integration);
 
             // Project areas
@@ -58,6 +59,16 @@ public static class ServiceExtensions
             config.WithCommand<UpdateProjectAreaCommand, ProjectAreasModel, UpdateProjectAreaCommandHandler>(integration);
             config.WithCommand<DeleteProjectAreaCommand, ProjectAreasModel, DeleteProjectAreaCommandHandler>(integration);
             config.WithCommand<MoveProjectAreaCommand, ProjectAreasModel, MoveProjectAreaCommandHandler>(integration);
+
+            // Project documents
+            config.WithQuery<GetProjectDocumentsQuery, ProjectDocumentsModel, GetProjectDocumentsQueryHandler>(integration);
+            config.WithQuery<GetProjectDocumentQuery, ProjectDocumentModel, GetProjectDocumentQueryHandler>(integration);
+            config.WithQuery<GetProjectContextQuery, ProjectContextModel, GetProjectContextQueryHandler>(integration);
+            config.WithCommand<AddProjectDocumentCommand, ProjectDocumentListModel, AddProjectDocumentCommandHandler>(integration);
+            config.WithCommand<UpdateProjectDocumentCommand, ProjectDocumentListModel, UpdateProjectDocumentCommandHandler>(integration);
+            config.WithCommand<MarkProjectDocumentCommand, ProjectDocumentListModel, MarkProjectDocumentCommandHandler>(integration);
+            config.WithCommand<MoveProjectDocumentCommand, ProjectDocumentsModel, MoveProjectDocumentCommandHandler>(integration);
+            config.WithCommand<DeleteProjectDocumentCommand, ProjectDocumentsModel, DeleteProjectDocumentCommandHandler>(integration);
 
             // Project work items
             config.WithQuery<GetProjectWorkItemsQuery, ProjectWorkItemsModel, GetProjectWorkItemsQueryHandler>(integration);

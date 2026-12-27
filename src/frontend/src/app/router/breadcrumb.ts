@@ -6,7 +6,12 @@ export type RouteBreadcrumb =
   | {
       icon: LucideIcon;
       /** Fixed text, or a component that shows a name from data the route's loader has fetched */
-      text: string | ComponentType<{ params: Readonly<Record<string, string>> }>;
+      text: string | ComponentType<{ params: Readonly<Record<string, string>>; fallbackText?: string }>;
+      /**
+       * Stands in for a name that is loading or could not be loaded, so the breadcrumbs stay. `text` gets it too, for a name that does not exist.
+       * Without it there are no breadcrumbs until the name is known.
+       */
+      fallbackText?: string;
       /** The child path a link to this page opens, when the route's own address only redirects there */
       opens?: string;
     }

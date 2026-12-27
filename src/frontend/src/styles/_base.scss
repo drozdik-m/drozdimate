@@ -1,5 +1,11 @@
 @use 'mixins' as *;
 
+// A component with a bar that sticks to the bottom edge of the window sets --bottom-bar-size on the root element.
+// The browser then keeps fields and the line being typed clear of the bar
+html {
+  scroll-padding-block-end: var(--bottom-bar-size, 0);
+}
+
 body {
   font-family: var(--font-family-sans);
   font-size: var(--font-size-md);

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.WorkItems;
 using MartinDrozdik.DDD.Errors;
@@ -9,13 +10,14 @@ using MartinDrozdik.DDD.Templates;
 namespace Drozdimate.Domain.Projects;
 
 /// <summary>
-/// A named piece of work with a Markdown description, split into ordered areas and shared by its members.
+/// A named piece of work, split into ordered areas, described by ordered documents and shared by its members.
 /// </summary>
 /// <remarks>
 /// A project always has at least one member and never the same user twice.
-/// Every change of the name, description or members regenerates <see cref="ConcurrencyToken"/>. An edit names the token it started from, so a member editing an old version gets an error instead of overwriting another member's save.
+/// Every change of the name or members regenerates <see cref="ConcurrencyToken"/>. An edit names the token it started from, so a member editing an old version gets an error instead of overwriting another member's save.
 /// Areas have their own versions: <see cref="AreasConcurrencyToken"/> for the list and <see cref="ProjectArea.ConcurrencyToken"/> for each area.
-/// Area changes leave <see cref="ConcurrencyToken"/> alone, so they never conflict with an edit of the name or description.
+/// Area changes leave <see cref="ConcurrencyToken"/> alone, so they never conflict with an edit of the name.
+/// Documents work the same way, with <see cref="DocumentsConcurrencyToken"/> for the list and <see cref="ProjectDocument.ConcurrencyToken"/> for the texts of each document. They are loaded only when needed.
 /// The <see cref="EstimationSettings"/> have one too, <see cref="EstimationConcurrencyToken"/>, for the same reason.
 /// The work items are in the <see cref="WorkBreakdown"/>, which has its own versions too and is loaded only when needed.
 /// </remarks>
@@ -81,9 +83,52 @@ public class Project : IAggregateRoot<Guid>
     /// </summary>
     public const string EstimationSettingsChangedErrorCode = "EstimationSettingsChanged";
 
+    /// <summary>
+    /// The most documents a project can have, current and outdated ones together.
+    /// </summary>
+    public const int MaxDocuments = 50;
+
+    /// <summary>
+    /// The code of a document beyond <see cref="MaxDocuments"/>.
+    /// </summary>
+    public const string DocumentLimitReachedErrorCode = "ProjectDocumentLimitReached";
+
+    /// <summary>
+    /// The code of a document name that another document of the project already uses.
+    /// </summary>
+    public const string DocumentNameTakenErrorCode = "ProjectDocumentNameTaken";
+
+    /// <summary>
+    /// The code of a save or removal based on older texts of the document.
+    /// </summary>
+    public const string DocumentChangedErrorCode = "ProjectDocumentChanged";
+
+    /// <summary>
+    /// The code of a move based on an older version of the document list.
+    /// </summary>
+    public const string DocumentsChangedErrorCode = "ProjectDocumentsChanged";
+
+    /// <summary>
+    /// The code of a move to a position outside 1 to the number of documents.
+    /// </summary>
+    public const string DocumentPositionOutOfRangeErrorCode = "ProjectDocumentPositionOutOfRange";
+
+    /// <summary>
+    /// The code of a document change that lost the race against other changes too many times.
+    /// </summary>
+    public const string DocumentsBusyErrorCode = "ProjectDocumentsBusy";
+
+    /// <summary>
+    /// The code of composing the context of a project without a current document.
+    /// </summary>
+    public const string ContextEmptyErrorCode = "ProjectContextEmpty";
+
     private readonly List<ProjectMember> _members = [];
 
     private readonly List<ProjectArea> _areas = [];
+
+    // Null until EF Core loads the documents; a new project starts with an empty list
+    private List<ProjectDocument>? _documents;
 
     private Project()
     {
@@ -96,11 +141,6 @@ public class Project : IAggregateRoot<Guid>
     /// Gets the project's name.
     /// </summary>
     public ProjectName Name { get; private set; } = ProjectName.Empty;
-
-    /// <summary>
-    /// Gets the project's description; empty for a new project.
-    /// </summary>
-    public ProjectDescription Description { get; private set; } = ProjectDescription.Empty;
 
     /// <summary>
     /// Gets the users who may open, edit and delete the project. Never empty.
@@ -157,11 +197,31 @@ public class Project : IAggregateRoot<Guid>
     /// </remarks>
     public WorkBreakdown? WorkBreakdown { get; private set; }
 
+    /// <summary>
+    /// Gets the project's documents in their order, never more than <see cref="MaxDocuments"/>; <see langword="null"/> when they were not loaded.
+    /// </summary>
+    /// <remarks>
+    /// Positions run from 1 to the number of documents without gaps.
+    /// The methods that need the documents throw <see cref="InvalidOperationException"/> when they are missing, because a list that only looks empty would pass the limit and the check of names.
+    /// </remarks>
+    public IEnumerable<ProjectDocument>? Documents => _documents?.OrderBy(e => e.Position);
+
+    /// <summary>
+    /// Gets the version of the document list, regenerated when a document is added, moved or removed.
+    /// </summary>
+    /// <remarks>
+    /// Saved texts and marks leave it alone, so they never refuse a move.
+    /// </remarks>
+    public Guid DocumentsConcurrencyToken { get; private set; } = Guid.CreateVersion7();
+
     private WorkBreakdown LoadedWorkBreakdown
         => WorkBreakdown ?? throw new InvalidOperationException("The project was loaded without its work breakdown.");
 
+    private List<ProjectDocument> LoadedDocuments
+        => _documents ?? throw new InvalidOperationException("The project was loaded without its documents.");
+
     /// <summary>
-    /// Creates a project with an empty description whose only member is its creator.
+    /// Creates a project without areas and documents whose only member is its creator.
     /// </summary>
     /// <param name="name">The name.</param>
     /// <param name="creatorUserId">The user record of the person creating the project.</param>
@@ -174,7 +234,7 @@ public class Project : IAggregateRoot<Guid>
             throw new ArgumentException("A project needs a creator.", nameof(creatorUserId));
         }
 
-        var project = new Project { Name = name, WorkBreakdown = WorkBreakdown.Create() };
+        var project = new Project { Name = name, WorkBreakdown = WorkBreakdown.Create(), _documents = [] };
         project._members.Add(ProjectMember.Create(creatorUserId));
         return project;
     }
@@ -247,6 +307,51 @@ public class Project : IAggregateRoot<Guid>
     }
 
     /// <summary>
+    /// The error for a move based on an older version of the document list.
+    /// </summary>
+    /// <returns>The exception, with code <see cref="DocumentsChangedErrorCode"/>; the web layer answers it with 409 Conflict.</returns>
+    public static BusinessConflictException DocumentsChangedException()
+        => new ErrorBuilder()
+            .WithCode(DocumentsChangedErrorCode)
+            .WithMessage("Someone changed the list of documents since it was loaded.")
+            .BuildConflictException();
+
+    /// <summary>
+    /// The error for a document change that could not be saved because others kept changing the documents at the same moment.
+    /// </summary>
+    /// <param name="cause">The database's exception.</param>
+    /// <returns>The exception, with code <see cref="DocumentsBusyErrorCode"/>; the web layer answers it with 409 Conflict.</returns>
+    public static BusinessConflictException DocumentsBusyException(Exception cause)
+        => new ErrorBuilder()
+            .WithCode(DocumentsBusyErrorCode)
+            .WithMessage("Others are changing the documents right now. Nothing was changed, please try again.")
+            .WithCause(cause)
+            .BuildConflictException();
+
+    /// <summary>
+    /// The error for a document name that another document of the project already uses.
+    /// </summary>
+    /// <remarks>
+    /// The domain throws it. The business layer throws it too when only the database takes two names for equal, such as "Strasse" and "Straße".
+    /// </remarks>
+    /// <param name="cause">The database's exception, when the database refused the name.</param>
+    /// <returns>The exception, with code <see cref="DocumentNameTakenErrorCode"/> and a detail for the name.</returns>
+    public static BusinessRuleValidationException DocumentNameTakenException(Exception? cause = null)
+    {
+        const string message = "Another document of this project already has this name.";
+        var builder = new ErrorBuilder()
+            .WithCode(DocumentNameTakenErrorCode)
+            .WithMessage(message)
+            .WithDetail(nameof(ProjectDocument.Name), message);
+        if (cause is not null)
+        {
+            builder.WithCause(cause);
+        }
+
+        return builder.BuildValidationException();
+    }
+
+    /// <summary>
     /// Renames the project.
     /// </summary>
     /// <param name="name">The new name.</param>
@@ -258,21 +363,6 @@ public class Project : IAggregateRoot<Guid>
         EnsureVersion(expectedVersion);
 
         Name = name;
-        ConcurrencyToken = Guid.CreateVersion7();
-    }
-
-    /// <summary>
-    /// Replaces the description.
-    /// </summary>
-    /// <param name="description">The new description.</param>
-    /// <param name="expectedVersion">The <see cref="ConcurrencyToken"/> the person saw when they started editing.</param>
-    /// <exception cref="BusinessConflictException">The project changed since that version: code <see cref="ChangedErrorCode"/>.</exception>
-    public void UpdateDescription(ProjectDescription description, Guid expectedVersion)
-    {
-        ArgumentNullException.ThrowIfNull(description);
-        EnsureVersion(expectedVersion);
-
-        Description = description;
         ConcurrencyToken = Guid.CreateVersion7();
     }
 
@@ -371,7 +461,7 @@ public class Project : IAggregateRoot<Guid>
             ArgumentNullException.ThrowIfNull(definitions[i]);
             for (var j = 0; j < i; j++)
             {
-                if (IsSameName(definitions[i].Name, definitions[j].Name))
+                if (IsSameName(definitions[i].Name.Value, definitions[j].Name.Value))
                 {
                     throw NameTakenException(definitions[i].Name, $"Areas[{i}].{nameof(ProjectArea.Name)}");
                 }
@@ -528,6 +618,174 @@ public class Project : IAggregateRoot<Guid>
     }
 
     /// <summary>
+    /// Adds a current document at the end of the order.
+    /// </summary>
+    /// <param name="definition">The document's texts.</param>
+    /// <param name="userId">The user record of the member who adds it.</param>
+    /// <param name="now">The current time.</param>
+    /// <returns>The new document.</returns>
+    /// <exception cref="BusinessRuleValidationException">
+    /// The project has <see cref="MaxDocuments"/> documents (<see cref="DocumentLimitReachedErrorCode"/>), or another document has the name (<see cref="DocumentNameTakenErrorCode"/>).
+    /// </exception>
+    public ProjectDocument AddDocument(ProjectDocumentDefinition definition, Guid userId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        var documents = LoadedDocuments;
+
+        if (documents.Count >= MaxDocuments)
+        {
+            throw new ErrorBuilder()
+                .WithCode(DocumentLimitReachedErrorCode)
+                .WithMessage($"A project can have at most {MaxDocuments} documents.")
+                .BuildValidationException();
+        }
+
+        EnsureDocumentNameFree(definition.Name, exceptDocumentId: null);
+
+        var document = ProjectDocument.Create(definition, documents.Count + 1, DocumentChange.Create(now, userId));
+        documents.Add(document);
+        DocumentsConcurrencyToken = Guid.CreateVersion7();
+        return document;
+    }
+
+    /// <summary>
+    /// Replaces the name, short description, origin and content of a document, whose content has to be loaded.
+    /// </summary>
+    /// <remarks>
+    /// Saving the same texts again counts as a save. The state and the place of the document stay.
+    /// </remarks>
+    /// <param name="documentId">The document.</param>
+    /// <param name="definition">The new texts.</param>
+    /// <param name="expectedVersion">The document's <see cref="ProjectDocument.ConcurrencyToken"/> the person saw when they started editing.</param>
+    /// <param name="userId">The user record of the member who saves them.</param>
+    /// <param name="now">The current time.</param>
+    /// <returns>The document, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such document.</exception>
+    /// <exception cref="BusinessConflictException">The texts changed since that version: code <see cref="DocumentChangedErrorCode"/>.</exception>
+    /// <exception cref="BusinessRuleValidationException">Another document has the name: code <see cref="DocumentNameTakenErrorCode"/>.</exception>
+    public ProjectDocument UpdateDocument(Guid documentId, ProjectDocumentDefinition definition, Guid expectedVersion, Guid userId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+
+        var document = FindDocument(documentId);
+        EnsureDocumentVersion(document, expectedVersion);
+
+        // The document itself is skipped, so a change of letter case of its own name is allowed
+        EnsureDocumentNameFree(definition.Name, exceptDocumentId: document.Id);
+
+        document.Update(definition, DocumentChange.Create(now, userId));
+        return document;
+    }
+
+    /// <summary>
+    /// Marks a document as current or outdated.
+    /// </summary>
+    /// <remarks>
+    /// It takes no version, because it sets a value the person sees and never conflicts with a save of the texts.
+    /// The state the document already has changes nothing, not even the last change.
+    /// </remarks>
+    /// <param name="documentId">The document.</param>
+    /// <param name="state">The new state.</param>
+    /// <param name="userId">The user record of the member who marks it.</param>
+    /// <param name="now">The current time.</param>
+    /// <returns>The document in its new state.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such document.</exception>
+    public ProjectDocument MarkDocument(Guid documentId, ProjectDocumentState state, Guid userId, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+
+        var document = FindDocument(documentId);
+        document.Mark(state, DocumentChange.Create(now, userId));
+        return document;
+    }
+
+    /// <summary>
+    /// Moves a document to another position; the documents in between shift by one to close the gap.
+    /// </summary>
+    /// <remarks>
+    /// A move to the document's current position changes nothing, not even the list version.
+    /// The version and the last change of the documents never change on a move.
+    /// </remarks>
+    /// <param name="documentId">The document.</param>
+    /// <param name="position">The new position, from 1 to the number of documents.</param>
+    /// <param name="expectedDocumentsVersion">The <see cref="DocumentsConcurrencyToken"/> of the list the person reordered.</param>
+    /// <exception cref="BusinessConflictException">The list changed since that version: code <see cref="DocumentsChangedErrorCode"/>.</exception>
+    /// <exception cref="BusinessNotFoundException">The project has no such document.</exception>
+    /// <exception cref="BusinessRuleValidationException">The position is outside the list: code <see cref="DocumentPositionOutOfRangeErrorCode"/>.</exception>
+    public void MoveDocument(Guid documentId, int position, Guid expectedDocumentsVersion)
+    {
+        var documents = LoadedDocuments;
+        if (expectedDocumentsVersion != DocumentsConcurrencyToken)
+        {
+            throw DocumentsChangedException();
+        }
+
+        var document = FindDocument(documentId);
+        if (position < 1 || position > documents.Count)
+        {
+            var message = $"A document can move to a position from 1 to {documents.Count}.";
+            throw new ErrorBuilder()
+                .WithCode(DocumentPositionOutOfRangeErrorCode)
+                .WithMessage(message)
+                .WithDetail(nameof(ProjectDocument.Position), message)
+                .BuildValidationException();
+        }
+
+        if (position == document.Position)
+        {
+            return;
+        }
+
+        var ordered = documents.Where(e => e != document).OrderBy(e => e.Position).ToList();
+        ordered.Insert(position - 1, document);
+        NumberDocuments(ordered);
+        DocumentsConcurrencyToken = Guid.CreateVersion7();
+    }
+
+    /// <summary>
+    /// Removes a document with its content; the documents after it move up by one.
+    /// </summary>
+    /// <param name="documentId">The document.</param>
+    /// <param name="expectedVersion">The document's <see cref="ProjectDocument.ConcurrencyToken"/> the person saw.</param>
+    /// <exception cref="BusinessNotFoundException">The project has no such document.</exception>
+    /// <exception cref="BusinessConflictException">The texts changed since that version: code <see cref="DocumentChangedErrorCode"/>.</exception>
+    public void RemoveDocument(Guid documentId, Guid expectedVersion)
+    {
+        var documents = LoadedDocuments;
+        var document = FindDocument(documentId);
+        EnsureDocumentVersion(document, expectedVersion);
+
+        documents.Remove(document);
+        NumberDocuments(documents.OrderBy(e => e.Position));
+        DocumentsConcurrencyToken = Guid.CreateVersion7();
+    }
+
+    /// <summary>
+    /// Puts all current documents into one text for an AI assistant. The contents of all documents have to be loaded.
+    /// </summary>
+    /// <returns>The text, with the numbers of included and left out documents.</returns>
+    /// <exception cref="BusinessRuleValidationException">The project has no current document: code <see cref="ContextEmptyErrorCode"/>.</exception>
+    public ProjectContext ComposeContext()
+    {
+        var documents = LoadedDocuments;
+        if (documents.Exists(e => e.Content is null))
+        {
+            throw new InvalidOperationException("The project was loaded without the contents of its documents.");
+        }
+
+        var current = documents.Where(e => e.State == ProjectDocumentState.Current).OrderBy(e => e.Position).ToList();
+        if (current.Count == 0)
+        {
+            throw new ErrorBuilder()
+                .WithCode(ContextEmptyErrorCode)
+                .WithMessage("The project has no current document.")
+                .BuildValidationException();
+        }
+
+        return ProjectContext.Compose(Name, current, documents.Count - current.Count);
+    }
+
+    /// <summary>
     /// Adds a work item after its last sibling.
     /// </summary>
     /// <param name="areaId">The area.</param>
@@ -671,14 +929,14 @@ public class Project : IAggregateRoot<Guid>
     }
 
     /// <summary>
-    /// Compares area names the way the database's unique index does: ignoring letter case and character width.
+    /// Compares names of areas or documents the way the database's unique indexes do: ignoring letter case and character width.
     /// </summary>
     /// <remarks>
-    /// The index's collation also ignores case and width, so this check refuses a duplicate before the index could.
-    /// Names are already trimmed by <see cref="ProjectAreaName"/>.
+    /// The collation of the indexes also ignores case and width, so this check refuses a duplicate before an index could.
+    /// Names are already trimmed by their value objects.
     /// </remarks>
-    private static bool IsSameName(ProjectAreaName a, ProjectAreaName b)
-        => string.Compare(a.Value, b.Value, CultureInfo.InvariantCulture, CompareOptions.IgnoreCase | CompareOptions.IgnoreWidth) == 0;
+    private static bool IsSameName(string a, string b)
+        => string.Compare(a, b, CultureInfo.InvariantCulture, CompareOptions.IgnoreCase | CompareOptions.IgnoreWidth) == 0;
 
     private static BusinessRuleValidationException LimitReachedException()
         => new ErrorBuilder()
@@ -707,9 +965,38 @@ public class Project : IAggregateRoot<Guid>
         }
     }
 
+    private static void EnsureDocumentVersion(ProjectDocument document, Guid expectedVersion)
+    {
+        if (expectedVersion != document.ConcurrencyToken)
+        {
+            throw new ErrorBuilder()
+                .WithCode(DocumentChangedErrorCode)
+                .WithMessage("Someone changed the document since it was loaded.")
+                .BuildConflictException();
+        }
+    }
+
+    private static void NumberDocuments(IEnumerable<ProjectDocument> ordered)
+    {
+        var position = 0;
+        foreach (var document in ordered)
+        {
+            position++;
+            document.SetPosition(position);
+        }
+    }
+
+    private void EnsureDocumentNameFree(ProjectDocumentName name, Guid? exceptDocumentId)
+    {
+        if (LoadedDocuments.Exists(e => e.Id != exceptDocumentId && IsSameName(e.Name.Value, name.Value)))
+        {
+            throw DocumentNameTakenException();
+        }
+    }
+
     private void EnsureAreaNameFree(ProjectAreaName name, Guid? exceptAreaId)
     {
-        var taken = _areas.Exists(e => e.Id != exceptAreaId && IsSameName(e.Name, name));
+        var taken = _areas.Exists(e => e.Id != exceptAreaId && IsSameName(e.Name.Value, name.Value));
         if (taken)
         {
             throw NameTakenException(name, nameof(ProjectArea.Name));
@@ -721,6 +1008,9 @@ public class Project : IAggregateRoot<Guid>
 
     private ProjectArea FindArea(Guid areaId)
         => _areas.Find(e => e.Id == areaId) ?? throw new BusinessNotFoundException("The area does not exist.");
+
+    private ProjectDocument FindDocument(Guid documentId)
+        => LoadedDocuments.Find(e => e.Id == documentId) ?? throw new BusinessNotFoundException("The document does not exist.");
 
     private void EnsureVersion(Guid expectedVersion)
     {

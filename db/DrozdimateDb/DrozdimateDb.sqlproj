@@ -78,6 +78,8 @@
     <Build Include="projects\ProjectArea.sql" />
     <Build Include="projects\WorkBreakdown.sql" />
     <Build Include="projects\ProjectWorkItem.sql" />
+    <Build Include="projects\ProjectDocument.sql" />
+    <Build Include="projects\ProjectDocumentContent.sql" />
     <Build Include="idempotency\IdempotentRequest.sql" />
   </ItemGroup>
   <ItemGroup>

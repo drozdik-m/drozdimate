@@ -9,6 +9,7 @@ How to read it:
 - Nesting of the bullets is the nesting of the work items. The order is the stored order.
 - The bold text is the item's name. Text after " — " is its description. No text means no description.
 - The estimates of the items are in [Seed Estimates](../008-pert-estimates/seed-estimates.md) of feature 008.
+- The description of the project below became the first of its documents. All of them are in [Seed Documents](../009-project-documents/seed-documents.md) of feature 009.
 - "→ D1" means the description is the text under that heading in [Long descriptions](#long-descriptions).
 
 ## Project

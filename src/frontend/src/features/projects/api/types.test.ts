@@ -21,14 +21,12 @@ describe('toProject', () => {
       toProject({
         id: 'shop',
         name: 'Shop',
-        description: 'Text',
         version: 'v1',
         estimation: { correlation: '0.2', spreadDivisor: '6', rangeConfidence: '80', version: 's1' },
       }),
     ).toEqual({
       id: 'shop',
       name: 'Shop',
-      description: 'Text',
       version: 'v1',
       estimation: { correlation: 0.2, spreadDivisor: 6, rangeConfidence: 80, version: 's1' },
     });

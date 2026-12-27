@@ -27,6 +27,11 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
     /// </summary>
     public const string WorkBreakdownProjectIdPropertyName = "ProjectId";
 
+    /// <summary>
+    /// The shadow foreign key of a document to its project; the domain does not hold it.
+    /// </summary>
+    public const string DocumentProjectIdPropertyName = "ProjectId";
+
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<Project> builder)
     {
@@ -42,16 +47,13 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
                .HasMaxLength(ProjectName.ValueMaxLength)
                .IsRequired();
 
-        // Longer than NVARCHAR(4000) allows; the SQL CHECK constraint enforces ValueMaxLength
-        builder.Property(x => x.Description)
-               .HasConversion(ProjectDescriptionConversion.Converter)
-               .HasColumnType("nvarchar(max)")
-               .IsRequired();
-
         builder.Property(x => x.ConcurrencyToken).IsConcurrencyToken();
 
         // Every area change writes this column, so two area changes of one project never both succeed
         builder.Property(x => x.AreasConcurrencyToken).IsConcurrencyToken();
+
+        // Adding, deleting and moving a document write this column, so two of them never both succeed
+        builder.Property(x => x.DocumentsConcurrencyToken).IsConcurrencyToken();
 
         builder.ComplexProperty(x => x.EstimationSettings, settings =>
         {
@@ -95,5 +97,16 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
                .HasForeignKey<WorkBreakdown>(WorkBreakdownProjectIdPropertyName)
                .IsRequired()
                .OnDelete(DeleteBehavior.Cascade);
+
+        builder.HasMany(x => x.Documents)
+               .WithOne()
+               .HasForeignKey(DocumentProjectIdPropertyName)
+               .IsRequired()
+               .OnDelete(DeleteBehavior.Cascade);
+
+        // Not included automatically: only document requests need them. Without an Include the backing list stays null
+        builder.Navigation(x => x.Documents)
+               .HasField("_documents")
+               .UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

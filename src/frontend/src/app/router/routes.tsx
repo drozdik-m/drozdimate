@@ -1,14 +1,20 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, createRoute, notFound, Outlet, redirect } from '@tanstack/react-router';
-import { Folder, Folders, ShieldCheck } from 'lucide-react';
+import { FilePlus, FileText, Folder, Folders, ShieldCheck } from 'lucide-react';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { AdminPage } from '@/features/admin';
 import { AuthenticatedLayout, currentUserQuery, requireRole, SignInFailedPage, toSignInFailureReason } from '@/features/auth';
 import { HomePage } from '@/features/home';
 import {
+  NewProjectDocumentPage,
   projectAreasQuery,
   ProjectAreasPage,
-  ProjectDescriptionPage,
+  ProjectDocumentName,
+  ProjectDocumentNotFound,
+  ProjectDocumentPage,
+  projectDocumentQuery,
+  projectDocumentsQuery,
+  ProjectDocumentsPage,
   ProjectLayout,
   ProjectName,
   projectQuery,
@@ -74,7 +80,7 @@ const adminRoute = createRoute({
   component: AdminPage,
 });
 
-// A project id is a GUID; anything else is an unknown address
+// The ids of projects and documents are GUIDs; anything else is an unknown address
 const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
@@ -84,7 +90,7 @@ const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export const projectRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
   path: '/projects/$projectId',
-  staticData: { breadcrumb: { icon: Folder, text: ProjectName, opens: 'description' } },
+  staticData: { breadcrumb: { icon: Folder, text: ProjectName, opens: 'documents' } },
   params: {
     parse: ({ projectId }) => {
       if (!guidPattern.test(projectId)) {
@@ -95,6 +101,8 @@ export const projectRoute = createRoute({
     stringify: ({ projectId }) => ({ projectId }),
   },
   loader: async ({ context, params }) => {
+    // For the menu, which shows the documents when they arrive. No section waits for them, and the overview reports a failure
+    context.queryClient.ensureQueryData(projectDocumentsQuery(params.projectId)).catch(() => undefined);
     try {
       await context.queryClient.ensureQueryData(projectQuery(params.projectId));
     } catch (error) {
@@ -111,23 +119,87 @@ export const projectRoute = createRoute({
   },
 });
 
-/** A project's address without a section opens Description */
+/** A project's address without a section opens Documents */
 const projectIndexRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: '/',
   staticData: { breadcrumb: 'inherited' },
   beforeLoad: ({ params }) => {
-    throw redirect({ to: '/projects/$projectId/description', params, replace: true });
+    throw redirect({ to: '/projects/$projectId/documents', params, replace: true });
   },
 });
 
-const projectDescriptionRoute = createRoute({
+/**
+ * The documents of a project. Its pages are children, so each adds its crumb after "Documents".
+ * Each of them loads the list again, so the menu shows what other members changed.
+ */
+const projectDocumentsRoute = createRoute({
   getParentRoute: () => projectRoute,
-  path: 'description',
-  staticData: { breadcrumb: projectSections.description },
-  component: function ProjectDescriptionRoute() {
-    const { projectId } = projectDescriptionRoute.useParams();
-    return <ProjectDescriptionPage projectId={projectId} />;
+  path: 'documents',
+  staticData: { breadcrumb: projectSections.documents },
+  errorComponent: SectionErrorComponent,
+  component: Outlet,
+});
+
+const loadDocuments = ({ context, params }: { context: RouterContext; params: { projectId: string } }) =>
+  context.queryClient.ensureQueryData({ ...projectDocumentsQuery(params.projectId), revalidateIfStale: true });
+
+const projectDocumentsIndexRoute = createRoute({
+  getParentRoute: () => projectDocumentsRoute,
+  path: '/',
+  staticData: { breadcrumb: 'inherited' },
+  loader: loadDocuments,
+  pendingComponent: () => <LoadingState label="Loading the documents…" />,
+  component: function ProjectDocumentsRoute() {
+    const { projectId } = projectDocumentsIndexRoute.useParams();
+    return <ProjectDocumentsPage projectId={projectId} />;
+  },
+});
+
+const newProjectDocumentRoute = createRoute({
+  getParentRoute: () => projectDocumentsRoute,
+  path: 'new',
+  staticData: { breadcrumb: { icon: FilePlus, text: 'New document' } },
+  loader: loadDocuments,
+  pendingComponent: () => <LoadingState label="Loading the documents…" />,
+  component: function NewProjectDocumentRoute() {
+    const { projectId } = newProjectDocumentRoute.useParams();
+    return <NewProjectDocumentPage projectId={projectId} />;
+  },
+});
+
+/** One document. A malformed id, an unknown one and a deleted document are states of the page: the project around it stays usable */
+const projectDocumentRoute = createRoute({
+  getParentRoute: () => projectDocumentsRoute,
+  path: '$documentId',
+  staticData: { breadcrumb: { icon: FileText, text: ProjectDocumentName, fallbackText: 'Document' } },
+  params: {
+    parse: ({ documentId }) => ({ documentId: documentId.toLowerCase() }),
+    stringify: ({ documentId }) => ({ documentId }),
+  },
+  loader: async ({ context, params }) => {
+    // The page works without the list, which is only for the menu and the check of names
+    loadDocuments({ context, params }).catch(() => undefined);
+    if (!guidPattern.test(params.documentId)) {
+      return;
+    }
+    try {
+      await context.queryClient.ensureQueryData({ ...projectDocumentQuery(params.projectId, params.documentId), revalidateIfStale: true });
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) {
+        throw error;
+      }
+    }
+  },
+  pendingComponent: () => <LoadingState label="Loading the document…" />,
+  errorComponent: SectionErrorComponent,
+  component: function ProjectDocumentRoute() {
+    const { projectId, documentId } = projectDocumentRoute.useParams();
+    return guidPattern.test(documentId) ? (
+      <ProjectDocumentPage key={documentId} projectId={projectId} documentId={documentId} />
+    ) : (
+      <ProjectDocumentNotFound projectId={projectId} />
+    );
   },
 });
 
@@ -171,13 +243,13 @@ const projectSettingsRoute = createRoute({
   },
 });
 
-/** An unknown section falls back to Description (FR-018) */
+/** An unknown section falls back to Documents */
 const projectUnknownSectionRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: '$',
   staticData: { breadcrumb: 'inherited' },
   beforeLoad: ({ params }) => {
-    throw redirect({ to: '/projects/$projectId/description', params: { projectId: params.projectId }, replace: true });
+    throw redirect({ to: '/projects/$projectId/documents', params: { projectId: params.projectId }, replace: true });
   },
 });
 
@@ -188,7 +260,7 @@ export const routeTree = rootRoute.addChildren([
     adminRoute,
     projectRoute.addChildren([
       projectIndexRoute,
-      projectDescriptionRoute,
+      projectDocumentsRoute.addChildren([projectDocumentsIndexRoute, newProjectDocumentRoute, projectDocumentRoute]),
       projectAreasRoute,
       projectWorkItemsRoute,
       projectSettingsRoute,

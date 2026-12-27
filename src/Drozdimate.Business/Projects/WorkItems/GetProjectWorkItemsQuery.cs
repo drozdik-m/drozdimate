@@ -24,7 +24,7 @@ public class GetProjectWorkItemsQueryHandler(AppDomainContext context) : IQueryH
     /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member: the same answer, so ids reveal nothing.</exception>
     public async Task<ProjectWorkItemsModel> HandleAsync(GetProjectWorkItemsQuery query, CancellationToken cancellationToken)
     {
-        // Only the items are needed. They load in their own query, so the project's description is not repeated on every row
+        // Only the items are needed. They load in their own query, so the project's columns are not repeated on every row
         var project = await context.Projects
             .AsNoTracking()
             .AsSplitQuery()

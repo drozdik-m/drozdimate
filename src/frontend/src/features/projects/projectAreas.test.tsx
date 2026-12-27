@@ -8,7 +8,7 @@ import type { SortableMove } from '@/components/ui/SortableList';
 import type { components } from '@/lib/api/schema';
 import { holdSession } from '@/lib/api/sessionHold';
 import { setSignInNavigator } from '@/lib/api/signIn';
-import { anonymousUser, currentUser, defaultCurrentUser, defaultEstimationModel, problem, server } from '@/test/msw';
+import { anonymousUser, currentUser, defaultCurrentUser, defaultEstimationModel, noDocuments, problem, server } from '@/test/msw';
 import { workItem } from '@/test/workItemsServer';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { areaTemplates } from './areaTemplates';
@@ -50,7 +50,6 @@ const areasPath = `/projects/${gardenId}/areas`;
 const garden: Project = {
   id: gardenId,
   name: 'Garden',
-  description: '',
   version: '0193f0c2-0000-7000-8000-000000000001',
   estimation: defaultEstimationModel,
 };
@@ -89,6 +88,7 @@ function areasServer(initial: AreaModel[] = []) {
   };
 
   const handlers = [
+    noDocuments(),
     http.get('*/api/projects/:id/work-items', () =>
       HttpResponse.json({ items: state.workItems.map((item, index) => ({ ...item, position: index + 1, isBranch: false })) }),
     ),
@@ -203,13 +203,13 @@ function shareTotal() {
 }
 
 describe('the Areas section', () => {
-  it('sits between Description and Work items in the project menu and has its own address', async () => {
+  it('sits between Documents and Work items in the project menu and has its own address', async () => {
     const fake = areasServer();
-    const { router } = renderAreas(fake, `/projects/${gardenId}/description`);
+    const { router } = renderAreas(fake, `/projects/${gardenId}/documents`);
 
     const nav = await screen.findByRole('navigation', { name: 'Project sections' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['Description', 'Areas', 'Work items', 'Settings']);
+    expect(links.map((link) => link.textContent)).toEqual(['Documents', 'Areas', 'Work items', 'Settings']);
 
     await userEvent.click(within(nav).getByRole('link', { name: 'Areas' }));
 

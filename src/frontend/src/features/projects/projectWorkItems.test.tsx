@@ -6,7 +6,7 @@ import { routeTree } from '@/app/router/routes';
 import type { SortableTreeRootProps } from '@/components/ui/SortableTree';
 import type { components } from '@/lib/api/schema';
 import { setSignInNavigator } from '@/lib/api/signIn';
-import { anonymousUser, currentUser, defaultEstimationModel, problem, projectList, server } from '@/test/msw';
+import { anonymousUser, currentUser, defaultEstimationModel, noDocuments, problem, projectList, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { workItem, workItemsServer } from '@/test/workItemsServer';
 import type { WorkItem } from './api';
@@ -40,7 +40,6 @@ const design = '0193f0d0-0000-7000-8000-0000000000a2';
 const project: components['schemas']['ProjectModel'] = {
   id: projectId,
   name: 'Shop',
-  description: '',
   version: 'v1',
   estimation: defaultEstimationModel,
 };
@@ -68,6 +67,7 @@ async function start(items: readonly WorkItem[] = [], { areas = [{ id: analysis,
   server.use(
     currentUser(),
     projectList(),
+    noDocuments(),
     http.get('*/api/projects/:id', () => (api.projectStatus === 200 ? HttpResponse.json({ ...project, estimation }) : problem(api.projectStatus))),
     http.get('*/api/projects/:id/areas', () =>
       api.projectStatus === 200

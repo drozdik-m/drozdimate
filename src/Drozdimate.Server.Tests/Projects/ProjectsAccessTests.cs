@@ -25,7 +25,6 @@ public sealed class ProjectsAccessTests(ITestOutputHelper testOutputHelper) : IA
         { "GET", $"/api/projects/{Guid.NewGuid()}" },
         { "PUT", $"/api/projects/{Guid.NewGuid()}/name" },
         { "DELETE", $"/api/projects/{Guid.NewGuid()}" },
-        { "PUT", $"/api/projects/{Guid.NewGuid()}/description" },
         { "PUT", $"/api/projects/{Guid.NewGuid()}/estimation-settings" },
     };
 
@@ -65,7 +64,7 @@ public sealed class ProjectsAccessTests(ITestOutputHelper testOutputHelper) : IA
     {
         var request = new HttpRequestMessage(new HttpMethod(method), path)
         {
-            Content = method == "GET" ? null : JsonContent.Create(new { name = "Garden", description = "Plan", correlation = 0.2, spreadDivisor = 6, rangeConfidence = 80, version = Guid.NewGuid() }),
+            Content = method == "GET" ? null : JsonContent.Create(new { name = "Garden", correlation = 0.2, spreadDivisor = 6, rangeConfidence = 80, version = Guid.NewGuid() }),
         };
         return ProjectTestData.ClientOf(app).SendAsync(request, TestContext.Current.CancellationToken);
     }

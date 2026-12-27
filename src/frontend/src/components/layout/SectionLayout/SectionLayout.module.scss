@@ -89,6 +89,106 @@
     border-color: var(--color-border);
     border-inline-start-width: calc(var(--border-width) * 3);
   }
+
+  // The current page is inside this section and its entry is not shown: thick edge and bold text, without the surface
+  &[aria-current='true'] {
+    font-weight: var(--font-weight-bold);
+    border-inline-start-color: var(--color-border);
+    border-inline-start-width: calc(var(--border-width) * 3);
+
+    @include up(lg) {
+      .Group[data-expanded]:has(.SubItem[aria-current='page']) & {
+        border-inline-start-color: transparent;
+      }
+    }
+  }
+
+  // Large enough to hit on a touch screen
+  @media (any-pointer: coarse) {
+    min-block-size: var(--touch-target);
+  }
+}
+
+.GroupRow {
+  @include up(lg) {
+    display: flex;
+    gap: var(--space-1);
+    align-items: stretch;
+
+    > .Item {
+      flex: 1;
+      min-inline-size: 0;
+    }
+  }
+}
+
+// The second level needs the column; the row above the content has none
+.Toggle {
+  display: none;
+  flex-shrink: 0;
+
+  @include up(lg) {
+    display: inline-flex;
+  }
+
+  @media (any-pointer: coarse) {
+    min-inline-size: var(--touch-target);
+    min-block-size: var(--touch-target);
+  }
+}
+
+.Arrow {
+  transition: rotate var(--duration-fast) var(--easing-standard);
+
+  .Group[data-expanded] & {
+    rotate: 90deg;
+  }
+}
+
+.Panel {
+  display: none;
+
+  @include up(lg) {
+    display: block;
+  }
+}
+
+// A long list scrolls inside itself, so the sections below it stay in sight
+.SubList {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-block-size: 50dvh;
+
+  // Room for the focus ring and the hard shadow, which the scroll box would otherwise clip
+  padding: var(--space-2) calc(var(--focus-offset) + var(--focus-width)) var(--space-2) var(--space-5);
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  list-style: none;
+}
+
+.SubListItem {
+  flex-shrink: 0;
+  min-inline-size: 0;
+}
+
+.SubItem {
+  min-block-size: var(--control-height-sm);
+  font-size: var(--font-size-sm);
+  white-space: nowrap;
+
+  @media (any-pointer: coarse) {
+    min-block-size: var(--touch-target);
+  }
+}
+
+.SubLabel {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .Icon {
@@ -108,4 +208,8 @@
 
 .Content {
   min-inline-size: 0;
+}
+
+.SrOnly {
+  @include visually-hidden;
 }

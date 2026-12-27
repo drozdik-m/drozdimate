@@ -33,7 +33,7 @@ public class DeleteProjectCommandHandler(AppDomainContext context) : ICommandHan
             {
                 var project = await ProjectLoading.LoadWithWorkBreakdownAsync(context, command.Id, command.UserId, cancellationToken);
 
-                // Memberships, areas and work items go with it. The items are loaded, because EF has to delete them before their areas
+                // Memberships, areas, work items and documents go with it. The items are loaded, because EF has to delete them before their areas
                 context.Projects.Remove(project);
                 await ProjectLoading.SaveAsync(context, cancellationToken);
             });

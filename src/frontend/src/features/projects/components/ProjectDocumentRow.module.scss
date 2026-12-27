@@ -1,0 +1,47 @@
+@use 'mixins' as *;
+
+.Root {
+  @include brutal-surface(sm);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: start;
+  padding: var(--space-3) var(--space-4);
+}
+
+// The handle has its own narrow column along the whole row
+.withHandle {
+  grid-template-columns: auto minmax(0, 1fr);
+  padding-inline-start: var(--space-3);
+}
+
+.Body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.Title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+
+  // As high as the handle, so both stand on one line
+  min-block-size: var(--touch-target);
+}
+
+.Name {
+  min-inline-size: 0;
+  font-size: var(--font-size-lg);
+  overflow-wrap: anywhere;
+}
+
+.LastChange {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}

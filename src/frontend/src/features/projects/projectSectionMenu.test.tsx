@@ -1,0 +1,178 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw/http';
+import { describe, expect, it } from 'vitest';
+import { routeTree } from '@/app/router/routes';
+import { documentsServer, storedDocument } from '@/test/documentsServer';
+import { currentUser, defaultEstimationModel, server } from '@/test/msw';
+import { renderWithRouter } from '@/test/renderWithRouter';
+
+const gardenId = '0193f0b6-0000-7000-8000-000000000001';
+const orchardId = '0193f0b6-0000-7000-8000-000000000002';
+
+const sample = () => [storedDocument('Brief'), storedDocument('Glossary'), storedDocument('Old', { state: 'outdated' })];
+
+/** Opens a path below the project; a document's name stands for its id */
+function start(path: string, fake = documentsServer(sample())) {
+  server.use(
+    currentUser(),
+    ...fake.handlers,
+    http.get('*/api/projects', () => HttpResponse.json([{ id: gardenId, name: 'Garden' }, { id: orchardId, name: 'Orchard' }])),
+    http.get('*/api/projects/:id', ({ params }) =>
+      HttpResponse.json({ id: params.id, name: params.id === gardenId ? 'Garden' : 'Orchard', version: 'p1', estimation: defaultEstimationModel }),
+    ),
+    http.get('*/api/projects/:id/areas', () => HttpResponse.json({ version: 'a1', shareTotal: 0, sharesComplete: false, items: [] })),
+    http.get('*/api/projects/:id/work-items', () => HttpResponse.json({ items: [] })),
+  );
+  const document = fake.state.documents.find(({ name }) => path === `documents/${name}`);
+  const address = `/projects/${gardenId}/${document ? `documents/${document.id}` : path}`;
+  return { fake, ...renderWithRouter(routeTree, { initialPath: address }) };
+}
+
+const menu = () => screen.findByRole('navigation', { name: 'Project sections' });
+const link = async (name: string) => within(await menu()).findByRole('link', { name });
+const arrow = async (name: 'Show documents' | 'Hide documents') => within(await menu()).findByRole('button', { name });
+/** The entries shown below "Documents"; none while folded */
+const entries = async () => {
+  const names = within(await menu())
+    .getAllByRole('link')
+    .map((entry) => entry.textContent);
+  return names.slice(1, names.indexOf('Areas'));
+};
+const all = ['Brief', 'Glossary', 'Old outdated'];
+
+describe('the submenu of the documents', () => {
+  it('is folded in another section, and the arrow unfolds it without leaving the page', async () => {
+    const { router } = start('areas');
+    await userEvent.click(await arrow('Show documents'));
+
+    expect(await entries()).toEqual(all);
+    expect(await arrow('Hide documents')).toHaveAttribute('aria-expanded', 'true');
+    expect(router.state.location.pathname).toBe(`/projects/${gardenId}/areas`);
+
+    await userEvent.click(await arrow('Hide documents'));
+    await waitFor(async () => expect(await entries()).toEqual([]));
+  });
+
+  it('unfolds with the link, also on the overview itself', async () => {
+    const { router } = start('areas');
+    await arrow('Show documents');
+    await userEvent.click(await link('Documents'));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${gardenId}/documents`));
+    expect(await entries()).toEqual(all);
+    expect(await link('Documents')).toHaveAttribute('aria-current', 'page');
+
+    await userEvent.click(await arrow('Hide documents'));
+    await userEvent.click(await link('Documents'));
+    expect(await arrow('Hide documents')).toBeInTheDocument();
+  });
+
+  it('is unfolded at the address of a document, whose entry is the current page', async () => {
+    start('documents/Glossary');
+
+    expect(await link('Glossary')).toHaveAttribute('aria-current', 'page');
+    expect(await link('Documents')).toHaveAttribute('aria-current', 'true');
+    expect(await link('Brief')).not.toHaveAttribute('aria-current');
+
+    await userEvent.click(await link('Brief'));
+    await waitFor(async () => expect(await link('Brief')).toHaveAttribute('aria-current', 'page'));
+    expect(await link('Glossary')).not.toHaveAttribute('aria-current');
+  });
+
+  it('marks "Documents" while it is folded with a document open', async () => {
+    start('documents/Glossary');
+
+    await userEvent.click(await arrow('Hide documents'));
+
+    await waitFor(async () => expect(await entries()).toEqual([]));
+    expect(await link('Documents')).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('stays as chosen between sections, and unfolds again when a document opens', async () => {
+    start('documents');
+    await userEvent.click(await arrow('Hide documents'));
+    await userEvent.click(await link('Areas'));
+    await screen.findByRole('heading', { level: 2, name: 'Areas' });
+    expect(await arrow('Show documents')).toBeInTheDocument();
+    await userEvent.click(await link('Settings'));
+    await screen.findByRole('heading', { level: 2, name: 'Delete project' });
+    expect(await arrow('Show documents')).toBeInTheDocument();
+
+    await userEvent.click(await link('Documents'));
+    await userEvent.click(await arrow('Hide documents'));
+    const list = await screen.findByRole('list', { name: 'Documents' });
+    await userEvent.click(within(list).getByRole('link', { name: 'Glossary' }));
+
+    expect(await arrow('Hide documents')).toBeInTheDocument();
+    await waitFor(async () => expect(await link('Glossary')).toHaveAttribute('aria-current', 'page'));
+  });
+
+  it('starts anew in another project', async () => {
+    const { router } = start('documents');
+    await arrow('Hide documents');
+    await userEvent.click(await link('Areas'));
+    await screen.findByRole('heading', { level: 2, name: 'Areas' });
+    expect(await arrow('Hide documents')).toBeInTheDocument();
+
+    await router.navigate({ to: '/projects/$projectId/areas', params: { projectId: orchardId } });
+    await screen.findByRole('heading', { level: 1, name: 'Orchard' });
+
+    expect(await arrow('Show documents')).toBeInTheDocument();
+  });
+
+  it('asks nothing when the arrow is pressed with unsaved changes', async () => {
+    start('documents/Glossary');
+    await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    await userEvent.type(await screen.findByRole('textbox', { name: /^Content/ }), 'Draft');
+
+    await userEvent.click(await arrow('Hide documents'));
+
+    expect(await arrow('Show documents')).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /^Content/ })).toHaveValue('Draft');
+  });
+
+  it('has no arrow without documents, and gets one with the first', async () => {
+    const { fake } = start('documents/new', documentsServer());
+    await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), 'Notes');
+    expect(within(await menu()).queryByRole('button')).not.toBeInTheDocument();
+
+    await userEvent.keyboard('{Enter}');
+
+    expect(await link('Notes')).toHaveAttribute('aria-current', 'page');
+    expect(fake.names()).toEqual(['Notes']);
+  });
+});
+
+describe('while the documents are not known', () => {
+  it('opens another section at once, without an arrow', async () => {
+    let answer: (() => void) | undefined;
+    const fake = documentsServer(sample());
+    start('areas', fake);
+    server.use(
+      http.get('*/api/projects/:id/documents', async () => {
+        await new Promise<void>((resolve) => (answer = resolve));
+        return HttpResponse.json({ version: 'v1', items: [] });
+      }),
+    );
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Areas' })).toBeInTheDocument();
+    expect(await link('Documents')).toBeInTheDocument();
+    expect(within(await menu()).queryByRole('button')).not.toBeInTheDocument();
+    answer?.();
+  });
+
+  it('works without them when they fail to load', async () => {
+    const fake = documentsServer(sample());
+    fake.fail('list', { status: 500 }, { status: 500 });
+    const { router } = start('areas', fake);
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Areas' })).toBeInTheDocument();
+    expect(within(await menu()).queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    await userEvent.click(await link('Documents'));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${gardenId}/documents`));
+  });
+});

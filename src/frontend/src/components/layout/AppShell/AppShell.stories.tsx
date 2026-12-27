@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { FileText, Folder, Folders } from 'lucide-react';
+import { Files, Folder, Folders } from 'lucide-react';
 import { expect, fn } from 'storybook/test';
 import { Breadcrumbs } from '@/components/ui/Breadcrumbs';
 import { AppShell } from './AppShell';
@@ -49,7 +49,7 @@ export const WithBreadcrumbs: Story = {
         items={[
           { id: 'projects', icon: <Folders />, text: 'Projects', href: '#projects' },
           { id: 'project', icon: <Folder />, text: 'Garden', href: '#project' },
-          { id: 'description', icon: <FileText />, text: 'Description', href: '#description' },
+          { id: 'documents', icon: <Files />, text: 'Documents', href: '#documents' },
         ]}
       />
     ),

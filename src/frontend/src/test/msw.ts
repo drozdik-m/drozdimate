@@ -41,6 +41,11 @@ export function projectList(projects: ProjectListItem[] = []) {
   return http.get('*/api/projects', () => HttpResponse.json(projects));
 }
 
+/** Answers `GET /api/projects/{id}/documents` with no documents, for tests of other pages of a project: its menu asks for them everywhere */
+export function noDocuments() {
+  return http.get('*/api/projects/:id/documents', () => HttpResponse.json({ version: 'documents-v1', items: [] }));
+}
+
 /**
  * Answers `GET /api/auth/me` as the server does for a visitor without a session.
  */

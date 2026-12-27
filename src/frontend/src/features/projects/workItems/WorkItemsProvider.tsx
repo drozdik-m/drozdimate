@@ -1,10 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useToast } from '@/components/ui/Toast';
-import { useCurrentUser } from '@/features/auth';
-import { getSessionStatus, holdSession, subscribeToSession } from '@/lib/api/sessionHold';
+import { getSessionStatus, subscribeToSession } from '@/lib/api/sessionHold';
 import { isProjectGone, projectAreasQuery, projectKeys, projectWorkItemsQuery } from '../api';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
+import { useHoldSession } from '../hooks/useHoldSession';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { WorkItemQueue, type WorkItemNotice } from './workItemQueue';
 import { useWorkItemQueueState, WorkItemsContext } from './workItemsContext';
@@ -27,7 +27,6 @@ export interface WorkItemsProviderProps {
 export function WorkItemsProvider({ projectId, children }: WorkItemsProviderProps) {
   const queryClient = useQueryClient();
   const toast = useToast();
-  const user = useCurrentUser();
 
   const showNotice = ({ tone, undo, ...message }: WorkItemNotice) =>
     toast[tone]({ ...message, ...(undo && { action: { label: 'Undo', onClick: undo }, timeout: undoTimeout }) });
@@ -70,8 +69,7 @@ export function WorkItemsProvider({ projectId, children }: WorkItemsProviderProp
 
   const isDirty = useWorkItemQueueState(queue, ({ operations, drafts }) => operations.length > 0 || drafts.size > 0);
   const hasUndo = useWorkItemQueueState(queue, ({ deletes }) => deletes.length > 0);
-  const needsSession = isDirty || hasUndo;
-  useEffect(() => (needsSession ? holdSession(user.id) : undefined), [needsSession, user.id]);
+  useHoldSession(isDirty || hasUndo);
 
   // Requests of other parts of the page failed while the session had ended
   const sessionStatus = useSyncExternalStore(subscribeToSession, getSessionStatus);

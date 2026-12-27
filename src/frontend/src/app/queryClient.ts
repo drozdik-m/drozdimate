@@ -20,7 +20,9 @@ export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: { retry: shouldRetry },
-      mutations: { retry: false },
+      // By default a change waits, without a word, while the browser is offline, and goes out whenever the connection returns.
+      // Sent at once it fails, so the person sees the reason and decides about another try.
+      mutations: { retry: false, networkMode: 'always' },
     },
   });
 }

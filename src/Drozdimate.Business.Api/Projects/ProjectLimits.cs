@@ -12,9 +12,4 @@ public static class ProjectLimits
     /// The longest project name, after trimming.
     /// </summary>
     public const int NameMaxLength = 100;
-
-    /// <summary>
-    /// The longest project description.
-    /// </summary>
-    public const int DescriptionMaxLength = 50_000;
 }

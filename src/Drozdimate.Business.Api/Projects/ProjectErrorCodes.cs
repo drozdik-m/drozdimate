@@ -19,11 +19,6 @@ public static class ProjectErrorCodes
     public const string NameTooLong = "ProjectNameTooLong";
 
     /// <summary>
-    /// The description is longer than <see cref="ProjectLimits.DescriptionMaxLength"/>. The message is under <c>Description</c>.
-    /// </summary>
-    public const string DescriptionTooLong = "ProjectDescriptionTooLong";
-
-    /// <summary>
     /// Someone changed the project since the caller loaded the version it sent. Answered with 409 Conflict.
     /// </summary>
     public const string Changed = "ProjectChanged";

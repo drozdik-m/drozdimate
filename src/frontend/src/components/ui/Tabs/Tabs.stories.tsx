@@ -26,6 +26,11 @@ export const Default: Story = {};
 
 export const SecondSelected: Story = {
   args: { defaultValue: 'preview' },
+  play: async ({ canvas }) => {
+    const weightOf = (name: string) => getComputedStyle(canvas.getByRole('tab', { name })).fontWeight;
+    await expect(weightOf('Preview')).toBe('700');
+    await expect(weightOf('Write')).toBe('500');
+  },
 };
 
 const manyTabs = [

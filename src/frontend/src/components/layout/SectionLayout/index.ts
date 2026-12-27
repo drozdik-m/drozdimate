@@ -1,1 +1,7 @@
-export { SectionLayout, type SectionLayoutNavItemProps, type SectionLayoutNavProps } from './SectionLayout';
+export {
+  SectionLayout,
+  type SectionLayoutNavGroupProps,
+  type SectionLayoutNavItemProps,
+  type SectionLayoutNavProps,
+  type SectionLayoutNavSubItemProps,
+} from './SectionLayout';

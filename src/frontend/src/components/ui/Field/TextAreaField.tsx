@@ -21,6 +21,8 @@ export interface TextAreaFieldProps extends Omit<BaseField.Control.Props, 'class
   maxLength?: number;
   /** The lines the box shows before it grows; 20 unless set */
   rows?: number;
+  /** Grows with its text without a limit, so a long text scrolls the page and not the box */
+  unlimitedHeight?: boolean;
   /** A monospaced font, for text with structure such as Markdown */
   monospace?: boolean;
   required?: boolean;
@@ -31,7 +33,7 @@ export interface TextAreaFieldProps extends Omit<BaseField.Control.Props, 'class
 
 /**
  * Label, a multi-line text box, an optional description, a length counter and an error.
- * The box grows with its content up to most of the screen height, then scrolls; it can also be resized.
+ * The box grows with its content up to most of the screen height, then scrolls; it can also be resized. See `unlimitedHeight` for long texts.
  */
 export function TextAreaField({
   label,
@@ -41,6 +43,7 @@ export function TextAreaField({
   error,
   maxLength,
   rows,
+  unlimitedHeight = false,
   monospace = false,
   required,
   disabled,
@@ -64,7 +67,7 @@ export function TextAreaField({
         {...props}
         value={value}
         required={required}
-        className={cx(styles.TextArea, monospace && styles.monospace)}
+        className={cx(styles.TextArea, unlimitedHeight && styles.unlimitedHeight, monospace && styles.monospace)}
         // The starting height in lines; a custom property, so the stylesheet keeps the rest of the sizing
         style={rows === undefined ? undefined : ({ '--field-height': `calc(${rows}lh + 2 * var(--space-2))` } as CSSProperties)}
         render={<textarea />}

@@ -5,7 +5,9 @@
 
 .Viewport {
   position: fixed;
-  inset-block-end: var(--space-4);
+
+  // A bar at the bottom edge of the window, such as that of a long form, stays free
+  inset-block-end: calc(var(--space-4) + var(--bottom-bar-size, 0%));
   inset-inline: var(--space-4);
   z-index: var(--z-toast);
   display: flex;

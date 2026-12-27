@@ -49,8 +49,31 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {
   play: async ({ canvas }) => {
     // The renderer is a lazy chunk; when the unit and browser tests share the machine, it can take more than the default second
-    await expect(await canvas.findByRole('heading', { level: 1, name: 'Garden redesign' }, { timeout: 5000 })).toBeVisible();
+    await expect(await canvas.findByRole('heading', { level: 3, name: 'Garden redesign' }, { timeout: 5000 })).toBeVisible();
     await expect(canvas.getByRole('link', { name: /Image: Sketch of the beds/ })).toBeVisible();
+  },
+};
+
+const sizeOf = (element: HTMLElement) => Number.parseFloat(getComputedStyle(element).fontSize);
+
+/** Headings of the text rank below those of the page, from level 3 on, and look as written */
+export const BelowPageHeading: Story = {
+  args: { source: [1, 2, 3, 4, 5, 6].map((level) => `${'#'.repeat(level)} Written as level ${level}\n\nText below it.`).join('\n\n') },
+  render: (args) => (
+    <>
+      <h2>Client brief</h2>
+      <MarkdownView {...args} />
+    </>
+  ),
+  play: async ({ canvas }) => {
+    const first = await canvas.findByRole('heading', { level: 3, name: 'Written as level 1' }, { timeout: 5000 });
+    const second = canvas.getByRole('heading', { level: 4, name: 'Written as level 2' });
+    const third = canvas.getByRole('heading', { level: 5, name: 'Written as level 3' });
+    const last = canvas.getByRole('heading', { level: 8, name: 'Written as level 6' });
+    await expect(sizeOf(first)).toBeGreaterThan(sizeOf(second));
+    await expect(sizeOf(second)).toBeGreaterThan(sizeOf(third));
+    await expect(sizeOf(third)).toBeGreaterThan(sizeOf(last));
+    await expect(getComputedStyle(last).fontWeight).toBe('700');
   },
 };
 

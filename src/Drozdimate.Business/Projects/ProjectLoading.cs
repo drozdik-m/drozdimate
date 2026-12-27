@@ -2,6 +2,7 @@ using Drozdimate.Business.Idempotency;
 using Drozdimate.Domain.Projects;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure;
+using Drozdimate.Infrastructure.Configurations.Projects;
 using Drozdimate.Infrastructure.Databases;
 using MartinDrozdik.DDD.Exceptions;
 using Microsoft.EntityFrameworkCore;
@@ -55,6 +56,23 @@ internal static class ProjectLoading
             ?? throw ProjectMapping.NotFound();
 
     /// <summary>
+    /// Loads a project as <see cref="LoadForMemberAsync"/> does, together with its documents, but without their contents.
+    /// </summary>
+    /// <param name="context">The domain context.</param>
+    /// <param name="id">The project id.</param>
+    /// <param name="userId">The signed-in person's record id.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The project.</returns>
+    /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
+    public static async Task<Project> LoadWithDocumentsAsync(AppDomainContext context, Guid id, Guid userId, CancellationToken cancellationToken)
+        => await context.Projects
+            .AsSplitQuery()
+            .Include(e => e.Documents)
+            .Where(e => e.Id == id && e.Members.Any(m => m.UserId == userId))
+            .SingleOrDefaultAsync(cancellationToken)
+            ?? throw ProjectMapping.NotFound();
+
+    /// <summary>
     /// Changes the work items of a project once per idempotency key, and starts over when another change was saved in between.
     /// </summary>
     /// <remarks>
@@ -71,14 +89,11 @@ internal static class ProjectLoading
     /// <returns>The answer of the change, or the first answer when the request is a repeat.</returns>
     /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
     /// <exception cref="BusinessConflictException">Code <see cref="WorkBreakdown.BusyErrorCode"/>: every attempt lost against another save.</exception>
-    public static async Task<TAnswer> ChangeWorkBreakdownAsync<TAnswer>(AppDomainContext context, IdempotencyKeys keys, Guid projectId, IdempotentCall call, Func<Project, TAnswer> change, CancellationToken cancellationToken)
+    public static Task<TAnswer> ChangeWorkBreakdownAsync<TAnswer>(AppDomainContext context, IdempotencyKeys keys, Guid projectId, IdempotentCall call, Func<Project, TAnswer> change, CancellationToken cancellationToken)
         where TAnswer : class
-    {
-        var attempt = 0;
-        while (true)
-        {
-            attempt++;
-            try
+        => RetryLostRacesAsync(
+            context,
+            async () =>
             {
                 var project = await LoadWithWorkBreakdownAsync(context, projectId, call.UserId, cancellationToken);
 
@@ -93,19 +108,37 @@ internal static class ProjectLoading
                 keys.Remember(call, answer);
                 await context.SaveChangesAsync(cancellationToken);
                 return answer;
-            }
-            catch (Exception exception) when (IsLostRace(exception))
-            {
-                if (attempt == MaxChangeAttempts)
-                {
-                    throw WorkBreakdown.BusyException(exception);
-                }
+            },
+            WorkBreakdown.BusyException);
 
-                // Forget the refused state, so the next attempt reads everything again
-                context.ChangeTracker.Clear();
-            }
-        }
-    }
+    /// <summary>
+    /// Changes the documents of a project, and starts over when another change was saved in between.
+    /// </summary>
+    /// <remarks>
+    /// The database compares the versions of every row a save writes, so changes also collide that do not concern each other, such as a mark and a save of one document.
+    /// Each attempt loads the current documents, and the domain then tells whether the conflict is a real one.
+    /// </remarks>
+    /// <typeparam name="TAnswer">The type of the answer.</typeparam>
+    /// <param name="context">The domain context.</param>
+    /// <param name="projectId">The project id.</param>
+    /// <param name="userId">The signed-in person's record id.</param>
+    /// <param name="change">Changes the project and builds the answer, before the save. It runs once per attempt.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The answer of the change.</returns>
+    /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
+    /// <exception cref="BusinessConflictException">Code <see cref="Project.DocumentsBusyErrorCode"/>: every attempt lost against another save.</exception>
+    /// <exception cref="BusinessRuleValidationException">Code <see cref="Project.DocumentNameTakenErrorCode"/>: the database takes the name for one that is in use, although the domain does not.</exception>
+    public static Task<TAnswer> ChangeDocumentsAsync<TAnswer>(AppDomainContext context, Guid projectId, Guid userId, Func<Project, Task<TAnswer>> change, CancellationToken cancellationToken)
+        => RetryLostRacesAsync(
+            context,
+            async () =>
+            {
+                var project = await LoadWithDocumentsAsync(context, projectId, userId, cancellationToken);
+                var answer = await change(project);
+                await context.SaveChangesAsync(cancellationToken);
+                return answer;
+            },
+            exception => IsDocumentNameTaken(exception) ? Project.DocumentNameTakenException(exception) : Project.DocumentsBusyException(exception));
 
     /// <summary>
     /// Changes the estimation settings of a project, and starts over when another save of the project won the race.
@@ -122,31 +155,17 @@ internal static class ProjectLoading
     /// <returns>The changed project.</returns>
     /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
     /// <exception cref="BusinessConflictException">Code <see cref="Project.EstimationSettingsChangedErrorCode"/>: the settings changed, or every attempt lost against another save.</exception>
-    public static async Task<Project> ChangeEstimationSettingsAsync(AppDomainContext context, Guid id, Guid userId, Action<Project> change, CancellationToken cancellationToken)
-    {
-        var attempt = 0;
-        while (true)
-        {
-            attempt++;
-            try
+    public static Task<Project> ChangeEstimationSettingsAsync(AppDomainContext context, Guid id, Guid userId, Action<Project> change, CancellationToken cancellationToken)
+        => RetryLostRacesAsync(
+            context,
+            async () =>
             {
                 var project = await LoadForMemberAsync(context, id, userId, cancellationToken);
                 change(project);
                 await context.SaveChangesAsync(cancellationToken);
                 return project;
-            }
-            catch (Exception exception) when (IsLostRace(exception))
-            {
-                if (attempt == MaxChangeAttempts)
-                {
-                    throw Project.EstimationSettingsChangedException(exception);
-                }
-
-                // Forget the refused state, so the next attempt reads everything again
-                context.ChangeTracker.Clear();
-            }
-        }
-    }
+            },
+            Project.EstimationSettingsChangedException);
 
     /// <summary>
     /// Runs a change again when SQL Server ended it to resolve a deadlock, as may happen to one that touches many rows.
@@ -215,9 +234,45 @@ internal static class ProjectLoading
         }
     }
 
-    // Another request changed the same data first, sent the same key first, or won a deadlock. None of them left a part of this attempt behind
+    /// <summary>
+    /// Runs a change again when it lost against another one, a limited number of times.
+    /// </summary>
+    /// <typeparam name="TAnswer">The type of the answer.</typeparam>
+    /// <param name="context">The domain context.</param>
+    /// <param name="change">Loads, changes and saves. It runs once per attempt.</param>
+    /// <param name="toError">The error to throw when the last attempt lost too, built from the database's exception.</param>
+    /// <returns>The answer of the change.</returns>
+    private static async Task<TAnswer> RetryLostRacesAsync<TAnswer>(AppDomainContext context, Func<Task<TAnswer>> change, Func<Exception, Exception> toError)
+    {
+        var attempt = 0;
+        while (true)
+        {
+            attempt++;
+            try
+            {
+                return await change();
+            }
+            catch (Exception exception) when (IsLostRace(exception))
+            {
+                if (attempt == MaxChangeAttempts)
+                {
+                    throw toError(exception);
+                }
+
+                // Forget the refused state, so the next attempt reads everything again
+                context.ChangeTracker.Clear();
+            }
+        }
+    }
+
+    // Another request changed the same data first, sent the same key first, took the same document name first, or won a deadlock.
+    // None of them left a part of this attempt behind
     private static bool IsLostRace(Exception exception)
         => exception is DbUpdateConcurrencyException
             || (exception is DbUpdateException update && IdempotencyKeys.IsLostRace(update))
+            || IsDocumentNameTaken(exception)
             || SqlDeadlock.IsVictim(exception);
+
+    private static bool IsDocumentNameTaken(Exception exception)
+        => exception is DbUpdateException update && SqlUniqueViolation.IsViolation(update, ProjectDocumentConfiguration.ProjectNameIndexName);
 }

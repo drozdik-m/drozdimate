@@ -4,17 +4,20 @@ import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it, vi } from 'vitest';
 import type { RouteBreadcrumb } from '@/app/router/breadcrumb';
 import { routeTree } from '@/app/router/routes';
+import { documentsServer, storedDocument } from '@/test/documentsServer';
 import { currentUser, defaultEstimationModel, problem, projectList, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 
 const projectId = '0193f0b6-0000-7000-8000-000000000001';
 const base = `/projects/${projectId}`;
 const areasUrl = '*/api/projects/:id/areas';
+const documentsUrl = '*/api/projects/:id/documents';
+const brief = storedDocument('Brief');
 const areasModel = { version: 'v1', shareTotal: 0, sharesComplete: false, items: [] };
 
 /** A signed-in administrator with one project, "Garden", that can be renamed */
 function application() {
-  const project = { id: projectId, name: 'Garden', description: '', version: '0193f0c2-0000-7000-8000-000000000001', estimation: defaultEstimationModel };
+  const project = { id: projectId, name: 'Garden', version: '0193f0c2-0000-7000-8000-000000000001', estimation: defaultEstimationModel };
   server.use(
     currentUser({ roles: ['user', 'admin'] }),
     projectList([{ id: projectId, name: 'Garden' }]),
@@ -22,6 +25,7 @@ function application() {
     http.get('*/api/projects/:id', ({ params }) => (params.id === projectId ? HttpResponse.json(project) : problem(404))),
     http.get(areasUrl, () => HttpResponse.json(areasModel)),
     http.get('*/api/projects/:id/work-items', () => HttpResponse.json({ items: [] })),
+    ...documentsServer([brief]).handlers,
   );
 }
 
@@ -38,18 +42,25 @@ async function expectNoBreadcrumbsOn(heading: string) {
 
 describe('breadcrumbs of each page', () => {
   const home = ['Projects', '/'];
-  const garden = ['Garden', `${base}/description`];
+  const garden = ['Garden', `${base}/documents`];
+  const documents = ['Documents', `${base}/documents`];
 
   it.each([
     ['/', [], 'Projects'],
     ['/admin', [home], 'Administration'],
-    [`${base}/description`, [home, garden], 'Description'],
+    [`${base}/documents`, [home, garden], 'Documents'],
+    [`${base}/documents/new`, [home, garden, documents], 'New document'],
+    [`${base}/documents/${brief.id}`, [home, garden, documents], 'Brief'],
+    // Neither exists, but the project around them does
+    [`${base}/documents/0193f0f0-0000-7000-8000-ffffffffffff`, [home, garden, documents], 'Document'],
+    [`${base}/documents/not-a-guid`, [home, garden, documents], 'Document'],
     [`${base}/areas`, [home, garden], 'Areas'],
     [`${base}/work-items`, [home, garden], 'Work items'],
     [`${base}/settings`, [home, garden], 'Settings'],
-    // These only redirect to Description
-    [base, [home, garden], 'Description'],
-    [`${base}/no-such-section`, [home, garden], 'Description'],
+    // These only redirect to Documents, also the address the description had
+    [base, [home, garden], 'Documents'],
+    [`${base}/no-such-section`, [home, garden], 'Documents'],
+    [`${base}/description`, [home, garden], 'Documents'],
   ])('%s', async (path, parents, current) => {
     application();
 
@@ -71,29 +82,27 @@ describe('going back', () => {
     const { router } = renderWithRouter(routeTree, { initialPath: `${base}/areas` });
 
     await userEvent.click(within(await breadcrumbs()).getByRole('link', { name: 'Garden' }));
-    await waitFor(async () => expect(texts(await breadcrumbs())).toEqual(['Projects', 'Garden', 'Description']));
-    expect(router.state.location.pathname).toBe(`${base}/description`);
+    await waitFor(async () => expect(texts(await breadcrumbs())).toEqual(['Projects', 'Garden', 'Documents']));
+    expect(router.state.location.pathname).toBe(`${base}/documents`);
 
     await userEvent.click(within(await breadcrumbs()).getByRole('link', { name: 'Projects' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Projects' })).toBeInTheDocument();
     expect(texts(await breadcrumbs())).toEqual(['Projects']);
 
     await userEvent.click(await screen.findByRole('link', { name: 'Garden' }));
-    await waitFor(async () => expect(texts(await breadcrumbs())).toEqual(['Projects', 'Garden', 'Description']));
+    await waitFor(async () => expect(texts(await breadcrumbs())).toEqual(['Projects', 'Garden', 'Documents']));
   });
 
-  it('asks about unsaved text only when it would be lost', async () => {
+  it('asks about unsaved text before it would be lost', async () => {
     application();
-    renderWithRouter(routeTree, { initialPath: `${base}/description` });
-    const box = await screen.findByRole('textbox', { name: 'Description' });
-    await userEvent.type(box, 'draft');
+    const { router } = renderWithRouter(routeTree, { initialPath: `${base}/settings` });
+    await userEvent.type(await screen.findByRole('textbox', { name: /Project name/ }), ' draft');
 
     await userEvent.click(within(await breadcrumbs()).getByRole('link', { name: 'Garden' }));
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue('draft');
+    await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Leave without saving?' })).getByRole('button', { name: 'Stay' }));
 
-    await userEvent.click(within(await breadcrumbs()).getByRole('link', { name: 'Projects' }));
-    expect(await screen.findByRole('alertdialog', { name: 'Leave without saving?' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`${base}/settings`);
+    expect(await screen.findByRole('textbox', { name: /Project name/ })).toHaveValue('Garden draft');
   });
 });
 
@@ -120,16 +129,16 @@ describe('loading', () => {
     server.use(
       http.get('*/api/projects/:id', async () => {
         await new Promise<void>((resolve) => (answer = resolve));
-        return HttpResponse.json({ id: projectId, name: 'Garden', description: '', version: 'v1', estimation: defaultEstimationModel });
+        return HttpResponse.json({ id: projectId, name: 'Garden', version: 'v1', estimation: defaultEstimationModel });
       }),
     );
-    renderWithRouter(routeTree, { initialPath: `${base}/description` });
+    renderWithRouter(routeTree, { initialPath: `${base}/documents` });
 
     expect(await screen.findByText('Loading the project…', undefined, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Breadcrumbs' })).not.toBeInTheDocument();
 
     answer?.();
-    await waitFor(async () => expect(texts(await breadcrumbs())).toEqual(['Projects', 'Garden', 'Description']));
+    await waitFor(async () => expect(texts(await breadcrumbs())).toEqual(['Projects', 'Garden', 'Documents']));
   });
 
   it('belongs to the page shown while a section loads', async () => {
@@ -159,6 +168,7 @@ describe('loading', () => {
 
 describe('a section that fails to load', () => {
   it.each([
+    ['documents', documentsUrl, 'Documents', { version: 'v1', items: [] }],
     ['areas', areasUrl, 'Areas', areasModel],
     ['work-items', '*/api/projects/:id/work-items', 'Work items', { items: [] }],
   ])('keeps the project usable around %s and can try again', async (section, url, name, model) => {
@@ -176,6 +186,21 @@ describe('a section that fails to load', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
     expect(await screen.findByRole('heading', { level: 2, name })).toBeInTheDocument();
+  });
+
+  it('keeps the breadcrumbs with "Document" when a document cannot be loaded, and gets its name with another try', async () => {
+    application();
+    let failing = true;
+    server.use(http.get(`${documentsUrl}/:documentId`, () => (failing ? problem(500, { traceId: 'abc123' }) : HttpResponse.json(brief))));
+    renderWithRouter(routeTree, { initialPath: `${base}/documents/${brief.id}` });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('This section could not be loaded. Reference: abc123');
+    expect(texts(await breadcrumbs())).toEqual(['Projects', 'Garden', 'Documents', 'Document']);
+
+    failing = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Brief' })).toBeInTheDocument();
+    expect(texts(await breadcrumbs())).toEqual(['Projects', 'Garden', 'Documents', 'Brief']);
   });
 
   it('says that the project is gone and leads home', async () => {

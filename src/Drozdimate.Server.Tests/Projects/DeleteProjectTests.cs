@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Drozdimate.Business.Api.Projects;
+using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure;
 using Drozdimate.Server.Authentication;
@@ -148,7 +149,7 @@ public sealed class DeleteProjectTests(ITestOutputHelper testOutputHelper) : IAs
         // Act: through the API, and with one SQL statement, which relies on the cascade of the database alone
         if (directly)
         {
-            await context.Projects.Where(e => e.Id == id).ExecuteDeleteAsync(TestContext.Current.CancellationToken);
+            await ProjectTestData.DeleteWithOneStatementAsync(context, id);
         }
         else
         {
@@ -160,6 +161,35 @@ public sealed class DeleteProjectTests(ITestOutputHelper testOutputHelper) : IAs
         Assert.Null(await ProjectTestData.FindProjectAsync(scenario.App, id));
         Assert.False(await context.Set<ProjectWorkItem>().AnyAsync(e => itemIds.Contains(e.Id), TestContext.Current.CancellationToken));
         Assert.False(await context.Set<WorkBreakdown>().IgnoreAutoIncludes().AnyAsync(e => EF.Property<Guid>(e, "ProjectId") == id, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Deletes_the_documents_with_the_project(bool directly)
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = _data.AppFor(me);
+        var project = await ProjectTestData.CreateProjectWithDocumentsAsync(app, "Garden", me, ("Brief", ProjectDocumentState.Current), ("Requirements", ProjectDocumentState.Outdated));
+        var documentIds = project.Documents?.Select(e => e.Id).ToList() ?? [];
+        var context = app.GetScopedService<AppDomainContext>();
+        Assert.Equal(2, await ProjectTestData.CountContentsAsync(app, documentIds));
+
+        // Act: through the API, and with one SQL statement, which relies on the cascade of the database alone
+        if (directly)
+        {
+            await ProjectTestData.DeleteWithOneStatementAsync(context, project.Id);
+        }
+        else
+        {
+            Assert.Equal(HttpStatusCode.NoContent, (await DeleteAsync(app, project.Id)).StatusCode);
+        }
+
+        // Assert
+        Assert.Null(await ProjectTestData.FindProjectAsync(app, project.Id));
+        Assert.False(await context.Set<ProjectDocument>().AnyAsync(e => documentIds.Contains(e.Id), TestContext.Current.CancellationToken));
+        Assert.Equal(0, await ProjectTestData.CountContentsAsync(app, documentIds));
     }
 
     [Theory]

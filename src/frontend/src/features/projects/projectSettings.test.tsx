@@ -4,14 +4,13 @@ import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
 import { routeTree } from '@/app/router/routes';
 import type { components } from '@/lib/api/schema';
-import { currentUser, defaultEstimationModel, problem, projectList, server } from '@/test/msw';
+import { currentUser, defaultEstimationModel, noDocuments, problem, projectList, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { workItem, workItemsServer } from '@/test/workItemsServer';
 
 const project: components['schemas']['ProjectModel'] = {
   id: '0193f0b6-0000-7000-8000-000000000001',
   name: 'Shop',
-  description: '',
   version: 'v1',
   estimation: defaultEstimationModel,
 };
@@ -33,6 +32,7 @@ function settingsServer() {
     state.project = { ...state.project, estimation: { ...state.project.estimation, ...settings, version: nextVersion() } };
   };
   const handlers = [
+    noDocuments(),
     http.get('*/api/projects/:id', () => HttpResponse.json(state.project)),
     http.put('*/api/projects/:id/name', async ({ request }) => {
       const body = (await request.json()) as { name: string; version: string };
@@ -176,7 +176,7 @@ describe('User Story 5: tuning the calculation', () => {
     const { router } = await openSettings();
     await userEvent.type(nameField(), ' 2');
     await retype(correlation(), '0.5');
-    await go('Description');
+    await go('Documents');
 
     expect(await screen.findAllByRole('alertdialog', { name: 'Leave without saving?' })).toHaveLength(1);
     await userEvent.click(screen.getByRole('button', { name: 'Stay' }));
@@ -184,9 +184,9 @@ describe('User Story 5: tuning the calculation', () => {
     expect(nameField()).toHaveValue('Shop 2');
     expect(correlation()).toHaveValue('0.5');
 
-    await go('Description');
+    await go('Documents');
     await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${project.id}/description`));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${project.id}/documents`));
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
@@ -197,7 +197,7 @@ describe('User Story 5: tuning the calculation', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save name' }));
     await screen.findByText('Name saved');
     expect(correlation()).toHaveValue('0.5');
-    await go('Description');
+    await go('Documents');
     await userEvent.click(await screen.findByRole('button', { name: 'Stay' }));
 
     await userEvent.type(nameField(), '3');

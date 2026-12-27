@@ -1,0 +1,25 @@
+@use 'mixins' as *;
+
+// Its own font size and weight, so it looks the same beside a paragraph and inside a heading
+.Root {
+  display: inline-block;
+  max-inline-size: 100%;
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-normal);
+  letter-spacing: var(--letter-spacing-normal);
+  color: var(--color-text);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+  background-color: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.muted {
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+  background-color: var(--color-surface-sunken);
+  border-color: var(--color-border-subtle);
+}

@@ -19,7 +19,6 @@ internal static class ProjectMapping
     {
         Id = project.Id,
         Name = project.Name.Value,
-        Description = project.Description.Value,
         Version = project.ConcurrencyToken,
         Estimation = new EstimationSettingsModel
         {

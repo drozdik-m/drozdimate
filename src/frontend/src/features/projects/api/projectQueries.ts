@@ -1,8 +1,21 @@
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
+import type { ProjectContext } from '../documents/copyContext';
 import { projectKeys } from './projectKeys';
-import { type Project, type ProjectAreas, type ProjectListItem, toProject, toProjectAreas, toWorkItems, type WorkItem } from './types';
+import {
+  type Project,
+  type ProjectAreas,
+  type ProjectDocument,
+  type ProjectDocuments,
+  type ProjectListItem,
+  toProject,
+  toProjectAreas,
+  toProjectDocument,
+  toProjectDocuments,
+  toWorkItems,
+  type WorkItem,
+} from './types';
 
 /** `GET /api/projects`: the signed-in person's projects, sorted by the server */
 export const projectListQuery = queryOptions({
@@ -66,3 +79,49 @@ export const projectWorkItemsQuery = (projectId: string) =>
     },
     staleTime: 0,
   });
+
+/**
+ * `GET /api/projects/{projectId}/documents`: the documents in their order, without their contents.
+ * A 404 throws `ApiError` with status 404. Stale at once, so every page of the section refetches it.
+ */
+export const projectDocumentsQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: projectKeys.documentList(projectId),
+    queryFn: async ({ signal }): Promise<ProjectDocuments> => {
+      const { data, response } = await api.GET('/api/projects/{projectId}/documents', { params: { path: { projectId } }, signal });
+      if (!data) {
+        throw new ApiError(response.status);
+      }
+      return toProjectDocuments(data);
+    },
+    staleTime: 0,
+  });
+
+/**
+ * `GET /api/projects/{projectId}/documents/{documentId}`: one document with its content.
+ * A 404 throws `ApiError` with status 404: the document is gone, or the whole project is.
+ */
+export const projectDocumentQuery = (projectId: string, documentId: string) =>
+  queryOptions({
+    queryKey: projectKeys.document(projectId, documentId),
+    queryFn: async ({ signal }): Promise<ProjectDocument> => {
+      const { data, response } = await api.GET('/api/projects/{projectId}/documents/{documentId}', {
+        params: { path: { projectId, documentId } },
+        signal,
+      });
+      if (!data) {
+        throw new ApiError(response.status);
+      }
+      return toProjectDocument(data);
+    },
+    staleTime: 0,
+  });
+
+/** `GET /api/projects/{projectId}/documents/context`: the current documents as one text. Never cached, so every copy is up to date */
+export async function fetchProjectContext(projectId: string): Promise<ProjectContext> {
+  const { data, response } = await api.GET('/api/projects/{projectId}/documents/context', { params: { path: { projectId } } });
+  if (!data) {
+    throw new ApiError(response.status);
+  }
+  return { text: data.text, documentCount: Number(data.documentCount), outdatedCount: Number(data.outdatedCount) };
+}

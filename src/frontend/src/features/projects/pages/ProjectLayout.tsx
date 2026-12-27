@@ -1,8 +1,8 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { Outlet, Link as RouterLink } from '@tanstack/react-router';
+import { Outlet } from '@tanstack/react-router';
 import { SectionLayout } from '@/components/layout/SectionLayout';
 import { projectQuery } from '../api';
-import { projectSections } from '../sections';
+import { ProjectSectionMenu } from '../components/ProjectSectionMenu';
 import { SessionNotice } from '../workItems/SessionNotice';
 import { WorkItemsProvider } from '../workItems/WorkItemsProvider';
 import styles from './ProjectLayout.module.scss';
@@ -25,37 +25,7 @@ export function ProjectLayout({ projectId }: ProjectLayoutProps) {
       <WorkItemsProvider key={projectId} projectId={projectId}>
         <SessionNotice />
         <SectionLayout.Root>
-          <SectionLayout.Nav aria-label="Project sections">
-            {/* The router link sets aria-current="page" on the section in the address */}
-            <SectionLayout.NavItem
-              href={`/projects/${projectId}/description`}
-              icon={<projectSections.description.icon />}
-              render={<RouterLink to="/projects/$projectId/description" params={{ projectId }} />}
-            >
-              {projectSections.description.text}
-            </SectionLayout.NavItem>
-            <SectionLayout.NavItem
-              href={`/projects/${projectId}/areas`}
-              icon={<projectSections.areas.icon />}
-              render={<RouterLink to="/projects/$projectId/areas" params={{ projectId }} />}
-            >
-              {projectSections.areas.text}
-            </SectionLayout.NavItem>
-            <SectionLayout.NavItem
-              href={`/projects/${projectId}/work-items`}
-              icon={<projectSections.workItems.icon />}
-              render={<RouterLink to="/projects/$projectId/work-items" params={{ projectId }} />}
-            >
-              {projectSections.workItems.text}
-            </SectionLayout.NavItem>
-            <SectionLayout.NavItem
-              href={`/projects/${projectId}/settings`}
-              icon={<projectSections.settings.icon />}
-              render={<RouterLink to="/projects/$projectId/settings" params={{ projectId }} />}
-            >
-              {projectSections.settings.text}
-            </SectionLayout.NavItem>
-          </SectionLayout.Nav>
+          <ProjectSectionMenu key={projectId} projectId={projectId} />
           <SectionLayout.Content>
             <Outlet />
           </SectionLayout.Content>

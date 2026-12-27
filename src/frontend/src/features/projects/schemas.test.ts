@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   areaDescriptionMaxLength,
   areaNameMaxLength,
-  descriptionMaxLength,
+  documentContentMaxLength,
+  documentNameMaxLength,
+  documentOriginMaxLength,
+  documentShortDescriptionMaxLength,
   nameMaxLength,
   workItemDescriptionMaxLength,
   workItemNameMaxLength,
@@ -11,7 +14,7 @@ import {
   areaShareRangeMessage,
   areaShareRequiredMessage,
   projectAreaFormSchema,
-  projectDescriptionSchema,
+  projectDocumentFormSchema,
   projectNameSchema,
   workItemDescriptionFormSchema,
   workItemNameSchema,
@@ -45,24 +48,42 @@ describe('projectNameSchema', () => {
   });
 });
 
-describe('projectDescriptionSchema', () => {
-  it('accepts an empty description', () => {
-    expect(projectDescriptionSchema.safeParse('').success).toBe(true);
+describe('projectDocumentFormSchema', () => {
+  const valid = { name: 'Client brief', shortDescription: '', origin: '', content: '' };
+  const messagesOf = (values: object, otherNames: string[] = []) =>
+    projectDocumentFormSchema(otherNames).safeParse(values).error?.issues.map((issue) => issue.message) ?? [];
+
+  it('needs a name only', () => {
+    expect(messagesOf(valid)).toEqual([]);
+    expect(messagesOf({ ...valid, name: ' \t' })).toContain('A document name cannot be empty.');
   });
 
-  it('keeps the text exactly', () => {
-    const text = '\n\n# Plan\n\n- beds  \n';
+  it('trims the name and the origin, and keeps the two texts exactly', () => {
+    const text = '\n\n# Plan  \n';
 
-    expect(projectDescriptionSchema.parse(text)).toBe(text);
+    expect(projectDocumentFormSchema([]).parse({ name: '  Client brief ', shortDescription: text, origin: ' e-mail ', content: text })).toEqual({
+      name: 'Client brief',
+      shortDescription: text,
+      origin: 'e-mail',
+      content: text,
+    });
   });
 
-  it('accepts the longest description and rejects one character more', () => {
-    expect(projectDescriptionSchema.safeParse('d'.repeat(descriptionMaxLength)).success).toBe(true);
-    expect(projectDescriptionSchema.safeParse('d'.repeat(descriptionMaxLength + 1)).success).toBe(false);
+  it.each([
+    ['name', documentNameMaxLength, 'A document name cannot be longer than 100 characters.'],
+    ['shortDescription', documentShortDescriptionMaxLength, 'A short description cannot be longer than 1000 characters.'],
+    ['origin', documentOriginMaxLength, 'An origin cannot be longer than 1000 characters.'],
+    ['content', documentContentMaxLength, 'The content of a document cannot be longer than 200000 characters.'],
+  ])('accepts the longest %s and rejects one character more', (field, longest, message) => {
+    expect(messagesOf({ ...valid, [field]: 'd'.repeat(longest) })).toEqual([]);
+    expect(messagesOf({ ...valid, [field]: 'd'.repeat(longest + 1) })).toEqual([message]);
   });
 
-  it('counts an emoji as two characters, as the server does', () => {
-    expect(projectDescriptionSchema.safeParse(`${'d'.repeat(descriptionMaxLength - 1)}🌱`).success).toBe(false);
+  it('refuses the name of another document, ignoring letter case and surrounding spaces', () => {
+    const message = 'Another document of this project already has this name.';
+
+    expect(messagesOf({ ...valid, name: ' client BRIEF ' }, ['Glossary', 'Client brief'])).toEqual([message]);
+    expect(messagesOf(valid, ['Glossary'])).toEqual([]);
   });
 });
 

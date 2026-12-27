@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
 import { routeTree } from '@/app/router/routes';
 import type { components } from '@/lib/api/schema';
-import { currentUser, defaultEstimationModel, problem, projectList, server } from '@/test/msw';
+import { currentUser, defaultEstimationModel, noDocuments, problem, projectList, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 
 const summary = (userCount: number) => http.get('*/api/admin/summary', () => HttpResponse.json({ userCount }));
@@ -94,7 +94,6 @@ describe('seeding the test project', () => {
   const seeded: components['schemas']['ProjectModel'] = {
     id: '0193f0b6-0000-7000-8000-000000000001',
     name: 'Test project',
-    description: '',
     version: '0193f0c2-0000-7000-8000-000000000001',
     estimation: defaultEstimationModel,
   };
@@ -109,6 +108,7 @@ describe('seeding the test project', () => {
       currentUser({ roles: ['user', 'admin'] }),
       summary(3),
       http.get('*/api/projects/:id', () => HttpResponse.json(seeded)),
+      noDocuments(),
       http.post('*/api/admin/seeds/test-project', () => {
         requests++;
         return answer();

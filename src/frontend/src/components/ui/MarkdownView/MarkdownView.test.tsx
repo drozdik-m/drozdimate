@@ -11,9 +11,19 @@ describe('MarkdownView', () => {
   it('formats headings, lists and emphasis', async () => {
     render(<MarkdownView source={'# Plan\n\n- **beds**\n- paths'} />);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Plan' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 3, name: 'Plan' })).toBeInTheDocument();
     expect(screen.getAllByRole('listitem')).toHaveLength(2);
     expect(screen.getByText('beds').tagName).toBe('STRONG');
+  });
+
+  it('ranks the headings of a text below those of the page and keeps their look', async () => {
+    const source = [1, 2, 3, 4, 5, 6].map((level) => `${'#'.repeat(level)} Written ${level}`).join('\n\n');
+    render(<MarkdownView source={source} />);
+
+    await screen.findByRole('heading', { name: 'Written 1' });
+    for (const level of [1, 2, 3, 4, 5, 6]) {
+      expect(screen.getByRole('heading', { level: level + 2, name: `Written ${level}` })).toHaveAttribute('data-look', String(level));
+    }
   });
 
   it('renders a GFM table inside a scrollable region', async () => {

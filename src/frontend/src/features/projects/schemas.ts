@@ -8,7 +8,10 @@ import {
   correlationMax,
   correlationMaxDecimals,
   correlationMin,
-  descriptionMaxLength,
+  documentContentMaxLength,
+  documentNameMaxLength,
+  documentOriginMaxLength,
+  documentShortDescriptionMaxLength,
   nameMaxLength,
   rangeConfidences,
   spreadDivisorMax,
@@ -31,16 +34,8 @@ export const projectNameSchema = z
   .min(1, 'A project name cannot be empty.')
   .refine(atMost(nameMaxLength), `A project name cannot be longer than ${nameMaxLength} characters.`);
 
-/** A project description: any text up to the limit, empty allowed */
-export const projectDescriptionSchema = z
-  .string()
-  .refine(atMost(descriptionMaxLength), `A project description cannot be longer than ${descriptionMaxLength} characters.`);
-
 /** The name form (create and rename) */
 export const projectNameFormSchema = z.object({ name: projectNameSchema });
-
-/** The description form */
-export const projectDescriptionFormSchema = z.object({ description: projectDescriptionSchema });
 
 /** The message for an empty share field; an empty field is not 0 */
 export const areaShareRequiredMessage = `Enter a share from ${areaShareMin} to ${areaShareMax}.`;
@@ -48,20 +43,21 @@ export const areaShareRequiredMessage = `Enter a share from ${areaShareMin} to $
 /** The message for a share that is not a whole number from 0 to 100, as the server words it */
 export const areaShareRangeMessage = `An area share must be a whole number from ${areaShareMin} to ${areaShareMax}.`;
 
-/**
- * One area row. `otherNames` are the names of the other rows: a name used by one of them is refused here,
- * ignoring letter case, for quick feedback. The server also ignores character width and has the last word.
- */
-export const projectAreaFormSchema = (otherNames: readonly string[]) => {
+/** Tells names that differ from all others, ignoring letter case. The server also ignores character width and has the last word */
+const differsFrom = (otherNames: readonly string[]) => {
   const taken = new Set(otherNames.map((name) => name.trim().toLocaleLowerCase()));
+  return (name: string) => !taken.has(name.toLocaleLowerCase());
+};
 
+/** One area row. `otherNames` are the names of the other rows: a name used by one of them is refused here, for quick feedback */
+export const projectAreaFormSchema = (otherNames: readonly string[]) => {
   return z.object({
     name: z
       .string()
       .trim()
       .min(1, 'An area name cannot be empty.')
       .refine(atMost(areaNameMaxLength), `An area name cannot be longer than ${areaNameMaxLength} characters.`)
-      .refine((name) => !taken.has(name.toLocaleLowerCase()), 'Another area of this project already has this name.'),
+      .refine(differsFrom(otherNames), 'Another area of this project already has this name.'),
     description: z
       .string()
       .refine(atMost(areaDescriptionMaxLength), `An area description cannot be longer than ${areaDescriptionMaxLength} characters.`),
@@ -75,6 +71,33 @@ export const projectAreaFormSchema = (otherNames: readonly string[]) => {
 
 /** The values of one area row as the form holds them; the share is `null` while the field is empty */
 export type ProjectAreaFormValues = z.input<ReturnType<typeof projectAreaFormSchema>>;
+
+/** One document. `otherNames` are the names of the project's other documents: a name used by one of them is refused here, for quick feedback */
+export const projectDocumentFormSchema = (otherNames: readonly string[]) =>
+  z.object({
+    name: z
+      .string()
+      .trim()
+      .min(1, 'A document name cannot be empty.')
+      .refine(atMost(documentNameMaxLength), `A document name cannot be longer than ${documentNameMaxLength} characters.`)
+      .refine(differsFrom(otherNames), 'Another document of this project already has this name.'),
+    shortDescription: z
+      .string()
+      .refine(
+        atMost(documentShortDescriptionMaxLength),
+        `A short description cannot be longer than ${documentShortDescriptionMaxLength} characters.`,
+      ),
+    origin: z
+      .string()
+      .trim()
+      .refine(atMost(documentOriginMaxLength), `An origin cannot be longer than ${documentOriginMaxLength} characters.`),
+    content: z
+      .string()
+      .refine(atMost(documentContentMaxLength), `The content of a document cannot be longer than ${documentContentMaxLength} characters.`),
+  });
+
+/** The four texts of a document as the form holds them */
+export type ProjectDocumentFormValues = z.input<ReturnType<typeof projectDocumentFormSchema>>;
 
 /** A name on one line: line breaks, as in pasted text, become spaces */
 export const toSingleLine = (text: string) => text.replace(/\r\n|[\n\r\f\u0085\u2028\u2029]/g, ' ');

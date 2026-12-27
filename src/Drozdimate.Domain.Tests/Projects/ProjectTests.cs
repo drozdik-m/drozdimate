@@ -11,14 +11,13 @@ public class ProjectTests
     private static readonly Guid OtherUser = Guid.CreateVersion7();
 
     [Fact]
-    public void Create_makes_the_creator_the_only_member_with_an_empty_description()
+    public void Create_makes_the_creator_the_only_member()
     {
         // Act
         var project = Project.Create(ProjectName.CreateOrThrow("Garden"), Creator);
 
         // Assert
         Assert.Equal(ProjectName.CreateOrThrow("Garden"), project.Name);
-        Assert.Equal(ProjectDescription.Empty, project.Description);
         var member = Assert.Single(project.Members);
         Assert.Equal(Creator, member.UserId);
         Assert.Equal(7, project.Id.Version);
@@ -65,7 +64,7 @@ public class ProjectTests
         // Arrange
         var project = Project.Create(ProjectName.CreateOrThrow("Garden"), Creator);
         var staleVersion = project.ConcurrencyToken;
-        project.UpdateDescription(ProjectDescription.CreateOrThrow("Someone else's save"), staleVersion);
+        project.Rename(ProjectName.CreateOrThrow("Someone else's name"), staleVersion);
         var currentVersion = project.ConcurrencyToken;
 
         // Act
@@ -73,55 +72,8 @@ public class ProjectTests
 
         // Assert
         Assert.Equal(Project.ChangedErrorCode, exception.Code?.Key);
-        Assert.Equal(ProjectName.CreateOrThrow("Garden"), project.Name);
+        Assert.Equal(ProjectName.CreateOrThrow("Someone else's name"), project.Name);
         Assert.Equal(currentVersion, project.ConcurrencyToken);
-    }
-
-    [Fact]
-    public void UpdateDescription_sets_the_description_and_a_new_version()
-    {
-        // Arrange
-        var project = Project.Create(ProjectName.CreateOrThrow("Garden"), Creator);
-        var version = project.ConcurrencyToken;
-
-        // Act
-        project.UpdateDescription(ProjectDescription.CreateOrThrow("# Plan"), version);
-
-        // Assert
-        Assert.Equal("# Plan", project.Description.Value);
-        Assert.NotEqual(version, project.ConcurrencyToken);
-    }
-
-    [Fact]
-    public void UpdateDescription_rejects_a_stale_version_and_changes_nothing()
-    {
-        // Arrange
-        var project = Project.Create(ProjectName.CreateOrThrow("Garden"), Creator);
-        var staleVersion = project.ConcurrencyToken;
-        project.Rename(ProjectName.CreateOrThrow("Garden 2027"), staleVersion);
-        var currentVersion = project.ConcurrencyToken;
-
-        // Act
-        var exception = Assert.Throws<BusinessConflictException>(() => project.UpdateDescription(ProjectDescription.CreateOrThrow("# Plan"), staleVersion));
-
-        // Assert
-        Assert.Equal(Project.ChangedErrorCode, exception.Code?.Key);
-        Assert.Equal(ProjectDescription.Empty, project.Description);
-        Assert.Equal(currentVersion, project.ConcurrencyToken);
-    }
-
-    [Fact]
-    public void UpdateDescription_accepts_the_empty_description()
-    {
-        // Arrange
-        var project = Project.Create(ProjectName.CreateOrThrow("Garden"), Creator);
-        project.UpdateDescription(ProjectDescription.CreateOrThrow("# Plan"), project.ConcurrencyToken);
-
-        // Act
-        project.UpdateDescription(ProjectDescription.Empty, project.ConcurrencyToken);
-
-        // Assert
-        Assert.Equal(string.Empty, project.Description.Value);
     }
 
     [Fact]

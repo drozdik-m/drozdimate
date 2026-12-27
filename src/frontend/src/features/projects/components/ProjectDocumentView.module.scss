@@ -1,0 +1,91 @@
+@use 'mixins' as *;
+
+.Root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.Header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.Title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+}
+
+.Heading {
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--font-size-2xl);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+
+  // Focus lands here by script only; the heading needs no ring
+  &:focus {
+    outline: none;
+  }
+}
+
+.LastChange {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.Actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+
+  > * {
+    @media (any-pointer: coarse) {
+      min-block-size: var(--touch-target);
+    }
+  }
+}
+
+.Note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: var(--space-3) var(--space-4);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-warning-on-surface);
+  background-color: var(--color-warning-surface);
+  border: var(--border-width) solid var(--color-warning);
+  border-radius: var(--radius-sm);
+}
+
+.Origin {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.Label {
+  font-weight: var(--font-weight-bold);
+}
+
+// Set apart from the content, which often starts with a heading of its own
+.ShortDescription {
+  padding-inline-start: var(--space-4);
+  border-inline-start: calc(var(--border-width) * 2) solid var(--color-border);
+}
+
+.Content {
+  min-inline-size: 0;
+  padding-block-start: var(--space-4);
+  border-block-start: var(--border-width) solid var(--color-border-subtle);
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

@@ -154,6 +154,14 @@
   field-sizing: content;
 }
 
+// Browsers that cannot fit the box to its text keep the limited box, which scrolls
+.unlimitedHeight {
+  @supports (field-sizing: content) {
+    max-block-size: none;
+    resize: none;
+  }
+}
+
 // For text with structure, such as Markdown
 .monospace {
   font-family: var(--font-family-mono);

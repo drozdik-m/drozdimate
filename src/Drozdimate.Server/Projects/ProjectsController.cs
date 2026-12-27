@@ -117,26 +117,6 @@ public class ProjectsController(IMediator mediator) : ApiControllerBase
         => mediator.SendCommand<RenameProjectCommand, ProjectModel>(new RenameProjectCommand(id, CurrentUserId, request), cancellationToken);
 
     /// <summary>
-    /// Replaces the description of one of the signed-in person's projects.
-    /// </summary>
-    /// <param name="id">The project id.</param>
-    /// <param name="request">The text and the version it was edited from.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The project with the stored text and its new version.</returns>
-    [HttpPut("{id:guid}/description")]
-    [EndpointName("UpdateProjectDescription")]
-    [EndpointSummary("Edit a project's description")]
-    [ProducesResponseType<ProjectModel>(StatusCodes.Status200OK, MediaTypeNames.Application.Json)]
-    [ProducesResponseType<HttpValidationProblemDetails>(StatusCodes.Status400BadRequest, MediaTypeNames.Application.ProblemJson)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, MediaTypeNames.Application.ProblemJson)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, MediaTypeNames.Application.ProblemJson)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
-    public Task<ProjectModel> UpdateDescriptionAsync(Guid id, UpdateProjectDescriptionRequest request, CancellationToken cancellationToken)
-        => mediator.SendCommand<UpdateProjectDescriptionCommand, ProjectModel>(new UpdateProjectDescriptionCommand(id, CurrentUserId, request), cancellationToken);
-
-    /// <summary>
     /// Replaces the estimation settings of one of the signed-in person's projects.
     /// </summary>
     /// <param name="id">The project id.</param>

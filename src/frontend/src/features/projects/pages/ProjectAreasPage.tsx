@@ -25,6 +25,7 @@ import { AreaShareTotal } from '../components/AreaShareTotal';
 import { AreaTemplatePicker } from '../components/AreaTemplatePicker';
 import { ProjectAreaRow, type ProjectAreaDraft, type ProjectAreaValues } from '../components/ProjectAreaRow';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
+import { handlesIn, useRestoreHandleFocus } from '../hooks/useRestoreHandleFocus';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { maxAreas } from '../limits';
 import styles from './ProjectAreasPage.module.scss';
@@ -98,7 +99,6 @@ function ProjectAreasEditor({ projectId, headingRef }: EditorProps) {
   const [typedShares, setTypedShares] = useState<ReadonlyMap<string, number | null>>(new Map());
   const [focusDraftKey, setFocusDraftKey] = useState<string>();
   const [pendingFocus, setPendingFocus] = useState<{ index: number; removedKey: string }>();
-  const [movedKey, setMovedKey] = useState<string>();
   const [previousItems, setPreviousItems] = useState(areas.items);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -161,23 +161,12 @@ function ProjectAreasEditor({ projectId, headingRef }: EditorProps) {
       return;
     }
     setPendingFocus(undefined);
-    const handles = listRef.current?.querySelectorAll<HTMLElement>('li button[aria-label^="Move "]') ?? [];
+    const handles = handlesIn(listRef.current);
     const target = handles[pendingFocus.index] ?? handles[pendingFocus.index - 1] ?? headingRef.current;
     target?.focus();
   }, [pendingFocus, rowKeys, headingRef]);
 
-  // A moved row's element may be re-inserted, which drops focus; give it back to the handle that moved
-  useEffect(() => {
-    if (movedKey === undefined) {
-      return;
-    }
-    setMovedKey(undefined);
-    const focusLost = document.activeElement === null || document.activeElement === document.body;
-    const index = rowKeys.split('\n').indexOf(movedKey);
-    if (focusLost && index >= 0) {
-      listRef.current?.querySelectorAll<HTMLElement>('li button[aria-label^="Move "]')[index]?.focus();
-    }
-  }, [movedKey, rowKeys]);
+  const restoreFocusTo = useRestoreHandleFocus(listRef, rowKeys);
 
   const refetch = (): Promise<ProjectAreas | undefined> =>
     queryClient.fetchQuery({ ...projectAreasQuery(projectId), staleTime: 0 }).catch((error: unknown) => {
@@ -281,7 +270,7 @@ function ProjectAreasEditor({ projectId, headingRef }: EditorProps) {
     if (!row?.area) {
       return;
     }
-    setMovedKey(row.id);
+    restoreFocusTo(row.id);
     try {
       // Drafts follow the stored areas, so a drop among them means the last stored place
       await moveArea.mutateAsync({ areaId: row.area.id, toIndex: Math.min(toIndex, areas.items.length - 1), version: areas.version });

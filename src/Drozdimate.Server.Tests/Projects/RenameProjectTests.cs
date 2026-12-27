@@ -102,6 +102,41 @@ public sealed class RenameProjectTests(ITestOutputHelper testOutputHelper) : IAs
     }
 
     [Fact]
+    public async Task Second_save_with_the_same_version_fails()
+    {
+        // Arrange: two members edit from the same version
+        var me = await _data.CreateUserAsync();
+        await using var app = _data.AppFor(me);
+        var project = await ProjectTestData.CreateProjectAsync(app, "Garden", me);
+
+        // Act
+        var first = await PutAsync(app, project.Id, "First", project.ConcurrencyToken);
+        var second = await PutAsync(app, project.Id, "Second", project.ConcurrencyToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        Assert.Equal(ProjectErrorCodes.Changed, (await ProjectTestData.ReadProblemAsync(second)).Code);
+        Assert.Equal("First", (await ProjectTestData.FindProjectAsync(app, project.Id))?.Name.Value);
+    }
+
+    [Fact]
+    public async Task Empty_version_is_rejected()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = _data.AppFor(me);
+        var project = await ProjectTestData.CreateProjectAsync(app, "Garden", me);
+
+        // Act
+        var response = await PutAsync(app, project.Id, "Garden 2027", Guid.Empty);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("Garden", (await ProjectTestData.FindProjectAsync(app, project.Id))?.Name.Value);
+    }
+
+    [Fact]
     public async Task Non_member_gets_404_and_the_name_stays()
     {
         // Arrange
