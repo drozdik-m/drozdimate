@@ -23,7 +23,7 @@ internal static class BoundaryActions
     /// <summary>
     /// Gets the names of the actions.
     /// </summary>
-    public static TheoryData<string> Changes => ["add", "text", "description", "source", "place", "type", "delete", "restore"];
+    public static TheoryData<string> Changes => ["add", "text", "description", "source", "place", "type", "duplicate", "delete", "restore"];
 
     /// <summary>
     /// Builds the request of an action.
@@ -43,6 +43,7 @@ internal static class BoundaryActions
             "source" => (HttpMethod.Put, $"/{a.Id}/source", new { sourceDocumentId = (Guid?)null, version }),
             "place" => (HttpMethod.Put, $"/{a.Id}/place", new { type = "assumption", afterBoundaryId = scenario["C"].Id }),
             "type" => (HttpMethod.Put, $"/{a.Id}/type", new { type = "exclusion" }),
+            "duplicate" => (HttpMethod.Post, $"/{a.Id}/duplicate", null),
             "delete" => (HttpMethod.Delete, $"/{a.Id}", null),
             "restore" => (HttpMethod.Post, "/restore", new
             {

@@ -29,6 +29,12 @@ export function insertBoundary(boundaries: readonly Boundary[], inserted: Bounda
   return [...boundaries.slice(0, at), inserted, ...boundaries.slice(at)];
 }
 
+/** Puts a copy directly after a boundary. It has no version until it is stored, because its first change would conflict with the version of the original */
+export function duplicateBoundary(boundaries: readonly Boundary[], id: string, copyId: string): readonly Boundary[] {
+  const original = boundaries.find((boundary) => boundary.id === id);
+  return original ? insertBoundary(boundaries, { ...original, id: copyId, version: '' }, [id]) : boundaries;
+}
+
 /** Moves a boundary after the first of these that is in the group, else to its first place */
 export function moveBoundary(boundaries: readonly Boundary[], id: string, type: BoundaryType, afterIds: readonly string[]): readonly Boundary[] {
   const moved = boundaries.find((boundary) => boundary.id === id);

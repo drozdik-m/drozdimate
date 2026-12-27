@@ -3,6 +3,7 @@ import type { Boundary, BoundaryType } from '@/features/projects/api';
 import {
   addBoundaries,
   changeBoundaryType,
+  duplicateBoundary,
   editBoundary,
   insertBoundary,
   moveBoundary,
@@ -15,8 +16,8 @@ import { problem } from './msw';
 
 type Schemas = components['schemas'];
 
-/** The eight changes of the API */
-export type BoundaryAction = 'add' | 'text' | 'describe' | 'source' | 'move' | 'type' | 'remove' | 'restore';
+/** The nine changes of the API */
+export type BoundaryAction = 'add' | 'text' | 'describe' | 'source' | 'move' | 'type' | 'duplicate' | 'remove' | 'restore';
 
 /** One received request */
 export interface SentBoundaryRequest {
@@ -121,6 +122,14 @@ export function boundariesServer(initial: readonly Boundary[] = [], documentIds?
       case 'type':
         state.items = changeBoundaryType(state.items, id, (body as Schemas['ChangeProjectBoundaryTypeRequest']).type);
         break;
+      case 'duplicate': {
+        if (state.items.length >= maxBoundaries) {
+          return problem(400, { code: 'BoundaryLimitReached' });
+        }
+        const copyId = createId();
+        state.items = editBoundary(duplicateBoundary(state.items, id, copyId), copyId, { version: `${copyId}-v1` });
+        return toModel(find(copyId) as Boundary);
+      }
       case 'remove': {
         const { type, text, description, sourceDocumentId } = item;
         const copy: Schemas['DeletedProjectBoundaryModel'] = {
@@ -188,6 +197,7 @@ export function boundariesServer(initial: readonly Boundary[] = [], documentIds?
     http.put(`${root}/:boundaryId/source`, handle('source')),
     http.put(`${root}/:boundaryId/place`, handle('move')),
     http.put(`${root}/:boundaryId/type`, handle('type')),
+    http.post(`${root}/:boundaryId/duplicate`, handle('duplicate')),
     http.delete(`${root}/:boundaryId`, handle('remove')),
   ];
 

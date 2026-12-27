@@ -7,6 +7,7 @@ import {
   sendChangeType,
   sendDeleteBoundary,
   sendDescribeBoundary,
+  sendDuplicateBoundary,
   sendMoveBoundary,
   sendRestoreBoundary,
   sendSetSource,
@@ -49,7 +50,7 @@ export interface BoundaryQueueTypes {
   field: BoundaryField;
   draft: BoundaryDraft;
   deleted: DeletedEntry;
-  target: 'handle';
+  target: 'text';
 }
 
 export type BoundaryQueueState = ChangeQueueState<BoundaryQueueTypes>;
@@ -61,6 +62,9 @@ export interface BoundaryQueueOptions extends ChangeQueueOptions<Boundary> {
 
 /** Messages about moves from the menu replace each other, so they never pile up over the list */
 const moveMessage = 'move';
+
+/** The message that a copy failed replaces the one that announced it */
+const duplicateMessage = (operationId: string) => `duplicate-${operationId}`;
 
 /** Why a text can never be stored as it is, `undefined` when it can */
 const problemOf = (text: string) => boundaryTextSchema.safeParse(text).error?.issues[0]?.message;
@@ -200,6 +204,23 @@ export class BoundaryQueue extends ChangeQueue<BoundaryQueueTypes> {
     this.options.notify({ tone: 'success', title: `Moved to ${textsOf(type).heading}`, description: quote(boundary.text), key: moveMessage });
   }
 
+  /** Puts a copy after a boundary and asks to open its text. Returns the key of the copy, or nothing if there is no copy to make */
+  duplicate(key: string): string | undefined {
+    const { items, statuses } = this.view();
+    // A second click while the first copy is being made would copy twice
+    if (!items.some((candidate) => candidate.id === key) || statuses.get(key)?.isDuplicating) {
+      return undefined;
+    }
+    const id = createIdempotencyKey();
+    const copyKey = createIdempotencyKey();
+    this.push({ kind: 'duplicate', id, key, state: 'waiting', copyKey });
+    this.reveal(copyKey, 'text');
+    // The original may show a text that is not stored, which the copy does not get
+    const copy = this.view().items.find((candidate) => candidate.id === copyKey);
+    this.options.notify({ tone: 'success', title: `Duplicated ${copy ? quote(copy.text) : 'the boundary'}`, key: duplicateMessage(id) });
+    return copyKey;
+  }
+
   /** Deletes a boundary and offers to undo it */
   remove(key: string) {
     const { items } = this.view();
@@ -316,6 +337,7 @@ export class BoundaryQueue extends ChangeQueue<BoundaryQueueTypes> {
       }
       case 'type':
         return { boundaryId, body: { type: operation.type } satisfies ChangeBoundaryTypeBody };
+      case 'duplicate':
       case 'remove':
         return { boundaryId };
     }
@@ -370,6 +392,12 @@ export class BoundaryQueue extends ChangeQueue<BoundaryQueueTypes> {
         await this.store((items) => changeBoundaryType(items, boundaryId, type));
         break;
       }
+      case 'duplicate': {
+        const copy = await sendDuplicateBoundary(projectId, id, boundaryId);
+        this.link(copy.id, operation.copyKey);
+        await this.store((items) => insertBoundary(removeBoundary(items, copy.id), copy, [boundaryId]));
+        break;
+      }
       case 'remove':
         this.recordCopy(id, await sendDeleteBoundary(projectId, id, boundaryId));
         await this.store((items) => removeBoundary(items, boundaryId));
@@ -414,7 +442,8 @@ export class BoundaryQueue extends ChangeQueue<BoundaryQueueTypes> {
     return operation.kind !== 'add' && restored.text === operation.lastSeen.text && restored.description === operation.lastSeen.description;
   }
 
-  protected failPlaced({ id, kind, key }: BoundaryOperation, error: unknown) {
+  protected failPlaced(operation: BoundaryOperation, error: unknown) {
+    const { id, kind, key } = operation;
     const boundary = this.view().items.find((item) => item.id === key);
     const name = boundary ? quote(boundary.text) : 'The boundary';
     const isUnknown = error instanceof OutcomeUnknownError;
@@ -438,13 +467,34 @@ export class BoundaryQueue extends ChangeQueue<BoundaryQueueTypes> {
       });
       return;
     }
+    const description = isUnknown ? `${noAnswerMessage} Try again.` : isGone ? 'It no longer exists.' : refusalMessage(error);
+    if (operation.kind === 'duplicate') {
+      this.keepTextOfCopy(operation.copyKey);
+      this.options.notify({ tone: 'error', title: `${name} was not duplicated`, description, key: duplicateMessage(id) });
+      return;
+    }
     this.options.notify({
       tone: 'error',
       title: `${name} was not moved`,
-      description: isUnknown ? `${noAnswerMessage} Try again.` : isGone ? 'It no longer exists.' : refusalMessage(error),
+      description,
       // Its message said that it moved. A message about a later move stays
       ...(id === this.lastMenuMove && { key: moveMessage }),
     });
+  }
+
+  /** A copy that could not be made has no row any more. The text typed for it stays, to be saved as a new boundary */
+  private keepTextOfCopy(copyKey: string) {
+    const failure: ChangeFailure = { reason: 'missing', message: 'The copy could not be made.' };
+    this.set({
+      operations: this.state.operations.map((operation) =>
+        isTyped(operation) && operation.key === copyKey ? { ...operation, state: 'failed', failure } : operation,
+      ),
+    });
+    for (const [id, draft] of this.state.drafts) {
+      if (draft.key === copyKey) {
+        this.closeDraft(id, draft, failure);
+      }
+    }
   }
 }
 

@@ -91,6 +91,7 @@ public static class ServiceExtensions
             config.WithCommand<SetProjectBoundarySourceCommand, ProjectBoundaryModel, SetProjectBoundarySourceCommandHandler>(integration);
             config.WithCommand<MoveProjectBoundaryCommand, ProjectBoundaryModel, MoveProjectBoundaryCommandHandler>(integration);
             config.WithCommand<ChangeProjectBoundaryTypeCommand, ProjectBoundaryModel, ChangeProjectBoundaryTypeCommandHandler>(integration);
+            config.WithCommand<DuplicateProjectBoundaryCommand, ProjectBoundaryModel, DuplicateProjectBoundaryCommandHandler>(integration);
             config.WithCommand<DeleteProjectBoundaryCommand, DeletedProjectBoundaryModel, DeleteProjectBoundaryCommandHandler>(integration);
             config.WithCommand<RestoreProjectBoundaryCommand, RestoredProjectBoundaryModel, RestoreProjectBoundaryCommandHandler>(integration);
 

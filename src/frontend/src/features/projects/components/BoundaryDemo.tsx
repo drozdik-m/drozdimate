@@ -2,6 +2,7 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { SortableTree } from '@/components/ui/SortableTree';
 import { cx } from '@/lib/cx';
 import type { Boundary, BoundaryType } from '../api';
+import { duplicateBoundary } from '../boundaries/boundaryList';
 import { rowsForDragging } from '../boundaries/boundaryRows';
 import { sourcesIn } from '../boundaries/boundarySources';
 import { statusOf, type BoundaryStatus } from '../boundaries/pendingBoundaries';
@@ -33,6 +34,8 @@ export function BoundaryDemo({ boundaries: initial, statuses = {}, width, touch,
   // The heading answers at once; its rows, which may be hundreds, follow in a render that does not block (SC-003)
   const shownCollapsed = useDeferredValue(collapsed);
   const [detailsOf, setDetailsOf] = useState<string>();
+  /** The copy whose text opens by itself */
+  const [openTextOf, setOpenTextOf] = useState<string>();
 
   const statusMap = useMemo(() => new Map(Object.entries(statuses).map(([id, status]) => [id, { ...stored, ...status }])), [statuses]);
   const sourceOf = useMemo(() => sourcesIn(documentsLoaded ? demoDocuments : undefined), [documentsLoaded]);
@@ -45,6 +48,16 @@ export function BoundaryDemo({ boundaries: initial, statuses = {}, width, touch,
       ...demoActions,
       onChangeText: (id, text) => edit(id, { text }),
       onChangeType: (id, type) => edit(id, { type }),
+      onTextEditing: (id, editing) => {
+        if (!editing) {
+          setOpenTextOf((current) => (current === id ? undefined : current));
+        }
+      },
+      onDuplicate: (id) => {
+        const copyId = crypto.randomUUID();
+        setBoundaries((current) => [...duplicateBoundary(current, id, copyId)]);
+        setOpenTextOf(copyId);
+      },
       onDetails: (id) => setDetailsOf((current) => (current === id ? undefined : id)),
       onDelete: (id) => setBoundaries((current) => current.filter((boundary) => boundary.id !== id)),
     };
@@ -97,6 +110,7 @@ export function BoundaryDemo({ boundaries: initial, statuses = {}, width, touch,
                     source={sourceOf(boundary.sourceDocumentId)}
                     status={statusOf(statusMap, boundary.id)}
                     actions={actions}
+                    textOpen={openTextOf === boundary.id}
                     detailsOpen={detailsOf === boundary.id}
                   >
                     {detailsOf === boundary.id && (

@@ -68,6 +68,7 @@ internal static class ProjectEndpoints
         ["PUT api/projects/{projectId:guid}/boundaries/{boundaryId:guid}/source"] = (e, _) => (string.Empty, new { sourceDocumentId = (Guid?)null, version = e.Boundary.ConcurrencyToken }),
         ["PUT api/projects/{projectId:guid}/boundaries/{boundaryId:guid}/place"] = (_, _) => (string.Empty, new { type = "exclusion", afterBoundaryId = (Guid?)null }),
         ["PUT api/projects/{projectId:guid}/boundaries/{boundaryId:guid}/type"] = (_, _) => (string.Empty, new { type = "exclusion" }),
+        ["POST api/projects/{projectId:guid}/boundaries/{boundaryId:guid}/duplicate"] = (_, _) => (string.Empty, null),
         ["DELETE api/projects/{projectId:guid}/boundaries/{boundaryId:guid}"] = (_, _) => (string.Empty, null),
         ["POST api/projects/{projectId:guid}/boundaries/restore"] = (_, _) => (string.Empty, new
         {

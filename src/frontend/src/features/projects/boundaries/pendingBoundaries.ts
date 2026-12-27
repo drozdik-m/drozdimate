@@ -1,6 +1,6 @@
 import type { Boundary, BoundaryType, DeletedBoundary } from '../api';
 import type { ChangeFailure, PendingDelete, PendingEdit, PendingOperation, RemoveOperation, RestoreOperation, RowStatus } from '../changes/pendingChange';
-import { addBoundaries, changeBoundaryType, editBoundary, insertBoundary, moveBoundary, removeBoundary } from './boundaryList';
+import { addBoundaries, changeBoundaryType, duplicateBoundary, editBoundary, insertBoundary, moveBoundary, removeBoundary } from './boundaryList';
 import type { BoundaryField } from './boundaryMessages';
 
 // What the person sees is the stored list with the changes on their way applied to it. This file is that calculation.
@@ -43,6 +43,12 @@ export interface ChangeTypeOperation extends PendingOperation {
   type: BoundaryType;
 }
 
+/** A copy directly after the boundary of `key` */
+export interface DuplicateOperation extends PendingOperation {
+  kind: 'duplicate';
+  copyKey: string;
+}
+
 export type BoundaryOperation =
   | AddOperation
   | TextOperation
@@ -50,6 +56,7 @@ export type BoundaryOperation =
   | SourceOperation
   | MoveOperation
   | ChangeTypeOperation
+  | DuplicateOperation
   | RemoveOperation
   | RestoreOperation;
 
@@ -63,8 +70,16 @@ export const isTyped = (operation: BoundaryOperation): operation is TypedOperati
 export const fieldOf = ({ kind }: Pick<TypedOperation, 'kind'>): BoundaryField => (kind === 'describe' ? 'description' : 'text');
 
 /** The rows an operation concerns */
-export const keysOf = (operation: BoundaryOperation): readonly string[] =>
-  operation.kind === 'add' ? operation.rows.map(({ key }) => key) : [operation.key];
+export function keysOf(operation: BoundaryOperation): readonly string[] {
+  switch (operation.kind) {
+    case 'add':
+      return operation.rows.map(({ key }) => key);
+    case 'duplicate':
+      return [operation.key, operation.copyKey];
+    default:
+      return [operation.key];
+  }
+}
 
 /** One delete of this visit that can be undone */
 export interface DeletedEntry extends PendingDelete<TypedOperation, DeletedBoundary> {
@@ -77,6 +92,8 @@ export interface BoundaryStatus extends RowStatus {
   /** The failed change of the text, or the failed add */
   textFailure?: ChangeFailure;
   descriptionFailure?: ChangeFailure;
+  /** A copy of it is being made */
+  isDuplicating?: boolean;
   /**
    * For a pasted list whose outcome is unknown: how many rows wait together, and whether this is the last one,
    * which shows the message and the actions for all of them
@@ -113,6 +130,8 @@ function apply(items: readonly Boundary[], operation: BoundaryOperation, deletes
       return moveBoundary(items, operation.key, operation.type, operation.afterKeys);
     case 'type':
       return changeBoundaryType(items, operation.key, operation.type);
+    case 'duplicate':
+      return duplicateBoundary(items, operation.key, operation.copyKey);
     case 'remove':
       return removeBoundary(items, operation.key);
     case 'restore': {
@@ -129,13 +148,22 @@ export function withFailedAddsLast(operations: readonly BoundaryOperation[]): re
   return failedKeys.size === 0 ? operations : [...operations.filter((operation) => !isLast(operation)), ...operations.filter(isLast)];
 }
 
+/**
+ * A text or description that could not be stored shows in its own row only. A copy of that row has the stored content, as on the server
+ * (011 research R-03). This is the order of the calculation; the order of sending stays
+ */
+function withFailedEditsLast(operations: readonly BoundaryOperation[]): readonly BoundaryOperation[] {
+  const isFailedEdit = ({ kind, state }: BoundaryOperation) => state === 'failed' && (kind === 'text' || kind === 'describe');
+  return operations.some(isFailedEdit) ? [...operations.filter((operation) => !isFailedEdit(operation)), ...operations.filter(isFailedEdit)] : operations;
+}
+
 /** The stored boundaries (by keys) with every operation applied, and the rows that hold unsaved text of boundaries that are gone */
 export function applyOperations(
   storedItems: readonly Boundary[],
   operations: readonly BoundaryOperation[],
   deletes: readonly DeletedEntry[],
 ): PendingView {
-  const items = withFailedAddsLast(operations).reduce((list, operation) => apply(list, operation, deletes), storedItems);
+  const items = withFailedEditsLast(withFailedAddsLast(operations)).reduce((list, operation) => apply(list, operation, deletes), storedItems);
   const present = new Set(items.map((item) => item.id));
   const statuses = new Map<string, BoundaryStatus>();
   const gone = new Map<string, Boundary>();
@@ -145,6 +173,9 @@ export function applyOperations(
     const { kind, key, state, failure } = operation;
     if (kind === 'restore') {
       update(key, { isNew: true, isSaving: true });
+    } else if (kind === 'duplicate') {
+      update(key, { isDuplicating: true });
+      update(operation.copyKey, { isNew: true, isSaving: true });
     } else if (kind === 'source' && present.has(key)) {
       update(key, { isSaving: true });
     } else if (kind === 'add') {

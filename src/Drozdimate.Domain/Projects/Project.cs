@@ -903,6 +903,15 @@ public class Project : IAggregateRoot<Guid>
     }
 
     /// <summary>
+    /// Copies a boundary with its text, description and source. The copy follows it in the same type; the original and its version stay.
+    /// </summary>
+    /// <param name="boundaryId">The boundary.</param>
+    /// <returns>The copy, a new boundary with a new id.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such boundary.</exception>
+    /// <exception cref="BusinessRuleValidationException">The project would have too many boundaries: code <see cref="Boundaries.BoundaryList.LimitReachedErrorCode"/>.</exception>
+    public ProjectBoundary DuplicateBoundary(Guid boundaryId) => LoadedBoundaryList.Duplicate(boundaryId);
+
+    /// <summary>
     /// Removes a boundary; those after it move up by one.
     /// </summary>
     /// <param name="boundaryId">The boundary.</param>

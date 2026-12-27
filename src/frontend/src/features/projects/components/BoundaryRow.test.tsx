@@ -10,8 +10,8 @@ import { BoundaryRow, type BoundaryRowActions, type BoundaryRowProps } from './B
 const hosting: Boundary = { id: 'hosting', type: 'assumption', text: 'Hosting in the EU', description: '', sourceDocumentId: null, version: 'v1' };
 const stored: BoundaryStatus = { isNew: false, isSaving: false, isGone: false };
 
-function renderRow({ status, ...props }: Omit<Partial<BoundaryRowProps>, 'actions' | 'status'> & { status?: Partial<BoundaryStatus> } = {}) {
-  const actions = {
+const actionsOf = () =>
+  ({
     onChangeText: vi.fn(),
     onTextEmpty: vi.fn(),
     onTextDraft: vi.fn(),
@@ -19,12 +19,16 @@ function renderRow({ status, ...props }: Omit<Partial<BoundaryRowProps>, 'action
     resumeText: vi.fn(),
     onChangeType: vi.fn(),
     onDetails: vi.fn(),
+    onDuplicate: vi.fn(),
     onDelete: vi.fn(),
     onRetry: vi.fn(),
     onDiscard: vi.fn(),
     onLoadLatest: vi.fn(),
     onSaveAsNew: vi.fn(),
-  } satisfies BoundaryRowActions;
+  }) satisfies BoundaryRowActions;
+
+function renderRow({ status, ...props }: Omit<Partial<BoundaryRowProps>, 'actions' | 'status'> & { status?: Partial<BoundaryStatus> } = {}) {
+  const actions = actionsOf();
   render(
     <BoundaryGroups groups={[]} onMove={vi.fn()}>
       <ul>
@@ -45,9 +49,11 @@ describe('BoundaryRow', () => {
     expect(button('Move Hosting in the EU')).toBeInTheDocument();
 
     await userEvent.click(button('Details of Hosting in the EU'));
+    await userEvent.click(button('Duplicate Hosting in the EU'));
     await userEvent.click(button('Delete Hosting in the EU'));
 
     expect(actions.onDetails.mock.calls).toEqual([['hosting']]);
+    expect(actions.onDuplicate.mock.calls).toEqual([['hosting']]);
     expect(actions.onDelete.mock.calls).toEqual([['hosting']]);
   });
 
@@ -61,7 +67,7 @@ describe('BoundaryRow', () => {
 
   it.each([
     ['Move Hosting in the EU to…', ['Move to Constraints', 'Move to Exclusions']],
-    ['Actions for Hosting in the EU', ['Move to Constraints', 'Move to Exclusions', 'Details', 'Delete']],
+    ['Actions for Hosting in the EU', ['Move to Constraints', 'Move to Exclusions', 'Details', 'Duplicate', 'Delete']],
   ])('offers the other groups in the menu "%s"', async (name, items) => {
     const actions = renderRow();
     await userEvent.click(button(name));
@@ -69,6 +75,61 @@ describe('BoundaryRow', () => {
     expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual(items);
     await userEvent.click(screen.getByRole('menuitem', { name: 'Move to Exclusions' }));
     expect(actions.onChangeType.mock.calls).toEqual([['hosting', 'exclusion']]);
+  });
+
+  it('offers a copy between the details and the delete, also in the menu', async () => {
+    const actions = renderRow();
+    const labels = screen.getAllByRole('button', { hidden: true }).map((element) => element.getAttribute('aria-label'));
+    const at = labels.indexOf('Duplicate Hosting in the EU');
+    expect(labels.slice(at - 1, at + 2)).toEqual(['Details of Hosting in the EU', 'Duplicate Hosting in the EU', 'Delete Hosting in the EU']);
+
+    await userEvent.click(button('Actions for Hosting in the EU'));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Duplicate' }));
+    expect(actions.onDuplicate.mock.calls).toEqual([['hosting']]);
+  });
+
+  it('offers no second copy while one is being made, and leaves the other actions', async () => {
+    const actions = renderRow({ status: { isDuplicating: true } });
+    expect(button('Duplicate Hosting in the EU')).toHaveAttribute('aria-disabled', 'true');
+    expect(button('Delete Hosting in the EU')).not.toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(button('Duplicate Hosting in the EU'));
+
+    await userEvent.click(button('Actions for Hosting in the EU'));
+    expect(await screen.findByRole('menuitem', { name: 'Duplicate' })).toHaveAttribute('aria-disabled', 'true');
+    expect(actions.onDuplicate).not.toHaveBeenCalled();
+  });
+
+  it('opens and selects the text when the page asks for it, and says when it closes', async () => {
+    const actions = renderRow({ textOpen: true });
+    const input = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Text of Hosting in the EU' });
+    expect(input).toHaveFocus();
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'Hosting in the EU'.length]);
+
+    await userEvent.keyboard('Backups in the EU{Enter}');
+    expect(actions.onChangeText.mock.calls).toEqual([['hosting', 'Backups in the EU', 'v1']]);
+    expect(actions.onTextEditing.mock.calls).toEqual([['hosting', false]]);
+  });
+
+  it('goes on with a text that was open before its row was made anew', async () => {
+    const { container } = render(
+      <BoundaryGroups groups={[]} onMove={vi.fn()}>
+        <ul>
+          <BoundaryRow
+            boundary={hosting}
+            projectId="p1"
+            source={undefined}
+            detailsOpen={false}
+            status={stored}
+            actions={{ ...actionsOf(), resumeText: () => ({ text: 'Backups in', version: 'v0' }) }}
+          />
+        </ul>
+      </BoundaryGroups>,
+      { wrapper: MemoryRouter },
+    );
+    expect(screen.getByRole('textbox')).toHaveValue('Backups in');
+
+    await userEvent.keyboard('{Escape}');
+    expect(container.querySelector('textarea')).toBeNull();
   });
 
   it('changes the text with the version the person started from', async () => {
@@ -109,7 +170,7 @@ describe('BoundaryRow', () => {
   it('allows only the text of a boundary that is not stored yet', async () => {
     const actions = renderRow({ status: { isNew: true, isSaving: true } });
 
-    for (const name of ['Move Hosting in the EU', 'Move Hosting in the EU to…', 'Details of Hosting in the EU', 'Delete Hosting in the EU', 'Actions for Hosting in the EU']) {
+    for (const name of ['Move Hosting in the EU', 'Move Hosting in the EU to…', 'Details of Hosting in the EU', 'Duplicate Hosting in the EU', 'Delete Hosting in the EU', 'Actions for Hosting in the EU']) {
       expect(button(name)).toHaveAttribute('aria-disabled', 'true');
     }
     await userEvent.click(button('Delete Hosting in the EU'));

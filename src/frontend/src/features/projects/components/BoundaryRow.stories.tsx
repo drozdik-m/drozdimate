@@ -74,6 +74,33 @@ export const DetailsOpen: Story = {
   },
 };
 
+/** The copy stands below the original, with its text ready to be typed over */
+export const Duplicated: Story = {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: /^Duplicate All data/ }));
+    const input = canvas.getByRole<HTMLTextAreaElement>('textbox');
+    await expect(input).toHaveFocus();
+    await expect([input.value, input.selectionStart, input.selectionEnd]).toEqual([boundaries[0].text, 0, boundaries[0].text.length]);
+    const rows = [...canvasElement.querySelectorAll('[data-boundary]')];
+    await expect(rows.indexOf(input.closest('[data-boundary]') as Element)).toBe(1);
+  },
+};
+
+/** While the copy is being stored, its original cannot be duplicated again, and only the text of the copy can be edited */
+export const CopyOnItsWay: Story = {
+  args: {
+    boundaries: [boundaries[0], { ...boundaries[0], id: 'copy', version: '' }, boundaries[2]],
+    statuses: { eu: { isDuplicating: true }, copy: { isNew: true, isSaving: true } },
+  },
+  play: async ({ canvasElement }) => {
+    const [original, copy] = ['eu', 'copy'].map((id) => within(rowOf(canvasElement, id)));
+    await expect(original.getByRole('button', { name: /^Duplicate/ })).toHaveAttribute('aria-disabled', 'true');
+    await expect(original.getByRole('button', { name: /^Delete/ })).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(copy.getByRole('button', { name: /^Delete/ })).toHaveAttribute('aria-disabled', 'true');
+    await expect(copy.getByRole('button', { name: /^Edit/ })).toBeEnabled();
+  },
+};
+
 /** Only the text can be edited until the boundary is stored */
 export const Saving: Story = {
   args: { statuses: { plain: { isNew: true, isSaving: true } } },
@@ -165,11 +192,34 @@ export const Phone: Story = {
     await userEvent.click(button);
     const menu = await within(canvasElement.ownerDocument.body).findByRole('menu');
     await waitFor(() => expect(menu).toBeVisible());
+    await expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Move to Constraints',
+      'Move to Exclusions',
+      'Details',
+      'Duplicate',
+      'Delete',
+    ]);
     await userEvent.click(within(menu).getByRole('menuitem', { name: 'Move to Constraints' }));
     await waitFor(() => expect(rowOf(canvasElement, 'meters').closest('ul')).toHaveAccessibleName('Constraints'));
   },
 };
 
+/** Two taps, and the menu leaves the focus to the text of the copy */
+export const DuplicatedOnPhone: Story = {
+  args: { boundaries: long, width: 'phone', touch: true },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: /^Actions for The portal/ }));
+    await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('menuitem', { name: 'Duplicate' }));
+    const input = await canvas.findByRole<HTMLTextAreaElement>('textbox');
+    await waitFor(() => expect(within(canvasElement.ownerDocument.body).queryByRole('menu')).not.toBeInTheDocument());
+    await expect(input).toHaveFocus();
+    await expect(input.scrollHeight).toBeLessThanOrEqual(input.clientHeight);
+    const list = listOf(canvasElement);
+    await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+  },
+};
+
+export const LongestTextTabletTouch: Story = { args: { boundaries: long, width: 'tablet', touch: true }, play: expectReadable };
 export const TabletTouch: Story = { args: { width: 'tablet', touch: true } };
 
 // As SC-003 asks: 500 boundaries spread over three groups, every tenth text with 500 characters,

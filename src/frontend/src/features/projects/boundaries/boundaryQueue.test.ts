@@ -411,6 +411,144 @@ describe('BoundaryQueue', () => {
     });
   });
 
+  describe('duplicating', () => {
+    const limit = { status: 400, code: 'BoundaryLimitReached' };
+    const noCopy = { reason: 'missing', message: 'The copy could not be made.' };
+
+    it('copies everything after the original, once, and a text typed for the copy follows', async () => {
+      const app = start(items);
+      const release = app.fake.hold();
+      const original = app.keyOf('EU hosting');
+      const copyKey = app.queue.duplicate(original) as string;
+      expect(app.queue.duplicate(original)).toBeUndefined();
+      expect(app.status(original)).toMatchObject({ isDuplicating: true, isNew: false });
+      expect(app.status(copyKey)).toMatchObject({ isNew: true, isSaving: true });
+      expect(app.queue.getState().reveal).toMatchObject({ key: copyKey, target: 'text' });
+
+      app.queue.changeText(copyKey, 'EU backups', '');
+      expect(app.screen()).toEqual(['EU hosting', 'EU backups', 'Two languages', 'Fixed price']);
+      release();
+      await app.idle();
+
+      expect(app.fake.texts('constraint')).toEqual(app.screen());
+      expect(app.fake.byText('EU backups')).toMatchObject({ description: 'Law', sourceDocumentId: brief });
+      expect(app.itemOf('EU backups').id).toBe(copyKey);
+      expect(app.fake.actions()).toEqual(['duplicate', 'text']);
+      expect(app.notices).toEqual([expect.objectContaining({ tone: 'success', title: 'Duplicated "EU hosting"' })]);
+
+      // Once it is stored, another one can follow
+      app.queue.duplicate(original);
+      await app.idle();
+      expect(app.fake.texts('constraint')).toEqual(['EU hosting', 'EU hosting', 'EU backups', 'Two languages', 'Fixed price']);
+    });
+
+    it('makes one copy when an answer is lost', async () => {
+      const app = start(items);
+      app.fake.fail('duplicate', 'lost');
+      app.queue.duplicate(app.keyOf('Two languages'));
+      await app.idle();
+
+      expect(app.fake.texts('constraint')).toEqual(['EU hosting', 'Two languages', 'Two languages', 'Fixed price']);
+      expect(app.screen()).toEqual(app.fake.texts('constraint'));
+      expect(app.fake.actions()).toEqual(['duplicate', 'duplicate']);
+      expect(new Set(app.fake.state.sent.map(({ key }) => key)).size).toBe(1);
+    });
+
+    it.each([
+      ['the limit', limit, 'A project can have at most 500 boundaries.'],
+      ['a deleted original', { status: 404 }, 'It no longer exists.'],
+      ['a busy list', { status: 409, code: 'BoundaryListBusy' }, 'Others are changing the boundaries right now. Nothing was changed, please try again.'],
+    ])('takes the copy back because of %s, and replaces its message', async (_, fault, description) => {
+      const app = start(items);
+      app.fake.fail('duplicate', fault);
+      app.queue.duplicate(app.keyOf('Two languages'));
+      expect(app.screen()).toHaveLength(4);
+      await app.idle();
+
+      expect(app.screen()).toEqual(['EU hosting', 'Two languages', 'Fixed price']);
+      expect(app.lastNotice()).toMatchObject({ tone: 'error', title: '"Two languages" was not duplicated', description, key: app.notices[0].key });
+      expect(app.notices[0].key).toBeDefined();
+    });
+
+    it('says when no answer came', async () => {
+      const app = start(items);
+      app.fake.fail('duplicate', 'offline', 'offline', 'offline');
+      app.queue.duplicate(app.keyOf('Two languages'));
+      await app.idle();
+
+      expect(app.lastNotice()).toMatchObject({ description: 'The server gave no clear answer. Try again.' });
+      expect(app.fake.texts('constraint')).toHaveLength(3);
+    });
+
+    it('keeps a text that waited for a copy that failed, and saves it as a new one with everything it had', async () => {
+      const app = start(items);
+      app.fake.fail('duplicate', { status: 409, code: 'BoundaryListBusy' });
+      const copyKey = app.queue.duplicate(app.keyOf('EU hosting')) as string;
+      app.queue.changeText(copyKey, 'EU backups', '');
+      await app.idle();
+      expect(app.status(copyKey)).toMatchObject({ isGone: true, textFailure: noCopy });
+      expect(app.fake.actions()).toEqual(['duplicate']);
+
+      app.queue.saveAsNew(copyKey);
+      await app.idle();
+      expect(app.fake.texts('constraint')).toEqual(['EU hosting', 'Two languages', 'Fixed price', 'EU backups']);
+      expect(app.fake.byText('EU backups')).toMatchObject({ description: 'Law', sourceDocumentId: brief });
+      expect(app.screen()).toEqual(app.fake.texts('constraint'));
+    });
+
+    it('keeps what is typed in the open input of a copy that failed', async () => {
+      const app = start(items);
+      app.fake.fail('duplicate', limit);
+      const copyKey = app.queue.duplicate(app.keyOf('EU hosting')) as string;
+      app.queue.lastSeen.set(copyKey, app.queue.view().items.find(({ id }) => id === copyKey) as Boundary);
+      app.queue.setDraft('text', { kind: 'text', key: copyKey, text: 'EU back', baseVersion: '' });
+      await app.idle();
+
+      expect(app.queue.getState().drafts.size).toBe(0);
+      expect(app.status(copyKey)).toMatchObject({ isGone: true, textFailure: noCopy });
+      expect(app.screen()).toEqual(['EU hosting', 'Two languages', 'Fixed price', 'EU back']);
+    });
+
+    it('copies a text that is on its way, but not one that could not be stored', async () => {
+      const app = start(items);
+      const { id, version } = app.itemOf('Two languages');
+      app.queue.changeText(id, 'Three languages', version);
+      app.queue.duplicate(id);
+      expect(app.screen()).toEqual(['EU hosting', 'Three languages', 'Three languages', 'Fixed price']);
+      await app.idle();
+      expect(app.fake.texts('constraint')).toEqual(app.screen());
+
+      app.fake.fail('text', limit);
+      app.fake.fail('describe', limit);
+      const price = app.itemOf('Fixed price');
+      app.queue.changeText(price.id, 'Not stored', price.version);
+      app.queue.describe(price.id, 'Not stored either', price.version);
+      await app.idle();
+      const release = app.fake.hold();
+      const copyKey = app.queue.duplicate(price.id);
+      const copy = () => app.queue.view().items.find((item) => item.id === copyKey);
+      expect(copy()).toMatchObject({ text: 'Fixed price', description: '' });
+      expect(app.lastNotice()).toMatchObject({ title: 'Duplicated "Fixed price"' });
+      release();
+      await app.idle();
+
+      expect(copy()).toMatchObject({ text: 'Fixed price', description: '' });
+      expect(app.screen().slice(-2)).toEqual(['Not stored', 'Fixed price']);
+      expect(app.status(price.id)).toMatchObject({ textFailure: { reason: 'refused' }, descriptionFailure: { reason: 'refused' } });
+    });
+
+    it('finds the copy again when others have moved the original meanwhile', async () => {
+      const app = start(items);
+      app.fake.byOther.changeType('Two languages', 'exclusion');
+      const copyKey = app.queue.duplicate(app.keyOf('Two languages')) as string;
+      app.queue.changeText(copyKey, 'Three languages', '');
+      await app.idle();
+
+      expect(app.screen('exclusion')).toEqual(['Two languages', 'Three languages']);
+      expect(app.itemOf('Three languages').id).toBe(copyKey);
+    });
+  });
+
   describe('deleting and undoing', () => {
     it('brings everything back to its place', async () => {
       const app = start(items);

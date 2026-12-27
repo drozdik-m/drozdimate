@@ -137,6 +137,8 @@ function BoundariesEditor({ projectId }: ProjectBoundariesPageProps) {
   const lastDelete = useRef(-Infinity);
   /** The rows whose text is open */
   const openTexts = useRef(new Set<string>());
+  /** The copy whose text opens by itself */
+  const [openTextKey, setOpenTextKey] = useState<string>();
 
   const currentView = useMemo(
     () => viewBoundaries(storedItems, { operations, deletes, keysById }),
@@ -164,7 +166,7 @@ function BoundariesEditor({ projectId }: ProjectBoundariesPageProps) {
     }
   }, [isSourceUnknown, queryClient, projectId]);
 
-  // The queue asks to show a row: a dragged, restored or saved one
+  // The queue asks to show a row: a dragged, restored or saved one, or a copy, whose text opens
   const lastReveal = useRef(reveal?.sequence);
   useEffect(() => {
     if (!reveal || reveal.sequence === lastReveal.current) {
@@ -174,6 +176,12 @@ function BoundariesEditor({ projectId }: ProjectBoundariesPageProps) {
     const boundary = currentView.items.find((item) => item.id === reveal.key);
     if (boundary) {
       expand([boundary.type]);
+    }
+    if (reveal.target === 'text') {
+      // The input takes the focus itself. Counted as open, it stays so when the row is made anew in another group
+      openTexts.current.add(reveal.key);
+      setOpenTextKey(reveal.key);
+      return;
     }
     setFocusRequest({ places: [{ key: reveal.key, part: 'handle' }] });
   }, [reveal, currentView.items, expand]);
@@ -280,6 +288,7 @@ function BoundariesEditor({ projectId }: ProjectBoundariesPageProps) {
         openTexts.current.add(key);
       } else {
         openTexts.current.delete(key);
+        setOpenTextKey((current) => (current === key ? undefined : current));
       }
     },
     resumeText: (key) => {
@@ -297,6 +306,11 @@ function BoundariesEditor({ projectId }: ProjectBoundariesPageProps) {
         setDetails((current) => new Map(current).set(key, true));
       } else if (!queue.getState().drafts.has(draftIdOf('description', key))) {
         closeDetails(key);
+      }
+    },
+    onDuplicate: (key) => {
+      if (!isProjectGone) {
+        queue.duplicate(key);
       }
     },
     onDelete: (key) => {
@@ -341,6 +355,7 @@ function BoundariesEditor({ projectId }: ProjectBoundariesPageProps) {
     resumeText: (...args) => latest.current.resumeText(...args),
     onChangeType: (...args) => latest.current.onChangeType(...args),
     onDetails: (...args) => latest.current.onDetails(...args),
+    onDuplicate: (...args) => latest.current.onDuplicate(...args),
     onDelete: (...args) => latest.current.onDelete(...args),
     onRetry: (...args) => latest.current.onRetry(...args),
     onDiscard: (...args) => latest.current.onDiscard(...args),
@@ -360,6 +375,7 @@ function BoundariesEditor({ projectId }: ProjectBoundariesPageProps) {
         source={sourceOf(boundary.sourceDocumentId)}
         status={status}
         actions={actions}
+        textOpen={openTextKey === key}
         detailsOpen={isOpen}
       >
         {isOpen && (

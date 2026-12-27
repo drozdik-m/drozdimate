@@ -15,7 +15,7 @@
   --sortable-tree-start: var(--sortable-handle-size);
   --inline-edit-height: var(--boundary-control);
 
-  // One button with a menu, or three buttons
+  // One button with a menu, or four buttons
   --boundary-buttons: none;
   --boundary-menu: block;
   --boundary-actions-width: var(--boundary-action);
@@ -31,7 +31,7 @@
   @include container-up(md) {
     --boundary-buttons: flex;
     --boundary-menu: none;
-    --boundary-actions-width: calc(3 * var(--boundary-action));
+    --boundary-actions-width: calc(4 * var(--boundary-action));
   }
 
   @include container-up(lg) {

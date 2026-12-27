@@ -44,6 +44,7 @@ export const demoActions: BoundaryRowActions = {
   resumeText: () => undefined,
   onChangeType: fn(),
   onDetails: fn(),
+  onDuplicate: fn(),
   onDelete: fn(),
   onRetry: fn(),
   onDiscard: fn(),

@@ -1,5 +1,5 @@
 import { Link as RouterLink } from '@tanstack/react-router';
-import { ArrowRight, Ellipsis, MoveRight, NotebookPen, Trash2 } from 'lucide-react';
+import { ArrowRight, Copy, Ellipsis, MoveRight, NotebookPen, Trash2 } from 'lucide-react';
 import { memo, useRef, useState, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Button, IconButton } from '@/components/ui/Button';
@@ -35,6 +35,7 @@ export interface BoundaryRowActions extends FailureHandlers<BoundaryField> {
   onChangeType: (id: string, type: BoundaryType) => void;
   /** Opens or closes the details below the row */
   onDetails: (id: string) => void;
+  onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
   onSaveAsNew: (id: string) => void;
 }
@@ -46,6 +47,8 @@ export interface BoundaryRowProps {
   source: BoundarySource | undefined;
   status: BoundaryStatus;
   actions: BoundaryRowActions;
+  /** The text is open because the page asked for it, as after a duplicate */
+  textOpen?: boolean;
   /** The details are open below the row */
   detailsOpen: boolean;
   /** Below the row, such as the open details */
@@ -65,11 +68,13 @@ export const BoundaryRow = memo(function BoundaryRow({
   source,
   status,
   actions,
+  textOpen = false,
   detailsOpen,
   children,
 }: BoundaryRowProps) {
   const { id, type, text, description } = boundary;
   const [resumed] = useState(() => actions.resumeText(id));
+  const [textEditing, setTextEditing] = useState(resumed !== undefined);
   const versionAtStart = useRef(resumed?.version ?? boundary.version);
   const name = shortText(text);
   const locked = status.isNew || status.isGone;
@@ -79,6 +84,7 @@ export const BoundaryRow = memo(function BoundaryRow({
     if (editing) {
       versionAtStart.current = boundary.version;
     }
+    setTextEditing(editing);
     actions.onTextEditing(id, editing);
   };
 
@@ -105,6 +111,7 @@ export const BoundaryRow = memo(function BoundaryRow({
               value={text}
               label={`Text of ${name}`}
               wrap
+              editing={textOpen || textEditing}
               onEditingChange={changeEditing}
               startText={resumed?.text}
               normalize={normalizeText}
@@ -161,6 +168,16 @@ export const BoundaryRow = memo(function BoundaryRow({
                 onClick={() => actions.onDetails(id)}
               />
               <IconButton
+                label={`Duplicate ${name}`}
+                icon={<Copy />}
+                size="sm"
+                variant="ghost"
+                className={styles.Action}
+                disabled={locked || status.isDuplicating}
+                focusableWhenDisabled
+                onClick={() => actions.onDuplicate(id)}
+              />
+              <IconButton
                 label={`Delete ${name}`}
                 icon={<Trash2 />}
                 size="sm"
@@ -190,6 +207,9 @@ export const BoundaryRow = memo(function BoundaryRow({
                 {moves}
                 <MenuItem icon={<NotebookPen />} onSelect={() => actions.onDetails(id)}>
                   Details
+                </MenuItem>
+                <MenuItem icon={<Copy />} disabled={status.isDuplicating} onSelect={() => actions.onDuplicate(id)}>
+                  Duplicate
                 </MenuItem>
                 <MenuItem icon={<Trash2 />} danger onSelect={() => actions.onDelete(id)}>
                   Delete

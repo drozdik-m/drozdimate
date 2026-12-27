@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Boundary, BoundaryType } from '../api';
-import { addBoundaries, changeBoundaryType, editBoundary, insertBoundary, moveBoundary, previousOf, removeBoundary } from './boundaryList';
+import { addBoundaries, changeBoundaryType, duplicateBoundary, editBoundary, insertBoundary, moveBoundary, previousOf, removeBoundary } from './boundaryList';
 
 const boundary = (id: string, type: BoundaryType = 'constraint'): Boundary => ({ id, type, text: id, description: '', sourceDocumentId: null, version: 'v1' });
 
@@ -67,6 +67,23 @@ describe('boundaryList', () => {
 
     expect(changeBoundaryType(described, 'a1', 'exclusion')).toEqual([{ ...described[0], type: 'exclusion' }]);
     expect(moveBoundary(described, 'a1', 'exclusion', [])).toEqual([{ ...described[0], type: 'exclusion' }]);
+  });
+
+  it.each([
+    ['c1', ['c1 copy c2 c3', 'a1 a2', '']],
+    ['c3', ['c1 c2 c3 copy', 'a1 a2', '']],
+    ['a1', ['c1 c2 c3', 'a1 copy a2', '']],
+    ['unknown', ['c1 c2 c3', 'a1 a2', '']],
+  ])('puts a copy of %s after it', (id, expected) => {
+    expect(shown(duplicateBoundary(list, id, 'copy'))).toEqual(expected);
+  });
+
+  it('copies everything but the version, and keeps the other objects', () => {
+    const detailed = { ...boundary('c2'), description: 'Why', sourceDocumentId: 'brief' };
+    const next = duplicateBoundary([list[0], detailed], 'c2', 'copy');
+
+    expect(next).toEqual([list[0], detailed, { ...detailed, id: 'copy', version: '' }]);
+    expect(next[1]).toBe(detailed);
   });
 
   it('puts a restored boundary back, else first in its group', () => {

@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Drozdimate.Server.Projects;
 
 /// <summary>
-/// The <c>/api/projects/{projectId}/boundaries</c> endpoints: the constraints, assumptions and exclusions of one of the signed-in person's projects (contracts/http-api.md of feature 010).
+/// The <c>/api/projects/{projectId}/boundaries</c> endpoints: the constraints, assumptions and exclusions of one of the signed-in person's projects (contracts/http-api.md of features 010 and 011).
 /// </summary>
 /// <remarks>
 /// A project the signed-in person is not a member of answers 404, as if it did not exist: <c>AppDomainContext</c> hides it from every action.
@@ -168,6 +168,27 @@ public class ProjectBoundariesController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectBoundaryModel> ChangeTypeAsync(Guid projectId, Guid boundaryId, ChangeProjectBoundaryTypeRequest request, CancellationToken cancellationToken)
         => mediator.SendCommand<ChangeProjectBoundaryTypeCommand, ProjectBoundaryModel>(new ChangeProjectBoundaryTypeCommand(projectId, boundaryId, CurrentUserId, IdempotencyKeyHeader.Read(Request), request), cancellationToken);
+
+    /// <summary>
+    /// Copies a boundary with its text, description and source, directly after it.
+    /// </summary>
+    /// <param name="projectId">The project id.</param>
+    /// <param name="boundaryId">The boundary id.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The copy.</returns>
+    [HttpPost("{boundaryId:guid}/duplicate")]
+    [RequiresIdempotencyKey]
+    [EndpointName("DuplicateProjectBoundary")]
+    [EndpointSummary("Duplicate a boundary")]
+    [ProducesResponseType<ProjectBoundaryModel>(StatusCodes.Status200OK, MediaTypeNames.Application.Json)]
+    [ProducesResponseType<HttpValidationProblemDetails>(StatusCodes.Status400BadRequest, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
+    public Task<ProjectBoundaryModel> DuplicateAsync(Guid projectId, Guid boundaryId, CancellationToken cancellationToken)
+        => mediator.SendCommand<DuplicateProjectBoundaryCommand, ProjectBoundaryModel>(new DuplicateProjectBoundaryCommand(projectId, boundaryId, CurrentUserId, IdempotencyKeyHeader.Read(Request)), cancellationToken);
 
     /// <summary>
     /// Deletes a boundary.

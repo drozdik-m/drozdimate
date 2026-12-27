@@ -57,6 +57,12 @@ export async function sendChangeType(projectId: string, key: string, boundaryId:
   bodyOf(await api.PUT('/api/projects/{projectId}/boundaries/{boundaryId}/type', { params: pathOf(projectId, key, boundaryId), body }));
 }
 
+/** `POST …/boundaries/{boundaryId}/duplicate`: answers with the copy, which follows the original */
+export async function sendDuplicateBoundary(projectId: string, key: string, boundaryId: string): Promise<Boundary> {
+  const result = await api.POST('/api/projects/{projectId}/boundaries/{boundaryId}/duplicate', { params: pathOf(projectId, key, boundaryId) });
+  return toBoundary(bodyOf(result));
+}
+
 /** `DELETE …/boundaries/{boundaryId}`: answers with the copy an undo sends back */
 export async function sendDeleteBoundary(projectId: string, key: string, boundaryId: string): Promise<DeletedBoundary> {
   return bodyOf(await api.DELETE('/api/projects/{projectId}/boundaries/{boundaryId}', { params: pathOf(projectId, key, boundaryId) }));

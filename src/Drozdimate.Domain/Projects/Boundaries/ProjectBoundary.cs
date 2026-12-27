@@ -7,7 +7,8 @@ namespace Drozdimate.Domain.Projects.Boundaries;
 /// </summary>
 /// <remarks>
 /// Only <see cref="Boundaries.BoundaryList"/> creates and changes boundaries, so it can keep positions without gaps.
-/// Content added here later must be added to <see cref="DeletedBoundary"/> too, or an undo would lose it. A unit test compares the two.
+/// Content added here later must be added to <see cref="DeletedBoundary"/> and to <see cref="Boundaries.BoundaryList.Duplicate"/> too,
+/// or an undo or a copy would lose it. Unit tests compare them.
 /// </remarks>
 public class ProjectBoundary : IDomainEntity<Guid>
 {

@@ -652,3 +652,131 @@ describe('User Story 3: details and source', () => {
     await waitFor(() => expect(fake.byText('One currency')).toMatchObject({ type: 'constraint', description: 'Only crowns' }));
   });
 });
+
+describe('Duplicating', () => {
+  it('puts the copy below the original with its text open and selected, and stores what is typed over it', async () => {
+    const { fake } = await start(sample());
+    await click('Duplicate EU hosting');
+    const input = textInput('EU hosting') as HTMLTextAreaElement;
+    expect(input).toHaveFocus();
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 'EU hosting'.length]);
+    await userEvent.keyboard('EU backups{Enter}');
+
+    expect(shown()).toEqual(['EU hosting', 'EU backups', 'Two languages']);
+    expect(await screen.findByText('Duplicated "EU hosting"')).toBeInTheDocument();
+    await waitFor(() => expect(fake.texts('constraint')).toEqual(['EU hosting', 'EU backups', 'Two languages']));
+    expect(fake.byText('EU backups')).toMatchObject({ description: 'The law asks for it.\n\nAnd the client.', sourceDocumentId: brief.id });
+  });
+
+  it('works from the menu, and Escape keeps the copy as it is', async () => {
+    const { fake } = await start(sample());
+    await click('Actions for No import');
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Duplicate' }));
+    await waitFor(() => expect(textInput('No import')).toHaveFocus());
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(shown('Assumptions')).toEqual(['Texts supplied', 'One currency', 'No import', 'No import']);
+    await waitFor(() => expect(fake.texts('assumption')).toEqual(shown('Assumptions')));
+    expect(fake.actions()).toEqual(['duplicate']);
+  });
+
+  it('makes one copy for a double click, and another one later', async () => {
+    const { fake } = await start(sample());
+    const release = fake.hold();
+    await userEvent.dblClick(action('Duplicate Two languages'));
+    release();
+    await waitFor(() => expect(fake.texts('constraint')).toEqual(['EU hosting', 'Two languages', 'Two languages']));
+    expect(fake.actions()).toEqual(['duplicate']);
+
+    await userEvent.keyboard('{Escape}');
+    await click('Duplicate EU hosting');
+    await waitFor(() => expect(fake.texts('constraint')).toEqual(['EU hosting', 'EU hosting', 'Two languages', 'Two languages']));
+  });
+
+  it('says why nothing was copied', async () => {
+    const { fake } = await start(sample());
+    fake.fail('duplicate', { status: 400, code: 'BoundaryLimitReached' });
+    await click('Duplicate Two languages');
+
+    expect(await screen.findByText('"Two languages" was not duplicated')).toBeInTheDocument();
+    expect(screen.getByText('A project can have at most 500 boundaries.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Duplicated "Two languages"')).not.toBeInTheDocument());
+    expect(shown()).toEqual(['EU hosting', 'Two languages']);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('keeps the text typed for a copy that was refused, to save it as a new boundary', async () => {
+    const { fake } = await start(sample());
+    const release = fake.hold();
+    fake.fail('duplicate', { status: 409, code: 'BoundaryListBusy' });
+    await click('Duplicate EU hosting');
+    await userEvent.keyboard('EU backups');
+    release();
+
+    expect(await screen.findByText(/The copy could not be made\./)).toBeInTheDocument();
+    expect(screen.queryByText(/deleted by someone else/)).not.toBeInTheDocument();
+    await click('Save as new boundary');
+    await waitFor(() => expect(fake.byText('EU backups')).toMatchObject({ description: 'The law asks for it.\n\nAnd the client.', sourceDocumentId: brief.id }));
+    expect(shown()).toEqual(['EU hosting', 'Two languages', 'EU backups']);
+  });
+
+  it('says when someone else has deleted the original', async () => {
+    const { fake } = await start(sample());
+    fake.byOther.remove('Two languages');
+    await click('Duplicate Two languages');
+
+    expect(await screen.findByText('"Two languages" was not duplicated')).toBeInTheDocument();
+    expect(screen.getByText('It no longer exists.')).toBeInTheDocument();
+    await waitFor(() => expect(shown()).toEqual(['EU hosting']));
+  });
+
+  it('keeps the text of the copy open when someone else moves the copy, and does not open it again later', async () => {
+    const { fake, queryClient } = await start(sample());
+    await click('Duplicate One currency');
+    await userEvent.keyboard('Two curr');
+    await waitFor(() => expect(fake.texts('assumption')).toHaveLength(4));
+    const copyId = fake.state.items.filter(({ text }) => text === 'One currency')[1].id;
+    fake.state.items = fake.state.items.map((item) => (item.id === copyId ? { ...item, type: 'constraint' as const } : item));
+    await act(() => queryClient.invalidateQueries());
+
+    await waitFor(() => expect(screen.getByText('3 constraints')).toBeInTheDocument());
+    const input = screen.getByRole('textbox');
+    expect(input).toHaveValue('Two curr');
+    expect(input).toHaveFocus();
+    await userEvent.keyboard('encies{Enter}');
+    await waitFor(() => expect(fake.texts('constraint')).toEqual(['EU hosting', 'Two languages', 'Two currencies']));
+
+    await userEvent.click(groupToggle('Constraints'));
+    await userEvent.click(groupToggle('Constraints'));
+    await waitFor(() => expect(shown()).toContain('Two currencies'));
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('waits for the same person after the end of the session', async () => {
+    const { fake } = await start(sample());
+    server.use(anonymousUser());
+    fake.fail('duplicate', { status: 401 });
+    await click('Duplicate EU hosting');
+    await userEvent.keyboard('EU backups{Enter}');
+
+    const banner = await screen.findByRole('region', { name: 'Session ended' });
+    expect(shown()).toEqual(['EU hosting', 'EU backups', 'Two languages']);
+    server.use(currentUser());
+    await userEvent.click(within(banner).getByRole('button', { name: 'Continue' }));
+    await waitFor(() => expect(fake.texts('constraint')).toEqual(['EU hosting', 'EU backups', 'Two languages']));
+  });
+
+  it('does nothing once the project is gone', async () => {
+    const { fake, api } = await start(sample());
+    api.projectStatus = 404;
+    fake.state.readStatus = 404;
+    fake.fail('text', { status: 404 });
+    await edit('Two languages', 'Three languages{Enter}');
+    await screen.findByText(/This project no longer exists/);
+
+    await click('Duplicate EU hosting');
+    expect(fake.actions()).not.toContain('duplicate');
+    expect(screen.queryByText('Duplicated "EU hosting"')).not.toBeInTheDocument();
+  });
+});
