@@ -4,11 +4,13 @@ import { ApiError } from '@/lib/api/errors';
 import type { ProjectContext } from '../documents/copyContext';
 import { projectKeys } from './projectKeys';
 import {
+  type Boundary,
   type Project,
   type ProjectAreas,
   type ProjectDocument,
   type ProjectDocuments,
   type ProjectListItem,
+  toBoundaries,
   toProject,
   toProjectAreas,
   toProjectDocument,
@@ -81,6 +83,23 @@ export const projectWorkItemsQuery = (projectId: string) =>
   });
 
 /**
+ * `GET /api/projects/{projectId}/boundaries`: the boundaries of every type, each type in its order.
+ * A 404 throws `ApiError` with status 404. Stale at once, so coming back to the section refetches it.
+ */
+export const projectBoundariesQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: projectKeys.boundaries(projectId),
+    queryFn: async ({ signal }): Promise<readonly Boundary[]> => {
+      const { data, response } = await api.GET('/api/projects/{projectId}/boundaries', { params: { path: { projectId } }, signal });
+      if (!data) {
+        throw new ApiError(response.status);
+      }
+      return toBoundaries(data);
+    },
+    staleTime: 0,
+  });
+
+/**
  * `GET /api/projects/{projectId}/documents`: the documents in their order, without their contents.
  * A 404 throws `ApiError` with status 404. Stale at once, so every page of the section refetches it.
  */
@@ -117,11 +136,16 @@ export const projectDocumentQuery = (projectId: string, documentId: string) =>
     staleTime: 0,
   });
 
-/** `GET /api/projects/{projectId}/documents/context`: the current documents as one text. Never cached, so every copy is up to date */
+/** `GET /api/projects/{projectId}/documents/context`: the boundaries and current documents as one text. Never cached, so every copy is up to date */
 export async function fetchProjectContext(projectId: string): Promise<ProjectContext> {
   const { data, response } = await api.GET('/api/projects/{projectId}/documents/context', { params: { path: { projectId } } });
   if (!data) {
     throw new ApiError(response.status);
   }
-  return { text: data.text, documentCount: Number(data.documentCount), outdatedCount: Number(data.outdatedCount) };
+  return {
+    text: data.text,
+    documentCount: Number(data.documentCount),
+    boundaryCount: Number(data.boundaryCount),
+    outdatedCount: Number(data.outdatedCount),
+  };
 }

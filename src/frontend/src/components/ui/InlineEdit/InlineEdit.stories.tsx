@@ -87,4 +87,66 @@ export const Truncated: Story = {
   },
 };
 
+const longText = 'The client supplies all texts and translations before the work on each language starts, checked by a native speaker. '.repeat(5).slice(0, 500);
+
+/** The row keeps its height when the text is opened and closed */
+export const WrappedAtPhoneWidth: Story = {
+  args: { value: longText, label: 'Text of the boundary', wrap: true },
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+};
+
+export const WrappedAndEditedAtPhoneWidth: Story = {
+  ...WrappedAtPhoneWidth,
+  play: async ({ canvas, userEvent }) => {
+    const text = canvas.getByRole('button');
+    const before = text.getBoundingClientRect();
+    await userEvent.click(text);
+
+    const input = canvas.getByRole('textbox');
+    const after = input.getBoundingClientRect();
+    await expect([after.x, after.y, after.width, after.height]).toEqual([before.x, before.y, before.width, before.height]);
+    await expect(input.scrollHeight).toBeLessThanOrEqual(input.clientHeight);
+
+    // It grows with the text
+    await userEvent.keyboard('{End} And one more sentence that needs a line of its own.');
+    await expect(input.getBoundingClientRect().height).toBeGreaterThan(before.height);
+    await expect(input.scrollHeight).toBeLessThanOrEqual(input.clientHeight);
+    await userEvent.keyboard('{Escape}');
+    await expect(canvas.getByRole('button').getBoundingClientRect().height).toBe(before.height);
+  },
+};
+
+/** A text of one line has the same height with and without `wrap` */
+export const WrappedOneLine: Story = {
+  args: { wrap: true },
+  render: (args) => (
+    <>
+      <Demo {...args} />
+      <Demo {...args} wrap={false} />
+    </>
+  ),
+  play: async ({ canvas }) => {
+    const [wrapped, plain] = canvas.getAllByRole('button').map((button) => button.getBoundingClientRect().height);
+    await expect(wrapped).toBe(plain);
+  },
+};
+
+export const WrappedLongAddress: Story = {
+  args: { value: `https://example.com/${'a-very-long-address'.repeat(8)}`, wrap: true },
+  play: async ({ canvas }) => {
+    const text = canvas.getByRole('button');
+    await expect(text.scrollWidth).toBeLessThanOrEqual(text.clientWidth);
+  },
+};
+
+export const WrappedTooLong: Story = {
+  args: { value: longText, label: 'Text of the boundary', wrap: true, validate: () => '12 characters too long. A boundary can have at most 500.' },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button'));
+    await userEvent.keyboard('{End}{Shift>}{Enter}{/Shift}');
+    await userEvent.keyboard(' and more{Enter}');
+    await expect(canvas.getByRole('textbox')).toBeInvalid();
+  },
+};
+
 export const Disabled: Story = { args: { disabled: true } };

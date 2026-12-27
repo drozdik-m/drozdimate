@@ -80,6 +80,8 @@
     <Build Include="projects\ProjectWorkItem.sql" />
     <Build Include="projects\ProjectDocument.sql" />
     <Build Include="projects\ProjectDocumentContent.sql" />
+    <Build Include="projects\BoundaryList.sql" />
+    <Build Include="projects\ProjectBoundary.sql" />
     <Build Include="idempotency\IdempotentRequest.sql" />
   </ItemGroup>
   <ItemGroup>

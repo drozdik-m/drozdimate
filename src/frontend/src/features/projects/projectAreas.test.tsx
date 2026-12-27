@@ -203,13 +203,13 @@ function shareTotal() {
 }
 
 describe('the Areas section', () => {
-  it('sits between Documents and Work items in the project menu and has its own address', async () => {
+  it('sits between Boundaries and Work items in the project menu and has its own address', async () => {
     const fake = areasServer();
     const { router } = renderAreas(fake, `/projects/${gardenId}/documents`);
 
     const nav = await screen.findByRole('navigation', { name: 'Project sections' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['Documents', 'Areas', 'Work items', 'Settings']);
+    expect(links.map((link) => link.textContent)).toEqual(['Documents', 'Boundaries', 'Areas', 'Work items', 'Settings']);
 
     await userEvent.click(within(nav).getByRole('link', { name: 'Areas' }));
 

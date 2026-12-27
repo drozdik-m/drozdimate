@@ -15,8 +15,8 @@ const meta = {
     ),
   ],
   args: {
-    hasCurrentDocument: true,
-    onLoad: fn(async () => ({ text: 'd'.repeat(84_300), documentCount: 5, outdatedCount: 2 })),
+    nothingToCopy: false,
+    onLoad: fn(async () => ({ text: 'd'.repeat(84_300), documentCount: 5, boundaryCount: 14, outdatedCount: 2 })),
   },
 } satisfies Meta<typeof CopyContextButton>;
 
@@ -36,10 +36,15 @@ export const Copying: Story = {
   },
 };
 
-export const NoCurrentDocument: Story = {
-  args: { hasCurrentDocument: false },
+/** Without a current document the boundaries are still worth copying */
+export const OnlyBoundaries: Story = {
+  args: { onLoad: fn(async () => ({ text: 'b'.repeat(4_200), documentCount: 0, boundaryCount: 14, outdatedCount: 2 })) },
+};
+
+export const NothingToCopy: Story = {
+  args: { nothingToCopy: true },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: 'Copy context for AI' })).toHaveAccessibleDescription('All documents are marked as outdated.');
+    await expect(canvas.getByRole('button', { name: 'Copy context for AI' })).toHaveAccessibleDescription('All documents are marked as outdated and there are no boundaries.');
   },
 };
 

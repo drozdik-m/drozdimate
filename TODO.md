@@ -15,3 +15,10 @@
 
 - [ ] Risks
 - [ ] Estimate variants
+- [ ] AI section with comprehensive "Copy for AI" button
+- [ ] Export to PDF or Markdown
+
+## New big chungus features
+
+- [ ] AI integration
+- [ ] Finished project closure and data warehousing for future estimation - prehaps second server+db?

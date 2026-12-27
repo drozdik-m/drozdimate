@@ -23,6 +23,7 @@ function start(path: string, fake = documentsServer(sample())) {
     ),
     http.get('*/api/projects/:id/areas', () => HttpResponse.json({ version: 'a1', shareTotal: 0, sharesComplete: false, items: [] })),
     http.get('*/api/projects/:id/work-items', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/projects/:id/boundaries', () => HttpResponse.json({ items: [] })),
   );
   const document = fake.state.documents.find(({ name }) => path === `documents/${name}`);
   const address = `/projects/${gardenId}/${document ? `documents/${document.id}` : path}`;
@@ -37,9 +38,28 @@ const entries = async () => {
   const names = within(await menu())
     .getAllByRole('link')
     .map((entry) => entry.textContent);
-  return names.slice(1, names.indexOf('Areas'));
+  return names.slice(1, names.indexOf('Boundaries'));
 };
 const all = ['Brief', 'Glossary', 'Old outdated'];
+
+describe('the sections', () => {
+  it('has Boundaries between Documents and Areas', async () => {
+    start('boundaries');
+
+    await waitFor(
+      async () =>
+        expect(
+          within(await menu())
+            .getAllByRole('link')
+            .map((entry) => entry.textContent),
+        ).toEqual(['Documents', 'Boundaries', 'Areas', 'Work items', 'Settings']),
+      // The first page of this file also loads the app, which takes longer on a busy computer
+      { timeout: 4000 },
+    );
+    expect(await link('Boundaries')).toHaveAttribute('aria-current', 'page');
+    expect(await screen.findByRole('heading', { level: 2, name: 'Boundaries' })).toBeInTheDocument();
+  });
+});
 
 describe('the submenu of the documents', () => {
   it('is folded in another section, and the arrow unfolds it without leaving the page', async () => {

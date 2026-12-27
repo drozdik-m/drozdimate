@@ -24,8 +24,8 @@ import { TreeDrag, type SortableTreeMove, type TreeDragState } from './treeDrag'
 
 // dnd-kit is imported only here and in SortableList, so the library can be replaced in one place.
 
-const instructions =
-  'To move an item, press Space or Enter on its handle. Use the up and down arrow keys to change its place, left and right to change its level, Space or Enter to drop it, or Escape to cancel.';
+const instructionsFor = (hasLevels: boolean) =>
+  `To move an item, press Space or Enter on its handle. Use the up and down arrow keys to change its place, ${hasLevels ? 'left and right to change its level, ' : ''}Space or Enter to drop it, or Escape to cancel.`;
 
 /** What screen readers hear: lists of items, or tables whose rows have cells in named columns */
 export type SortableTreeSemantics = 'list' | 'table';
@@ -33,6 +33,8 @@ export type SortableTreeSemantics = 'list' | 'table';
 interface RootContextValue {
   drag: TreeDrag;
   semantics: SortableTreeSemantics;
+  /** Off in a flat list, which then mentions no levels */
+  hasLevels: boolean;
   disabled: boolean;
   instructionsId: string;
 }
@@ -68,7 +70,7 @@ const withoutAccessibility = (defaults: Plugins): Plugins => defaults.filter((pl
 export interface SortableTreeRootProps {
   /** The groups with their visible rows, in display order. The rendered `Group` and `Item` parts must match them */
   groups: readonly SortableTreeGroup[];
-  /** The deepest level an item may have */
+  /** The deepest level an item may have. With 1 the groups are flat lists, and nothing mentions levels */
   maxDepth: number;
   /** Called once per drop, only when the item ended in another place of the tree */
   onMove: (move: SortableTreeMove) => void;
@@ -107,6 +109,7 @@ export function SortableTreeRoot({
   className,
 }: SortableTreeRootProps) {
   const instructionsId = useId();
+  const hasLevels = maxDepth > 1;
 
   // dnd-kit and the drag read the latest values during their own events, before React renders
   const latest = useRef({ groups, maxDepth, onExpand });
@@ -152,8 +155,8 @@ export function SortableTreeRoot({
   );
 
   const rootContext = useMemo<RootContextValue>(
-    () => ({ drag, semantics, disabled, instructionsId }),
-    [drag, semantics, disabled, instructionsId],
+    () => ({ drag, semantics, hasLevels, disabled, instructionsId }),
+    [drag, semantics, hasLevels, disabled, instructionsId],
   );
 
   return (
@@ -168,7 +171,7 @@ export function SortableTreeRoot({
         </div>
       </DragDropProvider>
       <p id={instructionsId} className={styles.SrOnly}>
-        {instructions}
+        {instructionsFor(hasLevels)}
       </p>
       <Announcer drag={drag} />
     </RootContext>
@@ -205,7 +208,8 @@ function Measure({ drag }: { drag: TreeDrag }) {
 }
 
 /** The place where the item would land, starting at its level. The announcements say the same, so it is hidden from screen readers */
-function DropArea({ drag, semantics }: Pick<RootContextValue, 'drag' | 'semantics'>) {
+function DropArea() {
+  const { drag, semantics, hasLevels } = useRequiredContext(RootContext, 'Group');
   const depth = useDragState(drag, (state) => state.target?.depth) ?? 1;
   const label = useDragState(drag, (state) => state.sourceLabel);
   const keyboard = useDragState(drag, (state) => state.keyboard);
@@ -221,7 +225,7 @@ function DropArea({ drag, semantics }: Pick<RootContextValue, 'drag' | 'semantic
       data-keyboard={keyboard || undefined}
       style={{ '--sortable-tree-depth': depth } as CSSProperties}
     >
-      <span className={styles.DropLevel}>Level {depth}</span>
+      {hasLevels && <span className={styles.DropLevel}>Level {depth}</span>}
       <span className={styles.DropLabel}>{label}</span>
     </Row>
   );
@@ -295,12 +299,12 @@ export function SortableTreeGroupPart({ id, label, heading, columnHeadings, foot
               </div>
             )}
             {children}
-            {endsWithGap && <DropArea drag={drag} semantics={semantics} />}
+            {endsWithGap && <DropArea />}
           </div>
         ) : (
           <ul aria-label={label} className={styles.List}>
             {children}
-            {endsWithGap && <DropArea drag={drag} semantics={semantics} />}
+            {endsWithGap && <DropArea />}
           </ul>
         ))}
       {footer}
@@ -347,7 +351,7 @@ export function SortableTreeItem({ id, label, disabled = false, children, classN
 
   return (
     <ItemContext value={itemContext}>
-      {followsGap && <DropArea drag={drag} semantics={semantics} />}
+      {followsGap && <DropArea />}
       <Row
         ref={setItem}
         role={semantics === 'table' ? 'rowgroup' : undefined}

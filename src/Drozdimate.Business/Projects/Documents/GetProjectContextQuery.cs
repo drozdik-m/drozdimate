@@ -7,10 +7,10 @@ using Microsoft.EntityFrameworkCore;
 namespace Drozdimate.Business.Projects.Documents;
 
 /// <summary>
-/// Puts the current documents of a project the person is a member of into one text for an AI assistant.
+/// Puts the boundaries and the current documents of a project the person is a member of into one text for an AI assistant.
 /// </summary>
 /// <param name="ProjectId">The project id.</param>
-/// <returns>The text, with the numbers of included and left out documents.</returns>
+/// <returns>The text, with the numbers of boundaries and of included and left out documents.</returns>
 public record GetProjectContextQuery(Guid ProjectId) : IQuery<ProjectContextModel>;
 
 /// <summary>
@@ -21,7 +21,7 @@ public class GetProjectContextQueryHandler(AppDomainContext context) : IQueryHan
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member: the same answer, so ids reveal nothing.</exception>
-    /// <exception cref="BusinessRuleValidationException">The project has no current document.</exception>
+    /// <exception cref="BusinessRuleValidationException">The project has neither a current document nor a boundary.</exception>
     public async Task<ProjectContextModel> HandleAsync(GetProjectContextQuery query, CancellationToken cancellationToken)
     {
         // Outdated documents are loaded too: the domain leaves them out and counts them
@@ -31,6 +31,7 @@ public class GetProjectContextQueryHandler(AppDomainContext context) : IQueryHan
             .IgnoreAutoIncludes()
             .Include(e => e.Documents!)
             .ThenInclude(e => e.Content)
+            .Include(e => e.BoundaryList!.Boundaries)
             .Where(e => e.Id == query.ProjectId)
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw ProjectMapping.NotFound();
@@ -41,6 +42,7 @@ public class GetProjectContextQueryHandler(AppDomainContext context) : IQueryHan
             Text = result.Text,
             DocumentCount = result.DocumentCount,
             OutdatedCount = result.OutdatedCount,
+            BoundaryCount = result.BoundaryCount,
         };
     }
 }

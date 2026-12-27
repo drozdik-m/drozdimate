@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
+import { projectKeys } from './projectKeys';
 import { storeProjectDocuments } from './storeProjectDocuments';
 import { type ProjectDocuments, toProjectDocuments } from './types';
 
@@ -28,5 +29,7 @@ export function useDeleteProjectDocument(projectId: string) {
       return toProjectDocuments(data);
     },
     onSuccess: (documents) => storeProjectDocuments(queryClient, projectId, documents),
+    // Those with this document as their source lost it, also when it was deleted already or the answer is missing
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: projectKeys.boundaries(projectId) }),
   });
 }

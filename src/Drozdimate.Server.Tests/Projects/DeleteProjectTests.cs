@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Drozdimate.Business.Api.Projects;
+using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure;
@@ -190,6 +191,30 @@ public sealed class DeleteProjectTests(ITestOutputHelper testOutputHelper) : IAs
         Assert.Null(await ProjectTestData.FindProjectAsync(app, project.Id));
         Assert.False(await context.Set<ProjectDocument>().AnyAsync(e => documentIds.Contains(e.Id), TestContext.Current.CancellationToken));
         Assert.Equal(0, await ProjectTestData.CountContentsAsync(app, documentIds));
+    }
+
+    [Fact]
+    public async Task Deletes_the_boundaries_with_the_project()
+    {
+        // Arrange: ProjectBoundaryMappingTests covers the cascade of the database alone
+        var me = await _data.CreateUserAsync();
+        await using var app = _data.AppFor(me);
+        var project = await ProjectTestData.CreateProjectWithBoundariesAsync(
+            app,
+            "Garden",
+            me,
+            new TestBoundary(BoundaryType.Constraint, "Runs in Azure", Source: "Brief"),
+            new TestBoundary(BoundaryType.Exclusion, "No native app"));
+        var boundaryIds = project.BoundaryList?.Boundaries.Select(e => e.Id).ToList() ?? [];
+        Assert.Equal(2, await ProjectTestData.CountBoundariesAsync(app, boundaryIds));
+
+        // Act
+        var response = await DeleteAsync(app, project.Id);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Null(await ProjectTestData.FindProjectAsync(app, project.Id));
+        Assert.Equal(0, await ProjectTestData.CountBoundariesAsync(app, boundaryIds));
     }
 
     [Theory]

@@ -1,5 +1,7 @@
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
+using Drozdimate.Domain.Tests.Projects.Boundaries;
 using MartinDrozdik.DDD.Exceptions;
 
 namespace Drozdimate.Domain.Tests.Projects.Documents;
@@ -83,5 +85,44 @@ public class RemoveDocumentTests
 
         // Act & Assert
         Assert.Throws<BusinessNotFoundException>(() => project.RemoveDocument(Guid.CreateVersion7(), Guid.CreateVersion7()));
+    }
+
+    [Fact]
+    public void Boundaries_of_every_type_lose_the_removed_source_and_nothing_else()
+    {
+        // Arrange
+        var project = BoundarySamples.ProjectWithAllTypes();
+        foreach (var text in new[] { "C1", "A2", "E3" })
+        {
+            BoundarySamples.SetSource(project, text, "Brief");
+        }
+
+        var other = BoundarySamples.SetSource(project, "C2", "Glossary");
+        var versions = BoundarySamples.ListOf(project).Boundaries.Select(e => e.ConcurrencyToken).ToList();
+        var brief = DocumentSamples.Find(project, "Brief");
+
+        // Act
+        project.RemoveDocument(brief.Id, brief.ConcurrencyToken);
+
+        // Assert: the versions stay, so another member's edit of a boundary is not refused
+        Assert.Equal([other], BoundarySamples.ListOf(project).Boundaries.Where(e => e.SourceDocumentId is not null));
+        Assert.Equal(versions, BoundarySamples.ListOf(project).Boundaries.Select(e => e.ConcurrencyToken));
+        BoundarySamples.AssertBoundaries(project, "C1 C2 C3", "A1 A2 A3", "E1 E2 E3");
+    }
+
+    [Fact]
+    public void The_version_of_the_boundary_list_changes_also_when_no_boundary_has_the_source()
+    {
+        // Arrange
+        var project = BoundarySamples.EmptyProject();
+        BoundarySamples.Add(project, BoundaryType.Constraint, "C1");
+        var listVersion = BoundarySamples.ListOf(project).ConcurrencyToken;
+        var brief = DocumentSamples.Find(project, "Brief");
+
+        // Act
+        project.RemoveDocument(brief.Id, brief.ConcurrencyToken);
+
+        // Assert: a source chosen at the same moment then loses the race instead of pointing to a deleted document
+        Assert.NotEqual(listVersion, BoundarySamples.ListOf(project).ConcurrencyToken);
     }
 }

@@ -1,5 +1,5 @@
-import { createContext, use, useSyncExternalStore } from 'react';
-import type { WorkItemQueue, WorkItemQueueState } from './workItemQueue';
+import { createContext, use } from 'react';
+import type { WorkItemQueue } from './workItemQueue';
 
 export const WorkItemsContext = createContext<WorkItemQueue | null>(null);
 
@@ -10,9 +10,4 @@ export function useWorkItemQueue(): WorkItemQueue {
     throw new Error('Work items need a WorkItemsProvider above them.');
   }
   return queue;
-}
-
-/** Renders again only when the selected part changes, so typing does not render the whole list. `select` must not build new objects */
-export function useWorkItemQueueState<T>(queue: WorkItemQueue, select: (state: WorkItemQueueState) => T): T {
-  return useSyncExternalStore(queue.subscribe, () => select(queue.getState()));
 }

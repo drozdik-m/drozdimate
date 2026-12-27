@@ -70,6 +70,41 @@
   }
 }
 
+// Several lines. The space around the text makes one line as high as the box without `wrap`
+@mixin lines {
+  block-size: auto;
+  min-block-size: var(--inline-edit-height, var(--control-height-sm));
+  padding-block: calc((var(--inline-edit-height, var(--control-height-sm)) - 1lh) / 2 - var(--border-width));
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.wrap {
+  @include lines;
+}
+
+// The box lies over an invisible copy of its text, so it is always as high as the text
+.Wrapping {
+  display: grid;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+
+  .wrap {
+    block-size: 100%;
+    overflow: hidden;
+    resize: none;
+  }
+}
+
+.Copy {
+  @include box;
+  @include lines;
+
+  visibility: hidden;
+}
+
 .Error {
   display: block;
   padding: var(--space-1);

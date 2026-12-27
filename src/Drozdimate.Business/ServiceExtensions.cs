@@ -1,5 +1,6 @@
 using Drozdimate.Business.Api.Projects;
 using Drozdimate.Business.Api.Projects.Areas;
+using Drozdimate.Business.Api.Projects.Boundaries;
 using Drozdimate.Business.Api.Projects.Documents;
 using Drozdimate.Business.Api.Projects.WorkItems;
 using Drozdimate.Business.Api.Users;
@@ -7,6 +8,7 @@ using Drozdimate.Business.Idempotency;
 using Drozdimate.Business.Options;
 using Drozdimate.Business.Projects;
 using Drozdimate.Business.Projects.Areas;
+using Drozdimate.Business.Projects.Boundaries;
 using Drozdimate.Business.Projects.Documents;
 using Drozdimate.Business.Projects.WorkItems;
 using Drozdimate.Business.Seeds.TestProject;
@@ -80,6 +82,17 @@ public static class ServiceExtensions
             config.WithCommand<DuplicateProjectWorkItemCommand, ProjectWorkItemsModel, DuplicateProjectWorkItemCommandHandler>(integration);
             config.WithCommand<DeleteProjectWorkItemCommand, DeletedWorkItemsModel, DeleteProjectWorkItemCommandHandler>(integration);
             config.WithCommand<RestoreProjectWorkItemsCommand, RestoredWorkItemsModel, RestoreProjectWorkItemsCommandHandler>(integration);
+
+            // Project boundaries
+            config.WithQuery<GetProjectBoundariesQuery, ProjectBoundariesModel, GetProjectBoundariesQueryHandler>(integration);
+            config.WithCommand<AddProjectBoundariesCommand, ProjectBoundariesModel, AddProjectBoundariesCommandHandler>(integration);
+            config.WithCommand<ChangeProjectBoundaryTextCommand, ProjectBoundaryModel, ChangeProjectBoundaryTextCommandHandler>(integration);
+            config.WithCommand<DescribeProjectBoundaryCommand, ProjectBoundaryModel, DescribeProjectBoundaryCommandHandler>(integration);
+            config.WithCommand<SetProjectBoundarySourceCommand, ProjectBoundaryModel, SetProjectBoundarySourceCommandHandler>(integration);
+            config.WithCommand<MoveProjectBoundaryCommand, ProjectBoundaryModel, MoveProjectBoundaryCommandHandler>(integration);
+            config.WithCommand<ChangeProjectBoundaryTypeCommand, ProjectBoundaryModel, ChangeProjectBoundaryTypeCommandHandler>(integration);
+            config.WithCommand<DeleteProjectBoundaryCommand, DeletedProjectBoundaryModel, DeleteProjectBoundaryCommandHandler>(integration);
+            config.WithCommand<RestoreProjectBoundaryCommand, RestoredProjectBoundaryModel, RestoreProjectBoundaryCommandHandler>(integration);
 
             // Seeds
             config.WithCommand<SeedTestProjectCommand, ProjectModel, SeedTestProjectCommandHandler>(integration);

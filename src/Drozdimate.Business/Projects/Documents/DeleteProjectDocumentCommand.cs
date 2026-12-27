@@ -9,7 +9,7 @@ using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
 namespace Drozdimate.Business.Projects.Documents;
 
 /// <summary>
-/// Deletes one document of a project the person is a member of, with its content; the later documents move up by one.
+/// Deletes one document of a project the person is a member of, with its content; the later documents move up by one, and boundaries that came from it lose their source.
 /// </summary>
 /// <param name="ProjectId">The project id.</param>
 /// <param name="DocumentId">The document id.</param>
@@ -53,7 +53,7 @@ public class DeleteProjectDocumentCommandHandler(AppDomainContext context) : ICo
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the project has no such document (perhaps deleted already).</exception>
     /// <exception cref="BusinessConflictException">Someone saved the texts since that version, or others kept changing the documents at the same moment.</exception>
     public Task<ProjectDocumentsModel> HandleAsync(DeleteProjectDocumentCommand command, CancellationToken cancellationToken)
-        => ProjectLoading.ChangeDocumentsAsync(
+        => ProjectLoading.ChangeDocumentsWithBoundariesAsync(
             context,
             command.ProjectId,
             project =>

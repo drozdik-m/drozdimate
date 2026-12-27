@@ -12,6 +12,7 @@ export { projectKeys } from './projectKeys';
 export {
   fetchProjectContext,
   projectAreasQuery,
+  projectBoundariesQuery,
   projectDocumentQuery,
   projectDocumentsQuery,
   projectListQuery,
@@ -19,6 +20,9 @@ export {
   projectWorkItemsQuery,
 } from './projectQueries';
 export type {
+  Boundary,
+  BoundaryType,
+  DeletedBoundary,
   DeletedWorkItems,
   EstimationSettings,
   Project,
@@ -32,7 +36,7 @@ export type {
   ThreePointEstimate,
   WorkItem,
 } from './types';
-export { toEstimate, toProject, toProjectAreas, toWorkItems } from './types';
+export { toBoundaries, toBoundary, toEstimate, toProject, toProjectAreas, toWorkItems } from './types';
 export { useAddProjectArea, type ProjectAreaInput } from './useAddProjectArea';
 export { useAddProjectDocument, type AddProjectDocumentInput, type ProjectDocumentInput } from './useAddProjectDocument';
 export { useCreateProject } from './useCreateProject';

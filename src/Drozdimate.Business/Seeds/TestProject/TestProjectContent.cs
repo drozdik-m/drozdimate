@@ -1,3 +1,4 @@
+using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 
 namespace Drozdimate.Business.Seeds.TestProject;
@@ -373,6 +374,36 @@ internal static class TestProjectContent
         The old form stored texts with markup. The portal must show such texts as they are and never run them, for example `<b>important</b>` or `<script>alert("water")</script>`.
         """;
 
+    private const string CampaignBackground = """
+        About 60 % of all readings of the year arrive within three weeks of October.
+        If the launch is late, the call centre retypes them by hand for another year.
+        """;
+
+    private const string GatewayBackground = """
+        Finance changes its bank in spring. They mentioned at the kick-off meeting that the payment gateway may change with it, but nobody has decided anything yet.
+
+        The estimate counts on the current gateway. It covers one redirect to the payment page, one callback with the result, and the nightly comparison of payments with billing.
+
+        What a change would mean:
+
+        - The redirect and the callback have to be written again, because every provider has its own format and its own signature.
+        - The states of a payment have to be mapped again. The current gateway knows six, and the portal shows three of them.
+        - Refunds work differently with each provider. Some of them send no message when a refund is finished, so the portal would have to ask for it.
+        - The tests with real cards have to be repeated, and the test cards of the new provider have to be ordered in advance.
+        - Finance has to sign a new contract. The last time this took them eleven weeks.
+
+        What stays the same: the list of invoices, the way a customer chooses what to pay, and the rule that the portal never stores card numbers.
+
+        How we find out: finance expects the decision of the bank at the end of February. The project manager asks about it in every weekly meeting until then.
+
+        If the gateway changes before we start with payments, only the estimate of the integration has to be made again. If it changes later, the finished work is lost and the launch before October is at risk. In that case we suggest launching with the old gateway and changing it after the campaign.
+        """;
+
+    private const string ManagersBackground = """
+        Version 1 of the requirements asked for it. It was moved to the second phase.
+        Until then, property managers upload a spreadsheet.
+        """;
+
     /// <summary>
     /// Gets the project's documents, in their order.
     /// </summary>
@@ -420,6 +451,29 @@ internal static class TestProjectContent
             "Customer care 💧, e-mail with the subject \"Texty na web – příloha č. 3\"",
             TextsInThreeLanguages),
         new("Accessibility statement"),
+    ];
+
+    /// <summary>
+    /// Gets the boundaries, each type in its order. Their sources are among <see cref="Documents"/>.
+    /// </summary>
+    public static IReadOnlyList<SeedBoundary> Boundaries =>
+    [
+        new(BoundaryType.Constraint, "Personal data must be stored within the EU.", Source: "Requirements v2"),
+        new(BoundaryType.Constraint, "The portal must be in use before the meter reading campaign in October.", CampaignBackground, "Project brief"),
+        new(BoundaryType.Constraint, "Billing accepts readings only one by one, at most 20 per second, and has no connection from 1:30 to 3:00 every night. The portal must therefore keep readings in a queue, send them again after an interruption, and show the customer that a reading is being processed instead of an error. In the campaign the queue must not lose a single reading, and customer care must be able to see how many readings are waiting, which ones were refused and for what reason, without asking the people who run billing.", Source: "Billing interface: how meter readings are sent, corrected or refused, and how invoices are read back"),
+        new(BoundaryType.Constraint, "WCAG 2.2, level AA", Source: "Requirements v2"),
+        new(BoundaryType.Constraint, "Employees of the utility sign in with their company account, never with a password of the portal.", Source: "Requirements v2"),
+
+        new(BoundaryType.Assumption, "The utility supplies all texts of the portal, also the translations.", Source: "Assumptions and open questions"),
+        new(BoundaryType.Assumption, "Old accounts can be moved automatically.", "Only accounts that were registered more than once need work by hand."),
+        new(BoundaryType.Assumption, "The payment gateway stays the same during the project.", GatewayBackground, "Kick-off meeting"),
+        new(BoundaryType.Assumption, "The map server can answer requests from the internet."),
+        new(BoundaryType.Assumption, "An external company does the penetration test.", "Our estimate covers the repairs, not the test."),
+
+        new(BoundaryType.Exclusion, "A direct connection to the software of property managers.", ManagersBackground, "Requirements v1"),
+        new(BoundaryType.Exclusion, "A native mobile app."),
+        new(BoundaryType.Exclusion, "Calculating or correcting invoices. The billing system stays the source of truth.", Source: "Project brief"),
+        new(BoundaryType.Exclusion, "Cleaning up old texts with markup, such as <b>důležité</b> 💧. The portal shows them exactly as they are stored.", Source: "Texts in three languages"),
     ];
 
     /// <summary>

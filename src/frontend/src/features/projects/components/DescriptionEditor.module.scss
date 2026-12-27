@@ -1,0 +1,13 @@
+.Root {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: start;
+  max-inline-size: 60rem;
+  padding: var(--space-2);
+}
+
+// Starts with 3 lines, grows to 12 and then scrolls (005 research R-13)
+.Field textarea {
+  max-block-size: calc(12lh + 2 * var(--space-2));
+}

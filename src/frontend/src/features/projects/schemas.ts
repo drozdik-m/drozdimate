@@ -1,10 +1,13 @@
 import { z } from 'zod';
+import { joinLines } from '@/lib/lines';
 import { parseDecimal } from './estimation/parseDecimal';
 import {
   areaDescriptionMaxLength,
   areaNameMaxLength,
   areaShareMax,
   areaShareMin,
+  boundaryDescriptionMaxLength,
+  boundaryTextMaxLength,
   correlationMax,
   correlationMaxDecimals,
   correlationMin,
@@ -119,6 +122,25 @@ export const workItemDescriptionFormSchema = z.object({
   description: z
     .string()
     .refine(atMost(workItemDescriptionMaxLength), `A work item description cannot be longer than ${workItemDescriptionMaxLength} characters.`),
+});
+
+/** The text of a boundary: checked on one line and after trimming, as the server stores it. Texts need not be unique */
+export const boundaryTextSchema = z
+  .string()
+  .transform((text) => joinLines(text).trim())
+  .refine((text) => text.length > 0, 'The text of a boundary cannot be empty.')
+  .refine(atMost(boundaryTextMaxLength), {
+    error: ({ input }) => {
+      const over = String(input).length - boundaryTextMaxLength;
+      return `${over} ${over === 1 ? 'character' : 'characters'} too long. A boundary can have at most ${boundaryTextMaxLength}.`;
+    },
+  });
+
+/** The description form of a boundary: any text up to the limit, empty allowed */
+export const boundaryDescriptionFormSchema = z.object({
+  description: z
+    .string()
+    .refine(atMost(boundaryDescriptionMaxLength), `The description of a boundary cannot be longer than ${boundaryDescriptionMaxLength} characters.`),
 });
 
 /** The message for a correlation outside its limits, too precise or no number, as the server words it */

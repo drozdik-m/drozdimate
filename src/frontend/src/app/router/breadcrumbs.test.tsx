@@ -25,6 +25,7 @@ function application() {
     http.get('*/api/projects/:id', ({ params }) => (params.id === projectId ? HttpResponse.json(project) : problem(404))),
     http.get(areasUrl, () => HttpResponse.json(areasModel)),
     http.get('*/api/projects/:id/work-items', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/projects/:id/boundaries', () => HttpResponse.json({ items: [] })),
     ...documentsServer([brief]).handlers,
   );
 }
@@ -54,6 +55,7 @@ describe('breadcrumbs of each page', () => {
     // Neither exists, but the project around them does
     [`${base}/documents/0193f0f0-0000-7000-8000-ffffffffffff`, [home, garden, documents], 'Document'],
     [`${base}/documents/not-a-guid`, [home, garden, documents], 'Document'],
+    [`${base}/boundaries`, [home, garden], 'Boundaries'],
     [`${base}/areas`, [home, garden], 'Areas'],
     [`${base}/work-items`, [home, garden], 'Work items'],
     [`${base}/settings`, [home, garden], 'Settings'],
@@ -169,6 +171,7 @@ describe('loading', () => {
 describe('a section that fails to load', () => {
   it.each([
     ['documents', documentsUrl, 'Documents', { version: 'v1', items: [] }],
+    ['boundaries', '*/api/projects/:id/boundaries', 'Boundaries', { items: [] }],
     ['areas', areasUrl, 'Areas', areasModel],
     ['work-items', '*/api/projects/:id/work-items', 'Work items', { items: [] }],
   ])('keeps the project usable around %s and can try again', async (section, url, name, model) => {

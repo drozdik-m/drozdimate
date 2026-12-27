@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import type { CSSProperties } from 'react';
 import { InlineInput } from '@/components/ui/InlineEdit';
+import { useNewRowInput } from '../hooks/useNewRowInput';
 import { workItemNameSchema } from '../schemas';
 import styles from './NewWorkItemRow.module.scss';
 
@@ -16,66 +17,13 @@ export interface NewWorkItemRowProps {
   onDraftChange?: (text: string | undefined) => void;
 }
 
-/** The input for new items, where the next one will be. Enter stores the name and continues, so a list is typed without the mouse */
-export function NewWorkItemRow({ level, placeName, onAdd, onClose, onDraftChange }: NewWorkItemRowProps) {
-  const [text, setText] = useState('');
-  const [error, setError] = useState<string>();
-  const closed = useRef(false);
-  const rowRef = useRef<HTMLDivElement>(null);
-
-  // The row moves down with every added item
-  useEffect(() => {
-    // jsdom has no layout and no such method
-    void rowRef.current?.scrollIntoView?.({ block: 'nearest' });
-  });
-
-  const messageFor = (value: string) => workItemNameSchema.safeParse(value).error?.issues[0]?.message;
-
-  const change = (value: string) => {
-    setText(value);
-    setError((current) => current && messageFor(value));
-    onDraftChange?.(value.trim() === '' ? undefined : value);
-  };
-
-  const close = (byKeyboard: boolean) => {
-    if (!closed.current) {
-      closed.current = true;
-      onDraftChange?.(undefined);
-      onClose(byKeyboard);
-    }
-  };
-
-  /** Whether the input is empty again */
-  const store = () => {
-    const name = workItemNameSchema.safeParse(text);
-    if (!name.success) {
-      setError(name.error.issues[0]?.message);
-      return false;
-    }
-    change('');
-    onAdd(name.data);
-    return true;
-  };
-
-  const isEmpty = text.trim() === '';
+/** The input for new items, where the next one will be */
+export function NewWorkItemRow({ level, placeName, ...handlers }: NewWorkItemRowProps) {
+  const { rowRef, inputProps } = useNewRowInput({ schema: workItemNameSchema, ...handlers });
 
   return (
     <div ref={rowRef} className={styles.Row} style={{ '--work-item-level': level } as CSSProperties}>
-      <InlineInput
-        label={`New work item in ${placeName}`}
-        placeholder="Name of the work item"
-        value={text}
-        onValueChange={change}
-        onEnter={() => (isEmpty ? close(true) : store())}
-        onEscape={() => close(true)}
-        onLeave={() => {
-          if (!closed.current && (isEmpty || store())) {
-            close(false);
-          }
-        }}
-        error={error}
-        focusOnMount
-      />
+      <InlineInput {...inputProps} label={`New work item in ${placeName}`} placeholder="Name of the work item" />
     </div>
   );
 }

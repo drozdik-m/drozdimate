@@ -8,6 +8,8 @@ import { HomePage } from '@/features/home';
 import {
   NewProjectDocumentPage,
   projectAreasQuery,
+  ProjectBoundariesPage,
+  projectBoundariesQuery,
   ProjectAreasPage,
   ProjectDocumentName,
   ProjectDocumentNotFound,
@@ -216,6 +218,20 @@ const projectAreasRoute = createRoute({
   },
 });
 
+const projectBoundariesRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: 'boundaries',
+  staticData: { breadcrumb: projectSections.boundaries },
+  // Without the documents, which only name the sources
+  loader: ({ context, params }) => context.queryClient.ensureQueryData(projectBoundariesQuery(params.projectId)),
+  pendingComponent: () => <LoadingState label="Loading the boundaries…" />,
+  errorComponent: SectionErrorComponent,
+  component: function ProjectBoundariesRoute() {
+    const { projectId } = projectBoundariesRoute.useParams();
+    return <ProjectBoundariesPage projectId={projectId} />;
+  },
+});
+
 const projectWorkItemsRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: 'work-items',
@@ -261,6 +277,7 @@ export const routeTree = rootRoute.addChildren([
     projectRoute.addChildren([
       projectIndexRoute,
       projectDocumentsRoute.addChildren([projectDocumentsIndexRoute, newProjectDocumentRoute, projectDocumentRoute]),
+      projectBoundariesRoute,
       projectAreasRoute,
       projectWorkItemsRoute,
       projectSettingsRoute,

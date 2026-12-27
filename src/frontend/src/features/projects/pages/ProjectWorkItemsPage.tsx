@@ -8,21 +8,22 @@ import { SectionBoundary } from '@/components/ui/SectionBoundary';
 import { SortableTree, type SortableTreeGroup } from '@/components/ui/SortableTree';
 import { useToast } from '@/components/ui/Toast';
 import { projectAreasQuery, projectKeys, projectQuery, projectWorkItemsQuery, type WorkItem } from '../api';
+import { useCollapsedIds } from '../changes/useCollapsedIds';
+import { useQueueState } from '../changes/useQueueState';
 import { EffortSummary } from '../components/EffortSummary';
 import { NewWorkItemRow } from '../components/NewWorkItemRow';
+import { UndoDeleteMenu } from '../components/UndoDeleteMenu';
 import { WorkItemAreaHeading } from '../components/WorkItemAreaHeading';
 import { WorkItemColumnHeadings } from '../components/WorkItemColumnHeadings';
 import { WorkItemDescriptionPanel } from '../components/WorkItemDescriptionPanel';
 import { WorkItemRow, type WorkItemRowActions } from '../components/WorkItemRow';
 import { WorkItemTree } from '../components/WorkItemTree';
-import { WorkItemUndoMenu } from '../components/WorkItemUndoMenu';
 import { estimateOf, type EstimateField } from '../estimation/estimate';
 import { TotalNote } from '../estimation/notes';
 import { maxWorkItemLevels } from '../limits';
 import { statusOf, type PendingView, type WorkItemField } from '../workItems/pendingWorkItems';
-import { useCollapsedWorkItems } from '../workItems/useCollapsedWorkItems';
 import { rowsToExpand, viewWorkItems, type WorkItemDraft } from '../workItems/workItemQueue';
-import { useWorkItemQueue, useWorkItemQueueState } from '../workItems/workItemsContext';
+import { useWorkItemQueue } from '../workItems/workItemsContext';
 import { flattenWorkItems, nextLeaf, rowsOfArea, subtreeOf, type WorkItemPlace, type WorkItemTreeRow } from '../workItems/workItemTree';
 import { totalWorkItems, type WorkItemTotals } from '../workItems/workItemTotals';
 import styles from './ProjectWorkItemsPage.module.scss';
@@ -57,7 +58,7 @@ export function ProjectWorkItemsPage({ projectId }: ProjectWorkItemsPageProps) {
 /** The deletes of this visit. Hidden while there are no areas, so nothing that could be deleted either */
 function UndoMenu({ projectId }: ProjectWorkItemsPageProps) {
   const queue = useWorkItemQueue();
-  const deletes = useWorkItemQueueState(queue, (state) => state.deletes);
+  const deletes = useQueueState(queue, (state) => state.deletes);
   // Only reads what the section below has loaded
   const { data: areas } = useQuery({ ...projectAreasQuery(projectId), enabled: false });
   if (!areas || (areas.items.length === 0 && deletes.length === 0)) {
@@ -73,7 +74,7 @@ function UndoMenu({ projectId }: ProjectWorkItemsPageProps) {
       unavailable: areas.items.some((area) => area.id === entry.place.areaId) ? undefined : 'Its area no longer exists.',
     }))
     .reverse();
-  return <WorkItemUndoMenu entries={entries} onUndo={(id) => queue.undoDelete(id)} />;
+  return <UndoDeleteMenu entries={entries} onUndo={(id) => queue.undoDelete(id)} />;
 }
 
 /** The one open input for new items */
@@ -139,13 +140,13 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
   const { data: areas } = useSuspenseQuery(projectAreasQuery(projectId));
   const { data: storedItems } = useSuspenseQuery(projectWorkItemsQuery(projectId));
 
-  const operations = useWorkItemQueueState(queue, (state) => state.operations);
-  const deletes = useWorkItemQueueState(queue, (state) => state.deletes);
-  const keysById = useWorkItemQueueState(queue, (state) => state.keysById);
-  const reveal = useWorkItemQueueState(queue, (state) => state.reveal);
-  const isProjectGone = useWorkItemQueueState(queue, (state) => state.isProjectGone);
+  const operations = useQueueState(queue, (state) => state.operations);
+  const deletes = useQueueState(queue, (state) => state.deletes);
+  const keysById = useQueueState(queue, (state) => state.keysById);
+  const reveal = useQueueState(queue, (state) => state.reveal);
+  const isProjectGone = useQueueState(queue, (state) => state.isProjectGone);
 
-  const { collapsedIds, toggle, expand } = useCollapsedWorkItems(projectId);
+  const { collapsedIds, toggle, expand } = useCollapsedIds('work-items', projectId);
   const [adding, setAdding] = useState<Adding>();
   /** The copy whose name opens by itself */
   const [openNameKey, setOpenNameKey] = useState<string>();

@@ -74,6 +74,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/boundaries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The boundaries of a project */
+        get: operations["GetProjectBoundaries"];
+        put?: never;
+        /** Add boundaries */
+        post: operations["AddProjectBoundaries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/boundaries/{boundaryId}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the text of a boundary */
+        put: operations["ChangeProjectBoundaryText"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/boundaries/{boundaryId}/description": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the description of a boundary */
+        put: operations["DescribeProjectBoundary"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/boundaries/{boundaryId}/source": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the source of a boundary */
+        put: operations["SetProjectBoundarySource"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/boundaries/{boundaryId}/place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Move a boundary */
+        put: operations["MoveProjectBoundary"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/boundaries/{boundaryId}/type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the type of a boundary */
+        put: operations["ChangeProjectBoundaryType"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/boundaries/{boundaryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a boundary */
+        delete: operations["DeleteProjectBoundary"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/boundaries/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Undo the deletion of a boundary */
+        post: operations["RestoreProjectBoundary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/documents": {
         parameters: {
             query?: never;
@@ -118,7 +255,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The documents of a project as one text for AI */
+        /** The boundaries and documents of a project as one text for AI */
         get: operations["GetProjectContext"];
         put?: never;
         post?: never;
@@ -461,6 +598,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AddProjectBoundariesRequest */
+        AddProjectBoundariesRequest: {
+            type: components["schemas"]["ProjectBoundaryTypeModel"];
+            texts: string[];
+        };
         /** AddProjectDocumentRequest */
         AddProjectDocumentRequest: {
             name: string;
@@ -493,6 +635,15 @@ export interface components {
             displayName: null | string;
             roles: string[];
         };
+        /** DeletedProjectBoundaryModel */
+        DeletedProjectBoundaryModel: {
+            type: components["schemas"]["ProjectBoundaryTypeModel"];
+            previousBoundaryIds: string[];
+            text: string;
+            description: string;
+            /** Format: uuid */
+            sourceDocumentId: null | string;
+        };
         /** DeletedWorkItemModel */
         DeletedWorkItemModel: {
             /** Format: uuid */
@@ -511,6 +662,12 @@ export interface components {
             parentWorkItemId: null | string;
             previousSiblingIds: string[];
             items: components["schemas"]["DeletedWorkItemModel"][];
+        };
+        /** DescribeProjectBoundaryRequest */
+        DescribeProjectBoundaryRequest: {
+            description: string;
+            /** Format: uuid */
+            version: string;
         };
         /** DescribeWorkItemRequest */
         DescribeWorkItemRequest: {
@@ -547,6 +704,16 @@ export interface components {
                 [key: string]: string[];
             };
         };
+        /** ChangeProjectBoundaryTextRequest */
+        ChangeProjectBoundaryTextRequest: {
+            text: string;
+            /** Format: uuid */
+            version: string;
+        };
+        /** ChangeProjectBoundaryTypeRequest */
+        ChangeProjectBoundaryTypeRequest: {
+            type: components["schemas"]["ProjectBoundaryTypeModel"];
+        };
         /** LogoutModel */
         LogoutModel: {
             signOutUrl: string;
@@ -561,6 +728,12 @@ export interface components {
             position: number | string;
             /** Format: uuid */
             version: string;
+        };
+        /** MoveProjectBoundaryRequest */
+        MoveProjectBoundaryRequest: {
+            type: components["schemas"]["ProjectBoundaryTypeModel"];
+            /** Format: uuid */
+            afterBoundaryId: null | string;
         };
         /** MoveProjectDocumentRequest */
         MoveProjectDocumentRequest: {
@@ -616,6 +789,26 @@ export interface components {
             sharesComplete: boolean;
             items: components["schemas"]["ProjectAreaModel"][];
         };
+        /** ProjectBoundariesModel */
+        ProjectBoundariesModel: {
+            items: components["schemas"]["ProjectBoundaryModel"][];
+        };
+        /** ProjectBoundaryModel */
+        ProjectBoundaryModel: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["ProjectBoundaryTypeModel"];
+            /** Format: int32 */
+            position: number | string;
+            text: string;
+            description: string;
+            /** Format: uuid */
+            sourceDocumentId: null | string;
+            /** Format: uuid */
+            version: string;
+        };
+        /** @enum {unknown} */
+        ProjectBoundaryTypeModel: "constraint" | "assumption" | "exclusion";
         /** ProjectContextModel */
         ProjectContextModel: {
             text: string;
@@ -623,6 +816,8 @@ export interface components {
             documentCount: number | string;
             /** Format: int32 */
             outdatedCount: number | string;
+            /** Format: int32 */
+            boundaryCount: number | string;
         };
         /** ProjectDocumentListModel */
         ProjectDocumentListModel: {
@@ -715,6 +910,11 @@ export interface components {
             /** Format: uuid */
             version: string;
         };
+        /** RestoredProjectBoundaryModel */
+        RestoredProjectBoundaryModel: {
+            boundary: components["schemas"]["ProjectBoundaryModel"];
+            sourceRemoved: boolean;
+        };
         /** RestoredWorkItemIdModel */
         RestoredWorkItemIdModel: {
             /** Format: uuid */
@@ -727,6 +927,15 @@ export interface components {
             items: components["schemas"]["ProjectWorkItemModel"][];
             ids: components["schemas"]["RestoredWorkItemIdModel"][];
             atTopLevel: boolean;
+        };
+        /** RestoreProjectBoundaryRequest */
+        RestoreProjectBoundaryRequest: {
+            type: components["schemas"]["ProjectBoundaryTypeModel"];
+            previousBoundaryIds: string[];
+            text: string;
+            description: string;
+            /** Format: uuid */
+            sourceDocumentId: null | string;
         };
         /** RestoreWorkItemRequest */
         RestoreWorkItemRequest: {
@@ -746,6 +955,13 @@ export interface components {
             parentWorkItemId: null | string;
             previousSiblingIds: string[];
             items: components["schemas"]["RestoreWorkItemRequest"][];
+        };
+        /** SetProjectBoundarySourceRequest */
+        SetProjectBoundarySourceRequest: {
+            /** Format: uuid */
+            sourceDocumentId: null | string;
+            /** Format: uuid */
+            version: string;
         };
         /** SetUpProjectAreasRequest */
         SetUpProjectAreasRequest: {
@@ -1208,6 +1424,744 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectAreasModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetProjectBoundaries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectBoundariesModel"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddProjectBoundaries: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddProjectBoundariesRequest"];
+                "text/json": components["schemas"]["AddProjectBoundariesRequest"];
+                "application/*+json": components["schemas"]["AddProjectBoundariesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectBoundariesModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ChangeProjectBoundaryText: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                boundaryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeProjectBoundaryTextRequest"];
+                "text/json": components["schemas"]["ChangeProjectBoundaryTextRequest"];
+                "application/*+json": components["schemas"]["ChangeProjectBoundaryTextRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectBoundaryModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DescribeProjectBoundary: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                boundaryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DescribeProjectBoundaryRequest"];
+                "text/json": components["schemas"]["DescribeProjectBoundaryRequest"];
+                "application/*+json": components["schemas"]["DescribeProjectBoundaryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectBoundaryModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    SetProjectBoundarySource: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                boundaryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetProjectBoundarySourceRequest"];
+                "text/json": components["schemas"]["SetProjectBoundarySourceRequest"];
+                "application/*+json": components["schemas"]["SetProjectBoundarySourceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectBoundaryModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MoveProjectBoundary: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                boundaryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveProjectBoundaryRequest"];
+                "text/json": components["schemas"]["MoveProjectBoundaryRequest"];
+                "application/*+json": components["schemas"]["MoveProjectBoundaryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectBoundaryModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    ChangeProjectBoundaryType: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                boundaryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeProjectBoundaryTypeRequest"];
+                "text/json": components["schemas"]["ChangeProjectBoundaryTypeRequest"];
+                "application/*+json": components["schemas"]["ChangeProjectBoundaryTypeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectBoundaryModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteProjectBoundary: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                boundaryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedProjectBoundaryModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RestoreProjectBoundary: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreProjectBoundaryRequest"];
+                "text/json": components["schemas"]["RestoreProjectBoundaryRequest"];
+                "application/*+json": components["schemas"]["RestoreProjectBoundaryRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RestoredProjectBoundaryModel"];
                 };
             };
             /** @description Bad Request */

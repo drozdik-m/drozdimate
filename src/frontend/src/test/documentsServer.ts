@@ -45,8 +45,11 @@ export function storedDocument(name: string, values: Partial<StoredDocument> = {
   };
 }
 
-/** The documents of one project as the server holds them, with its refusals and the answers it keeps for repeated requests */
-export function documentsServer(initial: readonly StoredDocument[] = []) {
+/**
+ * The documents of one project as the server holds them, with its refusals and the answers it keeps for repeated requests.
+ * `countBoundaries` tells how many boundaries the context has.
+ */
+export function documentsServer(initial: readonly StoredDocument[] = [], countBoundaries: () => number = () => 0) {
   const state = {
     documents: [...initial],
     version: createId(),
@@ -189,14 +192,16 @@ export function documentsServer(initial: readonly StoredDocument[] = []) {
 
   const context = () => {
     const current = state.documents.filter((document) => document.state === 'current');
-    if (current.length === 0) {
+    const boundaryCount = countBoundaries();
+    if (current.length === 0 && boundaryCount === 0) {
       return problem(400, { code: 'ProjectContextEmpty' });
     }
     // Only the names and contents: the exact text is the server's and has its tests there
     const model: Schemas['ProjectContextModel'] = {
-      text: current.map(({ name, content }) => `${name}: ${content}`).join('\n'),
+      text: [...(boundaryCount > 0 ? [`Boundaries: ${boundaryCount}`] : []), ...current.map(({ name, content }) => `${name}: ${content}`)].join('\n'),
       documentCount: current.length,
       outdatedCount: state.documents.length - current.length,
+      boundaryCount,
     };
     return model;
   };

@@ -287,7 +287,8 @@ export class TreeDrag {
     const group = this.groupOf(groupId)?.label ?? '';
     const parent = parentId === null ? undefined : this.rowOf(parentId)?.label;
     const where = position === undefined ? 'At the end' : `Position ${position}`;
-    return `${where}, level ${depth}${parent === undefined ? '' : `, under ${parent}`}, in ${group}.`;
+    const level = this.readInput().maxDepth > 1 ? `, level ${depth}` : '';
+    return `${where}${level}${parent === undefined ? '' : `, under ${parent}`}, in ${group}.`;
   }
 
   private remaining(sourceId: string): SortableTreeGroup[] {

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.WorkItems;
@@ -20,6 +21,7 @@ namespace Drozdimate.Domain.Projects;
 /// Documents work the same way, with <see cref="DocumentsConcurrencyToken"/> for the list and <see cref="ProjectDocument.ConcurrencyToken"/> for the texts of each document. They are loaded only when needed.
 /// The <see cref="EstimationSettings"/> have one too, <see cref="EstimationConcurrencyToken"/>, for the same reason.
 /// The work items are in the <see cref="WorkBreakdown"/>, which has its own versions too and is loaded only when needed.
+/// So are the constraints, assumptions and exclusions in the <see cref="BoundaryList"/>.
 /// </remarks>
 public class Project : IAggregateRoot<Guid>
 {
@@ -119,7 +121,7 @@ public class Project : IAggregateRoot<Guid>
     public const string DocumentsBusyErrorCode = "ProjectDocumentsBusy";
 
     /// <summary>
-    /// The code of composing the context of a project without a current document.
+    /// The code of composing the context of a project that has neither a current document nor a boundary.
     /// </summary>
     public const string ContextEmptyErrorCode = "ProjectContextEmpty";
 
@@ -198,6 +200,14 @@ public class Project : IAggregateRoot<Guid>
     public WorkBreakdown? WorkBreakdown { get; private set; }
 
     /// <summary>
+    /// Gets the project's constraints, assumptions and exclusions; <see langword="null"/> when they were not loaded.
+    /// </summary>
+    /// <remarks>
+    /// The methods that need them throw <see cref="InvalidOperationException"/> when they are missing, because a list that only looks empty would pass the limit.
+    /// </remarks>
+    public BoundaryList? BoundaryList { get; private set; }
+
+    /// <summary>
     /// Gets the project's documents in their order, never more than <see cref="MaxDocuments"/>; <see langword="null"/> when they were not loaded.
     /// </summary>
     /// <remarks>
@@ -217,11 +227,14 @@ public class Project : IAggregateRoot<Guid>
     private WorkBreakdown LoadedWorkBreakdown
         => WorkBreakdown ?? throw new InvalidOperationException("The project was loaded without its work breakdown.");
 
+    private BoundaryList LoadedBoundaryList
+        => BoundaryList ?? throw new InvalidOperationException("The project was loaded without its boundaries.");
+
     private List<ProjectDocument> LoadedDocuments
         => _documents ?? throw new InvalidOperationException("The project was loaded without its documents.");
 
     /// <summary>
-    /// Creates a project without areas and documents whose only member is its creator.
+    /// Creates a project without areas, documents and boundaries whose only member is its creator.
     /// </summary>
     /// <param name="name">The name.</param>
     /// <param name="creatorUserId">The user record of the person creating the project.</param>
@@ -234,7 +247,7 @@ public class Project : IAggregateRoot<Guid>
             throw new ArgumentException("A project needs a creator.", nameof(creatorUserId));
         }
 
-        var project = new Project { Name = name, WorkBreakdown = WorkBreakdown.Create(), _documents = [] };
+        var project = new Project { Name = name, WorkBreakdown = WorkBreakdown.Create(), BoundaryList = BoundaryList.Create(), _documents = [] };
         project._members.Add(ProjectMember.Create(creatorUserId));
         return project;
     }
@@ -743,7 +756,7 @@ public class Project : IAggregateRoot<Guid>
     }
 
     /// <summary>
-    /// Removes a document with its content; the documents after it move up by one.
+    /// Removes a document with its content; the documents after it move up by one, and boundaries that came from it lose their source.
     /// </summary>
     /// <param name="documentId">The document.</param>
     /// <param name="expectedVersion">The document's <see cref="ProjectDocument.ConcurrencyToken"/> the person saw.</param>
@@ -752,19 +765,21 @@ public class Project : IAggregateRoot<Guid>
     public void RemoveDocument(Guid documentId, Guid expectedVersion)
     {
         var documents = LoadedDocuments;
+        var boundaryList = LoadedBoundaryList;
         var document = FindDocument(documentId);
         EnsureDocumentVersion(document, expectedVersion);
 
+        boundaryList.ForgetSource(documentId);
         documents.Remove(document);
         NumberDocuments(documents.OrderBy(e => e.Position));
         DocumentsConcurrencyToken = Guid.CreateVersion7();
     }
 
     /// <summary>
-    /// Puts all current documents into one text for an AI assistant. The contents of all documents have to be loaded.
+    /// Puts the boundaries and all current documents into one text for an AI assistant. The boundaries and the contents of all documents have to be loaded.
     /// </summary>
-    /// <returns>The text, with the numbers of included and left out documents.</returns>
-    /// <exception cref="BusinessRuleValidationException">The project has no current document: code <see cref="ContextEmptyErrorCode"/>.</exception>
+    /// <returns>The text, with the numbers of boundaries and of included and left out documents.</returns>
+    /// <exception cref="BusinessRuleValidationException">The project has neither a current document nor a boundary: code <see cref="ContextEmptyErrorCode"/>.</exception>
     public ProjectContext ComposeContext()
     {
         var documents = LoadedDocuments;
@@ -773,16 +788,143 @@ public class Project : IAggregateRoot<Guid>
             throw new InvalidOperationException("The project was loaded without the contents of its documents.");
         }
 
-        var current = documents.Where(e => e.State == ProjectDocumentState.Current).OrderBy(e => e.Position).ToList();
-        if (current.Count == 0)
+        var boundaries = LoadedBoundaryList.Boundaries.ToList();
+        if (boundaries.Count == 0 && !documents.Exists(e => e.State == ProjectDocumentState.Current))
         {
             throw new ErrorBuilder()
                 .WithCode(ContextEmptyErrorCode)
-                .WithMessage("The project has no current document.")
+                .WithMessage("The project has neither a current document nor a boundary.")
                 .BuildValidationException();
         }
 
-        return ProjectContext.Compose(Name, current, documents.Count - current.Count);
+        return ProjectContext.Compose(Name, documents, boundaries);
+    }
+
+    /// <summary>
+    /// Adds boundaries of one type after its last one, all of them or none.
+    /// </summary>
+    /// <param name="type">The type.</param>
+    /// <param name="texts">The statements, in their order.</param>
+    /// <returns>The new boundaries.</returns>
+    /// <exception cref="BusinessRuleValidationException">The project would have too many boundaries: code <see cref="Boundaries.BoundaryList.LimitReachedErrorCode"/>.</exception>
+    public IReadOnlyList<ProjectBoundary> AddBoundaries(BoundaryType type, IReadOnlyList<BoundaryText> texts)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(texts);
+        return LoadedBoundaryList.Add(type, texts);
+    }
+
+    /// <summary>
+    /// Replaces the statement of a boundary.
+    /// </summary>
+    /// <param name="boundaryId">The boundary.</param>
+    /// <param name="text">The new statement.</param>
+    /// <param name="expectedVersion">The boundary's <see cref="ProjectBoundary.ConcurrencyToken"/> the person saw when they started editing.</param>
+    /// <returns>The boundary, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such boundary.</exception>
+    /// <exception cref="BusinessConflictException">The boundary changed since that version: code <see cref="Boundaries.BoundaryList.BoundaryChangedErrorCode"/>.</exception>
+    public ProjectBoundary ChangeBoundaryText(Guid boundaryId, BoundaryText text, Guid expectedVersion)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        return LoadedBoundaryList.ChangeText(boundaryId, text, expectedVersion);
+    }
+
+    /// <summary>
+    /// Replaces the description of a boundary.
+    /// </summary>
+    /// <param name="boundaryId">The boundary.</param>
+    /// <param name="description">The new description.</param>
+    /// <param name="expectedVersion">The boundary's <see cref="ProjectBoundary.ConcurrencyToken"/> the person saw when they started editing.</param>
+    /// <returns>The boundary, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such boundary.</exception>
+    /// <exception cref="BusinessConflictException">The boundary changed since that version: code <see cref="Boundaries.BoundaryList.BoundaryChangedErrorCode"/>.</exception>
+    public ProjectBoundary DescribeBoundary(Guid boundaryId, BoundaryDescription description, Guid expectedVersion)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+        return LoadedBoundaryList.Describe(boundaryId, description, expectedVersion);
+    }
+
+    /// <summary>
+    /// Sets, replaces or removes the document a boundary comes from. The documents have to be loaded.
+    /// </summary>
+    /// <param name="boundaryId">The boundary.</param>
+    /// <param name="documentId">A document of this project, current or outdated, or <see langword="null"/> for none.</param>
+    /// <param name="expectedVersion">The boundary's <see cref="ProjectBoundary.ConcurrencyToken"/> the person saw.</param>
+    /// <returns>The boundary, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such boundary.</exception>
+    /// <exception cref="BusinessConflictException">The boundary changed since that version: code <see cref="Boundaries.BoundaryList.BoundaryChangedErrorCode"/>.</exception>
+    /// <exception cref="BusinessRuleValidationException">The project has no such document: code <see cref="Boundaries.BoundaryList.SourceNotFoundErrorCode"/>.</exception>
+    public ProjectBoundary SetBoundarySource(Guid boundaryId, Guid? documentId, Guid expectedVersion)
+    {
+        var boundaryList = LoadedBoundaryList;
+        if (documentId is not null && !HasDocument(documentId.Value))
+        {
+            const string message = "The document does not exist in this project.";
+            throw new ErrorBuilder()
+                .WithCode(BoundaryList.SourceNotFoundErrorCode)
+                .WithMessage(message)
+                .WithDetail(nameof(ProjectBoundary.SourceDocumentId), message)
+                .BuildValidationException();
+        }
+
+        return boundaryList.SetSource(boundaryId, documentId, expectedVersion);
+    }
+
+    /// <summary>
+    /// Moves a boundary to another place of its type or of another one; its content and its version stay.
+    /// </summary>
+    /// <remarks>
+    /// The place is relative to a neighbor, so it keeps its meaning when others change the list in between.
+    /// A move to the boundary's current place changes nothing, not even the version of the list.
+    /// </remarks>
+    /// <param name="boundaryId">The boundary.</param>
+    /// <param name="type">The target type.</param>
+    /// <param name="afterBoundaryId">The boundary of the target type to follow, or <see langword="null"/> for the first place.</param>
+    /// <returns>The moved boundary.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such boundary.</exception>
+    /// <exception cref="BusinessConflictException">The neighbor is not another boundary of the target type: code <see cref="Boundaries.BoundaryList.MoveTargetChangedErrorCode"/>.</exception>
+    public ProjectBoundary MoveBoundary(Guid boundaryId, BoundaryType type, Guid? afterBoundaryId)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        return LoadedBoundaryList.Move(boundaryId, type, afterBoundaryId);
+    }
+
+    /// <summary>
+    /// Makes a boundary the last one of another type; its content and its version stay. The type it already has changes nothing.
+    /// </summary>
+    /// <param name="boundaryId">The boundary.</param>
+    /// <param name="type">The new type.</param>
+    /// <returns>The moved boundary.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such boundary.</exception>
+    public ProjectBoundary ChangeBoundaryType(Guid boundaryId, BoundaryType type)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        return LoadedBoundaryList.ChangeType(boundaryId, type);
+    }
+
+    /// <summary>
+    /// Removes a boundary; those after it move up by one.
+    /// </summary>
+    /// <param name="boundaryId">The boundary.</param>
+    /// <returns>A copy that <see cref="RestoreBoundary"/> can put back.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such boundary.</exception>
+    public DeletedBoundary RemoveBoundary(Guid boundaryId) => LoadedBoundaryList.Remove(boundaryId);
+
+    /// <summary>
+    /// Puts a removed boundary back, as a new one with a new id. The documents have to be loaded.
+    /// </summary>
+    /// <remarks>
+    /// It returns after the nearest former neighbor that is still in its type, else to the first place. A source that no longer exists is left out.
+    /// </remarks>
+    /// <param name="deleted">The copy.</param>
+    /// <returns>The new boundary, and whether its source was left out.</returns>
+    /// <exception cref="BusinessRuleValidationException">The project would have too many boundaries: code <see cref="Boundaries.BoundaryList.LimitReachedErrorCode"/>.</exception>
+    public RestoredBoundary RestoreBoundary(DeletedBoundary deleted)
+    {
+        ArgumentNullException.ThrowIfNull(deleted);
+        var boundaryList = LoadedBoundaryList;
+        var isSourceGone = deleted.SourceDocumentId is not null && !HasDocument(deleted.SourceDocumentId.Value);
+        return new RestoredBoundary(boundaryList.Restore(deleted, isSourceGone ? null : deleted.SourceDocumentId), isSourceGone);
     }
 
     /// <summary>
@@ -1008,6 +1150,8 @@ public class Project : IAggregateRoot<Guid>
 
     private ProjectArea FindArea(Guid areaId)
         => _areas.Find(e => e.Id == areaId) ?? throw new BusinessNotFoundException("The area does not exist.");
+
+    private bool HasDocument(Guid documentId) => LoadedDocuments.Exists(e => e.Id == documentId);
 
     private ProjectDocument FindDocument(Guid documentId)
         => LoadedDocuments.Find(e => e.Id == documentId) ?? throw new BusinessNotFoundException("The document does not exist.");

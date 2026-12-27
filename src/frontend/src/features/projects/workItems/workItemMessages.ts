@@ -1,5 +1,6 @@
 import { ApiError } from '@/lib/api/errors';
 import { maxWorkItemLevels, maxWorkItems } from '../limits';
+import type { WorkItemField } from './pendingWorkItems';
 
 /** Why the estimate of an item that got children is not saved */
 export const isBranchMessage = 'This item has children now, so it is not estimated itself.';
@@ -15,8 +16,6 @@ const messages: Readonly<Partial<Record<string, string>>> = {
   WorkItemMoveIntoItself: 'An item cannot be moved into itself.',
 };
 
-export const noAnswerMessage = 'The server gave no clear answer.';
-
 /** Why a change was refused, in words for the person */
 export function refusalMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -25,3 +24,8 @@ export function refusalMessage(error: unknown): string {
   }
   return 'Something went wrong.';
 }
+
+const fieldNames: Readonly<Record<WorkItemField, string>> = { name: 'the name', description: 'the description of', estimate: 'the estimate of' };
+
+/** Names a part of an item for screen readers, such as "the estimate of Login" */
+export const fieldWords = (field: WorkItemField, name: string) => `${fieldNames[field]} ${name}`;

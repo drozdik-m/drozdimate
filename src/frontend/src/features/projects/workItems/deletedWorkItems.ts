@@ -1,4 +1,5 @@
 import type { WorkItem } from '../api';
+import { withDeletedNeighbors } from '../changes/pendingChange';
 
 /** What the order of siblings needs to know about an item that was deleted and can still be undone */
 export interface DeletedPlace {
@@ -13,26 +14,10 @@ export interface DeletedPlace {
 /** Whether two items were deleted from under the same parent */
 const areSiblings = (a: DeletedPlace, b: DeletedPlace) => a.areaId === b.areaId && a.parentWorkItemId === b.parentWorkItemId;
 
-/**
- * Adds the siblings that wait for their own undo to the earlier siblings of a new delete, each where it was.
- * The server knows only the siblings that still exist, so without this the original order would be lost
- * when neighbors are undone in another order than they were deleted.
- * `earlier` are the deletes that can still be undone, oldest first.
- */
+/** Adds the siblings that wait for their own undo to the earlier siblings of a new delete. `earlier` are the deletes that can still be undone, oldest first */
 export function withDeletedSiblings(deleted: DeletedPlace, earlier: readonly DeletedPlace[]): string[] {
-  const siblingIds = [...deleted.previousSiblingIds];
-
-  for (const other of earlier) {
-    // It stood after this item when it was deleted
-    const isAfter = other.previousSiblingIds.includes(deleted.id);
-    if (!areSiblings(other, deleted) || isAfter || siblingIds.includes(other.id) || other.id === deleted.id) {
-      continue;
-    }
-    const neighbor = other.previousSiblingIds.find((id) => siblingIds.includes(id));
-    siblingIds.splice(neighbor === undefined ? siblingIds.length : siblingIds.indexOf(neighbor), 0, other.id);
-  }
-
-  return siblingIds;
+  const toPosition = ({ id, previousSiblingIds }: DeletedPlace) => ({ id, previousIds: previousSiblingIds });
+  return withDeletedNeighbors(toPosition(deleted), earlier.filter((other) => areSiblings(other, deleted)).map(toPosition));
 }
 
 /** How a message names a delete, such as `"Login" and 7 items under it` */

@@ -1,4 +1,5 @@
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.WorkItems;
@@ -18,13 +19,18 @@ internal static class TestProjectSeed
     /// </summary>
     /// <param name="userId">The user record of the person who becomes the only member.</param>
     /// <param name="now">The current time.</param>
-    /// <returns>The project with its documents, areas and work items.</returns>
+    /// <returns>The project with its documents, boundaries, areas and work items.</returns>
     public static Project Create(Guid userId, DateTimeOffset now)
     {
         var project = Project.Create(ProjectName.CreateOrThrow(TestProjectContent.Name), userId);
         foreach (var document in TestProjectContent.Documents)
         {
             AddDocument(project, document, userId, now);
+        }
+
+        foreach (var boundary in TestProjectContent.Boundaries)
+        {
+            AddBoundary(project, boundary);
         }
 
         var seedAreas = TestProjectContent.Areas;
@@ -48,6 +54,21 @@ internal static class TestProjectSeed
 
         // A new document is current already, and marking it so changes nothing
         project.MarkDocument(document.Id, seedDocument.State, userId, now);
+    }
+
+    private static void AddBoundary(Project project, SeedBoundary seedBoundary)
+    {
+        var boundary = project.AddBoundaries(seedBoundary.Type, [BoundaryText.CreateOrThrow(seedBoundary.Text)])[0];
+        if (seedBoundary.Description.Length > 0)
+        {
+            project.DescribeBoundary(boundary.Id, BoundaryDescription.CreateOrThrow(Normalize(seedBoundary.Description)), boundary.ConcurrencyToken);
+        }
+
+        if (seedBoundary.Source is not null)
+        {
+            var source = project.Documents?.Single(e => e.Name.Value == seedBoundary.Source);
+            project.SetBoundarySource(boundary.Id, source?.Id, boundary.ConcurrencyToken);
+        }
     }
 
     private static ProjectAreaDefinition ToDefinition(SeedArea area)

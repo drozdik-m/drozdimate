@@ -1,4 +1,4 @@
-import { Calculator, ChevronDown, ChevronRight, Copy, Ellipsis, ListPlus, LoaderCircle, NotebookPen, Trash2 } from 'lucide-react';
+import { Calculator, ChevronDown, ChevronRight, Copy, Ellipsis, ListPlus, NotebookPen, Trash2 } from 'lucide-react';
 import { memo, useId, useRef, useState, type ReactNode } from 'react';
 import { Button, IconButton } from '@/components/ui/Button';
 import { InlineEdit } from '@/components/ui/InlineEdit';
@@ -11,8 +11,11 @@ import type { EffortSums } from '../estimation/effort';
 import { estimateTextsLine, type EstimateField } from '../estimation/estimate';
 import { maxWorkItemLevels } from '../limits';
 import { toSingleLine, workItemNameSchema } from '../schemas';
-import type { ChangeFailure, WorkItemField, WorkItemStatus } from '../workItems/pendingWorkItems';
+import type { WorkItemField, WorkItemStatus } from '../workItems/pendingWorkItems';
+import { fieldWords } from '../workItems/workItemMessages';
 import { EstimateCells, type EstimateActions } from './EstimateCells';
+import { FailureActions, RowProblem } from './FailureActions';
+import { RowSaving } from './RowSaving';
 import styles from './WorkItemRow.module.scss';
 
 /** What a row can ask for. Pass the same object every time, so rows that did not change need not render again */
@@ -176,12 +179,7 @@ export const WorkItemRow = memo(function WorkItemRow({
               <span className={styles.SrOnly}>{hiddenCount === 1 ? '1 item hidden' : `${hiddenCount} items hidden`}</span>
             </span>
           )}
-          {status.isSaving && (
-            <span className={styles.Saving}>
-              <LoaderCircle aria-hidden="true" />
-              <span className={styles.SrOnly}>Saving</span>
-            </span>
-          )}
+          {status.isSaving && <RowSaving />}
           {/* The space stays reserved, so names end at the same place */}
           <span className={styles.Info}>
             {description !== '' && !status.isGone && (
@@ -317,12 +315,12 @@ export const WorkItemRow = memo(function WorkItemRow({
       )}
       {!status.isGone && status.nameFailure && (
         <SortableTree.FullRow columns={columns}>
-          <FailureActions id={id} name={name} field="name" failure={status.nameFailure} actions={actions} />
+          <FailureActions id={id} what={fieldWords('name', name)} field="name" failure={status.nameFailure} actions={actions} />
         </SortableTree.FullRow>
       )}
       {!status.isGone && status.estimateFailure && !estimateProblem && (
         <SortableTree.FullRow columns={columns}>
-          <FailureActions id={id} name={name} field="estimate" failure={status.estimateFailure} canRetry={!isBranch} actions={actions}>
+          <FailureActions id={id} what={fieldWords('estimate', name)} field="estimate" failure={status.estimateFailure} canRetry={!isBranch} actions={actions}>
             {/* The cells of a branch show sums, so the typed numbers stand here */}
             {isBranch && status.typedEstimate && <TypedEstimate texts={status.typedEstimate} />}
           </FailureActions>
@@ -331,7 +329,7 @@ export const WorkItemRow = memo(function WorkItemRow({
       {/* The open description shows its own problem */}
       {!status.isGone && status.descriptionFailure && !describing && (
         <SortableTree.FullRow columns={columns}>
-          <FailureActions id={id} name={name} field="description" failure={status.descriptionFailure} actions={actions} />
+          <FailureActions id={id} what={fieldWords('description', name)} field="description" failure={status.descriptionFailure} actions={actions} />
         </SortableTree.FullRow>
       )}
 
@@ -344,60 +342,11 @@ export const WorkItemRow = memo(function WorkItemRow({
 function Problem({ columns, children }: { columns: number; children: ReactNode }) {
   return (
     <SortableTree.FullRow columns={columns}>
-      <div className={styles.Problem}>{children}</div>
+      <RowProblem>{children}</RowProblem>
     </SortableTree.FullRow>
   );
 }
 
 function TypedEstimate({ texts }: { texts: NonNullable<WorkItemStatus['typedEstimate']> }) {
   return <p>Your numbers: {estimateTextsLine(texts)} (optimistic / most likely / pessimistic)</p>;
-}
-
-interface FailureActionsProps {
-  id: string;
-  name: string;
-  field: WorkItemField;
-  failure: ChangeFailure;
-  /** Off when the same change can never be stored */
-  canRetry?: boolean;
-  /** More about what was typed */
-  children?: ReactNode;
-  actions: Pick<WorkItemRowActions, 'onRetry' | 'onDiscard' | 'onLoadLatest'>;
-}
-
-const fieldNames: Readonly<Record<WorkItemField, string>> = { name: 'the name', description: 'the description of', estimate: 'the estimate of' };
-
-/** Why something typed is not stored and what can be done about it. A toast has announced it already */
-export function FailureActions({ id, name, field, failure, canRetry = true, children, actions }: FailureActionsProps) {
-  const context = (
-    <span className={styles.SrOnly}>
-      {' '}
-      {fieldNames[field]} {name}
-    </span>
-  );
-
-  return (
-    <div className={styles.Problem}>
-      <p>
-        <strong>Not saved.</strong> {failure.message}
-      </p>
-      {children}
-      {failure.reason === 'changed' ? (
-        <Button size="sm" variant="secondary" onClick={() => actions.onLoadLatest(id, field)}>
-          Load latest{context}
-        </Button>
-      ) : (
-        <>
-          {canRetry && (
-            <Button size="sm" variant="secondary" onClick={() => actions.onRetry(id, field)}>
-              Retry{context}
-            </Button>
-          )}
-          <Button size="sm" variant="ghost" onClick={() => actions.onDiscard(id, field)}>
-            Discard{context}
-          </Button>
-        </>
-      )}
-    </div>
-  );
 }

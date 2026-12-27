@@ -59,6 +59,24 @@ internal static class ProjectEndpoints
             previousSiblingIds = Array.Empty<Guid>(),
             items = new[] { new { id = Guid.NewGuid(), parentWorkItemId = (Guid?)null, name = "Restored", description = string.Empty, estimate = (object?)null } },
         }),
+
+        // Boundaries
+        ["GET api/projects/{projectId:guid}/boundaries"] = (_, _) => (string.Empty, null),
+        ["POST api/projects/{projectId:guid}/boundaries"] = (_, _) => (string.Empty, new { type = "constraint", texts = new[] { "New" } }),
+        ["PUT api/projects/{projectId:guid}/boundaries/{boundaryId:guid}/text"] = (e, _) => (string.Empty, new { text = "Changed", version = e.Boundary.ConcurrencyToken }),
+        ["PUT api/projects/{projectId:guid}/boundaries/{boundaryId:guid}/description"] = (e, _) => (string.Empty, new { description = "Details.", version = e.Boundary.ConcurrencyToken }),
+        ["PUT api/projects/{projectId:guid}/boundaries/{boundaryId:guid}/source"] = (e, _) => (string.Empty, new { sourceDocumentId = (Guid?)null, version = e.Boundary.ConcurrencyToken }),
+        ["PUT api/projects/{projectId:guid}/boundaries/{boundaryId:guid}/place"] = (_, _) => (string.Empty, new { type = "exclusion", afterBoundaryId = (Guid?)null }),
+        ["PUT api/projects/{projectId:guid}/boundaries/{boundaryId:guid}/type"] = (_, _) => (string.Empty, new { type = "exclusion" }),
+        ["DELETE api/projects/{projectId:guid}/boundaries/{boundaryId:guid}"] = (_, _) => (string.Empty, null),
+        ["POST api/projects/{projectId:guid}/boundaries/restore"] = (_, _) => (string.Empty, new
+        {
+            type = "constraint",
+            previousBoundaryIds = Array.Empty<Guid>(),
+            text = "Restored",
+            description = string.Empty,
+            sourceDocumentId = (Guid?)null,
+        }),
     };
 
     /// <summary>
@@ -70,7 +88,7 @@ internal static class ProjectEndpoints
     /// Builds the request a member of the project would send.
     /// </summary>
     /// <param name="endpoint">The name of the endpoint.</param>
-    /// <param name="scenario">The project with its areas, documents and work items.</param>
+    /// <param name="scenario">The project with its areas, documents, work items and boundaries.</param>
     /// <param name="addressed">The project to address instead of the scenario's own.</param>
     /// <returns>The method, the path and the body.</returns>
     public static (HttpMethod Method, string Path, object? Body) Of(string endpoint, ProjectEndpointScenario scenario, Project? addressed = null)
@@ -84,7 +102,8 @@ internal static class ProjectEndpoints
             .Replace("{projectId:guid}", id, StringComparison.Ordinal)
             .Replace("{areaId:guid}", scenario.Area.Id.ToString(), StringComparison.Ordinal)
             .Replace("{documentId:guid}", scenario.Document.Id.ToString(), StringComparison.Ordinal)
-            .Replace("{itemId:guid}", scenario.WorkItem.Id.ToString(), StringComparison.Ordinal);
+            .Replace("{itemId:guid}", scenario.WorkItem.Id.ToString(), StringComparison.Ordinal)
+            .Replace("{boundaryId:guid}", scenario.Boundary.Id.ToString(), StringComparison.Ordinal);
         return (new HttpMethod(parts[0]), $"/{path}{query}", body);
     }
 

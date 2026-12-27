@@ -2,8 +2,9 @@ import { useSuspenseQuery } from '@tanstack/react-query';
 import { Outlet } from '@tanstack/react-router';
 import { SectionLayout } from '@/components/layout/SectionLayout';
 import { projectQuery } from '../api';
+import { BoundariesProvider } from '../boundaries/BoundariesProvider';
+import { SessionNotice } from '../changes/SessionNotice';
 import { ProjectSectionMenu } from '../components/ProjectSectionMenu';
-import { SessionNotice } from '../workItems/SessionNotice';
 import { WorkItemsProvider } from '../workItems/WorkItemsProvider';
 import styles from './ProjectLayout.module.scss';
 
@@ -23,13 +24,15 @@ export function ProjectLayout({ projectId }: ProjectLayoutProps) {
       </h1>
       {/* For every section, so changes on their way and "Undo" survive switching between them */}
       <WorkItemsProvider key={projectId} projectId={projectId}>
-        <SessionNotice />
-        <SectionLayout.Root>
-          <ProjectSectionMenu key={projectId} projectId={projectId} />
-          <SectionLayout.Content>
-            <Outlet />
-          </SectionLayout.Content>
-        </SectionLayout.Root>
+        <BoundariesProvider key={projectId} projectId={projectId}>
+          <SessionNotice />
+          <SectionLayout.Root>
+            <ProjectSectionMenu key={projectId} projectId={projectId} />
+            <SectionLayout.Content>
+              <Outlet />
+            </SectionLayout.Content>
+          </SectionLayout.Root>
+        </BoundariesProvider>
       </WorkItemsProvider>
     </section>
   );

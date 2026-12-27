@@ -1,5 +1,7 @@
 using System.Net;
 using Drozdimate.Business.Api.Projects.Documents;
+using Drozdimate.Domain.Projects.Boundaries;
+using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Server.Tests.Projects.WorkItems;
 
 namespace Drozdimate.Server.Tests.Projects.Documents;
@@ -41,6 +43,37 @@ public sealed class DeleteProjectDocumentTests(ITestOutputHelper testOutputHelpe
         // Assert
         Assert.Empty((await WorkItemScenario.ReadAsync<ProjectDocumentsModel>(response)).Items);
         await scenario.AssertOrderAsync();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Boundaries_lose_the_document_as_their_source_and_keep_their_versions(bool isOutdated)
+    {
+        // Arrange
+        await using var scenario = await DocumentScenario.CreateAsync(
+            _data,
+            ["A", "B"],
+            (project, me) =>
+            {
+                ProjectTestData.AddBoundaries(
+                    project,
+                    me,
+                    new TestBoundary(BoundaryType.Constraint, "From A", "Why", "A"),
+                    new TestBoundary(BoundaryType.Assumption, "From B", Source: "B"),
+                    new TestBoundary(BoundaryType.Exclusion, "Also from A", Source: "A"));
+                var state = isOutdated ? ProjectDocumentState.Outdated : ProjectDocumentState.Current;
+                project.MarkDocument(project.Documents!.First().Id, state, me, ProjectTestData.DocumentsAddedAt);
+            });
+
+        // Act
+        var response = await scenario.SendAsync(HttpMethod.Delete, $"/{scenario["A"].Id}?version={scenario["A"].ConcurrencyToken}");
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var stored = await ProjectTestData.FindProjectWithBoundariesAsync(scenario.App, scenario.Project.Id);
+        Assert.Equal([("From A", null), ("From B", scenario["B"].Id), ("Also from A", (Guid?)null)], stored!.BoundaryList!.Boundaries.Select(e => (e.Text.Value, e.SourceDocumentId)));
+        Assert.Equal(scenario.Project.BoundaryList!.Boundaries.Select(e => e.ConcurrencyToken), stored.BoundaryList.Boundaries.Select(e => e.ConcurrencyToken));
     }
 
     [Fact]

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   areaDescriptionMaxLength,
   areaNameMaxLength,
+  boundaryDescriptionMaxLength,
+  boundaryTextMaxLength,
   documentContentMaxLength,
   documentNameMaxLength,
   documentOriginMaxLength,
@@ -13,6 +15,8 @@ import {
 import {
   areaShareRangeMessage,
   areaShareRequiredMessage,
+  boundaryDescriptionFormSchema,
+  boundaryTextSchema,
   projectAreaFormSchema,
   projectDocumentFormSchema,
   projectNameSchema,
@@ -162,5 +166,35 @@ describe('workItemDescriptionFormSchema', () => {
   it('accepts the longest description and rejects one character more', () => {
     expect(workItemDescriptionFormSchema.safeParse({ description: 'd'.repeat(workItemDescriptionMaxLength) }).success).toBe(true);
     expect(workItemDescriptionFormSchema.safeParse({ description: 'd'.repeat(workItemDescriptionMaxLength + 1) }).success).toBe(false);
+  });
+});
+
+describe('boundaryTextSchema', () => {
+  const messageOf = (text: string) => boundaryTextSchema.safeParse(text).error?.issues[0]?.message;
+
+  it('trims the text and turns every kind of line break into a space', () => {
+    expect(boundaryTextSchema.parse('  Must run\r\nin\vthe\u2028cloud\n')).toBe('Must run in the cloud');
+  });
+
+  it.each(['', '   ', '\n'])('rejects the empty text %j', (text) => {
+    expect(messageOf(text)).toBe('The text of a boundary cannot be empty.');
+  });
+
+  it('accepts the longest text and says how much a longer one is over', () => {
+    expect(messageOf(` ${'t'.repeat(boundaryTextMaxLength)} `)).toBeUndefined();
+    expect(messageOf('t'.repeat(boundaryTextMaxLength + 1))).toBe('1 character too long. A boundary can have at most 500.');
+    expect(messageOf('t'.repeat(boundaryTextMaxLength + 12))).toBe('12 characters too long. A boundary can have at most 500.');
+  });
+});
+
+describe('boundaryDescriptionFormSchema', () => {
+  it('keeps the text exactly and accepts an empty one', () => {
+    expect(boundaryDescriptionFormSchema.parse({ description: ' a\n\nb ' })).toEqual({ description: ' a\n\nb ' });
+    expect(boundaryDescriptionFormSchema.safeParse({ description: '' }).success).toBe(true);
+  });
+
+  it('accepts the longest description and rejects one character more', () => {
+    expect(boundaryDescriptionFormSchema.safeParse({ description: 'd'.repeat(boundaryDescriptionMaxLength) }).success).toBe(true);
+    expect(boundaryDescriptionFormSchema.safeParse({ description: 'd'.repeat(boundaryDescriptionMaxLength + 1) }).success).toBe(false);
   });
 });

@@ -1,8 +1,10 @@
-/** The current documents of a project as one text, as the server composes it */
+/** The boundaries and current documents of a project as one text, as the server composes it */
 export interface ProjectContext {
   text: string;
   /** How many documents are in the text */
   documentCount: number;
+  /** How many boundaries are in the text */
+  boundaryCount: number;
   /** How many outdated documents were left out */
   outdatedCount: number;
 }

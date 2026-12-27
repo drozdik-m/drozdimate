@@ -1,4 +1,5 @@
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure.Conversions.Projects;
@@ -26,6 +27,11 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
     /// The shadow foreign key of a work breakdown to its project; the domain does not hold it.
     /// </summary>
     public const string WorkBreakdownProjectIdPropertyName = "ProjectId";
+
+    /// <summary>
+    /// The shadow foreign key of a list of boundaries to its project; the domain does not hold it.
+    /// </summary>
+    public const string BoundaryListProjectIdPropertyName = "ProjectId";
 
     /// <summary>
     /// The shadow foreign key of a document to its project; the domain does not hold it.
@@ -95,6 +101,13 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         builder.HasOne(x => x.WorkBreakdown)
                .WithOne()
                .HasForeignKey<WorkBreakdown>(WorkBreakdownProjectIdPropertyName)
+               .IsRequired()
+               .OnDelete(DeleteBehavior.Cascade);
+
+        // Not included automatically: only boundary requests, the context and deletes of documents need up to BoundaryList.MaxBoundaries boundaries
+        builder.HasOne(x => x.BoundaryList)
+               .WithOne()
+               .HasForeignKey<BoundaryList>(BoundaryListProjectIdPropertyName)
                .IsRequired()
                .OnDelete(DeleteBehavior.Cascade);
 

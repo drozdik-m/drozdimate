@@ -1,16 +1,8 @@
 @use 'mixins' as *;
+@use './rowStyles' as *;
 
-// Rows are stacked blocks: each covers the bottom border and shadow of the one above, so they stay slim.
-// Off-screen rows cost no layout or paint (005 research R-11). That clips what leaves the item, so the padding holds the shadow
 .Item {
-  padding-block-end: var(--shadow-offset-sm);
-  padding-inline-end: var(--shadow-offset-sm);
-  content-visibility: auto;
-  contain-intrinsic-size: auto calc(var(--work-item-lines) + 2 * var(--border-width) + var(--shadow-offset-sm));
-
-  + .Item {
-    margin-block-start: calc(-1 * (var(--border-width) + var(--shadow-offset-sm)));
-  }
+  @include stacked-item(var(--work-item-lines));
 }
 
 // name | O | M | P | E | actions. The columns after the name are equally wide in every row,
@@ -33,14 +25,10 @@
 
   // The block starts at the level; the handle and the lines stay outside
   &::before {
-    @include brutal-surface(sm, $radius: none);
-
-    position: absolute;
-    inset-block: 0;
-    inset-inline: calc(var(--sortable-tree-start) + (var(--work-item-level) - 1) * var(--sortable-tree-indent)) 0;
-    z-index: -1;
-    content: '';
+    @include row-block(calc(var(--sortable-tree-start) + (var(--work-item-level) - 1) * var(--sortable-tree-indent)));
   }
+
+  @include quiet-actions(var(--work-item-action));
 
   &[data-branch]::before {
     background-color: var(--color-branch-surface);
@@ -154,24 +142,6 @@
   border-radius: var(--radius-sm);
 }
 
-// Appears only when storing takes longer than a moment, so quick entry does not flicker
-.Saving {
-  display: inline-flex;
-  flex-shrink: 0;
-  color: var(--color-text-muted);
-  animation: work-item-appear var(--duration-fast) 600ms both;
-
-  svg {
-    inline-size: var(--icon-size-sm);
-    block-size: var(--icon-size-sm);
-    animation: work-item-spin 1s linear infinite;
-
-    @include reduced-motion {
-      animation: none;
-    }
-  }
-}
-
 .Info {
   --info-trigger-size: var(--work-item-control);
 }
@@ -194,53 +164,6 @@
   display: var(--work-item-menu);
 }
 
-// Quiet until the pointer or the focus reaches the row. In a slim row they stay flat: no border, shadow or movement
-.Row .Action {
-  --button-height: var(--work-item-action);
-
-  color: var(--color-text-muted);
-
-  // The hit area that makes up for the movement
-  &::before {
-    content: none;
-  }
-}
-
-.Row .Action:not([data-disabled]):is(:hover, :active) {
-  border-color: transparent;
-  transform: none;
-
-  @include brutal-shadow(none);
-}
-
-.Row:hover .Action:not(:disabled, [data-disabled], :hover),
-.Row:focus-within .Action:not(:disabled, [data-disabled], :hover) {
-  color: var(--color-text);
-}
-
-.Row .Action[data-disabled] {
-  color: var(--color-disabled-text);
-  background: none;
-  border-color: transparent;
-}
-
-.Problem {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-  align-items: center;
-  padding: var(--space-2) var(--space-3);
-  margin-block: var(--space-2);
-  margin-inline-start: var(--sortable-tree-start);
-  color: var(--color-on-danger-surface);
-  background-color: var(--color-danger-surface);
-  border: var(--border-width) solid var(--color-danger);
-
-  p {
-    margin: 0;
-  }
-}
-
 .GoneDescription {
   inline-size: 100%;
   max-block-size: 12lh;
@@ -251,16 +174,4 @@
 
 .SrOnly {
   @include visually-hidden;
-}
-
-@keyframes work-item-appear {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes work-item-spin {
-  to {
-    transform: rotate(1turn);
-  }
 }

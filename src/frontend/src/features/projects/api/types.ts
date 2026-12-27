@@ -125,6 +125,34 @@ export function toWorkItems(models: readonly ProjectWorkItemModel[]): WorkItem[]
     }));
 }
 
+export type BoundaryType = components['schemas']['ProjectBoundaryTypeModel'];
+
+/** The copy of a deleted boundary, which an undo sends back */
+export type DeletedBoundary = components['schemas']['DeletedProjectBoundaryModel'];
+
+/** One boundary. A list of them holds each type in its order, so there is no position */
+export interface Boundary {
+  id: string;
+  type: BoundaryType;
+  text: string;
+  /** Plain text; may be empty */
+  description: string;
+  /** The document it comes from */
+  sourceDocumentId: string | null;
+  /** Changes with the text, the description and the source, which send it back; a move keeps it */
+  version: string;
+}
+
+/** Turns one answer into a plain boundary */
+export function toBoundary({ id, type, text, description, sourceDocumentId, version }: components['schemas']['ProjectBoundaryModel']): Boundary {
+  return { id, type, text, description, sourceDocumentId, version };
+}
+
+/** Turns an answer into plain boundaries once, at the API edge */
+export function toBoundaries({ items }: components['schemas']['ProjectBoundariesModel']): Boundary[] {
+  return [...items].sort((a, b) => Number(a.position) - Number(b.position)).map(toBoundary);
+}
+
 type ProjectDocumentListModel = components['schemas']['ProjectDocumentListModel'];
 
 export type ProjectDocumentState = components['schemas']['ProjectDocumentStateModel'];

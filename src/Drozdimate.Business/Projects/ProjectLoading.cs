@@ -1,5 +1,6 @@
 using Drozdimate.Business.Idempotency;
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure;
 using Drozdimate.Infrastructure.Configurations.Projects;
@@ -73,6 +74,39 @@ internal static class ProjectLoading
             ?? throw ProjectMapping.NotFound();
 
     /// <summary>
+    /// Loads a project as <see cref="LoadForMemberAsync"/> does, together with its boundaries.
+    /// </summary>
+    /// <param name="context">The domain context.</param>
+    /// <param name="id">The project id.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The project.</returns>
+    /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
+    public static async Task<Project> LoadWithBoundariesAsync(AppDomainContext context, Guid id, CancellationToken cancellationToken)
+        => await context.Projects
+            .AsSplitQuery()
+            .Include(e => e.BoundaryList)
+            .Where(e => e.Id == id)
+            .SingleOrDefaultAsync(cancellationToken)
+            ?? throw ProjectMapping.NotFound();
+
+    /// <summary>
+    /// Loads a project as <see cref="LoadWithBoundariesAsync"/> does, together with its documents, but without their contents.
+    /// </summary>
+    /// <param name="context">The domain context.</param>
+    /// <param name="id">The project id.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The project.</returns>
+    /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
+    public static async Task<Project> LoadWithBoundariesAndDocumentsAsync(AppDomainContext context, Guid id, CancellationToken cancellationToken)
+        => await context.Projects
+            .AsSplitQuery()
+            .Include(e => e.BoundaryList)
+            .Include(e => e.Documents)
+            .Where(e => e.Id == id)
+            .SingleOrDefaultAsync(cancellationToken)
+            ?? throw ProjectMapping.NotFound();
+
+    /// <summary>
     /// Changes the work items of a project once per idempotency key, and starts over when another change was saved in between.
     /// </summary>
     /// <remarks>
@@ -91,25 +125,41 @@ internal static class ProjectLoading
     /// <exception cref="BusinessConflictException">Code <see cref="WorkBreakdown.BusyErrorCode"/>: every attempt lost against another save.</exception>
     public static Task<TAnswer> ChangeWorkBreakdownAsync<TAnswer>(AppDomainContext context, IdempotencyKeys keys, Guid projectId, IdempotentCall call, Func<Project, TAnswer> change, CancellationToken cancellationToken)
         where TAnswer : class
-        => RetryLostRacesAsync(
-            context,
-            async () =>
-            {
-                var project = await LoadWithWorkBreakdownAsync(context, projectId, cancellationToken);
+        => ChangeOnceAsync(context, keys, () => LoadWithWorkBreakdownAsync(context, projectId, cancellationToken), call, change, WorkBreakdown.BusyException, cancellationToken);
 
-                // Repeat of a stored request
-                var earlierAnswer = await keys.FindAnswerAsync<TAnswer>(call, cancellationToken);
-                if (earlierAnswer is not null)
-                {
-                    return earlierAnswer;
-                }
+    /// <summary>
+    /// Changes the boundaries of a project as <see cref="ChangeWorkBreakdownAsync"/> does its work items. The documents are not loaded.
+    /// </summary>
+    /// <typeparam name="TAnswer">The type of the answer.</typeparam>
+    /// <param name="context">The domain context.</param>
+    /// <param name="keys">The stored answers.</param>
+    /// <param name="projectId">The project id.</param>
+    /// <param name="call">The request.</param>
+    /// <param name="change">Changes the project and returns the answer. It runs once per attempt.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The answer of the change, or the first answer when the request is a repeat.</returns>
+    /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
+    /// <exception cref="BusinessConflictException">Code <see cref="BoundaryList.BusyErrorCode"/>: every attempt lost against another save.</exception>
+    public static Task<TAnswer> ChangeBoundariesAsync<TAnswer>(AppDomainContext context, IdempotencyKeys keys, Guid projectId, IdempotentCall call, Func<Project, TAnswer> change, CancellationToken cancellationToken)
+        where TAnswer : class
+        => ChangeOnceAsync(context, keys, () => LoadWithBoundariesAsync(context, projectId, cancellationToken), call, change, BoundaryList.BusyException, cancellationToken);
 
-                var answer = change(project);
-                keys.Remember(call, answer);
-                await context.SaveChangesAsync(cancellationToken);
-                return answer;
-            },
-            WorkBreakdown.BusyException);
+    /// <summary>
+    /// Changes the boundaries of a project as <see cref="ChangeBoundariesAsync"/> does, for a change that needs the documents to check a source.
+    /// </summary>
+    /// <typeparam name="TAnswer">The type of the answer.</typeparam>
+    /// <param name="context">The domain context.</param>
+    /// <param name="keys">The stored answers.</param>
+    /// <param name="projectId">The project id.</param>
+    /// <param name="call">The request.</param>
+    /// <param name="change">Changes the project and returns the answer. It runs once per attempt.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The answer of the change, or the first answer when the request is a repeat.</returns>
+    /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
+    /// <exception cref="BusinessConflictException">Code <see cref="BoundaryList.BusyErrorCode"/>: every attempt lost against another save.</exception>
+    public static Task<TAnswer> ChangeBoundariesWithDocumentsAsync<TAnswer>(AppDomainContext context, IdempotencyKeys keys, Guid projectId, IdempotentCall call, Func<Project, TAnswer> change, CancellationToken cancellationToken)
+        where TAnswer : class
+        => ChangeOnceAsync(context, keys, () => LoadWithBoundariesAndDocumentsAsync(context, projectId, cancellationToken), call, change, BoundaryList.BusyException, cancellationToken);
 
     /// <summary>
     /// Changes the documents of a project, and starts over when another change was saved in between.
@@ -128,16 +178,21 @@ internal static class ProjectLoading
     /// <exception cref="BusinessConflictException">Code <see cref="Project.DocumentsBusyErrorCode"/>: every attempt lost against another save.</exception>
     /// <exception cref="BusinessRuleValidationException">Code <see cref="Project.DocumentNameTakenErrorCode"/>: the database takes the name for one that is in use, although the domain does not.</exception>
     public static Task<TAnswer> ChangeDocumentsAsync<TAnswer>(AppDomainContext context, Guid projectId, Func<Project, Task<TAnswer>> change, CancellationToken cancellationToken)
-        => RetryLostRacesAsync(
-            context,
-            async () =>
-            {
-                var project = await LoadWithDocumentsAsync(context, projectId, cancellationToken);
-                var answer = await change(project);
-                await context.SaveChangesAsync(cancellationToken);
-                return answer;
-            },
-            exception => IsDocumentNameTaken(exception) ? Project.DocumentNameTakenException(exception) : Project.DocumentsBusyException(exception));
+        => ChangeDocumentsAsync(context, () => LoadWithDocumentsAsync(context, projectId, cancellationToken), change, cancellationToken);
+
+    /// <summary>
+    /// Changes the documents of a project as the other overload does, for a change that also concerns the boundaries.
+    /// </summary>
+    /// <typeparam name="TAnswer">The type of the answer.</typeparam>
+    /// <param name="context">The domain context.</param>
+    /// <param name="projectId">The project id.</param>
+    /// <param name="change">Changes the project and builds the answer, before the save. It runs once per attempt.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The answer of the change.</returns>
+    /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
+    /// <exception cref="BusinessConflictException">Code <see cref="Project.DocumentsBusyErrorCode"/>: every attempt lost against another save.</exception>
+    public static Task<TAnswer> ChangeDocumentsWithBoundariesAsync<TAnswer>(AppDomainContext context, Guid projectId, Func<Project, Task<TAnswer>> change, CancellationToken cancellationToken)
+        => ChangeDocumentsAsync(context, () => LoadWithBoundariesAndDocumentsAsync(context, projectId, cancellationToken), change, cancellationToken);
 
     /// <summary>
     /// Changes the estimation settings of a project, and starts over when another save of the project won the race.
@@ -231,6 +286,47 @@ internal static class ProjectLoading
             throw Project.AreasChangedException(exception);
         }
     }
+
+    private static Task<TAnswer> ChangeOnceAsync<TAnswer>(
+        AppDomainContext context,
+        IdempotencyKeys keys,
+        Func<Task<Project>> load,
+        IdempotentCall call,
+        Func<Project, TAnswer> change,
+        Func<Exception, Exception> toBusyError,
+        CancellationToken cancellationToken)
+        where TAnswer : class
+        => RetryLostRacesAsync(
+            context,
+            async () =>
+            {
+                var project = await load();
+
+                // Repeat of a stored request
+                var earlierAnswer = await keys.FindAnswerAsync<TAnswer>(call, cancellationToken);
+                if (earlierAnswer is not null)
+                {
+                    return earlierAnswer;
+                }
+
+                var answer = change(project);
+                keys.Remember(call, answer);
+                await context.SaveChangesAsync(cancellationToken);
+                return answer;
+            },
+            toBusyError);
+
+    private static Task<TAnswer> ChangeDocumentsAsync<TAnswer>(AppDomainContext context, Func<Task<Project>> load, Func<Project, Task<TAnswer>> change, CancellationToken cancellationToken)
+        => RetryLostRacesAsync(
+            context,
+            async () =>
+            {
+                var project = await load();
+                var answer = await change(project);
+                await context.SaveChangesAsync(cancellationToken);
+                return answer;
+            },
+            exception => IsDocumentNameTaken(exception) ? Project.DocumentNameTakenException(exception) : Project.DocumentsBusyException(exception));
 
     /// <summary>
     /// Runs a change again when it lost against another one, a limited number of times.

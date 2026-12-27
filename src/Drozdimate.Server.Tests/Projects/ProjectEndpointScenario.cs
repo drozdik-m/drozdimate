@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure;
@@ -40,6 +41,8 @@ internal sealed class ProjectEndpointScenario
 
     public ProjectWorkItem WorkItem => Project.WorkBreakdown?.Items.Single(e => e.Name.Value == "Plan") ?? throw new InvalidOperationException("Not loaded.");
 
+    public ProjectBoundary Boundary => Project.BoundaryList?.Boundaries.First() ?? throw new InvalidOperationException("Not loaded.");
+
     /// <summary>
     /// Stores the projects.
     /// </summary>
@@ -54,6 +57,7 @@ internal sealed class ProjectEndpointScenario
         project.AddWorkItem(project.Areas.First().Id, null, WorkItemName.CreateOrThrow("Draw"));
         project.AddDocument(ProjectTestData.DocumentDefinition("Brief"), member, ProjectTestData.DocumentsAddedAt);
         project.AddDocument(ProjectTestData.DocumentDefinition("Glossary"), member, ProjectTestData.DocumentsAddedAt);
+        ProjectTestData.AddBoundaries(project, member, new TestBoundary(BoundaryType.Constraint, "Runs in Azure", "Why", "Brief"));
         await ProjectTestData.StoreAsync(app, project);
 
         var emptyProject = await ProjectTestData.CreateProjectAsync(app, "Empty", member);
@@ -90,6 +94,7 @@ internal sealed class ProjectEndpointScenario
             .AsSplitQuery()
             .Include(e => e.WorkBreakdown)
             .Include(e => e.Documents)
+            .Include(e => e.BoundaryList)
             .Where(e => e.Id == Project.Id || e.Id == EmptyProject.Id)
             .ToListAsync(TestContext.Current.CancellationToken);
 
@@ -102,6 +107,8 @@ internal sealed class ProjectEndpointScenario
             .. project.Areas.Select(e => $"area {e.Id} {e.Position} {e.ConcurrencyToken}"),
             .. (project.Documents ?? []).Select(e => $"document {e.Id} {e.Position} {e.State.Name.Key} {e.ConcurrencyToken}"),
             .. (project.WorkBreakdown?.Items ?? []).Select(e => $"item {e.Id} {e.AreaId} {e.ParentWorkItemId} {e.Position} {e.ConcurrencyToken} {e.EstimateConcurrencyToken}"),
+            $"boundaries {project.BoundaryList?.ConcurrencyToken}",
+            .. (project.BoundaryList?.Boundaries ?? []).Select(e => $"boundary {e.Id} {e.Type.Name.Key} {e.Position} {e.SourceDocumentId} {e.ConcurrencyToken}"),
         ];
     }
 

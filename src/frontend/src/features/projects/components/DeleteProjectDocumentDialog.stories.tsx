@@ -20,7 +20,7 @@ function Demo(props: Omit<DeleteProjectDocumentDialogProps, 'open' | 'onOpenChan
 const meta = {
   title: 'Projects/DeleteProjectDocumentDialog',
   component: Demo,
-  args: { documentName: 'Requirements v1', onConfirm: fn() },
+  args: { documentName: 'Requirements v1', boundaryCount: 0, onConfirm: fn() },
   parameters: { layout: 'centered' },
 } satisfies Meta<typeof Demo>;
 
@@ -32,8 +32,29 @@ const body = (element: HTMLElement) => within(element.ownerDocument.body);
 export const Open: Story = {
   play: async ({ canvasElement }) => {
     await expect(await body(canvasElement).findByRole('alertdialog', { name: 'Delete the document "Requirements v1"?' })).toBeVisible();
+    await expect(body(canvasElement).queryByText(/boundar/)).not.toBeInTheDocument();
   },
 };
+
+/** Boundaries that have the document as their source stay, without it */
+export const OneBoundary: Story = { args: { boundaryCount: 1 } };
+
+export const SeveralBoundaries: Story = {
+  args: { boundaryCount: 3 },
+  play: async ({ canvasElement }) => {
+    await expect(await body(canvasElement).findByText(/3 boundaries will lose their source\./)).toBeInTheDocument();
+  },
+};
+
+/** The document cannot be deleted until the number is known */
+export const CountingBoundaries: Story = {
+  args: { boundaryCount: undefined },
+  play: async ({ canvasElement }) => {
+    await expect(await body(canvasElement).findByRole('button', { name: 'Delete document' })).toBeDisabled();
+  },
+};
+
+export const CountFailed: Story = { args: { boundaryCount: undefined, onRetryCount: fn() } };
 
 export const Deleting: Story = { args: { pending: true } };
 

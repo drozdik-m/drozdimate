@@ -38,6 +38,17 @@ export const documentContentMaxLength = 200_000;
 /** The most documents a project can have */
 export const maxDocuments = 50;
 
+// Equal to ProjectBoundaryLimits in Drozdimate.Business.Api/Projects/Boundaries.
+
+/** The longest text of a boundary, after trimming */
+export const boundaryTextMaxLength = 500;
+
+/** The longest description of a boundary */
+export const boundaryDescriptionMaxLength = 5_000;
+
+/** The most boundaries a project can have, in all groups together */
+export const maxBoundaries = 500;
+
 // Equal to WorkItemLimits in Drozdimate.Business.Api/Projects/WorkItems.
 
 /** The longest work item name, after trimming */

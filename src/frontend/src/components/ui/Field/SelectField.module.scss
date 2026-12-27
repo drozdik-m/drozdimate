@@ -1,0 +1,106 @@
+@use 'mixins' as *;
+
+.Trigger {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--space-1);
+  text-align: start;
+  cursor: pointer;
+
+  @media (any-pointer: coarse) {
+    min-block-size: var(--touch-target);
+  }
+}
+
+// A long name needs several lines rather than an end nobody can read
+.Value {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.Placeholder {
+  color: var(--color-text-placeholder);
+}
+
+.Icon,
+.Check {
+  display: inline-flex;
+  flex-shrink: 0;
+
+  svg {
+    inline-size: var(--icon-size-sm);
+    block-size: var(--icon-size-sm);
+  }
+}
+
+.Positioner {
+  z-index: var(--z-popover);
+}
+
+.Popup {
+  @include brutal-surface(sm);
+
+  box-sizing: border-box;
+  min-inline-size: var(--anchor-width);
+  max-inline-size: min(calc(var(--space-8) * 8), var(--available-width));
+  transition: opacity var(--duration-fast) var(--easing-standard);
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+}
+
+.List {
+  max-block-size: min(calc(var(--space-8) * 6), var(--available-height));
+  padding-block: var(--space-1);
+  overflow-y: auto;
+
+  &:focus-visible {
+    outline: none;
+  }
+}
+
+.Item {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-block-size: var(--control-height-sm);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+  color: var(--color-text);
+  cursor: pointer;
+  user-select: none;
+
+  @media (any-pointer: coarse) {
+    min-block-size: var(--touch-target);
+  }
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  // The highlighted option shows where the keyboard is
+  &[data-highlighted] {
+    background-color: var(--color-ghost-hover);
+    outline: var(--border-width) solid var(--color-focus);
+    outline-offset: calc(-1 * var(--border-width));
+  }
+}
+
+// The space stays reserved, so labels line up
+.Check {
+  inline-size: var(--icon-size-sm);
+}
+
+.ItemText {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}

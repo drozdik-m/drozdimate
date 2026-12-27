@@ -10,15 +10,15 @@ import { CopyContextButton } from './CopyContextButton';
 vi.mock('../documents/copyContext', () => ({ copyContext: vi.fn() }));
 
 const answer = (result: CopyContextResult) => vi.mocked(copyContext).mockResolvedValueOnce(result);
-const copied = (length: number, documentCount: number, outdatedCount: number) =>
-  answer({ kind: 'copied', context: { text: 'd'.repeat(length), documentCount, outdatedCount } });
+const copied = (length: number, documentCount: number, boundaryCount: number, outdatedCount: number) =>
+  answer({ kind: 'copied', context: { text: 'd'.repeat(length), documentCount, boundaryCount, outdatedCount } });
 
 beforeEach(() => vi.mocked(copyContext).mockReset());
 
-function renderButton(hasCurrentDocument = true) {
+function renderButton(nothingToCopy = false) {
   render(
     <ToastProvider>
-      <CopyContextButton onLoad={vi.fn()} hasCurrentDocument={hasCurrentDocument} />
+      <CopyContextButton onLoad={vi.fn()} nothingToCopy={nothingToCopy} />
       <ToastViewport />
     </ToastProvider>,
   );
@@ -27,11 +27,12 @@ function renderButton(hasCurrentDocument = true) {
 
 describe('CopyContextButton', () => {
   it.each([
-    [84_300, 5, 2, '5 documents, 84,300 characters. 2 outdated documents were left out.'],
-    [1_200, 1, 1, '1 document, 1,200 characters. 1 outdated document was left out.'],
-    [900, 3, 0, '3 documents, 900 characters.'],
-  ])('says what was copied: %i characters of %i documents without %i', async (length, documents, outdated, message) => {
-    copied(length, documents, outdated);
+    [84_300, 5, 14, 2, '5 documents, 14 boundaries, 84,300 characters. 2 outdated documents were left out.'],
+    [1_200, 1, 1, 1, '1 document, 1 boundary, 1,200 characters. 1 outdated document was left out.'],
+    [900, 3, 0, 0, '3 documents, 900 characters.'],
+    [700, 0, 2, 0, '2 boundaries, 700 characters.'],
+  ])('says what was copied: %i characters of %i documents and %i boundaries without %i', async (length, documents, boundaries, outdated, message) => {
+    copied(length, documents, boundaries, outdated);
 
     await userEvent.click(renderButton());
 
@@ -46,7 +47,7 @@ describe('CopyContextButton', () => {
     [
       'the last current document was just marked',
       { kind: 'failed', error: new ApiError(400, { code: 'ProjectContextEmpty' }) },
-      'All documents are marked as outdated.',
+      'All documents are marked as outdated and there are no boundaries.',
     ],
   ])('says why nothing was copied when %s', async (_, result, message) => {
     answer(result);
@@ -69,20 +70,20 @@ describe('CopyContextButton', () => {
 
     finish({ kind: 'refused' });
     await screen.findByText('The context was not copied');
-    copied(10, 1, 0);
+    copied(10, 1, 0, 0);
     await userEvent.click(button);
     expect(await screen.findByText('Context copied')).toBeInTheDocument();
   });
 
-  it('is unavailable and says why without a current document, and keeps focus', async () => {
-    const button = renderButton(false);
+  it('is unavailable and says why with nothing to copy, and keeps focus', async () => {
+    const button = renderButton(true);
 
     button.focus();
     await userEvent.click(button);
 
     expect(button).toHaveFocus();
     expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(button).toHaveAccessibleDescription('All documents are marked as outdated.');
+    expect(button).toHaveAccessibleDescription('All documents are marked as outdated and there are no boundaries.');
     expect(copyContext).not.toHaveBeenCalled();
   });
 });

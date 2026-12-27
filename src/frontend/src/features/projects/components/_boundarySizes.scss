@@ -1,0 +1,8 @@
+// What touch changes in the lists of boundaries: controls of 44 by 44 points, and text that does not make iOS zoom in.
+// A mixin, so the stories can show these sizes on a computer without a touch screen
+@mixin touch-sizes {
+  --boundary-control: var(--touch-target);
+  --boundary-action: var(--touch-target);
+
+  font-size: var(--font-size-md);
+}

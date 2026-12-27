@@ -5,9 +5,11 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routeTree } from '@/app/router/routes';
 import type { SortableMove } from '@/components/ui/SortableList';
 import { setSignInNavigator } from '@/lib/api/signIn';
+import { boundariesServer, boundary } from '@/test/boundariesServer';
 import { documentsServer, storedDocument, type StoredDocument } from '@/test/documentsServer';
 import { anonymousUser, currentUser, defaultEstimationModel, problem, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
+import type { Boundary } from './api';
 
 // jsdom has no layout, so a drag cannot run here (the SortableList stories drag in a browser).
 // The real list renders; this only records its props, so a test can make the drop happen
@@ -43,11 +45,14 @@ const brief = () =>
 const sample = () => [brief(), storedDocument('Requirements', { content: 'Version 2' }), storedDocument('Glossary')];
 
 /** Opens the overview, or the document with the name in `open`, or another address below the section */
-async function start(documents: StoredDocument[] = sample(), open = '') {
-  const fake = documentsServer(documents);
+async function start(documents: StoredDocument[] = sample(), open = '', boundaries: readonly Boundary[] = [], boundariesStatus?: number) {
+  const stored = boundariesServer(boundaries);
+  stored.state.readStatus = boundariesStatus;
+  const fake = documentsServer(documents, () => stored.state.items.length);
   server.use(
     currentUser(),
     ...fake.handlers,
+    ...stored.handlers,
     http.get('*/api/projects/:id', ({ params }) => (params.id === gardenId ? HttpResponse.json(project) : problem(404))),
     http.get('*/api/projects/:id/areas', () => HttpResponse.json({ version: 'a1', shareTotal: 0, sharesComplete: false, items: [] })),
     http.get('*/api/projects/:id/work-items', () => HttpResponse.json({ items: [] })),
@@ -55,7 +60,7 @@ async function start(documents: StoredDocument[] = sample(), open = '') {
   const path = documents.find((document) => document.name === open)?.id ?? open;
   const rendered = renderWithRouter(routeTree, { initialPath: path === '' ? root : `${root}/${path}` });
   await screen.findByRole('heading', { level: 2 });
-  return { ...rendered, fake, pathname: () => rendered.router.state.location.pathname };
+  return { ...rendered, fake, stored, pathname: () => rendered.router.state.location.pathname };
 }
 
 const click = async (name: string | RegExp) => userEvent.click(await screen.findByRole('button', { name }));
@@ -90,7 +95,14 @@ describe('the overview', () => {
     const { pathname } = await start([]);
 
     expect(screen.getByRole('heading', { level: 3, name: 'No documents yet' })).toBeInTheDocument();
-    expect(screen.getByText(/background of the project for people and AI.*glossary, and assumptions/)).toBeInTheDocument();
+    expect(screen.getByText(/background of the project for people and AI/)).toHaveTextContent(
+      'Documents hold the background of the project for people and AI. Typical ones are a brief, requirements, a glossary and open questions. ' +
+        'What the project must respect, assumes or will not do belongs to Boundaries.',
+    );
+    expect(within(screen.getByText(/background of the project/)).getByRole('link', { name: 'Boundaries' })).toHaveAttribute(
+      'href',
+      `/projects/${gardenId}/boundaries`,
+    );
     expect(screen.queryByRole('button', { name: 'Copy context for AI' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('link', { name: 'Add document' }));
@@ -536,8 +548,12 @@ describe('editing a document', () => {
 });
 
 describe('deleting a document', () => {
-  const confirm = async () =>
-    userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete document' }));
+  /** Confirms once the number of boundaries is known */
+  const confirm = async () => {
+    const button = within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete document' });
+    await waitFor(() => expect(button).toBeEnabled());
+    await userEvent.click(button);
+  };
 
   it('names the document, and changes nothing when cancelled', async () => {
     const { fake } = await start(sample(), 'Requirements');
@@ -554,7 +570,8 @@ describe('deleting a document', () => {
   it('opens the overview without the document, with a message and focus on the heading', async () => {
     const { fake, pathname, queryClient } = await start(sample(), 'Requirements');
     const { id, version } = fake.byName('Requirements');
-    const { one } = fake.state.reads;
+    // The route and the page each load the document when it opens
+    await waitFor(() => expect(fake.state.reads.one).toBe(2));
     await click('Delete');
 
     await confirm();
@@ -566,7 +583,7 @@ describe('deleting a document', () => {
     expect(within(menu()).queryByRole('link', { name: 'Requirements' })).not.toBeInTheDocument();
     expect(fake.state.sent).toEqual([{ action: 'delete', documentId: id, body: version }]);
     // The deleted document is not asked for again
-    expect(fake.state.reads.one).toBe(one);
+    expect(fake.state.reads.one).toBe(2);
     expect(queryClient.getQueryCache().findAll({ queryKey: ['projects', 'detail', gardenId, 'documents', 'detail', id] })).toEqual([]);
   });
 
@@ -582,6 +599,49 @@ describe('deleting a document', () => {
     expect(fake.names()).toContain('Requirements');
 
     await click('Delete');
+    await confirm();
+    expect(await heading('Documents')).toBeInTheDocument();
+    expect(fake.names()).not.toContain('Requirements');
+  });
+
+  const withSource = (text: string, documentId: string | null) => boundary('constraint', text, { sourceDocumentId: documentId });
+
+  it.each([
+    [0, /It cannot be undone\.$/],
+    [1, /1 boundary will lose its source\.$/],
+    [3, /3 boundaries will lose their source\.$/],
+  ])('says that %i boundaries lose their source', async (count, text) => {
+    const documents = sample();
+    const { id } = documents[1];
+    const boundaries = [withSource('None', null), withSource('Another', documents[0].id), ...Array.from({ length: count }, (_, index) => withSource(`B${index}`, id))];
+    const { stored } = await start(documents, 'Requirements', boundaries);
+    expect(stored.state.reads).toBe(0);
+    await click('Delete');
+
+    const button = within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete document' });
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(screen.getByText(/deleted permanently for every member/)).toHaveTextContent(text);
+
+    await confirm();
+    await heading('Documents');
+    // The section shows them without the source
+    await userEvent.click(within(menu()).getByRole('link', { name: 'Boundaries' }));
+    await heading('Boundaries');
+    await waitFor(() => expect(stored.state.reads).toBeGreaterThan(1));
+  });
+
+  it('cannot delete while the number of boundaries is not known, and can ask again', async () => {
+    const { fake, stored } = await start(sample(), 'Requirements');
+    stored.state.readStatus = 400;
+    await click('Delete');
+
+    const dialog = within(await screen.findByRole('alertdialog'));
+    expect(await dialog.findByText(/The boundaries could not be loaded/)).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Delete document' })).toBeDisabled();
+
+    stored.state.readStatus = undefined;
+    await userEvent.click(dialog.getByRole('button', { name: /try again/i }));
+    await waitFor(() => expect(dialog.getByRole('button', { name: 'Delete document' })).toBeEnabled());
     await confirm();
     expect(await heading('Documents')).toBeInTheDocument();
     expect(fake.names()).not.toContain('Requirements');
@@ -736,10 +796,51 @@ describe('copying the context for AI', () => {
     const { fake } = await start([storedDocument('Old', { state: 'outdated' })]);
 
     const button = screen.getByRole('button', { name: 'Copy context for AI' });
-    expect(button).toHaveAttribute('aria-disabled', 'true');
-    expect(button).toHaveAccessibleDescription('All documents are marked as outdated.');
+    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
+    expect(button).toHaveAccessibleDescription('All documents are marked as outdated and there are no boundaries.');
     await copy();
     expect(fake.state.reads.context).toBe(0);
+  });
+
+  const boundaries = () => [boundary('constraint', 'EU hosting'), boundary('exclusion', 'SEO')];
+
+  it('says how many boundaries were copied, and does not load them for that', async () => {
+    const { stored } = await start([storedDocument('Brief', { content: 'Text' })], '', boundaries());
+    await copy();
+
+    expect(await screen.findByText('1 document, 2 boundaries, 25 characters.')).toBeInTheDocument();
+    expect(stored.state.reads).toBe(0);
+  });
+
+  it('copies only boundaries when there is no document, or no current one', async () => {
+    const { fake } = await start([], '', boundaries());
+    await copy();
+    expect(await screen.findByText('2 boundaries, 13 characters.')).toBeInTheDocument();
+
+    fake.state.documents = [storedDocument('Old', { state: 'outdated' })];
+    returnToWindow();
+    await screen.findByRole('list', { name: 'Documents' });
+    await copy();
+    expect(await screen.findByText('2 boundaries, 13 characters. 1 outdated document was left out.')).toBeInTheDocument();
+  });
+
+  it('stays available when the boundaries cannot be loaded, and lets the server decide', async () => {
+    const { fake, stored } = await start([storedDocument('Old', { state: 'outdated' })], '', [], 400);
+    await waitFor(() => expect(stored.state.reads).toBeGreaterThan(0));
+    await copy();
+    expect(await screen.findByText('The context was not copied')).toBeInTheDocument();
+    expect(screen.getByText('All documents are marked as outdated and there are no boundaries.')).toBeInTheDocument();
+    expect(fake.state.reads.context).toBe(1);
+  });
+});
+
+describe('copying without documents', () => {
+  it('is not offered while the boundaries cannot be loaded', async () => {
+    const { stored } = await start([], '', [boundary('constraint', 'EU hosting')], 400);
+
+    await waitFor(() => expect(stored.state.reads).toBeGreaterThan(0));
+    expect(screen.getByRole('heading', { name: 'No documents yet' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Copy context for AI' })).not.toBeInTheDocument();
   });
 });
 

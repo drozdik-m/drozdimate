@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef, type ClipboardEvent, type KeyboardEvent } from 'react';
 import { cx } from '@/lib/cx';
+import { joinLines, splitLines } from '@/lib/lines';
 import styles from './InlineEdit.module.scss';
 
 export interface InlineInputProps {
@@ -21,8 +22,12 @@ export interface InlineInputProps {
   placeholder?: string;
   /** The keyboard a touch screen offers, such as `decimal` for numbers */
   inputMode?: 'text' | 'decimal';
-  /** Takes focus and selects the text when it appears */
-  focusOnMount?: boolean;
+  /** Takes focus and selects the text when it appears. `unlessElsewhere` continues typing at the end, and only when nothing else has the focus */
+  focusOnMount?: boolean | 'unlessElsewhere';
+  /** Breaks a long text into lines instead of scrolling it sideways. The text still has no line breaks of its own */
+  wrap?: boolean;
+  /** At least two lines that are not empty were pasted into the empty input. Without it, line breaks in pasted text become spaces */
+  onPasteLines?: (lines: string[]) => void;
   className?: string;
 }
 
@@ -41,15 +46,23 @@ export function InlineInput({
   placeholder,
   inputMode,
   focusOnMount = false,
+  wrap = false,
+  onPasteLines,
   className,
 }: InlineInputProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   const errorId = useId();
 
   useLayoutEffect(() => {
-    if (focusOnMount) {
-      inputRef.current?.focus();
-      inputRef.current?.select();
+    const input = inputRef.current;
+    if (focusOnMount === 'unlessElsewhere') {
+      if (document.activeElement === document.body) {
+        input?.focus();
+        input?.setSelectionRange(input.value.length, input.value.length);
+      }
+    } else if (focusOnMount) {
+      input?.focus();
+      input?.select();
     }
     // Only when it appears
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -71,36 +84,52 @@ export function InlineInput({
   };
 
   // Browsers drop line breaks, which would glue words together
-  const handlePaste = (event: ClipboardEvent<HTMLInputElement>) => {
+  const handlePaste = (event: ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const text = event.clipboardData.getData('text');
     if (!/[\r\n]/.test(text)) {
       return;
     }
     event.preventDefault();
     const input = event.currentTarget;
-    input.setRangeText(text.replace(/\r\n|[\r\n]/g, ' '), input.selectionStart ?? 0, input.selectionEnd ?? input.value.length, 'end');
+    const lines = splitLines(text);
+    const filled = lines.filter((line) => line.trim() !== '');
+    if (onPasteLines && input.value === '' && filled.length > 1) {
+      onPasteLines(lines);
+      return;
+    }
+    const oneLine = onPasteLines && filled.length === 1 ? filled[0].trim() : text.replace(/\r\n|[\r\n]/g, ' ');
+    input.setRangeText(oneLine, input.selectionStart ?? 0, input.selectionEnd ?? input.value.length, 'end');
     onValueChange(input.value);
   };
 
+  const shared = {
+    ref: inputRef,
+    autoComplete: 'off',
+    'aria-label': label,
+    'aria-invalid': error || invalid ? true : undefined,
+    'aria-describedby': error ? errorId : describedBy,
+    placeholder,
+    value,
+    onKeyDown: handleKeyDown,
+    onPaste: handlePaste,
+    onFocus,
+    onBlur: onLeave,
+  } as const;
+
   return (
     <span className={cx(styles.Field, className)}>
-      <input
-        ref={inputRef}
-        type="text"
-        inputMode={inputMode}
-        autoComplete="off"
-        aria-label={label}
-        aria-invalid={error || invalid ? true : undefined}
-        aria-describedby={error ? errorId : describedBy}
-        placeholder={placeholder}
-        className={styles.Input}
-        value={value}
-        onChange={(event) => onValueChange(event.target.value)}
-        onKeyDown={handleKeyDown}
-        onPaste={handlePaste}
-        onFocus={onFocus}
-        onBlur={onLeave}
-      />
+      {wrap ? (
+        <span className={styles.Wrapping}>
+          {/* Gives the box the height of its text. The zero-width space keeps an empty one as high as a line */}
+          <span className={styles.Copy} aria-hidden="true">
+            {value || placeholder || '\u200b'}
+          </span>
+          {/* Dropped or dictated text may bring line breaks */}
+          <textarea {...shared} rows={1} className={cx(styles.Input, styles.wrap)} onChange={(event) => onValueChange(joinLines(event.target.value))} />
+        </span>
+      ) : (
+        <input {...shared} type="text" inputMode={inputMode} className={styles.Input} onChange={(event) => onValueChange(event.target.value)} />
+      )}
       {error && (
         <span id={errorId} role="alert" className={styles.Error}>
           {error}

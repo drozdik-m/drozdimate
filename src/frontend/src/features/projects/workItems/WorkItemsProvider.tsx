@@ -1,18 +1,10 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { useToast } from '@/components/ui/Toast';
-import { getSessionStatus, subscribeToSession } from '@/lib/api/sessionHold';
+import { useEffect, useState, type ReactNode } from 'react';
 import { isProjectGone, projectAreasQuery, projectKeys, projectWorkItemsQuery } from '../api';
+import { useQueueLifecycle, useQueueNotices } from '../changes/useQueueLifecycle';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
-import { useHoldSession } from '../hooks/useHoldSession';
-import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
-import { WorkItemQueue, type WorkItemNotice } from './workItemQueue';
-import { useWorkItemQueueState, WorkItemsContext } from './workItemsContext';
-
-/** How long "Undo" is offered in a message (FR-026) */
-const undoTimeout = 10_000;
-/** How long leaving waits for running changes (research R-09) */
-const settleTimeout = 2_000;
+import { WorkItemQueue } from './workItemQueue';
+import { WorkItemsContext } from './workItemsContext';
 
 export interface WorkItemsProviderProps {
   projectId: string;
@@ -21,17 +13,11 @@ export interface WorkItemsProviderProps {
 
 /**
  * Owns the changes of a project's work items for the whole visit, so changes on their way and "Undo" survive switching sections.
- * While something could be lost, it keeps the page when the session ends (research R-18) and asks before leaving (R-09).
  * Key it by project.
  */
 export function WorkItemsProvider({ projectId, children }: WorkItemsProviderProps) {
   const queryClient = useQueryClient();
-  const toast = useToast();
-
-  const showNotice = ({ tone, undo, ...message }: WorkItemNotice) =>
-    toast[tone]({ ...message, ...(undo && { action: { label: 'Undo', onClick: undo }, timeout: undoTimeout }) });
-  const latestNotify = useRef(showNotice);
-  latestNotify.current = showNotice;
+  const notify = useQueueNotices();
 
   const [queue] = useState(() => {
     const itemsQuery = projectWorkItemsQuery(projectId);
@@ -45,10 +31,9 @@ export function WorkItemsProvider({ projectId, children }: WorkItemsProviderProp
         return queryClient.fetchQuery({ ...itemsQuery, staleTime: 0 });
       },
       cancelRefetch: () => queryClient.cancelQueries({ queryKey: itemsQuery.queryKey }),
-      notify: (notice) => latestNotify.current(notice),
+      notify,
     });
   });
-  useEffect(() => queue.connect(), [queue]);
 
   // Only watches the lists the sections load, and keeps them while another section is open
   const items = useQuery({ ...projectWorkItemsQuery(projectId), enabled: false });
@@ -59,46 +44,16 @@ export function WorkItemsProvider({ projectId, children }: WorkItemsProviderProp
     }
   }, [queue, items.data, areas.data]);
 
-  const isGone = isProjectGone(items.error) || isProjectGone(areas.error);
-  useEffect(() => {
-    if (isGone) {
-      queue.markProjectGone();
-      void queryClient.invalidateQueries({ queryKey: projectKeys.list() });
-    }
-  }, [queue, queryClient, isGone]);
-
-  const isDirty = useWorkItemQueueState(queue, ({ operations, drafts }) => operations.length > 0 || drafts.size > 0);
-  const hasUndo = useWorkItemQueueState(queue, ({ deletes }) => deletes.length > 0);
-  useHoldSession(isDirty || hasUndo);
-
-  // Requests of other parts of the page failed while the session had ended
-  const sessionStatus = useSyncExternalStore(subscribeToSession, getSessionStatus);
-  const previousStatus = useRef(sessionStatus);
-  useEffect(() => {
-    if (previousStatus.current !== 'active' && sessionStatus === 'active') {
-      void queryClient.invalidateQueries({ queryKey: projectKeys.all });
-    }
-    previousStatus.current = sessionStatus;
-  }, [queryClient, sessionStatus]);
-
-  const root = `/projects/${projectId}/`;
-  const blocker = useUnsavedChangesGuard(isDirty, async (from, to) => {
-    // Between the other sections nothing is lost: the queue stays
-    const isLeaving = from === `${root}work-items` || !to.startsWith(root);
-    return !isLeaving || queue.settle(settleTimeout);
+  const leaving = useQueueLifecycle(queue, {
+    projectId,
+    section: 'work-items',
+    isProjectGone: isProjectGone(items.error) || isProjectGone(areas.error),
   });
 
   return (
     <WorkItemsContext value={queue}>
       {children}
-      <UnsavedChangesDialog
-        open={blocker.status === 'blocked'}
-        onStay={() => blocker.reset?.()}
-        onLeave={() => {
-          queue.discardFailed();
-          blocker.proceed?.();
-        }}
-      />
+      <UnsavedChangesDialog {...leaving} />
     </WorkItemsContext>
   );
 }

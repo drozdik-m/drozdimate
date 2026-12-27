@@ -1,10 +1,18 @@
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { Button } from '@/components/ui/Button';
+import { InlineError } from '@/components/ui/InlineError';
+import { LoadingState } from '@/components/ui/LoadingState';
 import styles from './DeleteProjectDocumentDialog.module.scss';
 
 export interface DeleteProjectDocumentDialogProps {
   /** The stored name of the document */
   documentName: string;
+  /** How many boundaries have the document as their source; `undefined` while it is not known, and then nothing can be deleted */
+  boundaryCount: number | undefined;
+  /** Set when the boundaries could not be loaded */
+  onRetryCount?: () => void;
+  /** They are being loaded once more */
+  retryingCount?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Called once when the person confirms */
@@ -15,9 +23,12 @@ export interface DeleteProjectDocumentDialogProps {
   error?: string;
 }
 
-/** Asks before a document is deleted, naming it (FR-016) */
+/** Asks before a document is deleted, naming it (009 FR-016), and says how many boundaries lose their source (010 research R-18) */
 export function DeleteProjectDocumentDialog({
   documentName,
+  boundaryCount,
+  onRetryCount,
+  retryingCount = false,
   open,
   onOpenChange,
   onConfirm,
@@ -38,7 +49,19 @@ export function DeleteProjectDocumentDialog({
         <AlertDialog.Title>Delete the document &quot;{documentName}&quot;?</AlertDialog.Title>
         <AlertDialog.Description>
           The document is deleted permanently for every member of the project. It cannot be undone.
+          {boundaryCount === 1 && ' 1 boundary will lose its source.'}
+          {boundaryCount !== undefined && boundaryCount > 1 && ` ${boundaryCount} boundaries will lose their source.`}
         </AlertDialog.Description>
+        {boundaryCount === undefined &&
+          (onRetryCount ? (
+            <InlineError
+              message="The boundaries could not be loaded, so it is not known which of them would lose their source."
+              onRetry={onRetryCount}
+              retrying={retryingCount}
+            />
+          ) : (
+            <LoadingState label="Looking for boundaries with this source…" />
+          ))}
         {error && (
           <p className={styles.Error} role="alert">
             {error}
@@ -49,6 +72,7 @@ export function DeleteProjectDocumentDialog({
           <Button
             variant="danger"
             loading={pending}
+            disabled={boundaryCount === undefined}
             onClick={() => {
               if (!pending) {
                 onConfirm();

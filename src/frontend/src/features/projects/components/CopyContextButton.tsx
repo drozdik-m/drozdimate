@@ -9,16 +9,21 @@ import styles from './CopyContextButton.module.scss';
 export interface CopyContextButtonProps {
   /** Loads the context as stored now; called once per click */
   onLoad: () => Promise<ProjectContext>;
-  /** There is a document that is not outdated. Without one the button says why it is unavailable */
-  hasCurrentDocument: boolean;
+  /** All documents are outdated and there is no boundary. The button is then unavailable and says why */
+  nothingToCopy: boolean;
 }
 
-const nothingToCopy = 'All documents are marked as outdated.';
+const nothingToCopyReason = 'All documents are marked as outdated and there are no boundaries.';
 
-const count = (value: number, noun: string) => `${value.toLocaleString('en')} ${noun}${value === 1 ? '' : 's'}`;
+const count = (value: number, noun: string, plural = `${noun}s`) => `${value.toLocaleString('en')} ${value === 1 ? noun : plural}`;
 
-function describeCopy({ text, documentCount, outdatedCount }: ProjectContext): string {
-  const copied = `${count(documentCount, 'document')}, ${count(text.length, 'character')}.`;
+function describeCopy({ text, documentCount, boundaryCount, outdatedCount }: ProjectContext): string {
+  const parts = [
+    documentCount > 0 && count(documentCount, 'document'),
+    boundaryCount > 0 && count(boundaryCount, 'boundary', 'boundaries'),
+    count(text.length, 'character'),
+  ];
+  const copied = `${parts.filter(Boolean).join(', ')}.`;
   if (outdatedCount === 0) {
     return copied;
   }
@@ -27,13 +32,13 @@ function describeCopy({ text, documentCount, outdatedCount }: ProjectContext): s
 
 function describeFailure(error: unknown): string {
   if (error instanceof ApiError) {
-    return error.code === 'ProjectContextEmpty' ? nothingToCopy : 'The server could not put the context together. Try again.';
+    return error.code === 'ProjectContextEmpty' ? nothingToCopyReason : 'The server could not put the context together. Try again.';
   }
   return 'The server could not be reached. Try again.';
 }
 
-/** Puts all current documents into the clipboard as one text for an AI assistant (FR-026 to FR-028) */
-export function CopyContextButton({ onLoad, hasCurrentDocument }: CopyContextButtonProps) {
+/** Puts all boundaries and current documents into the clipboard as one text for an AI assistant (009 FR-026 to FR-028, 010 FR-014) */
+export function CopyContextButton({ onLoad, nothingToCopy }: CopyContextButtonProps) {
   const toast = useToast();
   const reasonId = useId();
   const [copying, setCopying] = useState(false);
@@ -69,16 +74,16 @@ export function CopyContextButton({ onLoad, hasCurrentDocument }: CopyContextBut
         variant="secondary"
         iconStart={<ClipboardCopy />}
         loading={copying}
-        disabled={!hasCurrentDocument}
+        disabled={nothingToCopy}
         focusableWhenDisabled
-        aria-describedby={hasCurrentDocument ? undefined : reasonId}
+        aria-describedby={nothingToCopy ? reasonId : undefined}
         onClick={() => void copy()}
       >
         Copy context for AI
       </Button>
-      {!hasCurrentDocument && (
+      {nothingToCopy && (
         <p id={reasonId} className={styles.Reason}>
-          {nothingToCopy}
+          {nothingToCopyReason}
         </p>
       )}
     </div>

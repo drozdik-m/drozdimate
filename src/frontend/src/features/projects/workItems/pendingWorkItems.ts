@@ -1,4 +1,5 @@
 import type { DeletedWorkItems, WorkItem } from '../api';
+import type { ChangeFailure, PendingDelete, PendingEdit, PendingOperation, RemoveOperation, RestoreOperation, RowStatus } from '../changes/pendingChange';
 import { estimateOf, type EstimateTexts } from '../estimation/estimate';
 import { maxWorkItemLevels } from '../limits';
 import {
@@ -12,10 +13,6 @@ import {
 } from './workItemTree';
 
 // What the person sees is the stored list with the changes on their way applied to it. This file is that calculation.
-//
-// Every item on screen has a key. For an item from the server it is its id; an item made here gets its own key,
-// which stays its key once stored, so its row keeps focus. An item restored by an undo keeps its key too, although
-// its id changes. Operations and undo entries refer only to keys, so they need no rewriting when ids change.
 
 /** What only the server gives an item made here */
 const notStored = { description: '', version: '', estimate: null, estimateVersion: '' };
@@ -23,79 +20,39 @@ const notStored = { description: '', version: '', estimate: null, estimateVersio
 /** What a person can type for an item, each stored and refused on its own */
 export type WorkItemField = 'name' | 'description' | 'estimate';
 
-/** Why a change is not stored */
-export interface ChangeFailure {
-  /**
-   * - `changed`: someone changed the item since the person saw it
-   * - `missing`: the item, or the place for a new one, is gone
-   * - `unknown`: no clear answer came, so the change may be stored
-   * - `refused`: anything else; nothing was stored
-   */
-  reason: 'changed' | 'missing' | 'unknown' | 'refused';
-  message: string;
-}
-
-interface OperationBase {
-  /** Identifies the operation and is sent as its idempotency key */
-  id: string;
-  /** The item it changes */
-  key: string;
-  state: 'waiting' | 'sending' | 'failed';
-  failure?: ChangeFailure;
-  /** The request as it was sent first. While the outcome is unknown, it must be repeated unchanged */
-  request?: unknown;
-}
-
-export interface AddOperation extends OperationBase {
+export interface AddOperation extends PendingOperation {
   kind: 'add';
   place: WorkItemPlace;
   name: string;
 }
 
-interface EditOperation extends OperationBase {
-  /** The version the content was edited from, of the estimate for an estimate; `undefined` for an item made here, which nobody else has seen */
-  baseVersion: string | undefined;
-  /** The item as last seen, in case someone else deletes it */
-  lastSeen: WorkItem;
-}
-
-export interface RenameOperation extends EditOperation {
+export interface RenameOperation extends PendingEdit<WorkItem> {
   kind: 'rename';
   name: string;
 }
 
-export interface DescribeOperation extends EditOperation {
+export interface DescribeOperation extends PendingEdit<WorkItem> {
   kind: 'describe';
   description: string;
 }
 
-export interface EstimateOperation extends EditOperation {
+export interface EstimateOperation extends PendingEdit<WorkItem> {
   kind: 'estimate';
   /** The numbers as typed. A failed change may hold incomplete ones, which are never sent */
   texts: EstimateTexts;
 }
 
-export interface MoveOperation extends OperationBase {
+export interface MoveOperation extends PendingOperation {
   kind: 'move';
   place: WorkItemPlace;
   /** The siblings it goes after, nearest first; the first one that is there counts */
   afterKeys: readonly string[];
 }
 
-export interface DuplicateOperation extends OperationBase {
+export interface DuplicateOperation extends PendingOperation {
   kind: 'duplicate';
   /** The key of the copy by the key of the original, for the whole subtree */
   copyKeys: ReadonlyMap<string, string>;
-}
-
-export interface RemoveOperation extends OperationBase {
-  kind: 'remove';
-}
-
-export interface RestoreOperation extends OperationBase {
-  kind: 'restore';
-  /** The delete it undoes */
-  deletedId: string;
 }
 
 export type WorkItemOperation =
@@ -115,41 +72,17 @@ export const isTyped = (operation: WorkItemOperation): operation is TypedOperati
   operation.kind === 'add' || operation.kind === 'rename' || operation.kind === 'describe' || operation.kind === 'estimate';
 
 /** What a typed operation changes; a new item starts with its name */
-export const fieldOf = ({ kind }: TypedOperation): WorkItemField => (kind === 'describe' ? 'description' : kind === 'estimate' ? 'estimate' : 'name');
+export const fieldOf = ({ kind }: Pick<TypedOperation, 'kind'>): WorkItemField => (kind === 'describe' ? 'description' : kind === 'estimate' ? 'estimate' : 'name');
 
 /** One delete of this visit that can be undone */
-export interface DeletedEntry {
-  id: string;
-  /** The deleted item */
-  key: string;
-  /** Such as `"Login" and 7 items under it` */
-  title: string;
+export interface DeletedEntry extends PendingDelete<TypedOperation, DeletedWorkItems> {
   place: WorkItemPlace;
   /** The deleted item and everything under it, by keys */
   subtree: readonly WorkItem[];
-  /** The siblings before it, nearest first, deleted ones included */
-  previousKeys: readonly string[];
-  /** The server's copy; `undefined` until the delete is answered */
-  copy?: DeletedWorkItems;
-  /**
-   * - `ready`: can be undone, also while the delete itself is still being sent
-   * - `restoring`: the undo is on its way
-   * - `unresolved`: nobody knows whether the delete was stored; the item is shown until the list tells
-   */
-  state: 'ready' | 'restoring' | 'unresolved';
-  /** The delete as it was sent, to repeat it when its outcome was unknown */
-  removeRequest?: unknown;
-  /** The undo, kept from a try with an unknown outcome so the next one repeats it */
-  restore?: { id: string; request: unknown };
-  /** Unsaved text of the deleted items, which comes back with them */
-  typed: readonly TypedOperation[];
 }
 
 /** How a row stands apart from the stored items */
-export interface WorkItemStatus {
-  /** Made here and not stored yet: only its name can be edited */
-  isNew: boolean;
-  isSaving: boolean;
+export interface WorkItemStatus extends RowStatus {
   isDuplicating: boolean;
   /** The failed change of the name, or the failed add */
   nameFailure?: ChangeFailure;
@@ -157,8 +90,6 @@ export interface WorkItemStatus {
   estimateFailure?: ChangeFailure;
   /** The numbers of the failed change. The list keeps the stored ones, which still count in the totals */
   typedEstimate?: EstimateTexts;
-  /** The item is gone; the row only holds the text that could not be saved */
-  isGone: boolean;
 }
 
 const stored: WorkItemStatus = { isNew: false, isSaving: false, isDuplicating: false, isGone: false };

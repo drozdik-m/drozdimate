@@ -10,6 +10,7 @@ import {
   isProjectDocumentsBusy,
   isProjectGone,
   projectDocumentQuery,
+  projectBoundariesQuery,
   projectDocumentsQuery,
   projectKeys,
   useDeleteProjectDocument,
@@ -113,6 +114,8 @@ function LoadedDocument({ projectId, document, isProjectDeleted, isDeleted, onRe
   /** The version of the texts the person saw when choosing "Delete"; the dialog is open while it is set */
   const [versionToDelete, setVersionToDelete] = useState<string>();
   const [deleteError, setDeleteError] = useState<string>();
+  // Read when the dialog opens, because the number may have changed since (010 research R-18)
+  const boundaries = useQuery({ ...projectBoundariesQuery(projectId), enabled: versionToDelete !== undefined });
   const headingRef = useFocusHeading();
   const editRef = useRef<HTMLButtonElement>(null);
   useHoldSession(isEditing && isDirty);
@@ -304,6 +307,9 @@ function LoadedDocument({ projectId, document, isProjectDeleted, isDeleted, onRe
       />
       <DeleteProjectDocumentDialog
         documentName={document.name}
+        boundaryCount={boundaries.data?.filter(({ sourceDocumentId }) => sourceDocumentId === documentId).length}
+        onRetryCount={boundaries.isError ? () => void boundaries.refetch() : undefined}
+        retryingCount={boundaries.isFetching}
         open={versionToDelete !== undefined}
         onOpenChange={(open) => {
           if (!open) {

@@ -74,7 +74,7 @@ public static class ProjectDocumentErrorCodes
     public const string DocumentsBusy = "ProjectDocumentsBusy";
 
     /// <summary>
-    /// The project has no current document, so there is no context to build.
+    /// The project has neither a current document nor a boundary, so there is no context to build.
     /// </summary>
     public const string ContextEmpty = "ProjectContextEmpty";
 }

@@ -12,7 +12,7 @@ export interface ToastMessage {
   timeout?: number;
 }
 
-/** Shows short notices about finished actions, such as "Description saved" */
+/** Shows short notices about finished actions, such as "Description saved". Each returns its id, with which `close` takes it back */
 export function useToast() {
   const manager = BaseToast.useToastManager();
 
@@ -40,6 +40,8 @@ export function useToast() {
     return {
       success: (message: ToastMessage) => show('success', message),
       error: (message: ToastMessage) => show('error', message),
+      /** Closes a notice that no longer applies. One that is gone already stays gone */
+      close: (id: string) => manager.close(id),
     };
   }, [manager]);
 }

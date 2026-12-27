@@ -57,7 +57,7 @@ function TestProjectSeed() {
     <SeedCard
       name="Test Project"
       description={
-        'Creates a project called "Test project" with documents, areas and over 100 work items covering the situations the project pages handle. ' +
+        'Creates a project called "Test project" with documents, boundaries, areas and over 100 work items covering the situations the project pages handle. ' +
         'You become its only member. Each run creates another project.'
       }
       onSeed={async () => {

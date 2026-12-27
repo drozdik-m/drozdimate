@@ -2,9 +2,11 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Json;
 using Drozdimate.Business.Api.Projects;
+using Drozdimate.Business.Api.Projects.Boundaries;
 using Drozdimate.Business.Api.Projects.Documents;
 using Drozdimate.Business.Api.Projects.WorkItems;
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.WorkItems;
@@ -125,6 +127,36 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
                 && ContentOf(e).Contains("Дякуємо", StringComparison.Ordinal)
                 && ContentOf(e).Contains("<script>", StringComparison.Ordinal))),
             () => AssertDocument(10, documents.Exists(e => e.Name.Value == "Glossary") && documents.Exists(e => e.Name.Value.StartsWith("Assumptions", StringComparison.Ordinal))));
+    }
+
+    [Fact]
+    public async Task The_boundaries_cover_every_situation()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+
+        // Act
+        var project = await SeedAsync(app);
+
+        // Assert, numbered as in FR-009 of feature 010
+        var boundaries = BoundariesOf(project);
+        var documents = DocumentsOf(project).ToDictionary(e => e.Id);
+        var sources = boundaries.Where(e => e.SourceDocumentId is not null).Select(e => documents[e.SourceDocumentId!.Value]).ToList();
+        Assert.Equal([(BoundaryType.Constraint, 5), (BoundaryType.Assumption, 5), (BoundaryType.Exclusion, 4)], boundaries.GroupBy(e => e.Type).Select(e => (e.Key, e.Count())));
+        Assert.Equal("Personal data must be stored within the EU.", boundaries[0].Text.Value);
+        Assert.Equal("A native mobile app.", boundaries[11].Text.Value);
+
+        Assert.Multiple(
+            () => AssertBoundary(1, boundaries.GroupBy(e => e.Type).Count(e => e.Count() >= 4) == BoundaryType.InOrder.Count),
+            () => AssertBoundary(2, boundaries.DistinctBy(e => (HasDescription(e), e.SourceDocumentId is not null)).Count() == 4),
+            () => AssertBoundary(3, sources.Exists(e => e.State == ProjectDocumentState.Current) && sources.Exists(e => e.State == ProjectDocumentState.Outdated)),
+            () => AssertBoundary(4, sources.GroupBy(e => e.Id).Any(e => e.Count() >= 3)),
+            () => AssertBoundary(5, boundaries.Exists(e => e.Text.Value.Length == ProjectBoundaryLimits.TextMaxLength) && boundaries.Exists(e => e.Text.Value.Length <= 20)),
+            () => AssertBoundary(6, boundaries.Exists(e => e.Description.Value.Length >= 1_000 && e.Description.Value.Split("\n\n").Length >= 4)),
+            () => AssertBoundary(7, boundaries.Exists(e => e.Text.Value.Contains("<b>důležité</b> 💧", StringComparison.Ordinal))));
+
+        static bool HasDescription(ProjectBoundary boundary) => boundary.Description.Value.Length > 0;
     }
 
     [Fact]
@@ -296,6 +328,7 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
             .. DocumentsOf(project).SelectMany(e => new[] { e.ShortDescription.Value, ContentOf(e) }),
             .. project.Areas.Select(e => e.Description.Value),
             .. BreakdownOf(project).Items.Select(e => e.Description.Value),
+            .. BoundariesOf(project).Select(e => e.Description.Value),
         ];
         Assert.All(texts, text => Assert.DoesNotContain('\r', text));
     }
@@ -326,6 +359,8 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
         Assert.Equal(VersionsOf(first), VersionsOf(firstNow));
         Assert.Equal(DocumentsOf(first).Select(e => (e.Id, e.ConcurrencyToken)), DocumentsOf(firstNow).Select(e => (e.Id, e.ConcurrencyToken)));
         Assert.Equal(DocumentsOf(first).Select(e => e.Name.Value), DocumentsOf(second).Select(e => e.Name.Value));
+        Assert.Equal(BoundariesOf(first).Select(e => (e.Id, e.ConcurrencyToken)), BoundariesOf(firstNow).Select(e => (e.Id, e.ConcurrencyToken)));
+        Assert.Equal(BoundariesOf(first).Select(e => e.Text.Value), BoundariesOf(second).Select(e => e.Text.Value));
     }
 
     [Fact]
@@ -406,6 +441,9 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
     private static void AssertDocument(int number, bool isCovered)
         => Assert.True(isCovered, $"No document shows situation {number} of FR-030.");
 
+    private static void AssertBoundary(int number, bool isCovered)
+        => Assert.True(isCovered, $"No boundary shows situation {number} of FR-009.");
+
     private static void AssertEstimated(string situation, bool isCovered)
         => Assert.True(isCovered, $"The estimates should cover {situation}.");
 
@@ -436,6 +474,12 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
         return [.. project.Documents];
     }
 
+    private static List<ProjectBoundary> BoundariesOf(Project project)
+    {
+        Assert.NotNull(project.BoundaryList);
+        return [.. project.BoundaryList.Boundaries];
+    }
+
     private static string ContentOf(ProjectDocument document)
     {
         Assert.NotNull(document.Content);
@@ -462,6 +506,7 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
             .AsNoTracking()
             .AsSplitQuery()
             .Include(e => e.WorkBreakdown)
+            .Include(e => e.BoundaryList)
             .Include(e => e.Documents!)
             .ThenInclude(e => e.Content)
             .SingleAsync(e => e.Id == id, TestContext.Current.CancellationToken);

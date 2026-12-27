@@ -1,0 +1,35 @@
+@use 'mixins' as *;
+
+// Appears only when storing takes longer than a moment, so quick entry does not flicker
+.Root {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+  animation: row-saving-appear var(--duration-fast) 600ms both;
+
+  svg {
+    inline-size: var(--icon-size-sm);
+    block-size: var(--icon-size-sm);
+    animation: row-saving-spin 1s linear infinite;
+
+    @include reduced-motion {
+      animation: none;
+    }
+  }
+}
+
+.SrOnly {
+  @include visually-hidden;
+}
+
+@keyframes row-saving-appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes row-saving-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}

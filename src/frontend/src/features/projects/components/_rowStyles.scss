@@ -1,0 +1,59 @@
+@use 'mixins' as *;
+
+// What the slim rows of work items and boundaries share
+
+// Rows are stacked blocks: each covers the bottom border and shadow of the one above, so they stay slim.
+// Off-screen rows cost no layout or paint (005 research R-11). That clips what leaves the item, so the padding holds the shadow
+@mixin stacked-item($lines) {
+  padding-block-end: var(--shadow-offset-sm);
+  padding-inline-end: var(--shadow-offset-sm);
+  content-visibility: auto;
+  contain-intrinsic-size: auto calc(#{$lines} + 2 * var(--border-width) + var(--shadow-offset-sm));
+
+  & + & {
+    margin-block-start: calc(-1 * (var(--border-width) + var(--shadow-offset-sm)));
+  }
+}
+
+// The block behind the content of a row. The handle stays outside
+@mixin row-block($start) {
+  @include brutal-surface(sm, $radius: none);
+
+  position: absolute;
+  inset-block: 0;
+  inset-inline: $start 0;
+  z-index: -1;
+  content: '';
+}
+
+// Goes into the row. Actions are quiet until the pointer or the focus reaches it. In a slim row they stay flat: no border, shadow or movement
+@mixin quiet-actions($size) {
+  .Action {
+    --button-height: #{$size};
+
+    color: var(--color-text-muted);
+
+    // The hit area that makes up for the movement
+    &::before {
+      content: none;
+    }
+  }
+
+  .Action:not([data-disabled]):is(:hover, :active) {
+    border-color: transparent;
+    transform: none;
+
+    @include brutal-shadow(none);
+  }
+
+  &:hover .Action:not(:disabled, [data-disabled], :hover),
+  &:focus-within .Action:not(:disabled, [data-disabled], :hover) {
+    color: var(--color-text);
+  }
+
+  .Action[data-disabled] {
+    color: var(--color-disabled-text);
+    background: none;
+    border-color: transparent;
+  }
+}

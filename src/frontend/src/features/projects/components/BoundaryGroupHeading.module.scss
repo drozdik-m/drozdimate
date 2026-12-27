@@ -1,0 +1,13 @@
+.Root {
+  padding-block: var(--space-1) var(--space-2);
+  margin-block-end: var(--space-2);
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+
+// Under the name, past the arrow
+.Explanation {
+  max-inline-size: 60rem;
+  padding-inline-start: calc(var(--icon-size-md) + 2 * var(--space-1));
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+}

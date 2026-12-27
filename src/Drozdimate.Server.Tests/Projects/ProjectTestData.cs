@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Infrastructure;
@@ -104,6 +105,47 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
 
         await StoreAsync(app, project);
         return project;
+    }
+
+    /// <summary>
+    /// Stores a project of <paramref name="creatorId"/> with boundaries, added through the domain as a member would.
+    /// </summary>
+    /// <param name="app">The app under test.</param>
+    /// <param name="name">The project name.</param>
+    /// <param name="creatorId">The only member.</param>
+    /// <param name="boundaries">The boundaries. Each document they name as their source is added too.</param>
+    /// <returns>The stored project.</returns>
+    public static async Task<Project> CreateProjectWithBoundariesAsync(TestedApp<Program> app, string name, Guid creatorId, params TestBoundary[] boundaries)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        var project = Project.Create(ProjectName.CreateOrThrow(name), creatorId);
+        AddBoundaries(project, creatorId, boundaries);
+        await StoreAsync(app, project);
+        return project;
+    }
+
+    /// <summary>
+    /// Adds boundaries to a project that is not stored yet, through the domain.
+    /// </summary>
+    /// <param name="project">The project.</param>
+    /// <param name="memberId">The member who adds missing documents.</param>
+    /// <param name="boundaries">The boundaries. A document they name as their source is added when the project does not have it.</param>
+    public static void AddBoundaries(Project project, Guid memberId, params TestBoundary[] boundaries)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(boundaries);
+
+        foreach (var (type, text, description, source) in boundaries)
+        {
+            var boundary = project.AddBoundaries(type, [BoundaryText.CreateOrThrow(text)])[0];
+            project.DescribeBoundary(boundary.Id, BoundaryDescription.CreateOrThrow(description), boundary.ConcurrencyToken);
+            if (source is not null)
+            {
+                var document = project.Documents?.SingleOrDefault(e => e.Name.Value == source) ?? project.AddDocument(DocumentDefinition(source), memberId, DocumentsAddedAt);
+                project.SetBoundarySource(boundary.Id, document.Id, boundary.ConcurrencyToken);
+            }
+        }
     }
 
     /// <summary>
@@ -218,6 +260,37 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
     }
 
     /// <summary>
+    /// Reads a project as stored now, with its boundaries and documents, untracked.
+    /// </summary>
+    /// <param name="app">The app under test.</param>
+    /// <param name="id">The project id.</param>
+    /// <returns>The project, or <see langword="null"/> when it does not exist.</returns>
+    public static Task<Project?> FindProjectWithBoundariesAsync(TestedApp<Program> app, Guid id)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.GetScopedService<AppDomainContext>().AllProjects()
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(e => e.BoundaryList)
+            .Include(e => e.Documents)
+            .SingleOrDefaultAsync(e => e.Id == id, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Counts stored boundaries, whose project may be deleted.
+    /// </summary>
+    /// <param name="app">The app under test.</param>
+    /// <param name="boundaryIds">The ids of the boundaries.</param>
+    /// <returns>The number of rows.</returns>
+    public static Task<int> CountBoundariesAsync(TestedApp<Program> app, IEnumerable<Guid> boundaryIds)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.GetScopedService<AppDomainContext>()
+            .Set<ProjectBoundary>()
+            .CountAsync(e => boundaryIds.Contains(e.Id), TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
     /// Counts the stored contents of documents, which may be deleted themselves.
     /// </summary>
     /// <param name="app">The app under test.</param>
@@ -249,7 +322,7 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
     /// Deletes a project with one SQL statement, which relies on the cascade of the database alone.
     /// </summary>
     /// <remarks>
-    /// Test classes delete projects in parallel, and the cascade to members, areas, work items and documents can deadlock two of them.
+    /// Test classes delete projects in parallel, and the cascade to members, areas, work items, documents and boundaries can deadlock two of them.
     /// On small tables SQL Server prefers to scan the items of every project for the cascade. The hint, which EF cannot express,
     /// makes it look the rows up by key, so the locks stay on this project. A victim may still try again.
     /// </remarks>

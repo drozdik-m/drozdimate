@@ -21,9 +21,13 @@ export interface InlineEditProps {
   /** Opens the input from outside; leave it out to let the component decide */
   editing?: boolean;
   onEditingChange?: (editing: boolean) => void;
+  /** Appears with the input open and this text typed, to go on where the same text was edited in another place */
+  startText?: string;
   /** Marks the shown value as not stored */
   invalid?: boolean;
   disabled?: boolean;
+  /** Shows a long text on several lines, also while it is edited, instead of cutting it off */
+  wrap?: boolean;
   className?: string;
 }
 
@@ -33,10 +37,11 @@ const trim = (text: string) => text.trim();
  * A text that turns into an input in the same place on click or Enter. Enter and leaving the input store it, Escape restores the old text.
  * A cut-off text shows in full on hover and focus.
  *
- * Set the font on a parent. `--inline-edit-height` is the height of both states.
+ * Set the font on a parent. `--inline-edit-height` is the height of both states, with `wrap` the height of one line.
  */
-export function InlineEdit({ value, label, editing, onEditingChange, invalid = false, disabled = false, className, ...input }: InlineEditProps) {
-  const [ownEditing, setOwnEditing] = useState(false);
+export function InlineEdit({ value, label, editing, onEditingChange, startText, invalid = false, disabled = false, wrap = false, className, ...input }: InlineEditProps) {
+  const [ownEditing, setOwnEditing] = useState(startText !== undefined);
+  const [typedBefore, setTypedBefore] = useState(startText);
   const isEditing = (editing ?? ownEditing) && !disabled;
   const buttonRef = useRef<HTMLButtonElement>(null);
   const takeFocusBack = useRef(false);
@@ -59,10 +64,13 @@ export function InlineEdit({ value, label, editing, onEditingChange, invalid = f
       <Editor
         {...input}
         value={value}
+        typedBefore={typedBefore}
         label={label}
+        wrap={wrap}
         className={className}
         onClose={(byKeyboard) => {
           takeFocusBack.current = byKeyboard;
+          setTypedBefore(undefined);
           setEditing(false);
         }}
       />
@@ -84,7 +92,7 @@ export function InlineEdit({ value, label, editing, onEditingChange, invalid = f
         aria-label={`Edit ${value}`}
         disabled={disabled}
         data-invalid={invalid || undefined}
-        className={cx(styles.Text, className)}
+        className={cx(styles.Text, wrap && styles.wrap, className)}
         onClick={() => setEditing(true)}
       >
         {value}
@@ -93,14 +101,15 @@ export function InlineEdit({ value, label, editing, onEditingChange, invalid = f
   );
 }
 
-interface EditorProps extends Pick<InlineEditProps, 'value' | 'label' | 'onCommit' | 'normalize' | 'validate' | 'onEmpty' | 'onDraftChange' | 'className'> {
+interface EditorProps extends Pick<InlineEditProps, 'value' | 'label' | 'onCommit' | 'normalize' | 'validate' | 'onEmpty' | 'onDraftChange' | 'wrap' | 'className'> {
+  typedBefore: string | undefined;
   onClose: (byKeyboard: boolean) => void;
 }
 
 /** Mounted while editing, so a new value from outside never replaces the typed text */
-function Editor({ value, label, onCommit, normalize = trim, validate, onEmpty, onDraftChange, onClose, className }: EditorProps) {
+function Editor({ value, typedBefore, label, onCommit, normalize = trim, validate, onEmpty, onDraftChange, onClose, wrap, className }: EditorProps) {
   const [startValue] = useState(value);
-  const [text, setText] = useState(value);
+  const [text, setText] = useState(typedBefore ?? value);
   const [error, setError] = useState<string>();
   const closed = useRef(false);
 
@@ -145,7 +154,8 @@ function Editor({ value, label, onCommit, normalize = trim, validate, onEmpty, o
       onEscape={() => close(true)}
       onLeave={() => commit(false)}
       error={error}
-      focusOnMount
+      focusOnMount={typedBefore === undefined || 'unlessElsewhere'}
+      wrap={wrap}
       className={className}
     />
   );

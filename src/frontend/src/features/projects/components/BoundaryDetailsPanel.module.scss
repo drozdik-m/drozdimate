@@ -1,0 +1,17 @@
+// Inside the list, under the text of its row. Doubled, so it wins over the padding of the editor
+.Root.Root {
+  padding-block-end: var(--space-4);
+  padding-inline-start: calc(var(--sortable-tree-start) + var(--space-2));
+}
+
+.Source {
+  grid-column: 1;
+}
+
+.Failure {
+  grid-column: 1 / -1;
+}
+
+.NoDocuments {
+  margin: 0;
+}

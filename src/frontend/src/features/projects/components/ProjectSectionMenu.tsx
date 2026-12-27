@@ -59,6 +59,13 @@ export function ProjectSectionMenu({ projectId }: ProjectSectionMenuProps) {
         ))}
       </SectionLayout.NavGroup>
       <SectionLayout.NavItem
+        href={`/projects/${projectId}/boundaries`}
+        icon={<projectSections.boundaries.icon />}
+        render={<RouterLink to="/projects/$projectId/boundaries" params={{ projectId }} />}
+      >
+        {projectSections.boundaries.text}
+      </SectionLayout.NavItem>
+      <SectionLayout.NavItem
         href={`/projects/${projectId}/areas`}
         icon={<projectSections.areas.icon />}
         render={<RouterLink to="/projects/$projectId/areas" params={{ projectId }} />}

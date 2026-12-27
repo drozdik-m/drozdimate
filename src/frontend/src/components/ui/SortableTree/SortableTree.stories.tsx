@@ -540,3 +540,80 @@ export const PointerInATable: Story = {
     );
   },
 };
+
+const flat = {
+  maxDepth: 1,
+  areas: [
+    { name: 'Constraints', nodes: [{ name: 'Azure' }, { name: 'Deadline' }] },
+    { name: 'Assumptions', nodes: [{ name: 'Translations' }, { name: 'Test data' }] },
+    { name: 'Exclusions', nodes: [] },
+  ],
+} satisfies Partial<DemoProps>;
+
+/** With one level, nothing mentions levels: not the drop area, the announcements nor the instructions */
+export const FlatGroups: Story = {
+  args: flat,
+  play: async (context) => {
+    const { args, canvas, canvasElement, userEvent } = context;
+    await expect(canvas.getByRole('button', { name: 'Move Azure' })).toHaveAccessibleDescription(
+      'To move an item, press Space or Enter on its handle. Use the up and down arrow keys to change its place, Space or Enter to drop it, or Escape to cancel.',
+    );
+    await pickUp(context, 'Translations');
+    await announced(canvasElement, 'Picked up Translations. Position 1, in Assumptions.');
+    await expect(dropArea(canvasElement)).toHaveTextContent(/^Translations$/);
+    await userEvent.keyboard('{ArrowRight}{ArrowDown}');
+    await announced(canvasElement, 'Position 2, in Assumptions.');
+    await userEvent.keyboard('{Enter}');
+
+    await announced(canvasElement, 'Translations dropped. Position 2, in Assumptions.');
+    await expect(args.onMove).toHaveBeenCalledExactlyOnceWith({ id: 'Translations', groupId: 'Assumptions', parentId: null, afterId: 'Test data' });
+  },
+};
+
+export const FlatPointerIntoAnotherGroup: Story = {
+  args: flat,
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    const { x } = await lift(userEvent, canvas.getByRole('button', { name: 'Move Translations' }));
+    await waitFor(() => expect(dropArea(canvasElement)).not.toBeNull());
+    const azure = canvas.getByRole('button', { name: 'Move Azure' }).getBoundingClientRect();
+    // Sideways changes nothing
+    await userEvent.pointer({ coords: { clientX: x + 100, clientY: azure.bottom - 4 } });
+    await announced(canvasElement, 'Position 2, in Constraints.');
+    await userEvent.pointer({ keys: '[/MouseLeft]', target: canvasElement });
+
+    await waitFor(() =>
+      expect(args.onMove).toHaveBeenCalledExactlyOnceWith({ id: 'Translations', groupId: 'Constraints', parentId: null, afterId: 'Azure' }),
+    );
+  },
+};
+
+export const FlatIntoCollapsedGroup: Story = {
+  args: { ...flat, collapsed: ['Constraints'] },
+  play: async (context) => {
+    const { args, canvasElement, userEvent } = context;
+    await pickUp(context, 'Translations');
+    await userEvent.keyboard('{ArrowUp}');
+    await announced(canvasElement, 'At the end, in Constraints.');
+    await userEvent.keyboard('{Enter}');
+
+    await waitFor(() =>
+      expect(args.onMove).toHaveBeenCalledExactlyOnceWith({ id: 'Translations', groupId: 'Constraints', parentId: null, afterId: 'Deadline' }),
+    );
+  },
+};
+
+export const FlatIntoEmptyGroup: Story = {
+  args: flat,
+  play: async ({ args, canvas, canvasElement, userEvent }) => {
+    const { x } = await lift(userEvent, canvas.getByRole('button', { name: 'Move Test data' }));
+    await waitFor(() => expect(dropArea(canvasElement)).not.toBeNull());
+    const { y } = middleOf(canvas.getByRole('heading', { name: 'Exclusions' }));
+    await userEvent.pointer({ coords: { clientX: x, clientY: y } });
+    await announced(canvasElement, 'Position 1, in Exclusions.');
+    await userEvent.pointer({ keys: '[/MouseLeft]', target: canvasElement });
+
+    await waitFor(() =>
+      expect(args.onMove).toHaveBeenCalledExactlyOnceWith({ id: 'Test data', groupId: 'Exclusions', parentId: null, afterId: null }),
+    );
+  },
+};

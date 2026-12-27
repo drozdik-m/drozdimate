@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { copyContext, type ProjectContext } from './copyContext';
 
-const context: ProjectContext = { text: '# Project context: Garden\n', documentCount: 2, outdatedCount: 1 };
+const context: ProjectContext = { text: '# Project context: Garden\n', documentCount: 2, boundaryCount: 3, outdatedCount: 1 };
 
 /** Reads the text as a browser does: it waits for the promise, and fails when the promise fails */
 const write = vi.fn(async (items: { data: Record<string, Promise<Blob>> }[]) => {

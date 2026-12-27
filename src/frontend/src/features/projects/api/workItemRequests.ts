@@ -1,6 +1,6 @@
 import { api } from '@/lib/api/client';
-import { ApiError } from '@/lib/api/errors';
 import type { components } from '@/lib/api/schema';
+import { bodyOf, idempotencyHeader } from './requests';
 import { toWorkItems, type DeletedWorkItems, type WorkItem } from './types';
 
 // One function per change of the work items. Only the queue calls them, because it keeps their order.
@@ -22,26 +22,16 @@ export interface RestoredWorkItems {
   atTopLevel: boolean;
 }
 
-const header = (key: string) => ({ 'Idempotency-Key': key });
-
-/** The body of an answer; a failed one has thrown in the client already */
-function bodyOf<T>({ data, response }: { data?: T; response: Response }): T {
-  if (data === undefined) {
-    throw new ApiError(response.status);
-  }
-  return data;
-}
-
 /** `POST …/work-items`: a new item after the last one under its parent */
 export async function sendAdd(projectId: string, key: string, body: AddWorkItemBody): Promise<WorkItem> {
-  const result = await api.POST('/api/projects/{projectId}/work-items', { params: { path: { projectId }, header: header(key) }, body });
+  const result = await api.POST('/api/projects/{projectId}/work-items', { params: { path: { projectId }, header: idempotencyHeader(key) }, body });
   return toWorkItems([bodyOf(result)])[0];
 }
 
 /** `PUT …/work-items/{itemId}/name` */
 export async function sendRename(projectId: string, key: string, itemId: string, body: RenameWorkItemBody): Promise<WorkItem> {
   const result = await api.PUT('/api/projects/{projectId}/work-items/{itemId}/name', {
-    params: { path: { projectId, itemId }, header: header(key) },
+    params: { path: { projectId, itemId }, header: idempotencyHeader(key) },
     body,
   });
   return toWorkItems([bodyOf(result)])[0];
@@ -50,7 +40,7 @@ export async function sendRename(projectId: string, key: string, itemId: string,
 /** `PUT …/work-items/{itemId}/description` */
 export async function sendDescribe(projectId: string, key: string, itemId: string, body: DescribeWorkItemBody): Promise<WorkItem> {
   const result = await api.PUT('/api/projects/{projectId}/work-items/{itemId}/description', {
-    params: { path: { projectId, itemId }, header: header(key) },
+    params: { path: { projectId, itemId }, header: idempotencyHeader(key) },
     body,
   });
   return toWorkItems([bodyOf(result)])[0];
@@ -59,7 +49,7 @@ export async function sendDescribe(projectId: string, key: string, itemId: strin
 /** `PUT …/work-items/{itemId}/estimate`: stores, replaces or removes the estimate */
 export async function sendEstimate(projectId: string, key: string, itemId: string, body: EstimateWorkItemBody): Promise<WorkItem> {
   const result = await api.PUT('/api/projects/{projectId}/work-items/{itemId}/estimate', {
-    params: { path: { projectId, itemId }, header: header(key) },
+    params: { path: { projectId, itemId }, header: idempotencyHeader(key) },
     body,
   });
   return toWorkItems([bodyOf(result)])[0];
@@ -68,7 +58,7 @@ export async function sendEstimate(projectId: string, key: string, itemId: strin
 /** `PUT …/work-items/{itemId}/place`: the item moves with everything under it */
 export async function sendMove(projectId: string, key: string, itemId: string, body: MoveWorkItemBody): Promise<WorkItem> {
   const result = await api.PUT('/api/projects/{projectId}/work-items/{itemId}/place', {
-    params: { path: { projectId, itemId }, header: header(key) },
+    params: { path: { projectId, itemId }, header: idempotencyHeader(key) },
     body,
   });
   return toWorkItems([bodyOf(result)])[0];
@@ -77,7 +67,7 @@ export async function sendMove(projectId: string, key: string, itemId: string, b
 /** `POST …/work-items/{itemId}/duplicate`: answers with the copies */
 export async function sendDuplicate(projectId: string, key: string, itemId: string): Promise<WorkItem[]> {
   const result = await api.POST('/api/projects/{projectId}/work-items/{itemId}/duplicate', {
-    params: { path: { projectId, itemId }, header: header(key) },
+    params: { path: { projectId, itemId }, header: idempotencyHeader(key) },
   });
   return toWorkItems(bodyOf(result).items);
 }
@@ -85,7 +75,7 @@ export async function sendDuplicate(projectId: string, key: string, itemId: stri
 /** `DELETE …/work-items/{itemId}`: answers with the copy an undo sends back */
 export async function sendDelete(projectId: string, key: string, itemId: string): Promise<DeletedWorkItems> {
   const result = await api.DELETE('/api/projects/{projectId}/work-items/{itemId}', {
-    params: { path: { projectId, itemId }, header: header(key) },
+    params: { path: { projectId, itemId }, header: idempotencyHeader(key) },
   });
   return bodyOf(result);
 }
@@ -93,7 +83,7 @@ export async function sendDelete(projectId: string, key: string, itemId: string)
 /** `POST …/work-items/restore`: undoes a delete. The items come back with new ids */
 export async function sendRestore(projectId: string, key: string, body: RestoreWorkItemsBody): Promise<RestoredWorkItems> {
   const result = await api.POST('/api/projects/{projectId}/work-items/restore', {
-    params: { path: { projectId }, header: header(key) },
+    params: { path: { projectId }, header: idempotencyHeader(key) },
     body,
   });
   const { items, ids, atTopLevel } = bodyOf(result);

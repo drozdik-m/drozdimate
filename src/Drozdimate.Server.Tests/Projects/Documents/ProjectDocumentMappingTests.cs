@@ -107,7 +107,10 @@ public sealed class ProjectDocumentMappingTests(ITestOutputHelper testOutputHelp
         await using var app = _data.AppFor(me);
         var project = await CreateAsync(app, me);
         var context = app.GetScopedService<AppDomainContext>();
-        var loaded = await LoadWithDocumentsAsync(context, project.Id);
+        var loaded = await context.AllProjects().AsSplitQuery()
+            .Include(e => e.Documents)
+            .Include(e => e.BoundaryList)
+            .SingleAsync(e => e.Id == project.Id, TestContext.Current.CancellationToken);
         var brief = Find(loaded, "Brief");
 
         // Act
