@@ -431,7 +431,8 @@ describe('User Story 2: resolving assumptions', () => {
     action('Actions for Assumption 0').focus();
     for (const [index, name] of names.entries()) {
       await userEvent.keyboard('{Enter}');
-      await screen.findByRole('menuitem', { name: 'Move to Constraints' });
+      // The menu takes the focus a moment after it appears. Before that, Enter would close it again
+      await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Move to Constraints' })).toHaveFocus());
       await userEvent.keyboard('{Enter}');
       const next = names[index + 1];
       await waitFor(() => expect(next ? action(`Actions for ${next}`) : action('Add assumption')).toHaveFocus());

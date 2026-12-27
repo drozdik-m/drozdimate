@@ -15,6 +15,7 @@
 
 - [ ] Risks
 - [ ] Estimate variants
+- [ ] Project summary with all the numbers and charts
 - [ ] AI section with comprehensive "Copy for AI" button
 - [ ] Export to PDF or Markdown
 
