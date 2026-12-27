@@ -10,9 +10,8 @@ namespace Drozdimate.Business.Projects.Documents;
 /// Puts the current documents of a project the person is a member of into one text for an AI assistant.
 /// </summary>
 /// <param name="ProjectId">The project id.</param>
-/// <param name="UserId">The signed-in person's record id.</param>
 /// <returns>The text, with the numbers of included and left out documents.</returns>
-public record GetProjectContextQuery(Guid ProjectId, Guid UserId) : IQuery<ProjectContextModel>;
+public record GetProjectContextQuery(Guid ProjectId) : IQuery<ProjectContextModel>;
 
 /// <summary>
 /// Handles <see cref="GetProjectContextQuery"/>.
@@ -32,7 +31,7 @@ public class GetProjectContextQueryHandler(AppDomainContext context) : IQueryHan
             .IgnoreAutoIncludes()
             .Include(e => e.Documents!)
             .ThenInclude(e => e.Content)
-            .Where(e => e.Id == query.ProjectId && e.Members.Any(m => m.UserId == query.UserId))
+            .Where(e => e.Id == query.ProjectId)
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw ProjectMapping.NotFound();
 

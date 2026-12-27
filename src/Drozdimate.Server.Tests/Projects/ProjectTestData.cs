@@ -194,7 +194,7 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
     public static Task<Project?> FindProjectAsync(TestedApp<Program> app, Guid id)
     {
         ArgumentNullException.ThrowIfNull(app);
-        return app.GetScopedService<AppDomainContext>().Projects
+        return app.GetScopedService<AppDomainContext>().AllProjects()
             .AsNoTracking()
             .AsSplitQuery()
             .SingleOrDefaultAsync(e => e.Id == id, TestContext.Current.CancellationToken);
@@ -209,7 +209,7 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
     public static Task<Project?> FindProjectWithDocumentsAsync(TestedApp<Program> app, Guid id)
     {
         ArgumentNullException.ThrowIfNull(app);
-        return app.GetScopedService<AppDomainContext>().Projects
+        return app.GetScopedService<AppDomainContext>().AllProjects()
             .AsNoTracking()
             .AsSplitQuery()
             .Include(e => e.Documents!)
@@ -378,7 +378,7 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
         {
             var context = app.GetScopedService<AppDomainContext>();
             var userIds = context.Users.Where(e => e.Identity.Issuer == _users.Issuer).Select(e => e.Id);
-            var projectIds = await context.Projects
+            var projectIds = await context.AllProjects()
                 .Where(e => e.Members.Any(m => userIds.Contains(m.UserId)))
                 .Select(e => e.Id)
                 .ToListAsync(CancellationToken.None);

@@ -10,9 +10,8 @@ namespace Drozdimate.Business.Projects.Documents;
 /// Reads the documents of a project the person is a member of, without their contents.
 /// </summary>
 /// <param name="ProjectId">The project id.</param>
-/// <param name="UserId">The signed-in person's record id.</param>
 /// <returns>The documents in their order, with the list version.</returns>
-public record GetProjectDocumentsQuery(Guid ProjectId, Guid UserId) : IQuery<ProjectDocumentsModel>;
+public record GetProjectDocumentsQuery(Guid ProjectId) : IQuery<ProjectDocumentsModel>;
 
 /// <summary>
 /// Handles <see cref="GetProjectDocumentsQuery"/>.
@@ -29,7 +28,7 @@ public class GetProjectDocumentsQueryHandler(AppDomainContext context) : IQueryH
             .AsSplitQuery()
             .IgnoreAutoIncludes()
             .Include(e => e.Documents)
-            .Where(e => e.Id == query.ProjectId && e.Members.Any(m => m.UserId == query.UserId))
+            .Where(e => e.Id == query.ProjectId)
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw ProjectMapping.NotFound();
 

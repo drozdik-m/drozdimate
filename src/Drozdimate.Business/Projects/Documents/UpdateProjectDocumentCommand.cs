@@ -45,7 +45,6 @@ public class UpdateProjectDocumentCommandHandler(AppDomainContext context, TimeP
         return ProjectLoading.ChangeDocumentsAsync(
             context,
             command.ProjectId,
-            command.UserId,
             async project =>
             {
                 // Only this document's content is needed. The domain answers when there is no such document

@@ -11,9 +11,8 @@ namespace Drozdimate.Business.Projects.Documents;
 /// </summary>
 /// <param name="ProjectId">The project id.</param>
 /// <param name="DocumentId">The document id.</param>
-/// <param name="UserId">The signed-in person's record id.</param>
 /// <returns>The document.</returns>
-public record GetProjectDocumentQuery(Guid ProjectId, Guid DocumentId, Guid UserId) : IQuery<ProjectDocumentModel>;
+public record GetProjectDocumentQuery(Guid ProjectId, Guid DocumentId) : IQuery<ProjectDocumentModel>;
 
 /// <summary>
 /// Handles <see cref="GetProjectDocumentQuery"/>.
@@ -31,7 +30,7 @@ public class GetProjectDocumentQueryHandler(AppDomainContext context) : IQueryHa
             .IgnoreAutoIncludes()
             .Include(e => e.Documents!.Where(d => d.Id == query.DocumentId))
             .ThenInclude(e => e.Content)
-            .Where(e => e.Id == query.ProjectId && e.Members.Any(m => m.UserId == query.UserId))
+            .Where(e => e.Id == query.ProjectId)
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw ProjectMapping.NotFound();
 

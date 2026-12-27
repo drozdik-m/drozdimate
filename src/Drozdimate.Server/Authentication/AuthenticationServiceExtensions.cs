@@ -1,3 +1,4 @@
+using Drozdimate.Domain.Users;
 using MartinDrozdik.DDD.Options;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -47,6 +48,10 @@ public static class AuthenticationServiceExtensions
         builder.Services.AddValidatedAppOptions<OidcOptions>();
         builder.Services.AddValidatedAppOptions<SessionOptions>();
         builder.Services.AddScoped<SignInCompletion>();
+
+        // The domain context shows only what this person may see
+        builder.Services.AddHttpContextAccessor();
+        builder.Services.AddScoped<ICurrentUser, SessionCurrentUser>();
 
         // The cookie is the default for everything, so a missing session answers 401 instead of redirecting.
         // Only /api/auth/login challenges the OpenID Connect scheme, by name.

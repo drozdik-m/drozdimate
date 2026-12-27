@@ -14,10 +14,9 @@ namespace Drozdimate.Business.Projects;
 /// Replaces the estimation settings of a project the person is a member of.
 /// </summary>
 /// <param name="Id">The project id.</param>
-/// <param name="UserId">The signed-in person's record id.</param>
 /// <param name="Data">The settings and the version they were edited from.</param>
 /// <returns>The project with the new settings and their new version.</returns>
-public record UpdateProjectEstimationSettingsCommand(Guid Id, Guid UserId, UpdateEstimationSettingsRequest Data)
+public record UpdateProjectEstimationSettingsCommand(Guid Id, UpdateEstimationSettingsRequest Data)
     : ICommand<ProjectModel>, IValidatedMessage<UpdateProjectEstimationSettingsCommand>, IIdRequest<Guid>, IDataRequest<UpdateEstimationSettingsRequest>
 {
     /// <inheritdoc />
@@ -41,7 +40,6 @@ public class UpdateProjectEstimationSettingsCommandHandler(AppDomainContext cont
         var project = await ProjectLoading.ChangeEstimationSettingsAsync(
             context,
             command.Id,
-            command.UserId,
             project => project.UpdateEstimationSettings(
                 EstimationSettings.Create(
                     ItemCorrelation.CreateOrThrow(data.Correlation),

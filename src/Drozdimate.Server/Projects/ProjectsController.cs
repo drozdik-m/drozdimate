@@ -12,7 +12,7 @@ namespace Drozdimate.Server.Projects;
 /// The <c>/api/projects</c> endpoints: the signed-in person's projects (contracts/http-api.md of feature 003).
 /// </summary>
 /// <remarks>
-/// Every action acts for <see cref="ApiControllerBase.CurrentUserId"/>. A project the person is not a member of answers 404, as if it did not exist.
+/// A project the signed-in person is not a member of answers 404, as if it did not exist: <c>AppDomainContext</c> hides it from every action.
 /// </remarks>
 /// <param name="mediator">Sends the commands and queries.</param>
 [Route("api/projects")]
@@ -34,7 +34,7 @@ public class ProjectsController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<IReadOnlyList<ProjectListModel>> GetListAsync(CancellationToken cancellationToken)
-        => mediator.SendQuery<GetProjectListQuery, IReadOnlyList<ProjectListModel>>(new GetProjectListQuery(CurrentUserId), cancellationToken);
+        => mediator.SendQuery<GetProjectListQuery, IReadOnlyList<ProjectListModel>>(new GetProjectListQuery(), cancellationToken);
 
     /// <summary>
     /// Creates a project with the signed-in person as its only member.
@@ -73,7 +73,7 @@ public class ProjectsController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectModel> GetAsync(Guid id, CancellationToken cancellationToken)
-        => mediator.SendQuery<GetProjectQuery, ProjectModel>(new GetProjectQuery(id, CurrentUserId), cancellationToken);
+        => mediator.SendQuery<GetProjectQuery, ProjectModel>(new GetProjectQuery(id), cancellationToken);
 
     /// <summary>
     /// Deletes one of the signed-in person's projects, for every member.
@@ -92,7 +92,7 @@ public class ProjectsController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public async Task<NoContentResult> DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
-        await mediator.SendCommand(new DeleteProjectCommand(id, CurrentUserId), cancellationToken);
+        await mediator.SendCommand(new DeleteProjectCommand(id), cancellationToken);
         return NoContent();
     }
 
@@ -114,7 +114,7 @@ public class ProjectsController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectModel> RenameAsync(Guid id, RenameProjectRequest request, CancellationToken cancellationToken)
-        => mediator.SendCommand<RenameProjectCommand, ProjectModel>(new RenameProjectCommand(id, CurrentUserId, request), cancellationToken);
+        => mediator.SendCommand<RenameProjectCommand, ProjectModel>(new RenameProjectCommand(id, request), cancellationToken);
 
     /// <summary>
     /// Replaces the estimation settings of one of the signed-in person's projects.
@@ -134,5 +134,5 @@ public class ProjectsController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectModel> UpdateEstimationSettingsAsync(Guid id, UpdateEstimationSettingsRequest request, CancellationToken cancellationToken)
-        => mediator.SendCommand<UpdateProjectEstimationSettingsCommand, ProjectModel>(new UpdateProjectEstimationSettingsCommand(id, CurrentUserId, request), cancellationToken);
+        => mediator.SendCommand<UpdateProjectEstimationSettingsCommand, ProjectModel>(new UpdateProjectEstimationSettingsCommand(id, request), cancellationToken);
 }

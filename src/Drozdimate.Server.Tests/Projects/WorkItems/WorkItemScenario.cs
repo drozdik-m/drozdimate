@@ -153,7 +153,7 @@ internal sealed class WorkItemScenario : IAsyncDisposable
     /// </summary>
     /// <returns>The breakdown.</returns>
     public async Task<WorkBreakdown> ReadStoredAsync()
-        => BreakdownOf(await App.GetScopedService<AppDomainContext>().Projects
+        => BreakdownOf(await App.GetScopedService<AppDomainContext>().AllProjects()
             .AsNoTracking()
             .AsSplitQuery()
             .Include(e => e.WorkBreakdown)

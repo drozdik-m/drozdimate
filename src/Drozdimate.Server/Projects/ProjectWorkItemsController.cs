@@ -12,7 +12,7 @@ namespace Drozdimate.Server.Projects;
 /// The <c>/api/projects/{projectId}/work-items</c> endpoints: the work items of one of the signed-in person's projects (contracts/http-api.md of feature 005).
 /// </summary>
 /// <remarks>
-/// Every action acts for <see cref="ApiControllerBase.CurrentUserId"/>. A project the person is not a member of answers 404, as if it did not exist.
+/// A project the signed-in person is not a member of answers 404, as if it did not exist: <c>AppDomainContext</c> hides it from every action.
 /// Changes answer with the created or changed items only. Siblings whose position shifted are not listed; the caller shifts them itself.
 /// Changes need an <see cref="IdempotencyKeyHeader"/>, so a request whose answer got lost can be sent again.
 /// </remarks>
@@ -36,7 +36,7 @@ public class ProjectWorkItemsController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectWorkItemsModel> GetListAsync(Guid projectId, CancellationToken cancellationToken)
-        => mediator.SendQuery<GetProjectWorkItemsQuery, ProjectWorkItemsModel>(new GetProjectWorkItemsQuery(projectId, CurrentUserId), cancellationToken);
+        => mediator.SendQuery<GetProjectWorkItemsQuery, ProjectWorkItemsModel>(new GetProjectWorkItemsQuery(projectId), cancellationToken);
 
     /// <summary>
     /// Adds a work item after its last sibling.

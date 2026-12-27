@@ -23,7 +23,7 @@ public sealed class ProjectDocumentMappingTests(ITestOutputHelper testOutputHelp
         await using var app = _data.AppFor(me);
         var project = await CreateAsync(app, me);
         var context = app.GetScopedService<AppDomainContext>();
-        var loaded = await context.Projects.AsSplitQuery().SingleAsync(e => e.Id == project.Id, TestContext.Current.CancellationToken);
+        var loaded = await context.AllProjects().AsSplitQuery().SingleAsync(e => e.Id == project.Id, TestContext.Current.CancellationToken);
 
         // Act
         loaded.Rename(ProjectName.CreateOrThrow("Garden 2027"), loaded.ConcurrencyToken);
@@ -45,7 +45,7 @@ public sealed class ProjectDocumentMappingTests(ITestOutputHelper testOutputHelp
         var me = await _data.CreateUserAsync();
         await using var app = _data.AppFor(me);
         var project = await ProjectTestData.CreateProjectAsync(app, "Garden", me);
-        var query = app.GetScopedService<AppDomainContext>().Projects.Include(e => e.Documents).Where(e => e.Id == project.Id);
+        var query = app.GetScopedService<AppDomainContext>().AllProjects().Include(e => e.Documents).Where(e => e.Id == project.Id);
         query = tracked ? query : query.AsNoTracking();
         query = split ? query.AsSplitQuery() : query.AsSingleQuery();
 
@@ -64,7 +64,7 @@ public sealed class ProjectDocumentMappingTests(ITestOutputHelper testOutputHelp
         var me = await _data.CreateUserAsync();
         await using var app = _data.AppFor(me);
         var project = await CreateAsync(app, me);
-        var query = app.GetScopedService<AppDomainContext>().Projects.AsSingleQuery().Include(e => e.Documents).Where(e => e.Id == project.Id);
+        var query = app.GetScopedService<AppDomainContext>().AllProjects().AsSingleQuery().Include(e => e.Documents).Where(e => e.Id == project.Id);
 
         // Act
         var loaded = await query.SingleAsync(TestContext.Current.CancellationToken);
@@ -206,7 +206,7 @@ public sealed class ProjectDocumentMappingTests(ITestOutputHelper testOutputHelp
         => ProjectTestData.CreateProjectWithDocumentsAsync(app, "Garden", me, ("Brief", ProjectDocumentState.Current), ("Requirements", ProjectDocumentState.Outdated));
 
     private static Task<Project> LoadWithDocumentsAsync(AppDomainContext context, Guid id)
-        => context.Projects.AsSplitQuery().Include(e => e.Documents).SingleAsync(e => e.Id == id, TestContext.Current.CancellationToken);
+        => context.AllProjects().AsSplitQuery().Include(e => e.Documents).SingleAsync(e => e.Id == id, TestContext.Current.CancellationToken);
 
     private static ProjectDocument Find(Project project, string name)
     {

@@ -12,10 +12,9 @@ namespace Drozdimate.Business.Projects.Areas;
 /// Adds one area at the end of the areas of a project the person is a member of.
 /// </summary>
 /// <param name="ProjectId">The project id.</param>
-/// <param name="UserId">The signed-in person's record id.</param>
 /// <param name="Data">The new area's content.</param>
 /// <returns>The project's areas, the new one last, with the new list version.</returns>
-public record AddProjectAreaCommand(Guid ProjectId, Guid UserId, ProjectAreaContentRequest Data)
+public record AddProjectAreaCommand(Guid ProjectId, ProjectAreaContentRequest Data)
     : ICommand<ProjectAreasModel>, IValidatedMessage<AddProjectAreaCommand>, IIdRequest<Guid>, IDataRequest<ProjectAreaContentRequest>
 {
     /// <inheritdoc />
@@ -38,7 +37,7 @@ public class AddProjectAreaCommandHandler(AppDomainContext context) : ICommandHa
     /// <exception cref="BusinessConflictException">Another area change was saved at the same moment.</exception>
     public async Task<ProjectAreasModel> HandleAsync(AddProjectAreaCommand command, CancellationToken cancellationToken)
     {
-        var project = await ProjectLoading.LoadForMemberAsync(context, command.ProjectId, command.UserId, cancellationToken);
+        var project = await ProjectLoading.LoadForMemberAsync(context, command.ProjectId, cancellationToken);
 
         project.AddArea(ProjectAreaMapping.ToDefinition(command.Data));
         await ProjectLoading.SaveAreasAsync(context, cancellationToken);

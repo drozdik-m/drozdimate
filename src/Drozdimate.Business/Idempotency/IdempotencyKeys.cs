@@ -43,7 +43,7 @@ public class IdempotencyKeys(AppDomainContext context, TimeProvider timeProvider
     {
         ArgumentNullException.ThrowIfNull(call);
 
-        var earlier = await context.Set<IdempotentRequest>()
+        var earlier = await context.IdempotentRequests
             .AsNoTracking()
             .SingleOrDefaultAsync(e => e.UserId == call.UserId && e.Key == call.Key, cancellationToken);
         if (earlier is null)

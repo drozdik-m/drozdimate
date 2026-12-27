@@ -10,9 +10,8 @@ namespace Drozdimate.Business.Projects.WorkItems;
 /// Reads the work items of a project the person is a member of.
 /// </summary>
 /// <param name="ProjectId">The project id.</param>
-/// <param name="UserId">The signed-in person's record id.</param>
 /// <returns>All items, ordered by area, parent and position.</returns>
-public record GetProjectWorkItemsQuery(Guid ProjectId, Guid UserId) : IQuery<ProjectWorkItemsModel>;
+public record GetProjectWorkItemsQuery(Guid ProjectId) : IQuery<ProjectWorkItemsModel>;
 
 /// <summary>
 /// Handles <see cref="GetProjectWorkItemsQuery"/>.
@@ -30,7 +29,7 @@ public class GetProjectWorkItemsQueryHandler(AppDomainContext context) : IQueryH
             .AsSplitQuery()
             .IgnoreAutoIncludes()
             .Include(e => e.WorkBreakdown!.Items)
-            .Where(e => e.Id == query.ProjectId && e.Members.Any(m => m.UserId == query.UserId))
+            .Where(e => e.Id == query.ProjectId)
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw ProjectMapping.NotFound();
 

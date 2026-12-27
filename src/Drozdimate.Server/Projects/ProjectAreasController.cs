@@ -11,7 +11,7 @@ namespace Drozdimate.Server.Projects;
 /// The <c>/api/projects/{projectId}/areas</c> endpoints: the areas of one of the signed-in person's projects (contracts/http-api.md of feature 004).
 /// </summary>
 /// <remarks>
-/// Every action acts for <see cref="ApiControllerBase.CurrentUserId"/>. A project the person is not a member of answers 404, as if it did not exist.
+/// A project the signed-in person is not a member of answers 404, as if it did not exist: <c>AppDomainContext</c> hides it from every action.
 /// Every action answers with the whole area list, so the caller always holds the current list version.
 /// </remarks>
 /// <param name="mediator">Sends the commands and queries.</param>
@@ -34,7 +34,7 @@ public class ProjectAreasController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectAreasModel> GetListAsync(Guid projectId, CancellationToken cancellationToken)
-        => mediator.SendQuery<GetProjectAreasQuery, ProjectAreasModel>(new GetProjectAreasQuery(projectId, CurrentUserId), cancellationToken);
+        => mediator.SendQuery<GetProjectAreasQuery, ProjectAreasModel>(new GetProjectAreasQuery(projectId), cancellationToken);
 
     /// <summary>
     /// Gives a project without areas its first areas at once, such as those of a template. The server stores all the areas or none.
@@ -54,7 +54,7 @@ public class ProjectAreasController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectAreasModel> SetUpAsync(Guid projectId, SetUpProjectAreasRequest request, CancellationToken cancellationToken)
-        => mediator.SendCommand<SetUpProjectAreasCommand, ProjectAreasModel>(new SetUpProjectAreasCommand(projectId, CurrentUserId, request), cancellationToken);
+        => mediator.SendCommand<SetUpProjectAreasCommand, ProjectAreasModel>(new SetUpProjectAreasCommand(projectId, request), cancellationToken);
 
     /// <summary>
     /// Adds one area at the end of a project's areas.
@@ -77,7 +77,7 @@ public class ProjectAreasController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectAreasModel> AddAsync(Guid projectId, ProjectAreaContentRequest request, CancellationToken cancellationToken)
-        => mediator.SendCommand<AddProjectAreaCommand, ProjectAreasModel>(new AddProjectAreaCommand(projectId, CurrentUserId, request), cancellationToken);
+        => mediator.SendCommand<AddProjectAreaCommand, ProjectAreasModel>(new AddProjectAreaCommand(projectId, request), cancellationToken);
 
     /// <summary>
     /// Saves one area: its name, description and share at once.
@@ -98,7 +98,7 @@ public class ProjectAreasController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectAreasModel> UpdateAsync(Guid projectId, Guid areaId, UpdateProjectAreaRequest request, CancellationToken cancellationToken)
-        => mediator.SendCommand<UpdateProjectAreaCommand, ProjectAreasModel>(new UpdateProjectAreaCommand(projectId, areaId, CurrentUserId, request), cancellationToken);
+        => mediator.SendCommand<UpdateProjectAreaCommand, ProjectAreasModel>(new UpdateProjectAreaCommand(projectId, areaId, request), cancellationToken);
 
     /// <summary>
     /// Deletes one area with its work items; the later areas move up by one.
@@ -123,7 +123,7 @@ public class ProjectAreasController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectAreasModel> DeleteAsync(Guid projectId, Guid areaId, [FromQuery] Guid version, [FromQuery] int workItemCount, CancellationToken cancellationToken)
-        => mediator.SendCommand<DeleteProjectAreaCommand, ProjectAreasModel>(new DeleteProjectAreaCommand(projectId, areaId, CurrentUserId, version, workItemCount), cancellationToken);
+        => mediator.SendCommand<DeleteProjectAreaCommand, ProjectAreasModel>(new DeleteProjectAreaCommand(projectId, areaId, version, workItemCount), cancellationToken);
 
     /// <summary>
     /// Moves one area to another position; the areas in between shift by one.
@@ -147,5 +147,5 @@ public class ProjectAreasController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectAreasModel> MoveAsync(Guid projectId, Guid areaId, MoveProjectAreaRequest request, CancellationToken cancellationToken)
-        => mediator.SendCommand<MoveProjectAreaCommand, ProjectAreasModel>(new MoveProjectAreaCommand(projectId, areaId, CurrentUserId, request), cancellationToken);
+        => mediator.SendCommand<MoveProjectAreaCommand, ProjectAreasModel>(new MoveProjectAreaCommand(projectId, areaId, request), cancellationToken);
 }

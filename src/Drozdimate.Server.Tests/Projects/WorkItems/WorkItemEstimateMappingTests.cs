@@ -94,7 +94,7 @@ public sealed class WorkItemEstimateMappingTests(ITestOutputHelper testOutputHel
     private static async Task EstimateAsync(WorkItemScenario scenario, Guid itemId, ThreePointEstimate? estimate)
     {
         var context = scenario.App.GetScopedService<AppDomainContext>();
-        var project = await context.Projects
+        var project = await context.AllProjects()
             .AsSplitQuery()
             .Include(e => e.WorkBreakdown)
             .SingleAsync(e => e.Id == scenario.Project.Id, TestContext.Current.CancellationToken);

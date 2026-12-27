@@ -13,10 +13,9 @@ namespace Drozdimate.Business.Projects;
 /// Renames a project the person is a member of.
 /// </summary>
 /// <param name="Id">The project id.</param>
-/// <param name="UserId">The signed-in person's record id.</param>
 /// <param name="Data">The name and the version it was edited from.</param>
 /// <returns>The project with the new name and its new version.</returns>
-public record RenameProjectCommand(Guid Id, Guid UserId, RenameProjectRequest Data)
+public record RenameProjectCommand(Guid Id, RenameProjectRequest Data)
     : ICommand<ProjectModel>, IValidatedMessage<RenameProjectCommand>, IIdRequest<Guid>, IDataRequest<RenameProjectRequest>
 {
     /// <inheritdoc />
@@ -36,7 +35,7 @@ public class RenameProjectCommandHandler(AppDomainContext context) : ICommandHan
     /// <exception cref="BusinessConflictException">The project changed since that version.</exception>
     public async Task<ProjectModel> HandleAsync(RenameProjectCommand command, CancellationToken cancellationToken)
     {
-        var project = await ProjectLoading.LoadForMemberAsync(context, command.Id, command.UserId, cancellationToken);
+        var project = await ProjectLoading.LoadForMemberAsync(context, command.Id, cancellationToken);
 
         project.Rename(ProjectName.CreateOrThrow(command.Data.Name), command.Data.Version);
         await ProjectLoading.SaveAsync(context, cancellationToken);

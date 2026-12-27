@@ -12,6 +12,9 @@ namespace Drozdimate.Business.Projects;
 /// <summary>
 /// Loading and saving a project for a change, shared by the project commands.
 /// </summary>
+/// <remarks>
+/// Whether the person is a member is not checked here: <see cref="AppDomainContext.MembershipFilterName"/> hides every other project.
+/// </remarks>
 internal static class ProjectLoading
 {
     /// <summary>
@@ -27,14 +30,13 @@ internal static class ProjectLoading
     /// </remarks>
     /// <param name="context">The domain context.</param>
     /// <param name="id">The project id.</param>
-    /// <param name="userId">The signed-in person's record id.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The project.</returns>
     /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
-    public static async Task<Project> LoadForMemberAsync(AppDomainContext context, Guid id, Guid userId, CancellationToken cancellationToken)
+    public static async Task<Project> LoadForMemberAsync(AppDomainContext context, Guid id, CancellationToken cancellationToken)
         => await context.Projects
             .AsSplitQuery()
-            .Where(e => e.Id == id && e.Members.Any(m => m.UserId == userId))
+            .Where(e => e.Id == id)
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw ProjectMapping.NotFound();
 
@@ -43,15 +45,14 @@ internal static class ProjectLoading
     /// </summary>
     /// <param name="context">The domain context.</param>
     /// <param name="id">The project id.</param>
-    /// <param name="userId">The signed-in person's record id.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The project.</returns>
     /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
-    public static async Task<Project> LoadWithWorkBreakdownAsync(AppDomainContext context, Guid id, Guid userId, CancellationToken cancellationToken)
+    public static async Task<Project> LoadWithWorkBreakdownAsync(AppDomainContext context, Guid id, CancellationToken cancellationToken)
         => await context.Projects
             .AsSplitQuery()
             .Include(e => e.WorkBreakdown)
-            .Where(e => e.Id == id && e.Members.Any(m => m.UserId == userId))
+            .Where(e => e.Id == id)
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw ProjectMapping.NotFound();
 
@@ -60,15 +61,14 @@ internal static class ProjectLoading
     /// </summary>
     /// <param name="context">The domain context.</param>
     /// <param name="id">The project id.</param>
-    /// <param name="userId">The signed-in person's record id.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The project.</returns>
     /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
-    public static async Task<Project> LoadWithDocumentsAsync(AppDomainContext context, Guid id, Guid userId, CancellationToken cancellationToken)
+    public static async Task<Project> LoadWithDocumentsAsync(AppDomainContext context, Guid id, CancellationToken cancellationToken)
         => await context.Projects
             .AsSplitQuery()
             .Include(e => e.Documents)
-            .Where(e => e.Id == id && e.Members.Any(m => m.UserId == userId))
+            .Where(e => e.Id == id)
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw ProjectMapping.NotFound();
 
@@ -95,7 +95,7 @@ internal static class ProjectLoading
             context,
             async () =>
             {
-                var project = await LoadWithWorkBreakdownAsync(context, projectId, call.UserId, cancellationToken);
+                var project = await LoadWithWorkBreakdownAsync(context, projectId, cancellationToken);
 
                 // Repeat of a stored request
                 var earlierAnswer = await keys.FindAnswerAsync<TAnswer>(call, cancellationToken);
@@ -121,19 +121,18 @@ internal static class ProjectLoading
     /// <typeparam name="TAnswer">The type of the answer.</typeparam>
     /// <param name="context">The domain context.</param>
     /// <param name="projectId">The project id.</param>
-    /// <param name="userId">The signed-in person's record id.</param>
     /// <param name="change">Changes the project and builds the answer, before the save. It runs once per attempt.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The answer of the change.</returns>
     /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
     /// <exception cref="BusinessConflictException">Code <see cref="Project.DocumentsBusyErrorCode"/>: every attempt lost against another save.</exception>
     /// <exception cref="BusinessRuleValidationException">Code <see cref="Project.DocumentNameTakenErrorCode"/>: the database takes the name for one that is in use, although the domain does not.</exception>
-    public static Task<TAnswer> ChangeDocumentsAsync<TAnswer>(AppDomainContext context, Guid projectId, Guid userId, Func<Project, Task<TAnswer>> change, CancellationToken cancellationToken)
+    public static Task<TAnswer> ChangeDocumentsAsync<TAnswer>(AppDomainContext context, Guid projectId, Func<Project, Task<TAnswer>> change, CancellationToken cancellationToken)
         => RetryLostRacesAsync(
             context,
             async () =>
             {
-                var project = await LoadWithDocumentsAsync(context, projectId, userId, cancellationToken);
+                var project = await LoadWithDocumentsAsync(context, projectId, cancellationToken);
                 var answer = await change(project);
                 await context.SaveChangesAsync(cancellationToken);
                 return answer;
@@ -149,18 +148,17 @@ internal static class ProjectLoading
     /// </remarks>
     /// <param name="context">The domain context.</param>
     /// <param name="id">The project id.</param>
-    /// <param name="userId">The signed-in person's record id.</param>
     /// <param name="change">Changes the settings. It runs once per attempt.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The changed project.</returns>
     /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
     /// <exception cref="BusinessConflictException">Code <see cref="Project.EstimationSettingsChangedErrorCode"/>: the settings changed, or every attempt lost against another save.</exception>
-    public static Task<Project> ChangeEstimationSettingsAsync(AppDomainContext context, Guid id, Guid userId, Action<Project> change, CancellationToken cancellationToken)
+    public static Task<Project> ChangeEstimationSettingsAsync(AppDomainContext context, Guid id, Action<Project> change, CancellationToken cancellationToken)
         => RetryLostRacesAsync(
             context,
             async () =>
             {
-                var project = await LoadForMemberAsync(context, id, userId, cancellationToken);
+                var project = await LoadForMemberAsync(context, id, cancellationToken);
                 change(project);
                 await context.SaveChangesAsync(cancellationToken);
                 return project;

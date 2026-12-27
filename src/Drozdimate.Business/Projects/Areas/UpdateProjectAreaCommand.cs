@@ -13,10 +13,9 @@ namespace Drozdimate.Business.Projects.Areas;
 /// </summary>
 /// <param name="ProjectId">The project id.</param>
 /// <param name="AreaId">The area id.</param>
-/// <param name="UserId">The signed-in person's record id.</param>
 /// <param name="Data">The area's content and the version it was edited from.</param>
 /// <returns>The project's areas, with the area's new version and the new list version.</returns>
-public record UpdateProjectAreaCommand(Guid ProjectId, Guid AreaId, Guid UserId, UpdateProjectAreaRequest Data)
+public record UpdateProjectAreaCommand(Guid ProjectId, Guid AreaId, UpdateProjectAreaRequest Data)
     : ICommand<ProjectAreasModel>, IValidatedMessage<UpdateProjectAreaCommand>, IIdRequest<Guid>, IDataRequest<UpdateProjectAreaRequest>
 {
     /// <inheritdoc />
@@ -39,7 +38,7 @@ public class UpdateProjectAreaCommandHandler(AppDomainContext context) : IComman
     /// <exception cref="BusinessConflictException">The area changed since that version, or another area change was saved at the same moment.</exception>
     public async Task<ProjectAreasModel> HandleAsync(UpdateProjectAreaCommand command, CancellationToken cancellationToken)
     {
-        var project = await ProjectLoading.LoadForMemberAsync(context, command.ProjectId, command.UserId, cancellationToken);
+        var project = await ProjectLoading.LoadForMemberAsync(context, command.ProjectId, cancellationToken);
 
         project.UpdateArea(command.AreaId, ProjectAreaMapping.ToDefinition(command.Data), command.Data.Version);
         await ProjectLoading.SaveAreasAsync(context, cancellationToken);

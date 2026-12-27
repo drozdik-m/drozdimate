@@ -12,7 +12,7 @@ namespace Drozdimate.Server.Projects;
 /// The <c>/api/projects/{projectId}/documents</c> endpoints: the documents of one of the signed-in person's projects (contracts/http-api.md of feature 009).
 /// </summary>
 /// <remarks>
-/// Every action acts for <see cref="ApiControllerBase.CurrentUserId"/>. A project the person is not a member of answers 404, as if it did not exist.
+/// A project the signed-in person is not a member of answers 404, as if it did not exist: <c>AppDomainContext</c> hides it from every action.
 /// Changes never answer with a content: the caller has just sent it.
 /// </remarks>
 /// <param name="mediator">Sends the commands and queries.</param>
@@ -35,7 +35,7 @@ public class ProjectDocumentsController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectDocumentsModel> GetListAsync(Guid projectId, CancellationToken cancellationToken)
-        => mediator.SendQuery<GetProjectDocumentsQuery, ProjectDocumentsModel>(new GetProjectDocumentsQuery(projectId, CurrentUserId), cancellationToken);
+        => mediator.SendQuery<GetProjectDocumentsQuery, ProjectDocumentsModel>(new GetProjectDocumentsQuery(projectId), cancellationToken);
 
     /// <summary>
     /// Reads one document with its content.
@@ -53,7 +53,7 @@ public class ProjectDocumentsController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectDocumentModel> GetAsync(Guid projectId, Guid documentId, CancellationToken cancellationToken)
-        => mediator.SendQuery<GetProjectDocumentQuery, ProjectDocumentModel>(new GetProjectDocumentQuery(projectId, documentId, CurrentUserId), cancellationToken);
+        => mediator.SendQuery<GetProjectDocumentQuery, ProjectDocumentModel>(new GetProjectDocumentQuery(projectId, documentId), cancellationToken);
 
     /// <summary>
     /// Puts all current documents of a project into one text for an AI assistant.
@@ -74,7 +74,7 @@ public class ProjectDocumentsController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectContextModel> GetContextAsync(Guid projectId, CancellationToken cancellationToken)
-        => mediator.SendQuery<GetProjectContextQuery, ProjectContextModel>(new GetProjectContextQuery(projectId, CurrentUserId), cancellationToken);
+        => mediator.SendQuery<GetProjectContextQuery, ProjectContextModel>(new GetProjectContextQuery(projectId), cancellationToken);
 
     /// <summary>
     /// Adds a document after the last one.
@@ -167,7 +167,7 @@ public class ProjectDocumentsController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectDocumentsModel> MoveAsync(Guid projectId, Guid documentId, MoveProjectDocumentRequest request, CancellationToken cancellationToken)
-        => mediator.SendCommand<MoveProjectDocumentCommand, ProjectDocumentsModel>(new MoveProjectDocumentCommand(projectId, documentId, CurrentUserId, request), cancellationToken);
+        => mediator.SendCommand<MoveProjectDocumentCommand, ProjectDocumentsModel>(new MoveProjectDocumentCommand(projectId, documentId, request), cancellationToken);
 
     /// <summary>
     /// Deletes a document with its content; the later documents move up by one.
@@ -191,5 +191,5 @@ public class ProjectDocumentsController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectDocumentsModel> DeleteAsync(Guid projectId, Guid documentId, [FromQuery] Guid version, CancellationToken cancellationToken)
-        => mediator.SendCommand<DeleteProjectDocumentCommand, ProjectDocumentsModel>(new DeleteProjectDocumentCommand(projectId, documentId, CurrentUserId, version), cancellationToken);
+        => mediator.SendCommand<DeleteProjectDocumentCommand, ProjectDocumentsModel>(new DeleteProjectDocumentCommand(projectId, documentId, version), cancellationToken);
 }

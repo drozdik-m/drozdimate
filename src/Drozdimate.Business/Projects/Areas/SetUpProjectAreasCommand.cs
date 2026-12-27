@@ -16,10 +16,9 @@ namespace Drozdimate.Business.Projects.Areas;
 /// Gives a project without areas its first areas at once, such as those of a template.
 /// </summary>
 /// <param name="ProjectId">The project id.</param>
-/// <param name="UserId">The signed-in person's record id.</param>
 /// <param name="Data">The areas in the order they get.</param>
 /// <returns>The project's areas, with the new list version.</returns>
-public record SetUpProjectAreasCommand(Guid ProjectId, Guid UserId, SetUpProjectAreasRequest Data)
+public record SetUpProjectAreasCommand(Guid ProjectId, SetUpProjectAreasRequest Data)
     : ICommand<ProjectAreasModel>, IValidatedMessage<SetUpProjectAreasCommand>, IIdRequest<Guid>, IDataRequest<SetUpProjectAreasRequest>
 {
     /// <inheritdoc />
@@ -42,7 +41,7 @@ public class SetUpProjectAreasCommandHandler(AppDomainContext context) : IComman
     /// <exception cref="BusinessConflictException">The project already has areas, or another area change was saved at the same moment.</exception>
     public async Task<ProjectAreasModel> HandleAsync(SetUpProjectAreasCommand command, CancellationToken cancellationToken)
     {
-        var project = await ProjectLoading.LoadForMemberAsync(context, command.ProjectId, command.UserId, cancellationToken);
+        var project = await ProjectLoading.LoadForMemberAsync(context, command.ProjectId, cancellationToken);
 
         var definitions = command.Data.Areas.Select(ToDefinition).ToList();
         project.SetUpAreas(definitions);

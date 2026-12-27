@@ -13,10 +13,9 @@ namespace Drozdimate.Business.Projects.Areas;
 /// </summary>
 /// <param name="ProjectId">The project id.</param>
 /// <param name="AreaId">The area id.</param>
-/// <param name="UserId">The signed-in person's record id.</param>
 /// <param name="Data">The new position and the list version it was chosen in.</param>
 /// <returns>The project's areas in the new order, with the new list version.</returns>
-public record MoveProjectAreaCommand(Guid ProjectId, Guid AreaId, Guid UserId, MoveProjectAreaRequest Data)
+public record MoveProjectAreaCommand(Guid ProjectId, Guid AreaId, MoveProjectAreaRequest Data)
     : ICommand<ProjectAreasModel>, IValidatedMessage<MoveProjectAreaCommand>, IIdRequest<Guid>, IDataRequest<MoveProjectAreaRequest>
 {
     /// <inheritdoc />
@@ -39,7 +38,7 @@ public class MoveProjectAreaCommandHandler(AppDomainContext context) : ICommandH
     /// <exception cref="BusinessConflictException">The list changed since that version, or another area change was saved at the same moment.</exception>
     public async Task<ProjectAreasModel> HandleAsync(MoveProjectAreaCommand command, CancellationToken cancellationToken)
     {
-        var project = await ProjectLoading.LoadForMemberAsync(context, command.ProjectId, command.UserId, cancellationToken);
+        var project = await ProjectLoading.LoadForMemberAsync(context, command.ProjectId, cancellationToken);
 
         project.MoveArea(command.AreaId, command.Data.Position, command.Data.Version);
         await ProjectLoading.SaveAreasAsync(context, cancellationToken);

@@ -11,9 +11,8 @@ namespace Drozdimate.Business.Projects;
 /// Reads one project the person is a member of.
 /// </summary>
 /// <param name="Id">The project id.</param>
-/// <param name="UserId">The signed-in person's record id.</param>
 /// <returns>The project with its current version.</returns>
-public record GetProjectQuery(Guid Id, Guid UserId) : IQuery<ProjectModel>;
+public record GetProjectQuery(Guid Id) : IQuery<ProjectModel>;
 
 /// <summary>
 /// Handles <see cref="GetProjectQuery"/>.
@@ -28,7 +27,7 @@ public class GetProjectQueryHandler(AppDomainContext context) : IQueryHandler<Ge
         var project = await context.Projects
             .AsNoTracking()
             .AsSplitQuery()
-            .Where(e => e.Id == query.Id && e.Members.Any(m => m.UserId == query.UserId))
+            .Where(e => e.Id == query.Id)
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw ProjectMapping.NotFound();
 

@@ -36,6 +36,9 @@ dotnet_diagnostic.SA1000.severity = none
 # SA1009: closing parenthesis should be spaced correctly clashes with modern C# syntax
 dotnet_diagnostic.SA1009.severity = none
 
+# RS0030: Do not use banned APIs (BannedSymbols.txt). An access rule must not be a warning somebody can overlook
+dotnet_diagnostic.RS0030.severity = error
+
 # Default severity for analyzer diagnostics with category 'StyleCop.CSharp.NamingRules'
 dotnet_analyzer_diagnostic.category-StyleCop.CSharp.NamingRules.severity = none
 

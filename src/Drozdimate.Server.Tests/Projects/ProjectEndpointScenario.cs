@@ -1,0 +1,110 @@
+using System.Net.Http.Json;
+using Drozdimate.Domain.Projects;
+using Drozdimate.Domain.Projects.Documents;
+using Drozdimate.Domain.Projects.WorkItems;
+using Drozdimate.Infrastructure;
+using Drozdimate.Server.Idempotency;
+using MartinDrozdik.DDD.Testing;
+using Microsoft.EntityFrameworkCore;
+
+namespace Drozdimate.Server.Tests.Projects;
+
+/// <summary>
+/// A member with two stored projects, one that has a bit of everything and an empty one, which every request of <see cref="ProjectEndpoints"/> fits.
+/// </summary>
+internal sealed class ProjectEndpointScenario
+{
+    /// <summary>
+    /// The number of work items in <see cref="Area"/>.
+    /// </summary>
+    public const int WorkItemCount = 2;
+
+    private ProjectEndpointScenario(Guid member, Project project, Project emptyProject)
+    {
+        Member = member;
+        Project = project;
+        EmptyProject = emptyProject;
+    }
+
+    public Guid Member { get; }
+
+    public Project Project { get; }
+
+    public Project EmptyProject { get; }
+
+    public ProjectArea Area => Project.Areas.First();
+
+    public ProjectArea OtherArea => Project.Areas.Last();
+
+    public ProjectDocument Document => Project.Documents?.First() ?? throw new InvalidOperationException("Not loaded.");
+
+    public ProjectWorkItem WorkItem => Project.WorkBreakdown?.Items.Single(e => e.Name.Value == "Plan") ?? throw new InvalidOperationException("Not loaded.");
+
+    /// <summary>
+    /// Stores the projects.
+    /// </summary>
+    /// <param name="app">Any app; the projects are stored through the domain.</param>
+    /// <param name="member">The only member of both projects.</param>
+    /// <returns>The scenario.</returns>
+    public static async Task<ProjectEndpointScenario> CreateAsync(TestedApp<Program> app, Guid member)
+    {
+        var project = Project.Create(ProjectName.CreateOrThrow("Garden"), member);
+        project.SetUpAreas([AreaOf("Design"), AreaOf("Build")]);
+        project.AddWorkItem(project.Areas.First().Id, null, WorkItemName.CreateOrThrow("Plan"));
+        project.AddWorkItem(project.Areas.First().Id, null, WorkItemName.CreateOrThrow("Draw"));
+        project.AddDocument(ProjectTestData.DocumentDefinition("Brief"), member, ProjectTestData.DocumentsAddedAt);
+        project.AddDocument(ProjectTestData.DocumentDefinition("Glossary"), member, ProjectTestData.DocumentsAddedAt);
+        await ProjectTestData.StoreAsync(app, project);
+
+        var emptyProject = await ProjectTestData.CreateProjectAsync(app, "Empty", member);
+        return new ProjectEndpointScenario(member, project, emptyProject);
+    }
+
+    /// <summary>
+    /// Sends a request of <see cref="ProjectEndpoints"/>.
+    /// </summary>
+    /// <param name="app">The app of the person who sends it.</param>
+    /// <param name="endpoint">The name of the endpoint.</param>
+    /// <param name="addressed">The project to address instead of the scenario's own.</param>
+    /// <returns>The answer.</returns>
+    public async Task<HttpResponseMessage> SendAsync(TestedApp<Program> app, string endpoint, Project? addressed = null)
+    {
+        var (method, path, body) = ProjectEndpoints.Of(endpoint, this, addressed);
+        using var request = new HttpRequestMessage(method, path)
+        {
+            Content = body is not null ? JsonContent.Create(body) : null,
+        };
+        request.Headers.Add(IdempotencyKeyHeader.Name, Guid.NewGuid().ToString());
+        return await ProjectTestData.ClientOf(app).SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Describes everything stored about both projects that a request can change, to compare it before and after one.
+    /// </summary>
+    /// <param name="app">Any app.</param>
+    /// <returns>One line per stored thing.</returns>
+    public async Task<IReadOnlyList<string>> ReadStoredAsync(TestedApp<Program> app)
+    {
+        var projects = await app.GetScopedService<AppDomainContext>().AllProjects()
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(e => e.WorkBreakdown)
+            .Include(e => e.Documents)
+            .Where(e => e.Id == Project.Id || e.Id == EmptyProject.Id)
+            .ToListAsync(TestContext.Current.CancellationToken);
+
+        return [.. projects.SelectMany(Describe).Order(StringComparer.Ordinal)];
+
+        static IEnumerable<string> Describe(Project project) =>
+        [
+            $"project {project.Id} {project.Name.Value} {project.ConcurrencyToken} {project.AreasConcurrencyToken} {project.DocumentsConcurrencyToken} {project.EstimationConcurrencyToken}",
+            .. project.Members.Select(e => $"member {project.Id} {e.UserId}"),
+            .. project.Areas.Select(e => $"area {e.Id} {e.Position} {e.ConcurrencyToken}"),
+            .. (project.Documents ?? []).Select(e => $"document {e.Id} {e.Position} {e.State.Name.Key} {e.ConcurrencyToken}"),
+            .. (project.WorkBreakdown?.Items ?? []).Select(e => $"item {e.Id} {e.AreaId} {e.ParentWorkItemId} {e.Position} {e.ConcurrencyToken} {e.EstimateConcurrencyToken}"),
+        ];
+    }
+
+    private static ProjectAreaDefinition AreaOf(string name)
+        => new(ProjectAreaName.CreateOrThrow(name), ProjectAreaDescription.Empty, WorkloadShare.CreateOrThrow(50));
+}

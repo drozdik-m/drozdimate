@@ -1,0 +1,12 @@
+M:Microsoft.EntityFrameworkCore.DbContext.Set``1;It reaches entities without a query filter. Use a DbSet property of AppDomainContext
+M:Microsoft.EntityFrameworkCore.DbContext.Set``1(System.String);It reaches entities without a query filter. Use a DbSet property of AppDomainContext
+M:Microsoft.EntityFrameworkCore.DbContext.Find``1(System.Object[]);It reaches entities without a query filter. Query a DbSet property of AppDomainContext
+M:Microsoft.EntityFrameworkCore.DbContext.Find(System.Type,System.Object[]);It reaches entities without a query filter. Query a DbSet property of AppDomainContext
+M:Microsoft.EntityFrameworkCore.DbContext.FindAsync``1(System.Object[]);It reaches entities without a query filter. Query a DbSet property of AppDomainContext
+M:Microsoft.EntityFrameworkCore.DbContext.FindAsync``1(System.Object[],System.Threading.CancellationToken);It reaches entities without a query filter. Query a DbSet property of AppDomainContext
+M:Microsoft.EntityFrameworkCore.DbContext.FindAsync(System.Type,System.Object[]);It reaches entities without a query filter. Query a DbSet property of AppDomainContext
+M:Microsoft.EntityFrameworkCore.DbContext.FindAsync(System.Type,System.Object[],System.Threading.CancellationToken);It reaches entities without a query filter. Query a DbSet property of AppDomainContext
+M:Microsoft.EntityFrameworkCore.DbContext.FromExpression``1(System.Linq.Expressions.Expression{System.Func{System.Linq.IQueryable{``0}}});It skips the query filters. Query a DbSet property of AppDomainContext
+P:Microsoft.EntityFrameworkCore.DbContext.Database;Raw SQL skips the query filters
+M:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.IgnoreQueryFilters``1(System.Linq.IQueryable{``0});It shows data the person may not see
+M:Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.IgnoreQueryFilters``1(System.Linq.IQueryable{``0},System.Collections.Generic.IReadOnlyCollection{System.String});It shows data the person may not see

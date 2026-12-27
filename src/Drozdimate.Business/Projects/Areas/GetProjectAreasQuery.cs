@@ -10,9 +10,8 @@ namespace Drozdimate.Business.Projects.Areas;
 /// Reads the areas of a project the person is a member of.
 /// </summary>
 /// <param name="ProjectId">The project id.</param>
-/// <param name="UserId">The signed-in person's record id.</param>
 /// <returns>The areas in their order, with the list version and the share total.</returns>
-public record GetProjectAreasQuery(Guid ProjectId, Guid UserId) : IQuery<ProjectAreasModel>;
+public record GetProjectAreasQuery(Guid ProjectId) : IQuery<ProjectAreasModel>;
 
 /// <summary>
 /// Handles <see cref="GetProjectAreasQuery"/>.
@@ -24,12 +23,12 @@ public class GetProjectAreasQueryHandler(AppDomainContext context) : IQueryHandl
     /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member: the same answer, so ids reveal nothing.</exception>
     public async Task<ProjectAreasModel> HandleAsync(GetProjectAreasQuery query, CancellationToken cancellationToken)
     {
-        // Only the areas are needed, so the members are not loaded; the membership check is a filter
+        // Only the areas are needed, so the members are not loaded
         var project = await context.Projects
             .AsNoTracking()
             .IgnoreAutoIncludes()
             .Include(e => e.Areas)
-            .Where(e => e.Id == query.ProjectId && e.Members.Any(m => m.UserId == query.UserId))
+            .Where(e => e.Id == query.ProjectId)
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw ProjectMapping.NotFound();
 

@@ -61,7 +61,8 @@ Rationale: schema publishes can drop data. A person decides when that happens.
   - success: the happy path and its persisted effect;
   - edge cases: boundaries, empty collections, maximum lengths, optional values absent;
   - failures: validation errors, not found, conflicts, business-rule rejections;
-  - auth: the endpoint cannot be invoked without the required authentication and role.
+  - auth: the endpoint cannot be invoked without the required authentication and role, and a
+    signed-in person cannot reach data they have no access to (Principle IX).
 - Tests use MartinDrozdik.DDD.Testing (see the `/martin-drozdik-ddd:ddd-testing` skill).
 - Frontend logic, forms and interactive components are tested with Vitest.
 - A feature is not done while any of its tests fail.
@@ -99,6 +100,24 @@ acting. It offers concrete options and marks a recommendation. It does not guess
   user-facing copy may use another language when a feature requires it.
 - Comments explain intent and non-obvious reasons, and describe complex operations. They do not
   narrate what the code already says. Apply the `/stop-slop` skill when writing comments and docs.
+
+### IX. Guarded Access Rules (NON-NEGOTIABLE)
+
+An access rule must hold even when the author of a feature does not think of it. Every rule that
+decides who may see or change data has both kinds of guards:
+
+- **A general guard** enforces the rule in one place and applies by default. Code that says nothing
+  about access is denied or filtered, never let through.
+- **Must-have guards** keep the general guard from being bypassed or forgotten: the build fails on
+  code that goes around it, and a test fails for every new entity or endpoint that nobody has
+  classified.
+
+A check repeated by hand in each handler is not a guard: the next handler can miss it. Going around a
+guard is a security decision, so the user approves it (Principle VII) and the reason stands next to
+the code.
+
+Rationale: a forgotten filter looks like working code. It passes review and every test its author
+thought of, and shows one person another person's data.
 
 ## Technology Stack & Architecture
 
@@ -324,6 +343,9 @@ Rules:
 - Queries use `AsNoTracking()` and map entities to Business.Api models. Project with `Select` when a
   list query reads few columns from a wide table.
 - Missing aggregates throw `BusinessNotFoundException` (mapped to 404 by the web layer).
+- Handlers do not check whether the person may see the data; the query filters do (see "Data access
+  rules"). A message carries a `UserId` only when the use case records who acted, such as the creator
+  of a project or the owner of an idempotency key.
 - Configuration uses MartinDrozdik.DDD.Options (`IValidatedAppOptions`) in `Business/Options`.
 - Time comes from an injected `TimeProvider`.
 
@@ -471,6 +493,38 @@ Local Keycloak:
   committed under `src/Drozdimate.AppHost/keycloak/`. The realm defines the client, the roles, the
   `roles` mapper and test users. It contains development credentials only.
 - The server receives the Keycloak endpoint through an Aspire reference, not a hard-coded URL.
+
+### Data access rules
+
+A person reaches a project only as its member. This applies to administrators too. The same pattern
+applies to every later rule of this kind (Principle IX).
+
+General guards:
+
+- Endpoints are denied by default: the fallback policy and `ApiControllerBase` (see above).
+- `AppDomainContext` hides data by default. The named EF Core query filter
+  `AppDomainContext.MembershipFilterName` limits `Projects` to those the `ICurrentUser` is a member of.
+  Without a signed-in person, as in a recurring task, there are none.
+- Data the person may not see answers 404, exactly as data that does not exist.
+
+Must-have guards:
+
+- `src/BannedSymbols.txt` bans the EF Core members that get around the filters (`Set`, `Find`,
+  `FromExpression`, `Database`, `IgnoreQueryFilters`). Using one is a build error (RS0030) in every
+  project except the test projects, which look at the database directly.
+- An approved exception is a `#pragma warning disable RS0030` around the single statement, with a
+  comment that gives the reason and says what limits the data instead.
+- `QueryFilterTests` fails for every `DbSet` of `AppDomainContext` without a query filter that is not
+  on its list of exceptions. Each exception states its reason.
+- Parts of an aggregate get no `DbSet`; they are read through their root, which has the filter.
+- `ProjectMembershipTests` fails for every API endpoint that is neither in `ProjectEndpoints` nor on
+  its list of endpoints without a project. For each endpoint in `ProjectEndpoints` it checks that:
+  - a member is served, with the same request the other cases use;
+  - an outsider gets 404 and nothing changes, even with the `admin` role;
+  - a part of a foreign project is not found through a project of one's own.
+
+A new kind of data that belongs to people gets its own filter, its own set of these tests and an
+entry in this section in the same change.
 
 ### Database project conventions
 
@@ -658,7 +712,9 @@ Rules:
     assert on the response and on persisted state read through `GetScopedService<AppDomainContext>()`.
   - Validation failures assert the problem-details error code.
   - Tests authenticate with `WithUserAndRoles` or `WithClaimsPrincipal`, never against a real
-    identity provider. Anonymous calls expect 401, calls with the wrong role expect 403.
+    identity provider. Anonymous calls expect 401, calls with the wrong role expect 403, and calls
+    for data of other people expect 404 (see "Data access rules").
+  - Tests read stored projects through `AllProjects()`, because nobody is signed in outside a request.
   - State-changing requests in tests send the `X-CSRF` header; one test per controller checks
     that a request without it is rejected.
   - Use `WithFakeTime` for time-dependent behaviour and `RunRecurringTaskAsync<T>` for recurring
@@ -868,6 +924,8 @@ Constitution Check for every plan:
 - [ ] Endpoints are API controller actions, not minimal APIs.
 - [ ] Every action has a named policy or an explicit `[AllowAnonymous]`; no provider-specific
       auth code; new roles exist in the Keycloak realm import and are documented for Entra ID.
+- [ ] Every access rule has a general guard and must-have guards; new entities have a query filter or
+      a stated reason, and new endpoints are in the membership tests (Principle IX).
 - [ ] Needed UI components are listed, with Storybook and a review checkpoint before pages.
 - [ ] Styles and tokens use relative units only; no `px` anywhere in styles.
 - [ ] Every new page declares its breadcrumb; the plan lists text, icon and parent.
@@ -886,4 +944,4 @@ Constitution Check for every plan:
   principle, explains why, and the user approves it.
 - Reviews (human or `/code-review`) check changes against these principles.
 
-**Version**: 1.6.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-22
+**Version**: 1.7.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-27

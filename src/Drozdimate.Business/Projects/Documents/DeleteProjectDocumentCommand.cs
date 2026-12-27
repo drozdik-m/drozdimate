@@ -13,10 +13,9 @@ namespace Drozdimate.Business.Projects.Documents;
 /// </summary>
 /// <param name="ProjectId">The project id.</param>
 /// <param name="DocumentId">The document id.</param>
-/// <param name="UserId">The signed-in person's record id.</param>
 /// <param name="Version">The version of the texts the person saw when deciding to delete the document.</param>
 /// <returns>The project's remaining documents, with the new list version.</returns>
-public record DeleteProjectDocumentCommand(Guid ProjectId, Guid DocumentId, Guid UserId, Guid Version)
+public record DeleteProjectDocumentCommand(Guid ProjectId, Guid DocumentId, Guid Version)
     : ICommand<ProjectDocumentsModel>, IValidatedMessage<DeleteProjectDocumentCommand>, IIdRequest<Guid>
 {
     /// <inheritdoc />
@@ -57,7 +56,6 @@ public class DeleteProjectDocumentCommandHandler(AppDomainContext context) : ICo
         => ProjectLoading.ChangeDocumentsAsync(
             context,
             command.ProjectId,
-            command.UserId,
             project =>
             {
                 // The content is not loaded; the database deletes it with the document

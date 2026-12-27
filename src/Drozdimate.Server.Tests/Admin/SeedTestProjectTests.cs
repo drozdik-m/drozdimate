@@ -458,7 +458,7 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
     }
 
     private static Task<Project> ReadStoredAsync(TestedApp<Program> app, Guid id)
-        => app.GetScopedService<AppDomainContext>().Projects
+        => app.GetScopedService<AppDomainContext>().AllProjects()
             .AsNoTracking()
             .AsSplitQuery()
             .Include(e => e.WorkBreakdown)

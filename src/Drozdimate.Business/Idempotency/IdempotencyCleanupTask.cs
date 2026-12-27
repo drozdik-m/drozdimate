@@ -1,5 +1,4 @@
 using Drozdimate.Infrastructure;
-using Drozdimate.Infrastructure.Idempotency;
 using MartinDrozdik.DDD.Web.RecurringTasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -18,7 +17,7 @@ public class IdempotencyCleanupTask(AppDomainContext context, IOptions<Idempoten
     public Task RunAsync(CancellationToken cancellationToken)
     {
         var oldest = timeProvider.GetUtcNow() - options.Value.Retention;
-        return context.Set<IdempotentRequest>()
+        return context.IdempotentRequests
             .Where(e => e.CreatedAt < oldest)
             .ExecuteDeleteAsync(cancellationToken);
     }

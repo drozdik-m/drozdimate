@@ -46,7 +46,6 @@ public class AddProjectDocumentCommandHandler(AppDomainContext context, Idempote
         return ProjectLoading.ChangeDocumentsAsync(
             context,
             command.ProjectId,
-            command.UserId,
             async project =>
             {
                 // Repeat of a stored request. Membership was checked before, so the answer never reaches someone who has left the project

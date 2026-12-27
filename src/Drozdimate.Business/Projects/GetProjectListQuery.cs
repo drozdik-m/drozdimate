@@ -8,9 +8,8 @@ namespace Drozdimate.Business.Projects;
 /// <summary>
 /// Lists the projects the person is a member of.
 /// </summary>
-/// <param name="UserId">The signed-in person's record id.</param>
 /// <returns>The projects by name (the database collation: case-insensitive, Czech rules), then by id.</returns>
-public record GetProjectListQuery(Guid UserId) : IQuery<IReadOnlyList<ProjectListModel>>;
+public record GetProjectListQuery : IQuery<IReadOnlyList<ProjectListModel>>;
 
 /// <summary>
 /// Handles <see cref="GetProjectListQuery"/>.
@@ -24,7 +23,6 @@ public class GetProjectListQueryHandler(AppDomainContext context)
     {
         var projects = await context.Projects
             .AsNoTracking()
-            .Where(e => e.Members.Any(m => m.UserId == query.UserId))
             .OrderBy(e => e.Name)
             .ThenBy(e => e.Id)
             .Select(e => new { e.Id, e.Name })

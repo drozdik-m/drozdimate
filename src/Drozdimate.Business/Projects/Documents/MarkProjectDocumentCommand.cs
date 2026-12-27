@@ -42,7 +42,6 @@ public class MarkProjectDocumentCommandHandler(AppDomainContext context, TimePro
         => ProjectLoading.ChangeDocumentsAsync(
             context,
             command.ProjectId,
-            command.UserId,
             project =>
             {
                 var state = ProjectDocumentState.FromStructEnum(command.Data.State);

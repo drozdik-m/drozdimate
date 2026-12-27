@@ -13,10 +13,9 @@ namespace Drozdimate.Business.Projects.Documents;
 /// </summary>
 /// <param name="ProjectId">The project id.</param>
 /// <param name="DocumentId">The document id.</param>
-/// <param name="UserId">The signed-in person's record id.</param>
 /// <param name="Data">The new position and the list version it was chosen in.</param>
 /// <returns>The project's documents in the new order, with the new list version.</returns>
-public record MoveProjectDocumentCommand(Guid ProjectId, Guid DocumentId, Guid UserId, MoveProjectDocumentRequest Data)
+public record MoveProjectDocumentCommand(Guid ProjectId, Guid DocumentId, MoveProjectDocumentRequest Data)
     : ICommand<ProjectDocumentsModel>, IValidatedMessage<MoveProjectDocumentCommand>, IIdRequest<Guid>, IDataRequest<MoveProjectDocumentRequest>
 {
     /// <inheritdoc />
@@ -41,7 +40,6 @@ public class MoveProjectDocumentCommandHandler(AppDomainContext context) : IComm
         => ProjectLoading.ChangeDocumentsAsync(
             context,
             command.ProjectId,
-            command.UserId,
             project =>
             {
                 project.MoveDocument(command.DocumentId, command.Data.Position, command.Data.Version);

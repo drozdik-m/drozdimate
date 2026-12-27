@@ -11,8 +11,7 @@ namespace Drozdimate.Business.Projects;
 /// Deletes a project the person is a member of, for every member.
 /// </summary>
 /// <param name="Id">The project id.</param>
-/// <param name="UserId">The signed-in person's record id.</param>
-public record DeleteProjectCommand(Guid Id, Guid UserId) : ICommand, IValidatedMessage<DeleteProjectCommand>, IIdRequest<Guid>
+public record DeleteProjectCommand(Guid Id) : ICommand, IValidatedMessage<DeleteProjectCommand>, IIdRequest<Guid>
 {
     /// <inheritdoc />
     public AbstractValidator<DeleteProjectCommand> Validator => new RequestIdValidator<DeleteProjectCommand, Guid>();
@@ -31,7 +30,7 @@ public class DeleteProjectCommandHandler(AppDomainContext context) : ICommandHan
             context,
             async () =>
             {
-                var project = await ProjectLoading.LoadWithWorkBreakdownAsync(context, command.Id, command.UserId, cancellationToken);
+                var project = await ProjectLoading.LoadWithWorkBreakdownAsync(context, command.Id, cancellationToken);
 
                 // Memberships, areas, work items and documents go with it. The items are loaded, because EF has to delete them before their areas
                 context.Projects.Remove(project);
