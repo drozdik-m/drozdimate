@@ -2,11 +2,13 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { SortableTree } from '@/components/ui/SortableTree';
 import { cx } from '@/lib/cx';
 import type { Boundary, BoundaryType } from '../api';
-import { duplicateBoundary } from '../boundaries/boundaryList';
+import { byType } from '../boundaries/boundaryList';
 import { rowsForDragging } from '../boundaries/boundaryRows';
 import { sourcesIn } from '../boundaries/boundarySources';
-import { statusOf, type BoundaryStatus } from '../boundaries/pendingBoundaries';
+import type { BoundaryStatus } from '../boundaries/pendingBoundaries';
 import { boundaryTypes } from '../boundaries/boundaryTypes';
+import { statusOf } from '../textList/pendingTexts';
+import { duplicateItem } from '../textList/textList';
 import styles from './BoundaryDemo.module.scss';
 import { BoundaryDetailsPanel } from './BoundaryDetailsPanel';
 import { BoundaryGroupHeading } from './BoundaryGroupHeading';
@@ -55,7 +57,7 @@ export function BoundaryDemo({ boundaries: initial, statuses = {}, width, touch,
       },
       onDuplicate: (id) => {
         const copyId = crypto.randomUUID();
-        setBoundaries((current) => [...duplicateBoundary(current, id, copyId)]);
+        setBoundaries((current) => [...duplicateItem(current, id, copyId, byType)]);
         setOpenTextOf(copyId);
       },
       onDetails: (id) => setDetailsOf((current) => (current === id ? undefined : id)),

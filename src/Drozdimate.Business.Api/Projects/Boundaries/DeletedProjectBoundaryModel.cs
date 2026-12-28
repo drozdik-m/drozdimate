@@ -32,4 +32,9 @@ public class DeletedProjectBoundaryModel
     /// Gets the document the boundary came from, or <see langword="null"/>.
     /// </summary>
     public required Guid? SourceDocumentId { get; init; }
+
+    /// <summary>
+    /// Gets the risks that lost their link to the boundary.
+    /// </summary>
+    public required IReadOnlyList<Guid> LinkedRiskIds { get; init; } = [];
 }

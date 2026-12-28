@@ -1,4 +1,5 @@
 import type { components } from '@/lib/api/schema';
+import type { RiskRating, RiskResponse } from '../risks/riskScales';
 
 type ProjectModel = components['schemas']['ProjectModel'];
 
@@ -151,6 +152,50 @@ export function toBoundary({ id, type, text, description, sourceDocumentId, vers
 /** Turns an answer into plain boundaries once, at the API edge */
 export function toBoundaries({ items }: components['schemas']['ProjectBoundariesModel']): Boundary[] {
   return [...items].sort((a, b) => Number(a.position) - Number(b.position)).map(toBoundary);
+}
+
+/** The copy of a deleted risk, which an undo sends back */
+export type DeletedRisk = components['schemas']['DeletedProjectRiskModel'];
+
+/** One risk. A list of them is in its order, so there is no position */
+export interface Risk {
+  id: string;
+  text: string;
+  /** Plain text; may be empty */
+  description: string;
+  /** `null` when it is not rated */
+  rating: RiskRating | null;
+  /** The known impact in man-hours, which counts instead of the share of the rating */
+  impactMh: number | null;
+  response: RiskResponse | null;
+  /** Plain text about the response; may be empty, and can exist without one */
+  responseNote: string;
+  workItemId: string | null;
+  boundaryId: string | null;
+  /** Changes with every value, which sends it back; a move keeps it, and so does a link that leaves with its entry */
+  version: string;
+}
+
+/** Everything a deleted risk had, with plain numbers */
+export function toRiskContent({
+  text,
+  description,
+  rating,
+  impactMh,
+  response,
+  responseNote,
+  workItemId,
+  boundaryId,
+}: DeletedRisk | components['schemas']['ProjectRiskModel']): Omit<Risk, 'id' | 'version'> {
+  return { text, description, rating, impactMh: impactMh === null ? null : Number(impactMh), response, responseNote, workItemId, boundaryId };
+}
+
+/** Turns one answer into a plain risk */
+export const toRisk = (model: components['schemas']['ProjectRiskModel']): Risk => ({ id: model.id, ...toRiskContent(model), version: model.version });
+
+/** Turns an answer into plain risks once, at the API edge */
+export function toRisks({ items }: components['schemas']['ProjectRisksModel']): Risk[] {
+  return [...items].sort((a, b) => Number(a.position) - Number(b.position)).map(toRisk);
 }
 
 type ProjectDocumentListModel = components['schemas']['ProjectDocumentListModel'];

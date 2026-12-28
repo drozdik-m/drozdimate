@@ -9,6 +9,7 @@ import { boundariesServer, boundary } from '@/test/boundariesServer';
 import { documentsServer, storedDocument } from '@/test/documentsServer';
 import { anonymousUser, currentUser, defaultEstimationModel, problem, projectList, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
+import type { LinkedRisks } from '@/test/risksServer';
 import type { Boundary, BoundaryType } from './api';
 
 // jsdom has no layout, so a drag cannot run here (the SortableTree stories drag in a browser).
@@ -47,9 +48,16 @@ const sample = () => [
   boundary('assumption', 'No import'),
 ];
 
-async function start(items: readonly Boundary[] = [], { documents = [brief, oldNotes], ready = true } = {}) {
+interface StartOptions {
+  documents?: ReturnType<typeof storedDocument>[];
+  ready?: boolean;
+  hash?: string;
+  risks?: LinkedRisks;
+}
+
+async function start(items: readonly Boundary[] = [], { documents = [brief, oldNotes], ready = true, hash = '', risks }: StartOptions = {}) {
   const docs = documentsServer(documents);
-  const fake = boundariesServer(items, () => docs.state.documents.map(({ id }) => id));
+  const fake = boundariesServer(items, () => docs.state.documents.map(({ id }) => id), risks);
   const api = { projectStatus: 200 };
   server.use(
     currentUser(),
@@ -58,7 +66,7 @@ async function start(items: readonly Boundary[] = [], { documents = [brief, oldN
     ...docs.handlers,
     ...fake.handlers,
   );
-  const app = renderWithRouter(routeTree, { initialPath: path });
+  const app = renderWithRouter(routeTree, { initialPath: path + hash });
   await screen.findByRole('heading', { level: 1, name: 'Shop' });
   if (ready) {
     await screen.findByRole('button', { name: 'Constraints' });
@@ -779,5 +787,37 @@ describe('Duplicating', () => {
     await click('Duplicate EU hosting');
     expect(fake.actions()).not.toContain('duplicate');
     expect(screen.queryByText('Duplicated "EU hosting"')).not.toBeInTheDocument();
+  });
+});
+
+describe('risks linked to boundaries (feature 012)', () => {
+  const riskId = '0193f0e0-0000-7000-8000-000000000001';
+
+  it('sends the links of a deleted boundary with the undo', async () => {
+    const risks = { unlink: vi.fn(() => [riskId]), relink: vi.fn() };
+    const items = sample();
+    const { fake } = await start(items, { risks });
+    await click('Delete One currency');
+    await waitFor(() => expect(fake.actions()).toEqual(['remove']));
+    await undo('"One currency"');
+    await waitFor(() => expect(fake.actions()).toEqual(['remove', 'restore']));
+
+    const { id } = fake.byText('One currency');
+    expect(id).not.toBe(items[3].id);
+    expect(risks.relink.mock.calls).toEqual([['boundaryId', riskId, id]]);
+  });
+
+  it('opens at the boundary in the address, also in a collapsed group', async () => {
+    const items = sample();
+    window.localStorage.setItem(`drozdimate.collapsed-boundaries.${projectId}`, JSON.stringify(['assumption']));
+    await start(items, { hash: `#boundary-${items[3].id}` });
+    await waitFor(() => expect(handleOf('One currency')).toHaveFocus());
+    expect(shown('Assumptions')).toContain('One currency');
+  });
+
+  it('ignores a boundary in the address that is gone', async () => {
+    await start(sample(), { hash: '#boundary-0193f0e0-0000-7000-8000-ffffffffffff' });
+    expect(shown()).toEqual(['EU hosting', 'Two languages']);
+    expect(document.body).toHaveFocus();
   });
 });

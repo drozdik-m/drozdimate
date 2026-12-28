@@ -8,6 +8,7 @@ import type { components } from '@/lib/api/schema';
 import { setSignInNavigator } from '@/lib/api/signIn';
 import { anonymousUser, currentUser, defaultEstimationModel, noDocuments, problem, projectList, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
+import { risk, risksServer, type LinkedRisks } from '@/test/risksServer';
 import { workItem, workItemsServer } from '@/test/workItemsServer';
 import type { WorkItem } from './api';
 import { flattenWorkItems, rowsOfArea } from './workItems/workItemTree';
@@ -59,10 +60,11 @@ interface StartOptions {
   areas?: { id: string; name: string }[];
   at?: string;
   estimation?: typeof defaultEstimationModel;
+  risks?: LinkedRisks;
 }
 
-async function start(items: readonly WorkItem[] = [], { areas = [{ id: analysis, name: 'Analysis' }, { id: design, name: 'Design' }], at = path, estimation = defaultEstimationModel }: StartOptions = {}) {
-  const fake = workItemsServer(items);
+async function start(items: readonly WorkItem[] = [], { areas = [{ id: analysis, name: 'Analysis' }, { id: design, name: 'Design' }], at = path, estimation = defaultEstimationModel, risks }: StartOptions = {}) {
+  const fake = workItemsServer(items, risks);
   const api = { areas, projectStatus: 200 };
   server.use(
     currentUser(),
@@ -83,7 +85,7 @@ async function start(items: readonly WorkItem[] = [], { areas = [{ id: analysis,
   );
   const app = renderWithRouter(routeTree, { initialPath: at });
   await screen.findByRole('heading', { level: 1, name: 'Shop' });
-  if (at === path) {
+  if (at.startsWith(path)) {
     await screen.findByRole('heading', { level: 2, name: 'Work items' });
     await waitFor(() => expect(screen.queryByText('Loading the work items…')).not.toBeInTheDocument());
   }
@@ -644,6 +646,43 @@ describe('User Story 3: deleting', () => {
   });
 });
 
+describe('risks linked to work items (feature 012)', () => {
+  const riskId = '0193f0e0-0000-7000-8000-000000000001';
+
+  it('sends the links of a deleted branch with the undo', async () => {
+    const items = sample();
+    const fields = items[2];
+    const risks = { unlink: vi.fn((_: string, id: string) => (id === fields.id ? [riskId] : [])), relink: vi.fn() };
+    const { fake } = await start(items, { risks });
+    await click('Delete Login');
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Undo' }))[0]);
+    await waitFor(() => expect(fake.byName('Fields')).toBeDefined());
+
+    // The server has given the item a new id, and links the risk to that one
+    expect(fake.byName('Fields')?.id).not.toBe(fields.id);
+    expect(risks.relink.mock.calls).toEqual([['workItemId', riskId, fake.byName('Fields')?.id]]);
+  });
+
+  it('opens at the item in the address, also inside something collapsed, and only once', async () => {
+    const items = sample();
+    window.localStorage.setItem(`drozdimate.collapsed-work-items.${projectId}`, JSON.stringify([analysis, items[0].id]));
+    await start(items, { at: `${path}#item-${items[2].id}` });
+    await waitFor(() => expect(handleOf('Fields')).toHaveFocus());
+    expect(shown()).toEqual(['Login', '-Form', '--Fields', '-Reset', 'Report']);
+
+    // What the person does next is not undone by the address
+    await userEvent.click(screen.getByRole('button', { name: 'Items under Login' }));
+    await click('Delete Report');
+    await waitFor(() => expect(shown()).toEqual(['Login']));
+  });
+
+  it.each(['#item-0193f0d0-0000-7000-8000-ffffffffffff', '#item-', '#boundary-x'])('ignores the address part %s', async (hash) => {
+    await start(sample(), { at: path + hash });
+    expect(shown()).toHaveLength(5);
+    expect(document.body).toHaveFocus();
+  });
+});
+
 describe('User Story 4: moving', () => {
   const drop = (move: Parameters<SortableTreeRootProps['onMove']>[0]) =>
     act(() => {
@@ -1145,6 +1184,20 @@ describe('estimating leaves', () => {
         .map((element) => element.textContent);
     const sums = (name: string) =>
       Array.from(rowElement(name).querySelectorAll('[data-estimate]')).map((cell) => cell.textContent.replace(/^Sum /, ''));
+
+    it('are the same with and without risks (012 FR-016)', async () => {
+      const items = estimated({ Fields: estimate(1, 2, 6), Report: estimate(1, 1, 1) });
+      await start(items);
+      const without = [projectTotal(), areaTotal(analysis), sums('Login')];
+      const risks = risksServer([risk('Late', { rating: { likelihood: 'likely', impact: 'severe' }, impactMh: 500, workItemId: items[0].id })]);
+      server.use(...risks.handlers);
+      await go('Risks');
+      expect(await screen.findByText('350.0 MH risk reserve')).toBeInTheDocument();
+
+      await go('Work items');
+      await waitFor(() => expect(projectTotal()).toHaveLength(2));
+      expect([projectTotal(), areaTotal(analysis), sums('Login')]).toEqual(without);
+    });
 
     it('follow right after Enter, and count the stored estimate again when the store fails', async () => {
       const { fake } = await start(estimated({ Fields: estimate(1, 2, 6), Report: estimate(1, 1, 1) }));

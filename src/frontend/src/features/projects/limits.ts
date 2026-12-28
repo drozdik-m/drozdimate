@@ -49,6 +49,26 @@ export const boundaryDescriptionMaxLength = 5_000;
 /** The most boundaries a project can have, in all groups together */
 export const maxBoundaries = 500;
 
+// Equal to ProjectRiskLimits in Drozdimate.Business.Api/Projects/Risks.
+
+/** The longest text of a risk, after trimming */
+export const riskTextMaxLength = 500;
+
+/** The longest description of a risk */
+export const riskDescriptionMaxLength = 5_000;
+
+/** The longest note about the response to a risk */
+export const riskResponseNoteMaxLength = 5_000;
+
+/** The largest known impact of a risk, in man-hours */
+export const riskImpactMhMax = 10_000;
+
+/** The most decimal places of a known impact */
+export const riskImpactMhMaxDecimals = 2;
+
+/** The most risks a project can have */
+export const maxRisks = 500;
+
 // Equal to WorkItemLimits in Drozdimate.Business.Api/Projects/WorkItems.
 
 /** The longest work item name, after trimming */

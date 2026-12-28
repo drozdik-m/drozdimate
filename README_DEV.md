@@ -25,11 +25,18 @@ Need a new feature? You will need to use the standard spec-kit workflow:
 
 # Technical stuff
 /speckit-plan <technical specification>
-/speckit-checklist # optional - validates the spec
+# optional:
+/speckit-checklist
+	Check and fix what is clearly wrong.
+	For anything that is ambiguous, missing or needs my input, ask via questions for resolution.
+	Check all satisfied readiness.md items.
 
 # Implementation stuff
 /speckit-tasks # breaks the work down
-/speckit-analyze # optional - checks consistency
+# optional:
+/speckit-analyze
+	Check and fix what is clearly wrong.
+	For anything that is ambiguous, missing or needs my input, ask via questions for resolution.
 
 # Coding
 /speckit-implement # build it

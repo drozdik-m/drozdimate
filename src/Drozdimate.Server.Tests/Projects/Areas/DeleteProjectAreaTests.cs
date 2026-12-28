@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Drozdimate.Business.Api.Projects.Areas;
+using Drozdimate.Server.Tests.Projects.Risks;
 using Drozdimate.Server.Tests.Projects.WorkItems;
 using MartinDrozdik.DDD.Testing;
 
@@ -192,6 +193,38 @@ public sealed class DeleteProjectAreaTests(ITestOutputHelper testOutputHelper) :
         await WorkItemScenario.AssertProblemAsync(response, HttpStatusCode.Conflict, ProjectAreaErrorCodes.WorkItemsChanged);
         await scenario.AssertUnchangedAsync();
         Assert.Equal(2, await ProjectTestData.CountAreasAsync(scenario.App, scenario.Project.Id));
+    }
+
+    [Fact]
+    public async Task Risks_lose_their_links_to_its_work_items_and_stay()
+    {
+        // Arrange
+        await using var scenario = await RiskScenario.CreateAsync(_data, RiskActions.Samples);
+        var area = scenario.Project.Areas.Single();
+
+        // Act
+        var response = await DeleteAsync(scenario.App, scenario.Project.Id, area.Id, area.ConcurrencyToken, workItemCount: 3);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await scenario.AssertStoredAsync(RiskActions.Complete with { WorkItem = null }, new TestRisk("B"), new TestRisk("C"));
+        await scenario.AssertVersionsAsync();
+    }
+
+    [Fact]
+    public async Task A_link_made_at_the_same_moment_gets_409_and_nothing_is_deleted()
+    {
+        // Arrange: the link is stored between loading and saving
+        await using var scenario = await RiskScenario.CreateAsync(_data, RiskScenario.Of("A"));
+        var area = scenario.Project.Areas.Single();
+        await using var app = RaceInterceptor.AppWithRace(testOutputHelper, scenario.Me, () => scenario.PutAsync("A", "work-item", "workItemId", scenario.WorkItem("Draw")));
+
+        // Act
+        var response = await DeleteAsync(app, scenario.Project.Id, area.Id, area.ConcurrencyToken, workItemCount: 3);
+
+        // Assert
+        await WorkItemScenario.AssertProblemAsync(response, HttpStatusCode.Conflict, ProjectAreaErrorCodes.AreasChanged);
+        await scenario.AssertStoredAsync(new TestRisk("A", WorkItem: "Draw"));
     }
 
     /// <inheritdoc />

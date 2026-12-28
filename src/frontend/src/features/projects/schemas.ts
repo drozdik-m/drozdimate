@@ -17,6 +17,11 @@ import {
   documentShortDescriptionMaxLength,
   nameMaxLength,
   rangeConfidences,
+  riskDescriptionMaxLength,
+  riskImpactMhMax,
+  riskImpactMhMaxDecimals,
+  riskResponseNoteMaxLength,
+  riskTextMaxLength,
   spreadDivisorMax,
   spreadDivisorMaxDecimals,
   spreadDivisorMin,
@@ -124,23 +129,62 @@ export const workItemDescriptionFormSchema = z.object({
     .refine(atMost(workItemDescriptionMaxLength), `A work item description cannot be longer than ${workItemDescriptionMaxLength} characters.`),
 });
 
-/** The text of a boundary: checked on one line and after trimming, as the server stores it. Texts need not be unique */
-export const boundaryTextSchema = z
-  .string()
-  .transform((text) => joinLines(text).trim())
-  .refine((text) => text.length > 0, 'The text of a boundary cannot be empty.')
-  .refine(atMost(boundaryTextMaxLength), {
-    error: ({ input }) => {
-      const over = String(input).length - boundaryTextMaxLength;
-      return `${over} ${over === 1 ? 'character' : 'characters'} too long. A boundary can have at most ${boundaryTextMaxLength}.`;
-    },
-  });
+/** The text of an entry of a list: checked on one line and after trimming, as the server stores it. Texts need not be unique */
+const listTextSchema = (noun: string, maxLength: number) =>
+  z
+    .string()
+    .transform((text) => joinLines(text).trim())
+    .refine((text) => text.length > 0, `The text of a ${noun} cannot be empty.`)
+    .refine(atMost(maxLength), {
+      error: ({ input }) => {
+        const over = String(input).length - maxLength;
+        return `${over} ${over === 1 ? 'character' : 'characters'} too long. A ${noun} can have at most ${maxLength}.`;
+      },
+    });
+
+/** The text of a boundary */
+export const boundaryTextSchema = listTextSchema('boundary', boundaryTextMaxLength);
 
 /** The description form of a boundary: any text up to the limit, empty allowed */
 export const boundaryDescriptionFormSchema = z.object({
   description: z
     .string()
     .refine(atMost(boundaryDescriptionMaxLength), `The description of a boundary cannot be longer than ${boundaryDescriptionMaxLength} characters.`),
+});
+
+/** The text of a risk */
+export const riskTextSchema = listTextSchema('risk', riskTextMaxLength);
+
+/** The description form of a risk: any text up to the limit, empty allowed */
+export const riskDescriptionFormSchema = z.object({
+  description: z.string().refine(atMost(riskDescriptionMaxLength), `The description of a risk cannot be longer than ${riskDescriptionMaxLength} characters.`),
+});
+
+/** The form of the note about a response, in the field of `DescriptionEditor`: any text up to the limit, empty allowed */
+export const riskResponseNoteFormSchema = z.object({
+  description: z
+    .string()
+    .refine(atMost(riskResponseNoteMaxLength), `The note about a response cannot be longer than ${riskResponseNoteMaxLength} characters.`),
+});
+
+/** The message for a known impact outside its limits or no number, as the server words it */
+export const riskImpactMhRangeMessage = 'The impact of a risk must be from 0 to 10,000 man-hours.';
+
+/** The message for a known impact that is too precise, as the server words it */
+export const riskImpactMhPrecisionMessage = `The impact of a risk can have at most ${riskImpactMhMaxDecimals} decimal places.`;
+
+/** The known impact of a risk: typed text in, number out, `null` for an empty field. Nothing is rounded */
+export const riskImpactMhSchema = z.string().transform((text, context) => {
+  const parsed = parseDecimal(text, riskImpactMhMaxDecimals);
+  if ('value' in parsed && parsed.value <= riskImpactMhMax) {
+    return parsed.value;
+  }
+  if ('problem' in parsed && parsed.problem === 'empty') {
+    return null;
+  }
+  const isTooPrecise = 'problem' in parsed && parsed.problem === 'tooManyDecimals';
+  context.addIssue({ code: 'custom', message: isTooPrecise ? riskImpactMhPrecisionMessage : riskImpactMhRangeMessage });
+  return z.NEVER;
 });
 
 /** The message for a correlation outside its limits, too precise or no number, as the server words it */

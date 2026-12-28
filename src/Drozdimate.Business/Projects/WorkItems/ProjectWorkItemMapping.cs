@@ -1,7 +1,9 @@
 using Drozdimate.Business.Api.Projects.Estimation;
+using Drozdimate.Business.Api.Projects.Risks;
 using Drozdimate.Business.Api.Projects.WorkItems;
 using Drozdimate.Domain.Projects;
 using Drozdimate.Domain.Projects.Estimation;
+using Drozdimate.Domain.Projects.Risks;
 using Drozdimate.Domain.Projects.WorkItems;
 using MartinDrozdik.DDD.Exceptions;
 
@@ -58,6 +60,7 @@ internal static class ProjectWorkItemMapping
         ParentWorkItemId = deleted.ParentWorkItemId,
         PreviousSiblingIds = deleted.PreviousSiblingIds,
         Items = [.. deleted.Items.Select(ToItemModel)],
+        RiskLinks = [.. deleted.RiskLinks.Select(e => new RiskLinkModel { RiskId = e.RiskId, WorkItemId = e.WorkItemId })],
     };
 
     /// <summary>
@@ -97,7 +100,8 @@ internal static class ProjectWorkItemMapping
         request.AreaId,
         request.ParentWorkItemId,
         request.PreviousSiblingIds,
-        [.. request.Items.Select(e => new DeletedWorkItem(e.Id, e.ParentWorkItemId, WorkItemName.CreateOrThrow(e.Name), WorkItemDescription.CreateOrThrow(e.Description), ToEstimate(e.Estimate)))]);
+        [.. request.Items.Select(e => new DeletedWorkItem(e.Id, e.ParentWorkItemId, WorkItemName.CreateOrThrow(e.Name), WorkItemDescription.CreateOrThrow(e.Description), ToEstimate(e.Estimate)))],
+        [.. request.RiskLinks.Select(e => new RiskLink(e.RiskId, e.WorkItemId))]);
 
     private static DeletedWorkItemModel ToItemModel(DeletedWorkItem item) => new()
     {

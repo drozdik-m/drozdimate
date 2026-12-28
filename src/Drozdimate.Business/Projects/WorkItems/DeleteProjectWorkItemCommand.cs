@@ -41,7 +41,7 @@ public class DeleteProjectWorkItemCommandHandler(AppDomainContext context, Idemp
     public Task<DeletedWorkItemsModel> HandleAsync(DeleteProjectWorkItemCommand command, CancellationToken cancellationToken)
     {
         var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(DeleteProjectWorkItemCommand), new { command.ProjectId, command.ItemId });
-        return ProjectLoading.ChangeWorkBreakdownAsync(
+        return ProjectLoading.ChangeWorkBreakdownWithRisksAsync(
             context,
             keys,
             command.ProjectId,

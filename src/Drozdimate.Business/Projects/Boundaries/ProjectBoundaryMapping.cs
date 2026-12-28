@@ -45,6 +45,7 @@ internal static class ProjectBoundaryMapping
         Text = deleted.Text.Value,
         Description = deleted.Description.Value,
         SourceDocumentId = deleted.SourceDocumentId,
+        LinkedRiskIds = deleted.LinkedRiskIds,
     };
 
     /// <summary>
@@ -58,5 +59,6 @@ internal static class ProjectBoundaryMapping
         request.PreviousBoundaryIds,
         BoundaryText.CreateOrThrow(request.Text),
         BoundaryDescription.CreateOrThrow(request.Description),
-        request.SourceDocumentId);
+        request.SourceDocumentId,
+        request.LinkedRiskIds);
 }

@@ -3,6 +3,7 @@ import { createRootRoute } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { renderWithRouter } from '@/test/renderWithRouter';
+import { quoted, shown } from '@/test/specificationTexts';
 import specification from '../../../../../../specs/008-pert-estimates/settings-texts.md?raw';
 import { defaultEstimation } from '../limits';
 import { estimateFields, estimateLabels } from './estimate';
@@ -41,48 +42,6 @@ const note = (name: string) => {
   const heading = inSection.find((line) => line.startsWith(`**${name}**`));
   return linesAfter(heading ?? `**${name}**`, (line) => /^\*\*/.test(line), inSection);
 };
-
-const startsBlock = (line: string) => /^(?:- |\||→|\*\*|`)/.test(line);
-
-/** The quoted text as one line for each paragraph, list item, table row and link */
-function quoted(from: readonly string[]): string[] {
-  const result: string[] = [];
-  let continues = false;
-  for (const line of from.filter((text) => text.startsWith('>')).map((text) => text.slice(1).trim())) {
-    if (line === '' || /^\|-/.test(line)) {
-      continues = false;
-    } else if (continues && !startsBlock(line)) {
-      result.push(`${result.pop()} ${line}`);
-    } else {
-      result.push(line);
-      continues = true;
-    }
-  }
-  // Braces mark what the project fills in
-  return result.map((text) => text.replace(/[{}]/g, ''));
-}
-
-const inline = (node: Node): string => {
-  const text = node instanceof Element ? Array.from(node.childNodes, inline).join('') : (node.textContent ?? '').replace(/\u00a0/g, ' ');
-  const tag = node instanceof Element ? node.tagName : '';
-  return tag === 'STRONG' ? `**${text}**` : tag === 'CODE' ? `\`${text}\`` : tag === 'A' ? `→ ${text}` : text;
-};
-
-/** What is on the page, written as in the specification */
-function shown(root: Element): string[] {
-  return Array.from(root.querySelectorAll('h4, p, li, tr'), (element) => {
-    switch (element.tagName) {
-      case 'H4':
-        return `**${element.textContent}**`;
-      case 'LI':
-        return `- ${inline(element)}`;
-      case 'TR':
-        return `| ${Array.from(element.children, inline).join(' | ')} |`;
-      default:
-        return inline(element);
-    }
-  });
-}
 
 async function renderText(content: ReactNode) {
   renderWithRouter(createRootRoute({ staticData: { breadcrumb: 'none' }, component: () => <div data-testid="text">{content}</div> }));

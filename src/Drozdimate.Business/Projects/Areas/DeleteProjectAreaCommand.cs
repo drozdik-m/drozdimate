@@ -55,7 +55,7 @@ public class DeleteProjectAreaCommandHandler(AppDomainContext context) : IComman
     /// <exception cref="BusinessConflictException">The area changed since that version, it holds more work items than agreed, or another area change was saved at the same moment.</exception>
     public async Task<ProjectAreasModel> HandleAsync(DeleteProjectAreaCommand command, CancellationToken cancellationToken)
     {
-        var project = await ProjectLoading.LoadWithWorkBreakdownAsync(context, command.ProjectId, cancellationToken);
+        var project = await ProjectLoading.LoadWithRisksAsync(context, command.ProjectId, ProjectLists.WorkItems, cancellationToken);
 
         project.RemoveArea(command.AreaId, command.Version, command.WorkItemCount);
         await ProjectLoading.SaveAreasAsync(context, cancellationToken);

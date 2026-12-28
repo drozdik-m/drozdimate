@@ -16,6 +16,15 @@ export const Neutral: Story = {};
 
 export const Muted: Story = { args: { tone: 'muted' } };
 
+/** Low, medium and high always name their level, because color alone says nothing to some people */
+export const Tones: Story = {
+  render: () => (
+    <p>
+      <Badge>Neutral</Badge> <Badge tone="muted">Muted</Badge> <Badge tone="low">Low</Badge> <Badge tone="medium">Medium</Badge> <Badge tone="high">High</Badge>
+    </p>
+  ),
+};
+
 export const LongText: Story = {
   args: { children: 'Replaced by a newer version that the client sent after the second workshop in the regional office' },
   globals: { viewport: { value: 'mobile1', isRotated: false } },

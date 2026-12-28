@@ -1,5 +1,6 @@
 using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
+using Drozdimate.Domain.Projects.Risks;
 
 namespace Drozdimate.Business.Seeds.TestProject;
 
@@ -399,6 +400,23 @@ internal static class TestProjectContent
         If the gateway changes before we start with payments, only the estimate of the integration has to be made again. If it changes later, the finished work is lost and the launch before October is at risk. In that case we suggest launching with the old gateway and changing it after the campaign.
         """;
 
+    private const string PaymentGatewayChange = """
+        Finance mentioned the new bank at the kick-off meeting. Nobody has decided yet whether the payment gateway changes with it.
+
+        What would have to be done again:
+
+        - The redirect to the payment page and the callback with the result, because every provider has its own format and signature.
+        - The states of a payment. The current gateway knows six, and the portal shows three of them.
+        - The nightly comparison of payments with billing.
+        - The tests with real cards, and the test cards have to be ordered in advance.
+
+        What stays the same: the list of invoices, the way a customer chooses what to pay, and the rule that the portal never stores card numbers.
+
+        Where the 120 MH come from: we changed a payment gateway in an earlier project, and it took three weeks.
+
+        How we find out: finance expects the decision of the bank at the end of February. The project manager asks about it in every weekly meeting until then.
+        """;
+
     private const string ManagersBackground = """
         Version 1 of the requirements asked for it. It was moved to the second phase.
         Until then, property managers upload a spreadsheet.
@@ -493,6 +511,76 @@ internal static class TestProjectContent
         ProjectManagement,
         Handover,
         Others,
+    ];
+
+    /// <summary>
+    /// Gets the risks, in their order. What they are linked to is among <see cref="Boundaries"/> and <see cref="Areas"/>.
+    /// </summary>
+    public static IReadOnlyList<SeedRisk> Risks =>
+    [
+        new("Because the call centre loses two people in summer, nobody may have time for our tests, which means mistakes are found late."),
+        new("Because finance changes its bank in spring, the payment gateway may change too, which means writing the integration again.")
+        {
+            Description = PaymentGatewayChange,
+            Rating = RiskRating.Create(RiskLikelihood.Possible, RiskImpact.Moderate),
+            ImpactMh = 120,
+            Response = RiskResponse.Reduce,
+            ResponseNote = "Keep everything that knows the provider in one place, and build payments last.",
+            WorkItem = ["Integrations", "Payment gateway"],
+            Boundary = "The payment gateway stays the same during the project.",
+        },
+        new("Because the map server is ten years old, it may refuse requests from the internet, which means we have to put a server of our own in front of it.")
+        {
+            Rating = RiskRating.Create(RiskLikelihood.Possible, RiskImpact.Minor),
+            Response = RiskResponse.Avoid,
+            ResponseNote = "Network operations test the server from outside before we start with the outage map.",
+            Boundary = "The map server can answer requests from the internet.",
+        },
+        new("Because we still have no access to the test environment of billing, we may build against its description only, which means a second round of changes.")
+        {
+            Rating = RiskRating.Create(RiskLikelihood.Likely, RiskImpact.Major),
+            Response = RiskResponse.Reduce,
+            ResponseNote = "Ask for the access every week. Until then, we test against a copy of the interface that we build ourselves.",
+            WorkItem = ["Integrations", "Billing system"],
+        },
+        new("Because billing accepts readings only one by one, the queue may not empty in time during the campaign, which means a new way of sending them.")
+        {
+            Rating = RiskRating.Create(RiskLikelihood.Rare, RiskImpact.Severe),
+            Response = RiskResponse.Accept,
+            WorkItem = ["Integrations", "Billing system"],
+        },
+        new("Because about 1,900 people registered more than once, the clean-up may take much longer, which means the production migration has to wait.")
+        {
+            Rating = RiskRating.Create(RiskLikelihood.Possible, RiskImpact.Major),
+            Response = RiskResponse.Transfer,
+            ResponseNote = "The utility cleans up the duplicates. We deliver the list and the rules.",
+            WorkItem = ["Data migration", "Clean up duplicate accounts"],
+        },
+        new("Because nobody has started the translations, they may arrive late, which means testing the Ukrainian pages twice.")
+        {
+            Rating = RiskRating.Create(RiskLikelihood.Likely, RiskImpact.Minor),
+            Response = RiskResponse.Accept,
+            Boundary = "The utility supplies all texts of the portal, also the translations.",
+        },
+        new("Because the launch date is fixed, any delay may push us past October, which means the call centre retypes the readings for another year.")
+        {
+            Rating = RiskRating.Create(RiskLikelihood.Unlikely, RiskImpact.Severe),
+            ImpactMh = 0,
+            Response = RiskResponse.Reduce,
+        },
+        new("Because nobody has said how long meter photos may be kept, we may have to delete old ones, which means another nightly job.")
+        {
+            ImpactMh = 40,
+        },
+        new("Because property managers send their spreadsheets in many different forms, the import may refuse a large part although the readings are correct, which means that customer care must answer the same questions again and again, that we have to add a step in which a manager says what each column contains, that this step has to be designed, translated into three languages and tested with real sheets, and that the managers who tried it in the first week and gave up have to be asked to try it once more.")
+        {
+            Rating = RiskRating.Create(RiskLikelihood.Unlikely, RiskImpact.Moderate),
+        },
+        new("Výpadek <b>SMS</b> brány 💧")
+        {
+            Rating = RiskRating.Create(RiskLikelihood.Rare, RiskImpact.Moderate),
+            Response = RiskResponse.Accept,
+        },
     ];
 
     private static SeedArea Analysis => new(

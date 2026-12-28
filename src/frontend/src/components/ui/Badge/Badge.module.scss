@@ -23,3 +23,10 @@
   background-color: var(--color-surface-sunken);
   border-color: var(--color-border-subtle);
 }
+
+@each $level in low, medium, high {
+  .#{$level} {
+    color: var(--color-on-risk-#{$level});
+    background-color: var(--color-risk-#{$level});
+  }
+}

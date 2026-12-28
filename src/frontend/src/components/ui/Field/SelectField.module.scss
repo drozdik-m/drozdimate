@@ -104,3 +104,8 @@
   min-inline-size: 0;
   overflow-wrap: anywhere;
 }
+
+.Explanation {
+  display: block;
+  color: var(--color-text-muted);
+}

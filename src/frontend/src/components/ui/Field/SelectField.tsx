@@ -13,6 +13,8 @@ export interface SelectOption<Value extends string | number> {
   label: string;
   /** A short state beside the label, such as "Outdated" */
   mark?: string;
+  /** What choosing it means, as a second line in the open list only */
+  explanation?: string;
 }
 
 export interface SelectFieldProps<Value extends string | number> {
@@ -61,7 +63,14 @@ export function SelectField<Value extends string | number>({
         {labelContext && <span className={fieldStyles.SrOnly}> of {labelContext}</span>}
       </Field.Label>
       {/* Not modal: the page still scrolls, and a click outside only closes the list */}
-      <Select.Root<Value | null> items={options} value={value} onValueChange={onValueChange} name={name} required={required} modal={false}>
+      <Select.Root<Value | null>
+        items={options}
+        value={value}
+        onValueChange={(chosenValue) => onValueChange(chosenValue)}
+        name={name}
+        required={required}
+        modal={false}
+      >
         <Select.Trigger className={cx(fieldStyles.Control, styles.Trigger)} onBlur={onBlur}>
           <Select.Value className={styles.Value}>
             {() => (chosen ? <OptionText option={chosen} /> : <span className={styles.Placeholder}>{placeholder}</span>)}
@@ -81,9 +90,12 @@ export function SelectField<Value extends string | number>({
                         <Check aria-hidden="true" />
                       </Select.ItemIndicator>
                     </span>
-                    <Select.ItemText className={styles.ItemText}>
-                      <OptionText option={option} />
-                    </Select.ItemText>
+                    <span className={styles.ItemText}>
+                      <Select.ItemText>
+                        <OptionText option={option} />
+                      </Select.ItemText>
+                      {option.explanation && <span className={styles.Explanation}> {option.explanation}</span>}
+                    </span>
                   </Select.Item>
                 ))}
               </Select.List>

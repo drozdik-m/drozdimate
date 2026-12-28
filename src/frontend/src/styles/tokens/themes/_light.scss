@@ -52,6 +52,12 @@
   --color-level-6: var(--palette-orange-700);
   --color-level-7: var(--palette-red-400);
   --color-level-8: var(--palette-ink-900);
+  --color-risk-low: var(--palette-green-100);
+  --color-on-risk-low: var(--palette-ink-900);
+  --color-risk-medium: var(--palette-yellow-300);
+  --color-on-risk-medium: var(--palette-ink-900);
+  --color-risk-high: var(--palette-red-300);
+  --color-on-risk-high: var(--palette-ink-900);
   --color-branch-surface: var(--palette-ink-50);
   --color-disabled-surface: var(--palette-paper-100);
   --color-disabled-border: var(--palette-ink-400);

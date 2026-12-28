@@ -1,6 +1,7 @@
 using System.Net;
 using Drozdimate.Business.Api.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Boundaries;
+using Drozdimate.Server.Tests.Projects.Risks;
 using Drozdimate.Server.Tests.Projects.WorkItems;
 
 namespace Drozdimate.Server.Tests.Projects.Boundaries;
@@ -134,7 +135,45 @@ public sealed class RestoreProjectBoundaryTests(ITestOutputHelper testOutputHelp
         await scenario.AssertUnchangedAsync();
 
         static object Copy(string type = "constraint", string text = "Text", string description = "")
-            => new { type, previousBoundaryIds = Array.Empty<Guid>(), text, description, sourceDocumentId = (Guid?)null };
+            => new { type, previousBoundaryIds = Array.Empty<Guid>(), text, description, sourceDocumentId = (Guid?)null, linkedRiskIds = Array.Empty<Guid>() };
+    }
+
+    [Fact]
+    public async Task An_undo_links_the_risks_again_unless_they_are_gone_or_linked_elsewhere_by_then()
+    {
+        // Arrange: of three linked risks, one is deleted and one gets another boundary
+        await using var scenario = await RiskScenario.CreateAsync(_data, [new("A", Boundary: "Runs in Azure"), new("B", Boundary: "Runs in Azure"), new("C", Boundary: "Runs in Azure")]);
+        var deleted = await WorkItemScenario.ReadAsync<DeletedProjectBoundaryModel>(await scenario.DeleteBoundaryAsync("Runs in Azure"));
+        Assert.Equal(HttpStatusCode.OK, (await scenario.SendAsync(HttpMethod.Delete, $"/{scenario["A"].Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await scenario.PutAsync("B", "boundary", "boundaryId", scenario.Boundary("No native app"))).StatusCode);
+
+        // Act
+        var restored = await RestoreAsync(scenario, deleted);
+
+        // Assert
+        Assert.Equal([scenario.Boundary("No native app"), restored.Boundary.Id], (await scenario.ReadStoredAsync()).Risks.Select(e => e.BoundaryId));
+        Assert.Equal(scenario["C"].ConcurrencyToken, (await scenario.ReadStoredAsync(scenario["C"].Id)).ConcurrencyToken);
+    }
+
+    [Fact]
+    public async Task Links_to_foreign_risks_are_ignored_and_a_copy_without_the_links_gets_400()
+    {
+        // Arrange
+        await using var scenario = await RiskScenario.CreateAsync(_data, RiskScenario.Of("A"));
+        await using var other = await RiskScenario.CreateAsync(_data, RiskScenario.Of("Foreign"), me: scenario.Me);
+        var copy = new { type = "constraint", previousBoundaryIds = Array.Empty<Guid>(), text = "Text", description = string.Empty, sourceDocumentId = (Guid?)null };
+
+        // Act
+        var foreign = await scenario.SendToProjectAsync(
+            HttpMethod.Post,
+            "/boundaries/restore",
+            new { copy.type, copy.previousBoundaryIds, copy.text, copy.description, copy.sourceDocumentId, linkedRiskIds = new[] { other["Foreign"].Id, Guid.NewGuid() } });
+        var missing = await scenario.SendToProjectAsync(HttpMethod.Post, "/boundaries/restore", copy);
+
+        // Assert
+        Assert.Equal((HttpStatusCode.OK, HttpStatusCode.BadRequest), (foreign.StatusCode, missing.StatusCode));
+        await scenario.AssertUnchangedAsync();
+        await other.AssertUnchangedAsync();
     }
 
     /// <inheritdoc />
@@ -146,4 +185,7 @@ public sealed class RestoreProjectBoundaryTests(ITestOutputHelper testOutputHelp
     // The answer of the delete is sent back as it is
     private static async Task<RestoredProjectBoundaryModel> RestoreAsync(BoundaryScenario scenario, DeletedProjectBoundaryModel deleted)
         => await WorkItemScenario.ReadAsync<RestoredProjectBoundaryModel>(await scenario.SendAsync(HttpMethod.Post, "/restore", deleted));
+
+    private static async Task<RestoredProjectBoundaryModel> RestoreAsync(RiskScenario scenario, DeletedProjectBoundaryModel deleted)
+        => await WorkItemScenario.ReadAsync<RestoredProjectBoundaryModel>(await scenario.SendToProjectAsync(HttpMethod.Post, "/boundaries/restore", deleted));
 }

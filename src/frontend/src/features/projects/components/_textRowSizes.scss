@@ -1,0 +1,39 @@
+@use 'mixins' as *;
+
+// What touch changes in the lists of texts: controls of 44 by 44 points, and text that does not make iOS zoom in.
+// A mixin, so the stories can show these sizes on a computer without a touch screen
+@mixin touch-sizes {
+  --text-row-control: var(--touch-target);
+  --text-row-action: var(--touch-target);
+
+  font-size: var(--font-size-md);
+}
+
+// The sizes of all rows of a list, set once by the space it gets. Its parent is a container.
+// `$actions` is how many buttons a row shows when there is room for them
+@mixin list-sizes($actions) {
+  --text-row-control: var(--control-height-sm);
+
+  // A little lower than the row, so a hovered action stays clear of its border
+  --text-row-action: calc(var(--text-row-control) - var(--space-1));
+  --sortable-handle-size: var(--text-row-control);
+  --sortable-tree-start: var(--sortable-handle-size);
+  --inline-edit-height: var(--text-row-control);
+
+  // One button with a menu, or all buttons
+  --text-row-buttons: none;
+  --text-row-menu: block;
+  --text-row-actions-width: var(--text-row-action);
+
+  font-size: var(--font-size-sm);
+
+  @include container-up(md) {
+    --text-row-buttons: flex;
+    --text-row-menu: none;
+    --text-row-actions-width: calc(#{$actions} * var(--text-row-action));
+  }
+
+  @media (any-pointer: coarse) {
+    @include touch-sizes;
+  }
+}

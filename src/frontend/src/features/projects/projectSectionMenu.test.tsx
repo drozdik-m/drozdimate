@@ -24,6 +24,7 @@ function start(path: string, fake = documentsServer(sample())) {
     http.get('*/api/projects/:id/areas', () => HttpResponse.json({ version: 'a1', shareTotal: 0, sharesComplete: false, items: [] })),
     http.get('*/api/projects/:id/work-items', () => HttpResponse.json({ items: [] })),
     http.get('*/api/projects/:id/boundaries', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/projects/:id/risks', () => HttpResponse.json({ items: [] })),
   );
   const document = fake.state.documents.find(({ name }) => path === `documents/${name}`);
   const address = `/projects/${gardenId}/${document ? `documents/${document.id}` : path}`;
@@ -52,12 +53,21 @@ describe('the sections', () => {
           within(await menu())
             .getAllByRole('link')
             .map((entry) => entry.textContent),
-        ).toEqual(['Documents', 'Boundaries', 'Areas', 'Work items', 'Settings']),
+        ).toEqual(['Documents', 'Boundaries', 'Areas', 'Work items', 'Risks', 'Settings']),
       // The first page of this file also loads the app, which takes longer on a busy computer
       { timeout: 4000 },
     );
     expect(await link('Boundaries')).toHaveAttribute('aria-current', 'page');
     expect(await screen.findByRole('heading', { level: 2, name: 'Boundaries' })).toBeInTheDocument();
+  });
+
+  it('opens Risks from its entry', async () => {
+    const { router } = start('settings');
+    await userEvent.click(await link('Risks'));
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Risks' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/projects/${gardenId}/risks`);
+    expect(await link('Risks')).toHaveAttribute('aria-current', 'page');
   });
 });
 

@@ -84,6 +84,14 @@ export interface QueueTexts {
   refusal: (error: unknown) => string;
 }
 
+/** A list whose rows link to the rows of another one */
+export interface LinkingList {
+  /** The id a row has now. An undo gave it a new one */
+  currentIdOf: (id: string) => string;
+  /** Fetches the list again, because a delete removes links and an undo brings them back */
+  reload: () => void;
+}
+
 export const noAnswerMessage = 'The server gave no clear answer.';
 
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
@@ -118,6 +126,9 @@ export abstract class ChangeQueue<T extends QueueTypes> {
   private isRunning = false;
   private sequence = 0;
 
+  /** Set by the provider that knows both lists */
+  linkedFrom?: LinkingList;
+
   constructor(options: ChangeQueueOptions<T['item']>) {
     this.options = options;
   }
@@ -132,10 +143,10 @@ export abstract class ChangeQueue<T extends QueueTypes> {
   protected abstract isTyped(operation: T['operation']): operation is T['typed'];
 
   /** What a typed operation changes; a new row starts with its main text */
-  protected abstract fieldOf(operation: Pick<T['typed'], 'kind'>): T['field'];
+  protected abstract fieldOf(operation: T['typed']): T['field'];
 
-  /** The version a change of this kind is checked against */
-  protected abstract versionOf(item: T['item'], kind: T['typed']['kind']): string;
+  /** The version a change of this field is checked against */
+  protected abstract versionOf(item: T['item'], field: T['field']): string;
 
   protected abstract isSameDraft(a: T['draft'], b: T['draft']): boolean;
 
@@ -361,6 +372,19 @@ export abstract class ChangeQueue<T extends QueueTypes> {
     return this.idsByKey.get(key) ?? (this.options.read().some((item) => item.id === key) ? key : undefined);
   }
 
+  /** The id a row has now, for an id from before a delete and an undo. An unknown one stays */
+  currentIdOf(id: string): string {
+    return this.idOf(this.keyOf(id)) ?? id;
+  }
+
+  /** Shows a row that something outside of the list leads to, and focuses its handle. An unknown one does nothing */
+  show(id: string) {
+    const key = this.keyOf(id);
+    if (this.view().items.some((item) => item.id === key)) {
+      this.reveal(key, 'handle');
+    }
+  }
+
   protected link(id: string, key: string) {
     this.idsByKey.set(key, id);
     this.set({ keysById: new Map(this.state.keysById).set(id, key) });
@@ -414,13 +438,16 @@ export abstract class ChangeQueue<T extends QueueTypes> {
 
   /** The newest content replaces one that was not sent yet, and follows one that may be stored already */
   protected changeContent(
-    kind: T['typed']['kind'],
+    field: T['field'],
     key: string,
     baseVersion: string | undefined,
     create: (base: Omit<PendingEdit<T['item']>, 'kind'>) => T['typed'],
   ) {
     const earlier = this.state.operations
-      .filter((operation): operation is T['typed'] & PendingEdit<T['item']> => operation.key === key && operation.kind === kind)
+      .filter(
+        (operation): operation is T['typed'] & PendingEdit<T['item']> =>
+          operation.key === key && this.isTyped(operation) && operation.kind !== 'add' && this.fieldOf(operation) === field,
+      )
       .pop();
     if (earlier && earlier.request === undefined) {
       this.replace(changed(create(earlier), { state: 'waiting', failure: undefined }));
@@ -433,8 +460,8 @@ export abstract class ChangeQueue<T extends QueueTypes> {
       return;
     }
     // A failed one goes first again, unchanged, because it may be stored
-    this.failedOf(key, this.fieldOf({ kind })).forEach((operation) => this.replace(changed(operation, { state: 'waiting', failure: undefined })));
-    const seenVersion = baseVersion || this.versionOf(lastSeen, kind) || undefined;
+    this.failedOf(key, field).forEach((operation) => this.replace(changed(operation, { state: 'waiting', failure: undefined })));
+    const seenVersion = baseVersion || this.versionOf(lastSeen, field) || undefined;
     this.push(create({ id: createIdempotencyKey(), key, state: 'waiting', baseVersion: earlier?.baseVersion ?? seenVersion, lastSeen }));
   }
 
@@ -517,6 +544,9 @@ export abstract class ChangeQueue<T extends QueueTypes> {
     try {
       await repeatUntilAnswered(() => this.request(operation), this.options.delays ?? repeatDelays);
       this.drop(operation);
+      if (operation.kind === 'remove' || operation.kind === 'restore') {
+        this.linkedFrom?.reload();
+      }
     } catch (error) {
       if (error instanceof SessionEndedError) {
         // Not decided: it waits, unchanged, for the same person
@@ -572,6 +602,19 @@ export abstract class ChangeQueue<T extends QueueTypes> {
     return this.isSeen(operation, item) ? { ...renewed, baseVersion: undefined } : renewed;
   }
 
+  /**
+   * A change without an answer keeps its request, and another change of the same row may be stored before it is sent again.
+   * A conflict then says two things: the server never stored it, and its request names a version this page itself has replaced.
+   * Returns it with a new request, or nothing when the request was up to date and someone else changed the row.
+   */
+  private basedOnOwnChanges(operation: T['typed']): T['typed'] | undefined {
+    if (!('baseVersion' in operation) || operation.baseVersion === undefined) {
+      return undefined;
+    }
+    const renewed = changed(operation, { id: createIdempotencyKey(), state: 'waiting', request: undefined });
+    return JSON.stringify(this.requestFor(renewed)) === JSON.stringify(operation.request) ? undefined : renewed;
+  }
+
   // ---- Failures
 
   protected failureFor(error: unknown): ChangeFailure {
@@ -589,6 +632,11 @@ export abstract class ChangeQueue<T extends QueueTypes> {
   private async fail(operation: T['operation'], error: unknown) {
     if (this.isTyped(operation)) {
       const failure = this.failureFor(error);
+      const renewed = failure.reason === 'changed' ? this.basedOnOwnChanges(operation) : undefined;
+      if (renewed) {
+        this.set({ operations: this.state.operations.map((other) => (other.id === operation.id ? renewed : other)) });
+        return;
+      }
       const kept = this.keptAfter(operation, failure);
       const owner = this.state.deletes.find((entry) => entry.state !== 'unresolved' && this.isDeletedWith(entry, operation.key));
       if (owner) {

@@ -1,3 +1,5 @@
+using Drozdimate.Business.Api.Projects.Risks;
+
 namespace Drozdimate.Business.Api.Projects.WorkItems;
 
 /// <summary>
@@ -27,4 +29,9 @@ public class DeletedWorkItemsModel
     /// Gets the deleted item, then everything below it, each parent before its children and siblings in their order.
     /// </summary>
     public required IReadOnlyList<DeletedWorkItemModel> Items { get; init; } = [];
+
+    /// <summary>
+    /// Gets the links of risks to these items, which were removed with them.
+    /// </summary>
+    public required IReadOnlyList<RiskLinkModel> RiskLinks { get; init; } = [];
 }

@@ -41,10 +41,11 @@ public class DeleteProjectBoundaryCommandHandler(AppDomainContext context, Idemp
     public Task<DeletedProjectBoundaryModel> HandleAsync(DeleteProjectBoundaryCommand command, CancellationToken cancellationToken)
     {
         var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(DeleteProjectBoundaryCommand), new { command.ProjectId, command.BoundaryId });
-        return ProjectLoading.ChangeBoundariesAsync(
+        return ProjectLoading.ChangeBoundariesWithRisksAsync(
             context,
             keys,
             command.ProjectId,
+            ProjectLists.None,
             call,
             project => ProjectBoundaryMapping.ToModel(project.RemoveBoundary(command.BoundaryId)),
             cancellationToken);

@@ -42,6 +42,7 @@ internal static class WorkItemActions
                 parentWorkItemId = (Guid?)null,
                 previousSiblingIds = new[] { item.Id },
                 items = new[] { new { id = Guid.NewGuid(), parentWorkItemId = (Guid?)null, name = "Restored", description = string.Empty, estimate = new { optimistic = 1, mostLikely = 2, pessimistic = 6 } } },
+                riskLinks = Array.Empty<object>(),
             }),
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown action."),
         };

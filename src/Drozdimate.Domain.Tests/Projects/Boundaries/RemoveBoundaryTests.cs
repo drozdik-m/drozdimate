@@ -1,4 +1,5 @@
 using Drozdimate.Domain.Projects.Boundaries;
+using Drozdimate.Domain.Tests.Projects.Risks;
 using MartinDrozdik.DDD.Exceptions;
 
 namespace Drozdimate.Domain.Tests.Projects.Boundaries;
@@ -65,5 +66,22 @@ public class RemoveBoundaryTests
 
         // Act & Assert
         Assert.Throws<BusinessNotFoundException>(() => project.RemoveBoundary(Guid.CreateVersion7()));
+    }
+
+    [Fact]
+    public void The_copy_names_the_risks_that_were_linked()
+    {
+        // Arrange
+        var project = RiskSamples.TreeWithRisks().Project;
+        Guid[] linked = [RiskSamples.LinkBoundary(project, "R1", "A1").Id, RiskSamples.LinkBoundary(project, "R3", "A1").Id];
+        RiskSamples.LinkBoundary(project, "R2", "E1");
+
+        // Act
+        var deleted = project.RemoveBoundary(BoundarySamples.Find(project, "A1").Id);
+        var withoutRisks = project.RemoveBoundary(BoundarySamples.Find(project, "C1").Id);
+
+        // Assert
+        Assert.Equal(linked, deleted.LinkedRiskIds);
+        Assert.Empty(withoutRisks.LinkedRiskIds);
     }
 }

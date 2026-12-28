@@ -75,6 +75,25 @@ export const LongNames: Story = {
   play: open,
 };
 
+const responses: SelectOption<string>[] = [
+  { value: null, label: 'No response' },
+  { value: 'avoid', label: 'Avoid', explanation: 'Change the plan so that it cannot happen.' },
+  { value: 'reduce', label: 'Reduce', explanation: 'Make it less likely or less harmful.' },
+  { value: 'transfer', label: 'Transfer', explanation: 'Let someone else carry it, such as a supplier or the client.' },
+  { value: 'accept', label: 'Accept', explanation: 'Do nothing now and live with it if it happens.' },
+];
+
+/** The explanations help to choose. The closed field shows the choice only */
+export const WithExplanations: Story = {
+  args: { label: 'Response', options: responses, value: 'transfer' },
+  play: async (context) => {
+    await expect(context.canvas.getByRole('combobox')).toHaveTextContent(/^Transfer$/);
+    await open(context);
+  },
+};
+
+export const WithExplanationsPhone: Story = { ...WithExplanations, globals: { viewport: { value: 'mobile1', isRotated: false } } };
+
 export const NothingChosen: Story = { args: { options: documents.slice(1), placeholder: 'Choose a document' } };
 
 export const Disabled: Story = { args: { value: 'brief', disabled: true } };

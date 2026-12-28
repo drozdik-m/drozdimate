@@ -9,6 +9,7 @@ export const projectKeys = {
   workItems: (id: string) => [...projectKeys.detail(id), 'work-items'] as const,
   /** Every boundary of the project, of all types */
   boundaries: (id: string) => [...projectKeys.detail(id), 'boundaries'] as const,
+  risks: (id: string) => [...projectKeys.detail(id), 'risks'] as const,
   /** The document list and every single document */
   documents: (id: string) => [...projectKeys.detail(id), 'documents'] as const,
   /** All documents of the project without their contents. Beside the single ones, so a saved text does not load the list again */

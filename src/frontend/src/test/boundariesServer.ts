@@ -1,18 +1,11 @@
 import { http, HttpResponse } from 'msw/http';
 import type { Boundary, BoundaryType } from '@/features/projects/api';
-import {
-  addBoundaries,
-  changeBoundaryType,
-  duplicateBoundary,
-  editBoundary,
-  insertBoundary,
-  moveBoundary,
-  previousOf,
-  removeBoundary,
-} from '@/features/projects/boundaries/boundaryList';
+import { byType, changeBoundaryType } from '@/features/projects/boundaries/boundaryList';
 import { boundaryTypes } from '@/features/projects/boundaries/boundaryTypes';
+import { addItems, duplicateItem, editItem, insertItem, moveItem, previousOf, removeItem } from '@/features/projects/textList/textList';
 import type { components } from '@/lib/api/schema';
 import { problem } from './msw';
+import type { LinkedRisks } from './risksServer';
 
 type Schemas = components['schemas'];
 
@@ -51,7 +44,7 @@ export function boundary(type: BoundaryType, text: string, values: Partial<Bound
  * The boundaries of one project as the server holds them, with its refusals, idempotency keys, versions and new ids after an undo.
  * `documentIds` tells which documents can be sources; every one by default.
  */
-export function boundariesServer(initial: readonly Boundary[] = [], documentIds?: () => readonly string[]) {
+export function boundariesServer(initial: readonly Boundary[] = [], documentIds?: () => readonly string[], risks?: LinkedRisks) {
   const state = {
     items: [...initial] as readonly Boundary[],
     sent: [] as SentBoundaryRequest[],
@@ -63,7 +56,7 @@ export function boundariesServer(initial: readonly Boundary[] = [], documentIds?
   const answers = new Map<string, { fingerprint: string; answer: object }>();
   let gate: Promise<void> | undefined;
 
-  const toModel = (item: Boundary): Schemas['ProjectBoundaryModel'] => ({ ...item, position: previousOf(state.items, item.id).length + 1 });
+  const toModel = (item: Boundary): Schemas['ProjectBoundaryModel'] => ({ ...item, position: previousOf(state.items, item.id, byType).length + 1 });
   const find = (id: string) => state.items.find((item) => item.id === id);
   const isDocument = (id: string) => documentIds?.().includes(id) ?? true;
 
@@ -79,17 +72,18 @@ export function boundariesServer(initial: readonly Boundary[] = [], documentIds?
         return problem(400, { code: 'BoundaryLimitReached' });
       }
       const added = texts.map((text) => boundary(type, text.trim()));
-      state.items = addBoundaries(state.items, added);
+      state.items = addItems(state.items, added);
       return { items: added.map(toModel) };
     }
     if (action === 'restore') {
-      const { previousBoundaryIds, ...values } = body as Schemas['RestoreProjectBoundaryRequest'];
+      const { previousBoundaryIds, linkedRiskIds, ...values } = body as Schemas['RestoreProjectBoundaryRequest'];
       if (state.items.length >= maxBoundaries) {
         return problem(400, { code: 'BoundaryLimitReached' });
       }
       const sourceRemoved = values.sourceDocumentId !== null && !isDocument(values.sourceDocumentId);
       const restored = boundary(values.type, values.text, { ...values, ...(sourceRemoved && { sourceDocumentId: null }) });
-      state.items = insertBoundary(state.items, restored, previousBoundaryIds);
+      state.items = insertItem(state.items, restored, previousBoundaryIds, byType);
+      linkedRiskIds.forEach((riskId) => risks?.relink('boundaryId', riskId, restored.id));
       return { boundary: toModel(restored), sourceRemoved };
     }
 
@@ -108,7 +102,7 @@ export function boundariesServer(initial: readonly Boundary[] = [], documentIds?
         if (item.version !== version) {
           return problem(409, { code: 'BoundaryChanged' });
         }
-        state.items = editBoundary(state.items, id, { ...values, version: `${id}-${createId()}` });
+        state.items = editItem(state.items, id, { ...values, version: `${id}-${createId()}` });
         break;
       }
       case 'move': {
@@ -116,7 +110,7 @@ export function boundariesServer(initial: readonly Boundary[] = [], documentIds?
         if (afterBoundaryId !== null && (afterBoundaryId === id || find(afterBoundaryId)?.type !== type)) {
           return problem(409, { code: 'BoundaryMoveTargetChanged' });
         }
-        state.items = moveBoundary(state.items, id, type, afterBoundaryId === null ? [] : [afterBoundaryId]);
+        state.items = moveItem(state.items, id, type, afterBoundaryId === null ? [] : [afterBoundaryId], byType);
         break;
       }
       case 'type':
@@ -127,19 +121,20 @@ export function boundariesServer(initial: readonly Boundary[] = [], documentIds?
           return problem(400, { code: 'BoundaryLimitReached' });
         }
         const copyId = createId();
-        state.items = editBoundary(duplicateBoundary(state.items, id, copyId), copyId, { version: `${copyId}-v1` });
+        state.items = editItem(duplicateItem(state.items, id, copyId, byType), copyId, { version: `${copyId}-v1` });
         return toModel(find(copyId) as Boundary);
       }
       case 'remove': {
         const { type, text, description, sourceDocumentId } = item;
         const copy: Schemas['DeletedProjectBoundaryModel'] = {
           type,
-          previousBoundaryIds: previousOf(state.items, id),
+          previousBoundaryIds: previousOf(state.items, id, byType),
           text,
           description,
           sourceDocumentId,
+          linkedRiskIds: risks?.unlink('boundaryId', id) ?? [],
         };
-        state.items = removeBoundary(state.items, id);
+        state.items = removeItem(state.items, id);
         return copy;
       }
     }
@@ -223,13 +218,13 @@ export function boundariesServer(initial: readonly Boundary[] = [], documentIds?
     byOther: {
       edit: (text: string, values: Partial<Omit<Boundary, 'id'>>) => {
         const { id } = byText(text);
-        state.items = editBoundary(state.items, id, { ...values, version: `${id}-${createId()}` });
+        state.items = editItem(state.items, id, { ...values, version: `${id}-${createId()}` });
       },
       changeType: (text: string, type: BoundaryType) => {
         state.items = changeBoundaryType(state.items, byText(text).id, type);
       },
       remove: (text: string) => {
-        state.items = removeBoundary(state.items, byText(text).id);
+        state.items = removeItem(state.items, byText(text).id);
       },
     },
     /** Holds every change until the returned function is called */

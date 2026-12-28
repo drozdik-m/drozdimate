@@ -6,11 +6,11 @@ import { Link } from '@/components/ui/Link';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { useAppForm } from '@/lib/forms';
 import type { Boundary, ProjectDocumentListItem } from '../api';
-import { fieldWords, type BoundaryField } from '../boundaries/boundaryMessages';
-import { shortText } from '../boundaries/shortText';
 import type { ChangeFailure } from '../changes/pendingChange';
 import { boundaryDescriptionMaxLength } from '../limits';
 import { boundaryDescriptionFormSchema } from '../schemas';
+import type { TextField } from '../textList/pendingTexts';
+import { partOf, shortText } from '../textList/shortText';
 import styles from './BoundaryDetailsPanel.module.scss';
 import { DescriptionEditor, type DescriptionEditorProps } from './DescriptionEditor';
 import { FailureActions, type FailureHandlers } from './FailureActions';
@@ -29,7 +29,7 @@ export interface BoundaryDetailsPanelProps extends Pick<DescriptionEditorProps, 
   onSourceChange: (documentId: string | null) => void;
   /** Why the description is not stored */
   failure?: ChangeFailure;
-  actions: FailureHandlers<BoundaryField>;
+  actions: FailureHandlers<TextField>;
 }
 
 /** The description and the source of a boundary, unfolded below its row. Each is stored on its own (research R-14) */
@@ -57,7 +57,7 @@ export function BoundaryDetailsPanel({
     >
       {failure && (
         <div className={styles.Failure}>
-          <FailureActions id={boundary.id} what={fieldWords('description', boundary.text)} field="description" failure={failure} actions={actions} />
+          <FailureActions id={boundary.id} what={partOf('description', boundary.text)} field="description" failure={failure} actions={actions} />
         </div>
       )}
       <div className={styles.Source}>

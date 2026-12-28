@@ -2,6 +2,7 @@ using Drozdimate.Business.Api.Projects;
 using Drozdimate.Business.Api.Projects.Areas;
 using Drozdimate.Business.Api.Projects.Boundaries;
 using Drozdimate.Business.Api.Projects.Documents;
+using Drozdimate.Business.Api.Projects.Risks;
 using Drozdimate.Business.Api.Projects.WorkItems;
 using Drozdimate.Business.Api.Users;
 using Drozdimate.Business.Idempotency;
@@ -10,6 +11,7 @@ using Drozdimate.Business.Projects;
 using Drozdimate.Business.Projects.Areas;
 using Drozdimate.Business.Projects.Boundaries;
 using Drozdimate.Business.Projects.Documents;
+using Drozdimate.Business.Projects.Risks;
 using Drozdimate.Business.Projects.WorkItems;
 using Drozdimate.Business.Seeds.TestProject;
 using Drozdimate.Business.Users;
@@ -94,6 +96,22 @@ public static class ServiceExtensions
             config.WithCommand<DuplicateProjectBoundaryCommand, ProjectBoundaryModel, DuplicateProjectBoundaryCommandHandler>(integration);
             config.WithCommand<DeleteProjectBoundaryCommand, DeletedProjectBoundaryModel, DeleteProjectBoundaryCommandHandler>(integration);
             config.WithCommand<RestoreProjectBoundaryCommand, RestoredProjectBoundaryModel, RestoreProjectBoundaryCommandHandler>(integration);
+
+            // Project risks
+            config.WithQuery<GetProjectRisksQuery, ProjectRisksModel, GetProjectRisksQueryHandler>(integration);
+            config.WithCommand<AddProjectRisksCommand, ProjectRisksModel, AddProjectRisksCommandHandler>(integration);
+            config.WithCommand<ChangeProjectRiskTextCommand, ProjectRiskModel, ChangeProjectRiskTextCommandHandler>(integration);
+            config.WithCommand<DescribeProjectRiskCommand, ProjectRiskModel, DescribeProjectRiskCommandHandler>(integration);
+            config.WithCommand<RateProjectRiskCommand, ProjectRiskModel, RateProjectRiskCommandHandler>(integration);
+            config.WithCommand<SetProjectRiskImpactMhCommand, ProjectRiskModel, SetProjectRiskImpactMhCommandHandler>(integration);
+            config.WithCommand<RespondToProjectRiskCommand, ProjectRiskModel, RespondToProjectRiskCommandHandler>(integration);
+            config.WithCommand<NoteProjectRiskResponseCommand, ProjectRiskModel, NoteProjectRiskResponseCommandHandler>(integration);
+            config.WithCommand<LinkProjectRiskToWorkItemCommand, ProjectRiskModel, LinkProjectRiskToWorkItemCommandHandler>(integration);
+            config.WithCommand<LinkProjectRiskToBoundaryCommand, ProjectRiskModel, LinkProjectRiskToBoundaryCommandHandler>(integration);
+            config.WithCommand<MoveProjectRiskCommand, ProjectRiskModel, MoveProjectRiskCommandHandler>(integration);
+            config.WithCommand<DuplicateProjectRiskCommand, ProjectRiskModel, DuplicateProjectRiskCommandHandler>(integration);
+            config.WithCommand<DeleteProjectRiskCommand, DeletedProjectRiskModel, DeleteProjectRiskCommandHandler>(integration);
+            config.WithCommand<RestoreProjectRiskCommand, RestoredProjectRiskModel, RestoreProjectRiskCommandHandler>(integration);
 
             // Seeds
             config.WithCommand<SeedTestProjectCommand, ProjectModel, SeedTestProjectCommandHandler>(integration);

@@ -1,0 +1,10 @@
+@use './textRowSizes' as *;
+
+.Container {
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+.Root {
+  @include list-sizes($actions: 3);
+}

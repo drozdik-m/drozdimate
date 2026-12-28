@@ -24,4 +24,11 @@ internal static class EnumerationConversion<TEnumeration>
     public static ValueConverter<TEnumeration, string> Converter { get; } = new(
         enumeration => enumeration.Name.Key,
         key => StaticEnumeration<TEnumeration>.FromName(new EnumerationName(key)).Value);
+
+    /// <summary>
+    /// Gets the converter for an optional member, where no member is stored as <c>NULL</c>.
+    /// </summary>
+    public static ValueConverter<TEnumeration?, string?> ConverterNullable { get; } = new(
+        enumeration => enumeration != null ? enumeration.Name.Key : null,
+        key => key != null ? StaticEnumeration<TEnumeration>.FromName(new EnumerationName(key)).Value : null);
 }

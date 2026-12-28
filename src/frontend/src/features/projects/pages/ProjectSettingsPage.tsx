@@ -7,23 +7,26 @@ import { CalculationExplained } from '../components/CalculationExplained';
 import { DeleteProjectArea } from '../components/DeleteProjectArea';
 import { EstimationSettingsForm } from '../components/EstimationSettingsForm';
 import { RenameProjectForm } from '../components/RenameProjectForm';
+import { RisksExplained } from '../components/RisksExplained';
 import { SourceList } from '../components/SourceList';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
 import { furtherReadingSources, furtherReadingText, furtherReadingTitle, introductionText } from '../estimation/settingsTexts';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
+import { expectedEffortOf, useProjectEffort } from '../workItems/useProjectEffort';
 import styles from './ProjectSettingsPage.module.scss';
 
 export interface ProjectSettingsPageProps {
   projectId: string;
 }
 
-/** The parts of this section that notes in Work items link to, by the hash of the address */
-const linkedParts: readonly string[] = ['estimation', 'calculation'];
+/** The parts of this section that notes in Work items and Risks link to, by the hash of the address */
+const linkedParts: readonly string[] = ['estimation', 'calculation', 'risks'];
 
-/** The Settings section of a project: its name, how its ranges are calculated, then the danger area */
+/** The Settings section of a project: its name, how its ranges are calculated, how risks are rated, then the danger area */
 export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
   const { data: project } = useSuspenseQuery(projectQuery(projectId));
   const queryClient = useQueryClient();
+  const projectEffort = useProjectEffort(projectId);
   const updateSettings = useUpdateEstimationSettings(projectId);
   // One guard for both forms: two would ask twice
   const [isNameDirty, setIsNameDirty] = useState(false);
@@ -70,6 +73,12 @@ export function ProjectSettingsPage({ projectId }: ProjectSettingsPageProps) {
           {furtherReadingText}
           <SourceList sources={furtherReadingSources} />
         </Prose>
+      </section>
+      <section className={styles.Section} aria-labelledby="risks">
+        <h2 id="risks" className={styles.Heading} tabIndex={-1}>
+          Risks
+        </h2>
+        <RisksExplained projectId={projectId} expectedEffort={expectedEffortOf(projectEffort)} />
       </section>
       <DeleteProjectArea project={project} />
       <UnsavedChangesDialog

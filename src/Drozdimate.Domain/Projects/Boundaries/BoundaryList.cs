@@ -213,12 +213,12 @@ public class BoundaryList : IDomainEntity<Guid>
     /// Removes a boundary; those after it move up by one.
     /// </summary>
     /// <param name="boundaryId">The boundary.</param>
-    /// <returns>What is needed to restore it.</returns>
+    /// <returns>What is needed to restore it, without the links of risks.</returns>
     internal DeletedBoundary Remove(Guid boundaryId)
     {
         var boundary = Find(boundaryId);
         var previousIds = OfType(boundary.Type).TakeWhile(e => e != boundary).Reverse().Select(e => e.Id);
-        var deleted = new DeletedBoundary(boundary.Type, [.. previousIds], boundary.Text, boundary.Description, boundary.SourceDocumentId);
+        var deleted = new DeletedBoundary(boundary.Type, [.. previousIds], boundary.Text, boundary.Description, boundary.SourceDocumentId, LinkedRiskIds: []);
 
         _boundaries.Remove(boundary);
         Number(OfType(boundary.Type).ToList());

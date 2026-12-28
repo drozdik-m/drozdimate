@@ -6,6 +6,7 @@ export {
   projectKeys,
   projectListQuery,
   projectQuery,
+  projectRisksQuery,
   projectWorkItemsQuery,
   toProject,
   type Project,
@@ -22,6 +23,7 @@ export { ProjectDocumentNotFound, type ProjectDocumentNotFoundProps } from './pa
 export { ProjectDocumentPage, type ProjectDocumentPageProps } from './pages/ProjectDocumentPage';
 export { ProjectDocumentsPage, type ProjectDocumentsPageProps } from './pages/ProjectDocumentsPage';
 export { ProjectLayout, type ProjectLayoutProps } from './pages/ProjectLayout';
+export { ProjectRisksPage, type ProjectRisksPageProps } from './pages/ProjectRisksPage';
 export { ProjectSettingsPage, type ProjectSettingsPageProps } from './pages/ProjectSettingsPage';
 export { ProjectWorkItemsPage, type ProjectWorkItemsPageProps } from './pages/ProjectWorkItemsPage';
 export { projectSections } from './sections';

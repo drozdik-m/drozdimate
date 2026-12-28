@@ -1,0 +1,84 @@
+@use 'mixins' as *;
+
+.Root {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+
+  > :first-child {
+    inline-size: 100%;
+  }
+}
+
+// Fills its cell, which can be higher than a control beside a long explanation
+.Cell {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font: inherit;
+  font-weight: var(--font-weight-medium);
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: 0;
+
+  @include focus-ring($offset: calc(-1 * var(--focus-width) - var(--border-width)));
+
+  &:focus-visible {
+    z-index: var(--z-raised);
+  }
+
+  // Lines inside the cell, so nothing moves. A picked cell has a thick one and a mark besides the color, which all cells have
+  &::after {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    content: '';
+    border: 0 solid var(--color-border);
+  }
+
+  @media (hover: hover) {
+    &:hover:not(:disabled)::after {
+      border-width: var(--border-width);
+    }
+  }
+
+  &[aria-pressed='true'] {
+    font-weight: var(--font-weight-bold);
+
+    &::after,
+    &:hover::after {
+      border-width: var(--focus-width);
+    }
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.Mark {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  display: flex;
+  color: var(--color-on-control-checked);
+  background-color: var(--color-control-checked);
+
+  svg {
+    inline-size: var(--icon-size-sm);
+    block-size: var(--icon-size-sm);
+  }
+}
+
+.Remove {
+  margin-inline-start: calc(-1 * var(--space-3));
+}
+
+.Description {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}

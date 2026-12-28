@@ -1,14 +1,16 @@
 import { X } from 'lucide-react';
-import { useEffect, useRef, useState, type CSSProperties, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type CSSProperties, type FocusEvent, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { IconButton } from '@/components/ui/Button';
 import { cx } from '@/lib/cx';
-import { useAppForm } from '@/lib/forms';
+import { useTypedText, type TypedTextHandle } from '../hooks/useTypedText';
 import type { workItemDescriptionFormSchema } from '../schemas';
 import styles from './DescriptionEditor.module.scss';
 
 export interface DescriptionEditorProps {
   /** What the description belongs to, for the names of the controls */
   name: string;
+  /** Names the text box */
+  label?: string;
   description: string;
   version: string;
   schema: typeof workItemDescriptionFormSchema;
@@ -17,7 +19,8 @@ export interface DescriptionEditorProps {
   closeLabel?: string;
   /** Stores the text; `version` is the one the person saw */
   onStore: (text: string, version: string) => void;
-  onClose: () => void;
+  /** Closes the editor. Left out where a panel around it does that, through `ref` */
+  onClose?: () => void;
   /** The typed text while it is not stored */
   onDraftChange: (text: string | undefined, version: string) => void;
   /** Off when it opens by itself, as after a failed store, so it does not take focus from other work */
@@ -29,6 +32,7 @@ export interface DescriptionEditorProps {
   style?: CSSProperties;
   /** Below the text, such as why it is not stored */
   children?: ReactNode;
+  ref?: Ref<TypedTextHandle>;
 }
 
 /**
@@ -37,6 +41,7 @@ export interface DescriptionEditorProps {
  */
 export function DescriptionEditor({
   name,
+  label = 'Description',
   description,
   version,
   schema,
@@ -50,41 +55,20 @@ export function DescriptionEditor({
   className,
   style,
   children,
+  ref,
 }: DescriptionEditorProps) {
-  // The text and version the typed text is based on
-  const [seen, setSeen] = useState({ text: description, version: resume?.version ?? version });
   const rootRef = useRef<HTMLDivElement>(null);
-
-  const form = useAppForm({
-    defaultValues: { description: seen.text },
-    validators: { onChange: schema },
-    onSubmit: ({ value }) => {
-      if (value.description !== seen.text) {
-        onStore(value.description, seen.version);
-        setSeen((current) => ({ ...current, text: value.description }));
-      }
-      onDraftChange(undefined, seen.version);
-    },
+  const { form, listeners, store } = useTypedText({
+    text: description,
+    version,
+    schema: schema.shape.description,
+    onStore,
+    onDraftChange,
+    resume,
+    ref,
   });
 
-  // Text from outside, such as the latest version, replaces the text only while nothing newer is typed
-  const last = useRef({ description, version });
   useEffect(() => {
-    const previous = last.current;
-    last.current = { description, version };
-    if (previous.description === description && previous.version === version) {
-      return;
-    }
-    if (form.state.values.description === seen.text) {
-      setSeen({ text: description, version });
-      form.reset({ description });
-    }
-  }, [description, version, seen.text, form]);
-
-  useEffect(() => {
-    if (resume) {
-      form.setFieldValue('description', resume.text);
-    }
     if (resume ? document.activeElement === document.body : focusOnMount) {
       const box = rootRef.current?.querySelector('textarea');
       box?.focus();
@@ -94,17 +78,9 @@ export function DescriptionEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  /** Resolves with whether the text is on its way to the server */
-  const store = async () => {
-    // The person is done typing, so a problem shows now
-    form.setFieldMeta('description', (meta) => ({ ...meta, isBlurred: true }));
-    await form.handleSubmit();
-    return form.state.isValid;
-  };
-
   const close = async () => {
     if (await store()) {
-      onClose();
+      onClose?.();
     }
   };
 
@@ -117,7 +93,7 @@ export function DescriptionEditor({
       onKeyDown={(event: KeyboardEvent) => {
         // An open list of choices is outside of this element and closes itself
         const isInside = event.target instanceof Node && event.currentTarget.contains(event.target);
-        if (isInside && event.key === 'Escape' && !event.nativeEvent.isComposing) {
+        if (onClose && isInside && event.key === 'Escape' && !event.nativeEvent.isComposing) {
           event.stopPropagation();
           void close();
         }
@@ -128,13 +104,10 @@ export function DescriptionEditor({
         }
       }}
     >
-      <form.AppField
-        name="description"
-        listeners={{ onChange: ({ value }) => onDraftChange(value === seen.text ? undefined : value, seen.version) }}
-      >
+      <form.AppField name="text" listeners={listeners}>
         {(field) => (
           <field.TextAreaField
-            label="Description"
+            label={label}
             labelContext={name}
             rows={3}
             maxLength={maxLength}
@@ -142,7 +115,7 @@ export function DescriptionEditor({
           />
         )}
       </form.AppField>
-      <IconButton label={closeLabel} icon={<X />} size="sm" variant="ghost" onClick={() => void close()} />
+      {onClose && <IconButton label={closeLabel} icon={<X />} size="sm" variant="ghost" onClick={() => void close()} />}
       {children}
     </div>
   );

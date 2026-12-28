@@ -1,6 +1,7 @@
 using System.Net;
 using Drozdimate.Business.Api.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Boundaries;
+using Drozdimate.Server.Tests.Projects.Risks;
 using Drozdimate.Server.Tests.Projects.WorkItems;
 
 namespace Drozdimate.Server.Tests.Projects.Boundaries;
@@ -68,6 +69,35 @@ public sealed class DeleteProjectBoundaryTests(ITestOutputHelper testOutputHelpe
         Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, second.StatusCode);
         await scenario.AssertTextsAsync(BoundaryType.Constraint, "B");
+    }
+
+    [Fact]
+    public async Task Risks_lose_their_links_and_the_answer_names_them()
+    {
+        // Arrange
+        await using var scenario = await RiskScenario.CreateAsync(_data, [new("A", Boundary: "Runs in Azure"), new("B", Boundary: "No native app"), new("C", Boundary: "Runs in Azure")]);
+
+        // Act
+        var deleted = await WorkItemScenario.ReadAsync<DeletedProjectBoundaryModel>(await scenario.DeleteBoundaryAsync("Runs in Azure"));
+
+        // Assert
+        Assert.Equal([scenario["A"].Id, scenario["C"].Id], deleted.LinkedRiskIds);
+        await scenario.AssertStoredAsync(new TestRisk("A"), new TestRisk("B", Boundary: "No native app"), new TestRisk("C"));
+        await scenario.AssertVersionsAsync();
+    }
+
+    [Fact]
+    public async Task Without_a_linked_risk_the_answer_names_none()
+    {
+        // Arrange
+        await using var scenario = await RiskScenario.CreateAsync(_data, [new("A", Boundary: "Runs in Azure")]);
+
+        // Act
+        var deleted = await WorkItemScenario.ReadAsync<DeletedProjectBoundaryModel>(await scenario.DeleteBoundaryAsync("No native app"));
+
+        // Assert
+        Assert.Empty(deleted.LinkedRiskIds);
+        await scenario.AssertUnchangedAsync();
     }
 
     /// <inheritdoc />

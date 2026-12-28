@@ -763,6 +763,23 @@ describe('WorkItemQueue', () => {
       expect(app.queue.isSettled).toBe(true);
     });
 
+    it('stores a name and a description that both got no answer, one retry after the other', async () => {
+      const app = start(data.items);
+      const { id, version } = data.report;
+      app.fake.fail('rename', 'offline', 'offline', 'offline');
+      app.fake.fail('describe', 'offline', 'offline', 'offline');
+      app.queue.rename(id, 'Monthly report', version);
+      app.queue.describe(id, 'As a PDF', version);
+      await app.idle();
+      app.queue.retry(id, 'name');
+      await app.idle();
+      app.queue.retry(id, 'description');
+      await app.idle();
+
+      expect(app.fake.byName('Monthly report')?.description).toBe('As a PDF');
+      expect(app.queue.isSettled).toBe(true);
+    });
+
     it('does not overwrite an estimate of someone else on retry after an undo', async () => {
       const app = start(data.items);
       const theirs = { optimistic: 4, mostLikely: 6, pessimistic: 14 };

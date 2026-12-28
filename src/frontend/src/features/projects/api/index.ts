@@ -17,12 +17,14 @@ export {
   projectDocumentsQuery,
   projectListQuery,
   projectQuery,
+  projectRisksQuery,
   projectWorkItemsQuery,
 } from './projectQueries';
 export type {
   Boundary,
   BoundaryType,
   DeletedBoundary,
+  DeletedRisk,
   DeletedWorkItems,
   EstimationSettings,
   Project,
@@ -33,10 +35,11 @@ export type {
   ProjectDocuments,
   ProjectDocumentState,
   ProjectListItem,
+  Risk,
   ThreePointEstimate,
   WorkItem,
 } from './types';
-export { toBoundaries, toBoundary, toEstimate, toProject, toProjectAreas, toWorkItems } from './types';
+export { toBoundaries, toBoundary, toEstimate, toProject, toProjectAreas, toRisk, toRiskContent, toRisks, toWorkItems } from './types';
 export { useAddProjectArea, type ProjectAreaInput } from './useAddProjectArea';
 export { useAddProjectDocument, type AddProjectDocumentInput, type ProjectDocumentInput } from './useAddProjectDocument';
 export { useCreateProject } from './useCreateProject';

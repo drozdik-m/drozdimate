@@ -13,7 +13,7 @@ export interface DeleteProjectAreaInput {
   workItemCount: number;
 }
 
-/** `DELETE /api/projects/{projectId}/areas/{areaId}`. The answer is the remaining list, which replaces the cached one; the area's work items are gone too */
+/** `DELETE /api/projects/{projectId}/areas/{areaId}`. The answer is the remaining list, which replaces the cached one; the area's work items are gone too, and so are the links of risks to them */
 export function useDeleteProjectArea(projectId: string) {
   const queryClient = useQueryClient();
 
@@ -29,7 +29,10 @@ export function useDeleteProjectArea(projectId: string) {
     },
     onSuccess: async (areas) => {
       await storeProjectAreas(queryClient, projectId, areas);
-      await queryClient.invalidateQueries({ queryKey: projectKeys.workItems(projectId) });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: projectKeys.workItems(projectId) }),
+        queryClient.invalidateQueries({ queryKey: projectKeys.risks(projectId) }),
+      ]);
     },
   });
 }

@@ -52,6 +52,7 @@ internal static class BoundaryActions
                 text = "Restored",
                 description = "Why it was there",
                 sourceDocumentId = scenario.Document("Brief").Id,
+                linkedRiskIds = Array.Empty<Guid>(),
             }),
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown action."),
         };

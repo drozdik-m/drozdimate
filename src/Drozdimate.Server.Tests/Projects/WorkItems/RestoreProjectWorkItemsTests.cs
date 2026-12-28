@@ -1,6 +1,8 @@
 using System.Net;
 using Drozdimate.Business.Api.Projects.Estimation;
+using Drozdimate.Business.Api.Projects.Risks;
 using Drozdimate.Business.Api.Projects.WorkItems;
+using Drozdimate.Server.Tests.Projects.Risks;
 
 namespace Drozdimate.Server.Tests.Projects.WorkItems;
 
@@ -130,6 +132,7 @@ public sealed class RestoreProjectWorkItemsTests(ITestOutputHelper testOutputHel
             ParentWorkItemId = null,
             PreviousSiblingIds = [],
             Items = [Item(root, null, "Root"), Item(child, parent, "Child"), Item(parent, root, "Parent")],
+            RiskLinks = [],
         };
 
         // Act
@@ -145,7 +148,7 @@ public sealed class RestoreProjectWorkItemsTests(ITestOutputHelper testOutputHel
     {
         // Arrange
         await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"]);
-        var copy = new DeletedWorkItemsModel { AreaId = scenario.Design, ParentWorkItemId = null, PreviousSiblingIds = [], Items = [Item(Guid.NewGuid(), null, " ")] };
+        var copy = new DeletedWorkItemsModel { AreaId = scenario.Design, ParentWorkItemId = null, PreviousSiblingIds = [], Items = [Item(Guid.NewGuid(), null, " ")], RiskLinks = [] };
 
         // Act
         var response = await RestoreAsync(scenario, copy);
@@ -182,6 +185,7 @@ public sealed class RestoreProjectWorkItemsTests(ITestOutputHelper testOutputHel
             ParentWorkItemId = null,
             PreviousSiblingIds = [],
             Items = [Item(root, null, "Root"), Item(Guid.NewGuid(), root, "Child", new ThreePointEstimateModel { Optimistic = 8, MostLikely = 6, Pessimistic = 5 })],
+            RiskLinks = [],
         };
 
         // Act
@@ -189,6 +193,82 @@ public sealed class RestoreProjectWorkItemsTests(ITestOutputHelper testOutputHel
 
         // Assert
         await WorkItemScenario.AssertProblemAsync(response, HttpStatusCode.BadRequest, WorkItemErrorCodes.PessimisticBelowOptimistic);
+        await scenario.AssertUnchangedAsync();
+    }
+
+    [Fact]
+    public async Task An_undo_links_the_risks_again_with_the_new_ids()
+    {
+        // Arrange
+        await using var scenario = await RiskScenario.CreateAsync(_data, [new("A", WorkItem: "Plan"), new("B", WorkItem: "Draw"), new("C", WorkItem: "Build")]);
+        var deleted = await WorkItemScenario.ReadAsync<DeletedWorkItemsModel>(await scenario.DeleteWorkItemAsync("Plan"));
+
+        // Act
+        var restored = await RestoreAsync(scenario, deleted);
+
+        // Assert
+        Assert.Equal([restored.Items[0].Id, restored.Items[1].Id, scenario.WorkItem("Build")], (await scenario.ReadStoredAsync()).Risks.Select(e => e.WorkItemId));
+        await scenario.AssertVersionsAsync();
+    }
+
+    [Fact]
+    public async Task An_undo_leaves_risks_alone_that_are_gone_or_linked_elsewhere_by_then()
+    {
+        // Arrange
+        await using var scenario = await RiskScenario.CreateAsync(_data, [new("A", WorkItem: "Plan"), new("B", WorkItem: "Plan"), new("C", WorkItem: "Plan")]);
+        var deleted = await WorkItemScenario.ReadAsync<DeletedWorkItemsModel>(await scenario.DeleteWorkItemAsync("Plan"));
+        Assert.Equal(HttpStatusCode.OK, (await scenario.SendAsync(HttpMethod.Delete, $"/{scenario["A"].Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await scenario.PutAsync("B", "work-item", "workItemId", scenario.WorkItem("Build"))).StatusCode);
+
+        // Act
+        var restored = await RestoreAsync(scenario, deleted);
+
+        // Assert
+        Assert.Equal([scenario.WorkItem("Build"), restored.Items[0].Id], (await scenario.ReadStoredAsync()).Risks.Select(e => e.WorkItemId));
+    }
+
+    [Fact]
+    public async Task Links_to_foreign_risks_and_to_items_outside_the_copy_are_ignored()
+    {
+        // Arrange
+        await using var scenario = await RiskScenario.CreateAsync(_data, RiskScenario.Of("A"));
+        await using var other = await RiskScenario.CreateAsync(_data, RiskScenario.Of("Foreign"), me: scenario.Me);
+        var deleted = await WorkItemScenario.ReadAsync<DeletedWorkItemsModel>(await scenario.DeleteWorkItemAsync("Plan"));
+        var copy = new DeletedWorkItemsModel
+        {
+            AreaId = deleted.AreaId,
+            ParentWorkItemId = deleted.ParentWorkItemId,
+            PreviousSiblingIds = deleted.PreviousSiblingIds,
+            Items = deleted.Items,
+            RiskLinks =
+            [
+                new RiskLinkModel { RiskId = other["Foreign"].Id, WorkItemId = scenario.WorkItem("Plan") },
+                new RiskLinkModel { RiskId = scenario["A"].Id, WorkItemId = scenario.WorkItem("Build") },
+                new RiskLinkModel { RiskId = scenario["A"].Id, WorkItemId = Guid.NewGuid() },
+            ],
+        };
+
+        // Act
+        await RestoreAsync(scenario, copy);
+
+        // Assert
+        await scenario.AssertUnchangedAsync();
+        await other.AssertUnchangedAsync();
+    }
+
+    [Fact]
+    public async Task An_undo_without_the_links_gets_400()
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"]);
+        var item = new { id = Guid.NewGuid(), parentWorkItemId = (Guid?)null, name = "Restored", description = string.Empty, estimate = (object?)null };
+
+        // Act
+        var response = await scenario.SendAsync(
+            HttpMethod.Post, "/restore", new { areaId = scenario.Design, parentWorkItemId = (Guid?)null, previousSiblingIds = Array.Empty<Guid>(), items = new[] { item } });
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         await scenario.AssertUnchangedAsync();
     }
 
@@ -204,4 +284,7 @@ public sealed class RestoreProjectWorkItemsTests(ITestOutputHelper testOutputHel
     // The answer of a delete is the request of its undo, field by field
     private static Task<HttpResponseMessage> RestoreAsync(WorkItemScenario scenario, DeletedWorkItemsModel deleted)
         => scenario.SendAsync(HttpMethod.Post, "/restore", deleted);
+
+    private static async Task<RestoredWorkItemsModel> RestoreAsync(RiskScenario scenario, DeletedWorkItemsModel deleted)
+        => await WorkItemScenario.ReadAsync<RestoredWorkItemsModel>(await scenario.SendToProjectAsync(HttpMethod.Post, "/work-items/restore", deleted));
 }

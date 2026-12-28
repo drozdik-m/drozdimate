@@ -1,20 +1,7 @@
 import { ApiError } from '@/lib/api/errors';
 import { maxBoundaries } from '../limits';
-import { shortText } from './shortText';
 
-/** What a person can type for a boundary, each stored and refused on its own */
-export type BoundaryField = 'text' | 'description';
-
-/** Names a part of a boundary for screen readers, such as "the description of Data stays in the EU" */
-export const fieldWords = (field: BoundaryField, text: string) => `the ${field} of ${shortText(text)}`;
-
-/** Names a boundary in a message */
-export const quote = (text: string) => `"${shortText(text)}"`;
-
-export const limitMessage = `A project can have at most ${maxBoundaries} boundaries.`;
-
-/** Stands below the last row of a pasted list, whose outcome is unknown for all of its rows */
-export const uncertainRows = (count: number) => `These ${count} boundaries may not be saved.`;
+const limitMessage = `A project can have at most ${maxBoundaries} boundaries.`;
 
 const messages: Readonly<Partial<Record<string, string>>> = {
   BoundaryLimitReached: limitMessage,

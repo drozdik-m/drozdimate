@@ -20,6 +20,8 @@ import {
   ProjectLayout,
   ProjectName,
   projectQuery,
+  ProjectRisksPage,
+  projectRisksQuery,
   projectSections,
   ProjectSettingsPage,
   ProjectWorkItemsPage,
@@ -249,6 +251,20 @@ const projectWorkItemsRoute = createRoute({
   },
 });
 
+const projectRisksRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: 'risks',
+  staticData: { breadcrumb: projectSections.risks },
+  // Without the work items and boundaries, which only name the links and give the numbers
+  loader: ({ context, params }) => context.queryClient.ensureQueryData(projectRisksQuery(params.projectId)),
+  pendingComponent: () => <LoadingState label="Loading the risks…" />,
+  errorComponent: SectionErrorComponent,
+  component: function ProjectRisksRoute() {
+    const { projectId } = projectRisksRoute.useParams();
+    return <ProjectRisksPage projectId={projectId} />;
+  },
+});
+
 const projectSettingsRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: 'settings',
@@ -280,6 +296,7 @@ export const routeTree = rootRoute.addChildren([
       projectBoundariesRoute,
       projectAreasRoute,
       projectWorkItemsRoute,
+      projectRisksRoute,
       projectSettingsRoute,
       projectUnknownSectionRoute,
     ]),

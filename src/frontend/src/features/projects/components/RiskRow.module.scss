@@ -1,0 +1,122 @@
+@use 'mixins' as *;
+
+// handle | text | saving | (i) | level | effort | response | actions, and the links on a line of their own.
+// In a narrow list the values are under the text, and only a row with a description gives up space for the (i)
+.Row {
+  grid-template-areas:
+    'handle text saving info actions'
+    'handle values values values values'
+    'handle links links links links';
+  grid-template-columns:
+    var(--sortable-handle-size) minmax(0, 1fr) var(--icon-size-sm) auto
+    var(--text-row-actions-width);
+
+  @include container-up(md) {
+    grid-template-areas:
+      'handle text saving info level effort response actions'
+      'handle links links links links links links links';
+
+    // Wide enough for "Not rated", for the largest effort and for "Transfer"
+    grid-template-columns:
+      var(--sortable-handle-size) minmax(0, 1fr) var(--icon-size-sm) var(--text-row-control)
+      calc(var(--space-8) * 1.5) calc(var(--space-8) * 1.75) calc(var(--space-8) * 1.25) var(--text-row-actions-width);
+  }
+}
+
+.Values {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: values;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+
+  // The values start under the text of the risk
+  padding-inline: calc(var(--border-width) * 2 + var(--space-2)) var(--space-2);
+
+  &:not(:empty) {
+    padding-block-end: var(--space-1);
+  }
+
+  @include container-up(md) {
+    display: contents;
+  }
+}
+
+.Level,
+.Effort,
+.Response {
+  white-space: nowrap;
+
+  @include container-up(md) {
+    display: flex;
+    align-items: center;
+    block-size: var(--text-row-control);
+    padding-inline: var(--space-1);
+  }
+}
+
+.Level {
+  @include container-up(md) {
+    grid-area: level;
+  }
+}
+
+.Effort {
+  font-variant-numeric: tabular-nums;
+
+  @include container-up(md) {
+    grid-area: effort;
+    justify-content: flex-end;
+    padding-inline-end: var(--space-3);
+  }
+}
+
+.Response {
+  @include container-up(md) {
+    grid-area: response;
+  }
+}
+
+.Links {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: links;
+  gap: var(--space-1) var(--space-4);
+  min-inline-size: 0;
+  padding-inline: calc(var(--border-width) * 2 + var(--space-2)) var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.Link {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-inline-size: 0;
+
+  // Large enough to hit (WCAG 2.5.8)
+  padding-block: var(--space-1);
+  overflow-wrap: anywhere;
+
+  @media (any-pointer: coarse) {
+    padding-block: var(--space-2);
+  }
+
+  svg {
+    flex-shrink: 0;
+    inline-size: var(--icon-size-sm);
+    block-size: var(--icon-size-sm);
+  }
+}
+
+.GoneValue {
+  inline-size: 100%;
+  max-block-size: 12lh;
+  margin: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

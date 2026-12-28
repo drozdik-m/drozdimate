@@ -1,3 +1,4 @@
+using Drozdimate.Business.Api.Projects.Risks;
 using FluentValidation;
 
 namespace Drozdimate.Business.Api.Projects.WorkItems;
@@ -26,6 +27,11 @@ public class RestoreWorkItemsRequest
     /// Gets or sets the deleted item, then everything below it, each parent before its children and siblings in their order.
     /// </summary>
     public required IReadOnlyList<RestoreWorkItemRequest> Items { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the links of risks to set again. A link is ignored when its risk is gone or has another work item by now, or when it names an item outside <see cref="Items"/>.
+    /// </summary>
+    public required IReadOnlyList<RiskLinkModel> RiskLinks { get; set; } = [];
 }
 
 /// <summary>
@@ -47,5 +53,10 @@ public class RestoreWorkItemsRequestValidator : AbstractValidator<RestoreWorkIte
         RuleForEach(x => x.Items)
             .NotNull()
             .SetValidator(new RestoreWorkItemRequestValidator());
+        RuleFor(x => x.RiskLinks)
+            .NotNull();
+        RuleForEach(x => x.RiskLinks)
+            .NotNull()
+            .SetValidator(new RiskLinkModelValidator());
     }
 }

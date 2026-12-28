@@ -72,6 +72,15 @@ describe('SelectField', () => {
     expect(control()).toHaveTextContent('Choose a document');
   });
 
+  it('explains options in the open list only', async () => {
+    renderField({ options: [{ value: 'avoid', label: 'Avoid', explanation: 'Change the plan so that it cannot happen.' }], value: 'avoid' });
+    expect(control()).toHaveTextContent(/^Avoid$/);
+
+    await userEvent.click(control());
+
+    expect(await screen.findByRole('option')).toHaveAccessibleName('Avoid Change the plan so that it cannot happen.');
+  });
+
   it('links the description and the error', () => {
     renderField({ description: 'Where it comes from.', error: 'The document no longer exists.' });
 

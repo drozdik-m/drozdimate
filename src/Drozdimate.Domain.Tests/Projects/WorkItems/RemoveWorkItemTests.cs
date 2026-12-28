@@ -1,4 +1,6 @@
+using Drozdimate.Domain.Projects.Risks;
 using Drozdimate.Domain.Projects.WorkItems;
+using Drozdimate.Domain.Tests.Projects.Risks;
 using MartinDrozdik.DDD.Exceptions;
 
 namespace Drozdimate.Domain.Tests.Projects.WorkItems;
@@ -103,5 +105,31 @@ public class RemoveWorkItemTests
         // Assert
         Assert.Equal(WorkItemTree.Estimate(10, 20, 30), kept);
         Assert.Equal(WorkItemTree.Estimate(1, 2, 6), tree["A"].Estimate);
+    }
+
+    [Fact]
+    public void The_copy_names_the_removed_links_of_risks_to_the_whole_branch()
+    {
+        // Arrange: R3 is linked to an item that stays
+        var tree = RiskSamples.TreeWithRisks();
+        var (top, deepest) = (RiskSamples.Link(tree, "R1", "A"), RiskSamples.Link(tree, "R2", "A1a"));
+        RiskSamples.Link(tree, "R3", "B");
+        RiskLink[] expected = [new(top.Id, tree["A"].Id), new(deepest.Id, tree["A1a"].Id)];
+
+        // Act
+        var deleted = tree.Project.RemoveWorkItem(tree["A"].Id);
+
+        // Assert
+        Assert.Equal(expected, deleted.RiskLinks);
+    }
+
+    [Fact]
+    public void Without_a_linked_risk_the_copy_names_none()
+    {
+        // Arrange
+        var tree = RiskSamples.TreeWithRisks();
+
+        // Act & Assert
+        Assert.Empty(tree.Project.RemoveWorkItem(tree["A"].Id).RiskLinks);
     }
 }

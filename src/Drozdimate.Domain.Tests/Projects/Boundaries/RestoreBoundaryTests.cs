@@ -1,4 +1,5 @@
 using Drozdimate.Domain.Projects.Boundaries;
+using Drozdimate.Domain.Tests.Projects.Risks;
 using MartinDrozdik.DDD.Exceptions;
 
 namespace Drozdimate.Domain.Tests.Projects.Boundaries;
@@ -120,9 +121,44 @@ public class RestoreBoundaryTests
         string[] notCopied = [nameof(ProjectBoundary.Id), nameof(ProjectBoundary.ConcurrencyToken), nameof(ProjectBoundary.Position)];
 
         // Act
-        var copied = typeof(DeletedBoundary).GetProperties().Select(e => e.Name).Except([nameof(DeletedBoundary.PreviousBoundaryIds)]);
+        var copied = typeof(DeletedBoundary).GetProperties().Select(e => e.Name).Except([nameof(DeletedBoundary.PreviousBoundaryIds), nameof(DeletedBoundary.LinkedRiskIds)]);
 
         // Assert: a property missing here would be lost by an undo
         Assert.Equal(typeof(ProjectBoundary).GetProperties().Select(e => e.Name).Except(notCopied).Order(), copied.Order());
+    }
+
+    [Fact]
+    public void The_links_of_risks_return_with_the_new_id_and_keep_the_versions()
+    {
+        // Arrange
+        var project = RiskSamples.TreeWithRisks().Project;
+        var (first, second) = (RiskSamples.LinkBoundary(project, "R1", "A1"), RiskSamples.LinkBoundary(project, "R3", "A1"));
+        var versions = (first.ConcurrencyToken, second.ConcurrencyToken);
+        var deleted = project.RemoveBoundary(BoundarySamples.Find(project, "A1").Id);
+
+        // Act
+        var restored = project.RestoreBoundary(deleted);
+
+        // Assert
+        Assert.Equal((restored.Boundary.Id, restored.Boundary.Id), (first.BoundaryId, second.BoundaryId));
+        Assert.Equal(versions, (first.ConcurrencyToken, second.ConcurrencyToken));
+    }
+
+    [Fact]
+    public void A_risk_that_is_gone_or_has_another_link_by_then_is_left_alone()
+    {
+        // Arrange
+        var project = RiskSamples.TreeWithRisks().Project;
+        var (gone, relinked, waiting) = (RiskSamples.LinkBoundary(project, "R1", "A1"), RiskSamples.LinkBoundary(project, "R2", "A1"), RiskSamples.LinkBoundary(project, "R3", "A1"));
+        var deleted = project.RemoveBoundary(BoundarySamples.Find(project, "A1").Id);
+        project.RemoveRisk(gone.Id);
+        RiskSamples.LinkBoundary(project, "R2", "E1");
+
+        // Act
+        var restored = project.RestoreBoundary(deleted);
+
+        // Assert
+        Assert.Equal((BoundarySamples.Find(project, "E1").Id, restored.Boundary.Id), (relinked.BoundaryId, waiting.BoundaryId));
+        RiskSamples.AssertRisks(project, "R2 R3");
     }
 }

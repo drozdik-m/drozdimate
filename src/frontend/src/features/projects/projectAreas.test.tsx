@@ -9,8 +9,10 @@ import type { components } from '@/lib/api/schema';
 import { holdSession } from '@/lib/api/sessionHold';
 import { setSignInNavigator } from '@/lib/api/signIn';
 import { anonymousUser, currentUser, defaultCurrentUser, defaultEstimationModel, noDocuments, problem, server } from '@/test/msw';
-import { workItem } from '@/test/workItemsServer';
 import { renderWithRouter } from '@/test/renderWithRouter';
+import { risk } from '@/test/risksServer';
+import { workItem } from '@/test/workItemsServer';
+import type { Risk } from './api';
 import { areaTemplates } from './areaTemplates';
 
 // jsdom has no layout, so a drag cannot run here (the SortableList stories drag in a browser).
@@ -67,7 +69,7 @@ function area(name: string, targetWorkloadShare: number, description = ''): Area
  * answers are built from the current state, like the server's.
  */
 function areasServer(initial: AreaModel[] = []) {
-  const state = { areas: initial, version: 'list-v1', setUps: [] as SetUpRequest[], sent: [] as Sent[], workItems: [] as ReturnType<typeof workItem>[] };
+  const state = { areas: initial, version: 'list-v1', setUps: [] as SetUpRequest[], sent: [] as Sent[], workItems: [] as ReturnType<typeof workItem>[], risks: [] as Risk[], risksStatus: 200 };
   let listVersion = 1;
   const changed = () => {
     state.version = `list-v${++listVersion}`;
@@ -91,6 +93,9 @@ function areasServer(initial: AreaModel[] = []) {
     noDocuments(),
     http.get('*/api/projects/:id/work-items', () =>
       HttpResponse.json({ items: state.workItems.map((item, index) => ({ ...item, position: index + 1, isBranch: false })) }),
+    ),
+    http.get('*/api/projects/:id/risks', () =>
+      state.risksStatus === 200 ? HttpResponse.json({ items: state.risks.map((item, index) => ({ ...item, position: index + 1 })) }) : problem(state.risksStatus),
     ),
     http.get('*/api/projects/:id', ({ params }) => (params.id === gardenId ? HttpResponse.json(garden) : problem(404))),
     http.get('*/api/projects/:id/areas', () => HttpResponse.json(model())),
@@ -209,7 +214,7 @@ describe('the Areas section', () => {
 
     const nav = await screen.findByRole('navigation', { name: 'Project sections' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['Documents', 'Boundaries', 'Areas', 'Work items', 'Settings']);
+    expect(links.map((link) => link.textContent)).toEqual(['Documents', 'Boundaries', 'Areas', 'Work items', 'Risks', 'Settings']);
 
     await userEvent.click(within(nav).getByRole('link', { name: 'Areas' }));
 
@@ -554,6 +559,51 @@ describe('deleting an area', () => {
     await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete area' }));
     await waitFor(() => expect(fake.state.areas).toHaveLength(0));
     expect(fake.state.sent.map((sent) => sent.workItemCount)).toEqual([2, 3]);
+  });
+
+  it.each([
+    [0, undefined],
+    [1, '1 risk will lose its link to a work item.'],
+    [2, '2 risks will lose their link to a work item.'],
+  ])('says that %i risks lose their link, with the number from when it opens', async (count, text) => {
+    const design = area('Design', 50);
+    const other = area('Other', 50);
+    const fake = areasServer([design, other]);
+    const parent = workItem('Sketches', design.id);
+    const child = workItem('Icons', design.id, parent.id);
+    const elsewhere = workItem('Tests', other.id);
+    fake.state.workItems = [parent, child, elsewhere];
+    await renderRows(fake);
+    fake.state.risks = [risk('Unlinked'), risk('Elsewhere', { workItemId: elsewhere.id }), ...[child, parent].slice(0, count).map(({ id }) => risk('Linked', { workItemId: id }))];
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Design' }));
+    const dialog = await screen.findByRole('alertdialog');
+    if (text) {
+      await waitFor(() => expect(dialog).toHaveTextContent(text));
+    } else {
+      await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Delete area' })).toBeEnabled());
+      expect(dialog).not.toHaveTextContent(/risk/);
+    }
+  });
+
+  it('cannot be confirmed until the linked risks are known', async () => {
+    const design = area('Design', 100);
+    const fake = areasServer([design]);
+    const sketches = workItem('Sketches', design.id);
+    fake.state.workItems = [sketches];
+    fake.state.risks = [risk('Linked', { workItemId: sketches.id })];
+    fake.state.risksStatus = 500;
+    await renderRows(fake);
+    await userEvent.click(screen.getByRole('button', { name: 'Delete Design' }));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(await within(dialog).findByText(/The risks could not be loaded/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Delete area' })).toBeDisabled();
+
+    fake.state.risksStatus = 200;
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(dialog).toHaveTextContent('1 risk will lose its link to a work item.'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete area' }));
+    await waitFor(() => expect(fake.state.areas).toHaveLength(0));
   });
 
   it('sends nothing when cancelled', async () => {

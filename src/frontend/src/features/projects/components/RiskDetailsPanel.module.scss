@@ -1,0 +1,66 @@
+@use 'mixins' as *;
+
+// On phones it takes the whole width of the list, because the matrix needs it. In a wide list it starts under the text of its row
+.Root {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  max-inline-size: calc(var(--space-4) * 60);
+  padding-block: var(--space-2) var(--space-4);
+
+  @include container-up(md) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: calc(var(--sortable-tree-start) + var(--space-2)) var(--space-2);
+  }
+}
+
+.Header {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.Title {
+  font-weight: var(--font-weight-bold);
+}
+
+.Full {
+  grid-column: 1 / -1;
+}
+
+.Half {
+  min-inline-size: 0;
+}
+
+// Doubled, so it wins over the layout of the editor alone, which keeps a column for its own close button
+.Editor.Editor {
+  grid-template-columns: minmax(0, 1fr);
+  grid-column: 1 / -1;
+  max-inline-size: none;
+  padding: 0;
+}
+
+// Under its field, not under the text of the row
+.Failure > * {
+  margin-inline-start: 0;
+}
+
+// A number needs little room, its description all of it
+.ImpactMh input {
+  max-inline-size: calc(var(--space-8) * 3);
+}
+
+.Text {
+  margin: 0;
+}
+
+// It stands on a line of its own, so it has to be large enough to hit (WCAG 2.5.8)
+.Rated {
+  display: inline-block;
+  padding-block: var(--space-1);
+
+  @media (any-pointer: coarse) {
+    padding-block: var(--space-2);
+  }
+}

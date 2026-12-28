@@ -10,11 +10,13 @@ import {
   type ProjectDocument,
   type ProjectDocuments,
   type ProjectListItem,
+  type Risk,
   toBoundaries,
   toProject,
   toProjectAreas,
   toProjectDocument,
   toProjectDocuments,
+  toRisks,
   toWorkItems,
   type WorkItem,
 } from './types';
@@ -95,6 +97,23 @@ export const projectBoundariesQuery = (projectId: string) =>
         throw new ApiError(response.status);
       }
       return toBoundaries(data);
+    },
+    staleTime: 0,
+  });
+
+/**
+ * `GET /api/projects/{projectId}/risks`: the risks in their order.
+ * A 404 throws `ApiError` with status 404. Stale at once, so coming back to the section refetches it.
+ */
+export const projectRisksQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: projectKeys.risks(projectId),
+    queryFn: async ({ signal }): Promise<readonly Risk[]> => {
+      const { data, response } = await api.GET('/api/projects/{projectId}/risks', { params: { path: { projectId } }, signal });
+      if (!data) {
+        throw new ApiError(response.status);
+      }
+      return toRisks(data);
     },
     staleTime: 0,
   });

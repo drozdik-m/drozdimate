@@ -11,6 +11,7 @@ import {
 } from '@/features/projects/workItems/workItemTree';
 import type { components } from '@/lib/api/schema';
 import { problem } from './msw';
+import type { LinkedRisks } from './risksServer';
 
 type Schemas = components['schemas'];
 
@@ -43,7 +44,7 @@ export function workItem(name: string, areaId: string, parentWorkItemId: string 
 }
 
 /** The work items of one project as the server holds them, with its idempotency keys, versions and new ids after an undo */
-export function workItemsServer(initial: readonly WorkItem[] = []) {
+export function workItemsServer(initial: readonly WorkItem[] = [], risks?: LinkedRisks) {
   const state = {
     items: [...initial] as readonly WorkItem[],
     sent: [] as SentWorkItemRequest[],
@@ -135,12 +136,13 @@ export function workItemsServer(initial: readonly WorkItem[] = []) {
           parentWorkItemId: items[0].parentWorkItemId,
           previousSiblingIds: previousSiblingsOf(state.items, itemId),
           items: items.map(({ id, parentWorkItemId, name, description, estimate }) => ({ id, parentWorkItemId, name, description, estimate })),
+          riskLinks: items.flatMap(({ id }) => (risks?.unlink('workItemId', id) ?? []).map((riskId) => ({ riskId, workItemId: id }))),
         };
         state.items = removeWorkItem(state.items, itemId);
         return copy;
       }
       case 'restore': {
-        const { areaId, parentWorkItemId, previousSiblingIds, items } = body as Schemas['RestoreWorkItemsRequest'];
+        const { areaId, parentWorkItemId, previousSiblingIds, items, riskLinks } = body as Schemas['RestoreWorkItemsRequest'];
         const ids = new Map(items.map((deleted) => [deleted.id, createId()]));
         const restored = items.map((deleted, index) => ({
           ...deleted,
@@ -152,6 +154,7 @@ export function workItemsServer(initial: readonly WorkItem[] = []) {
           estimateVersion: createId(),
         }));
         state.items = restoreWorkItem(state.items, restored, previousSiblingIds, 8);
+        riskLinks.forEach(({ riskId, workItemId }) => risks?.relink('workItemId', riskId, ids.get(workItemId) ?? ''));
         const stored = subtreeOf(state.items, restored[0].id);
         return {
           items: stored.map(toModel),

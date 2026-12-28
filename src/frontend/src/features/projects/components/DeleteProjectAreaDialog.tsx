@@ -1,5 +1,6 @@
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { Button } from '@/components/ui/Button';
+import { InlineError } from '@/components/ui/InlineError';
 import { LoadingState } from '@/components/ui/LoadingState';
 import styles from './DeleteProjectAreaDialog.module.scss';
 
@@ -8,6 +9,12 @@ export interface DeleteProjectAreaDialogProps {
   areaName: string;
   /** How many work items the area holds, on all levels; `undefined` while it is not known yet */
   workItemCount: number | undefined;
+  /** How many risks are linked to a work item of the area; `undefined` while it is not known, and then nothing can be deleted */
+  linkedRiskCount: number | undefined;
+  /** Set when the risks could not be loaded */
+  onRetryRisks?: () => void;
+  /** They are being loaded once more */
+  retryingRisks?: boolean;
   /** The count grew after the dialog opened, so the last attempt was refused */
   hasGrown?: boolean;
   /** The row has unsaved changes, which the delete throws away */
@@ -22,10 +29,13 @@ export interface DeleteProjectAreaDialogProps {
   error?: string;
 }
 
-/** Asks before an area is deleted, naming it, and warns when the row has unsaved changes (FR-016) */
+/** Asks before an area is deleted, naming it (004 FR-016), says what goes with it, and how many risks lose their link (012 FR-022) */
 export function DeleteProjectAreaDialog({
   areaName,
   workItemCount,
+  linkedRiskCount,
+  onRetryRisks,
+  retryingRisks = false,
   hasGrown = false,
   hasUnsavedChanges = false,
   open,
@@ -49,11 +59,24 @@ export function DeleteProjectAreaDialog({
         <AlertDialog.Description>
           The area is deleted for every member of the project.
           {workItemCount === 1 && ' The work item in it is deleted too.'}
-          {workItemCount !== undefined && workItemCount > 1 && ` The ${workItemCount.toLocaleString('en')} work items in it are deleted too.`} It
-          cannot be undone.
+          {workItemCount !== undefined && workItemCount > 1 && ` The ${workItemCount.toLocaleString('en')} work items in it are deleted too.`}
+          {linkedRiskCount === 1 && ' 1 risk will lose its link to a work item.'}
+          {linkedRiskCount !== undefined && linkedRiskCount > 1 && ` ${linkedRiskCount} risks will lose their link to a work item.`} It cannot be
+          undone.
           {hasUnsavedChanges && ' The unsaved changes in this row will be lost.'}
         </AlertDialog.Description>
         {workItemCount === undefined && !error && <LoadingState label="Counting the work items…" />}
+        {linkedRiskCount === undefined &&
+          (onRetryRisks ? (
+            <InlineError
+              message="The risks could not be loaded, so it is not known which of them would lose their link."
+              onRetry={onRetryRisks}
+              retrying={retryingRisks}
+            />
+          ) : (
+            // One line of progress is enough
+            workItemCount !== undefined && <LoadingState label="Looking for linked risks…" />
+          ))}
         {hasGrown && workItemCount !== undefined && (
           <p className={styles.Error} role="alert">
             Someone added work items to this area meanwhile. There are now {workItemCount.toLocaleString('en')}. Nothing was deleted.
@@ -69,7 +92,7 @@ export function DeleteProjectAreaDialog({
           <Button
             variant="danger"
             loading={pending}
-            disabled={workItemCount === undefined}
+            disabled={workItemCount === undefined || linkedRiskCount === undefined}
             onClick={() => {
               if (!pending) {
                 onConfirm();

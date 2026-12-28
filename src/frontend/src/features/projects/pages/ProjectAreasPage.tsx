@@ -11,6 +11,7 @@ import {
   isProjectGone,
   projectAreasQuery,
   projectKeys,
+  projectRisksQuery,
   projectWorkItemsQuery,
   useAddProjectArea,
   useDeleteProjectArea,
@@ -28,6 +29,7 @@ import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
 import { handlesIn, useRestoreHandleFocus } from '../hooks/useRestoreHandleFocus';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { maxAreas } from '../limits';
+import { countLinkedRisks } from '../risks/riskLinks';
 import styles from './ProjectAreasPage.module.scss';
 
 export interface ProjectAreasPageProps {
@@ -85,6 +87,8 @@ function ProjectAreasEditor({ projectId, headingRef }: EditorProps) {
   const moveArea = useMoveProjectArea(projectId);
   // For the question before deleting an area, which says how many work items go with it (FR-030)
   const workItems = useQuery(projectWorkItemsQuery(projectId));
+  // And how many risks lose their link (012 FR-022)
+  const risks = useQuery(projectRisksQuery(projectId));
 
   const [pendingTemplate, setPendingTemplate] = useState<AreaTemplate['id']>();
   const [setUpError, setSetUpError] = useState<string>();
@@ -332,7 +336,15 @@ function ProjectAreasEditor({ projectId, headingRef }: EditorProps) {
                 onSave={(values, version) => save(row, values, version)}
                 workItemCount={workItems.data?.filter((item) => item.areaId === row.area?.id).length}
                 workItemCountFailed={workItems.isError && !workItems.isFetching}
-                onAskDelete={() => void workItems.refetch()}
+                linkedRiskCount={
+                  row.area && workItems.data && risks.data && !risks.isError ? countLinkedRisks(risks.data, workItems.data, row.area.id) : undefined
+                }
+                onRetryRisks={risks.isError ? () => void risks.refetch() : undefined}
+                retryingRisks={risks.isFetching}
+                onAskDelete={() => {
+                  void workItems.refetch();
+                  void risks.refetch();
+                }}
                 onDelete={(version, workItemCount) => remove(row, version, workItemCount)}
                 onDiscard={() => discard(row)}
                 onLoadLatest={() => loadLatest(row)}

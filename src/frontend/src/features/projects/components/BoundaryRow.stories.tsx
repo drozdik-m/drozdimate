@@ -24,7 +24,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-const rowOf = (canvasElement: HTMLElement, id: string) => canvasElement.querySelector<HTMLElement>(`[data-boundary="${id}"]`) as HTMLElement;
+const rowOf = (canvasElement: HTMLElement, id: string) => canvasElement.querySelector<HTMLElement>(`[data-text-row="${id}"]`) as HTMLElement;
 const listOf = (canvasElement: HTMLElement) => rowOf(canvasElement, 'long').closest('ul') as HTMLElement;
 
 /** With and without a description and a source. A long name of a document is cut off and shown on hover and focus */
@@ -81,8 +81,8 @@ export const Duplicated: Story = {
     const input = canvas.getByRole<HTMLTextAreaElement>('textbox');
     await expect(input).toHaveFocus();
     await expect([input.value, input.selectionStart, input.selectionEnd]).toEqual([boundaries[0].text, 0, boundaries[0].text.length]);
-    const rows = [...canvasElement.querySelectorAll('[data-boundary]')];
-    await expect(rows.indexOf(input.closest('[data-boundary]') as Element)).toBe(1);
+    const rows = [...canvasElement.querySelectorAll('[data-text-row]')];
+    await expect(rows.indexOf(input.closest('[data-text-row]') as Element)).toBe(1);
   },
 };
 
@@ -243,7 +243,7 @@ export const FiveHundredRows: Story = {
   tags: ['!autodocs'],
   // Only counts: finding elements by role among so many takes longer than what is measured
   play: async ({ canvasElement }) => {
-    await expect(canvasElement.querySelectorAll('[data-boundary]')).toHaveLength(500);
+    await expect(canvasElement.querySelectorAll('[data-text-row]')).toHaveLength(500);
     await expect(fiveHundred.filter(({ text }) => text.length === 500)).toHaveLength(50);
   },
 };

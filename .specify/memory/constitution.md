@@ -793,6 +793,14 @@ src/
 - One `useAppForm` hook, built with `createFormHook` in `src/lib/forms`, binds the
   `components/ui` field components (text field, checkbox, switch, select, ...). Feature forms use
   `useAppForm` and its bound fields; they do not wire value, change and error props by hand.
+- Exception, quick editing: where people change many entries one after another, a value in a list row
+  MAY be edited in place with `InlineEdit`, `InlineInput` or a comparable reviewed component instead
+  of a TanStack form. This covers one value, or a few that are only valid together, such as the three
+  numbers of an estimate. All of these apply:
+  - It is stored when the input is left or Enter is pressed, and Escape restores the stored value.
+  - It is checked with the same Zod schema or reader and the same limits as a form would use.
+  - Text that is refused or could not be stored stays on the screen with the reason.
+  - Everything else, including the details that unfold below a row, uses `useAppForm`.
 - Field components render label, description, error and ARIA state through Base UI `Field` parts.
   TanStack Form owns values, touched state and validation.
 - Default values are fully typed; field names are never built from strings at runtime.
@@ -944,4 +952,4 @@ Constitution Check for every plan:
   principle, explains why, and the user approves it.
 - Reviews (human or `/code-review`) check changes against these principles.
 
-**Version**: 1.7.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-27
+**Version**: 1.8.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-28

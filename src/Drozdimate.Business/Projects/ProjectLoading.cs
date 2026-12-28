@@ -1,6 +1,7 @@
 using Drozdimate.Business.Idempotency;
 using Drozdimate.Domain.Projects;
 using Drozdimate.Domain.Projects.Boundaries;
+using Drozdimate.Domain.Projects.Risks;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure;
 using Drozdimate.Infrastructure.Configurations.Projects;
@@ -107,6 +108,42 @@ internal static class ProjectLoading
             ?? throw ProjectMapping.NotFound();
 
     /// <summary>
+    /// Loads a project as <see cref="LoadForMemberAsync"/> does, together with its risks and the lists a change of them concerns.
+    /// </summary>
+    /// <param name="context">The domain context.</param>
+    /// <param name="id">The project id.</param>
+    /// <param name="otherLists">The lists to load besides the risks.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The project.</returns>
+    /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
+    public static async Task<Project> LoadWithRisksAsync(AppDomainContext context, Guid id, ProjectLists otherLists, CancellationToken cancellationToken)
+    {
+        IQueryable<Project> projects = context.Projects
+            .AsSplitQuery()
+            .Include(e => e.RiskList);
+
+        if (otherLists.HasFlag(ProjectLists.WorkItems))
+        {
+            projects = projects.Include(e => e.WorkBreakdown);
+        }
+
+        if (otherLists.HasFlag(ProjectLists.Boundaries))
+        {
+            projects = projects.Include(e => e.BoundaryList);
+        }
+
+        if (otherLists.HasFlag(ProjectLists.Documents))
+        {
+            projects = projects.Include(e => e.Documents);
+        }
+
+        return await projects
+            .Where(e => e.Id == id)
+            .SingleOrDefaultAsync(cancellationToken)
+            ?? throw ProjectMapping.NotFound();
+    }
+
+    /// <summary>
     /// Changes the work items of a project once per idempotency key, and starts over when another change was saved in between.
     /// </summary>
     /// <remarks>
@@ -126,6 +163,23 @@ internal static class ProjectLoading
     public static Task<TAnswer> ChangeWorkBreakdownAsync<TAnswer>(AppDomainContext context, IdempotencyKeys keys, Guid projectId, IdempotentCall call, Func<Project, TAnswer> change, CancellationToken cancellationToken)
         where TAnswer : class
         => ChangeOnceAsync(context, keys, () => LoadWithWorkBreakdownAsync(context, projectId, cancellationToken), call, change, WorkBreakdown.BusyException, cancellationToken);
+
+    /// <summary>
+    /// Changes the work items of a project as <see cref="ChangeWorkBreakdownAsync"/> does, for a change that also concerns the risks linked to them.
+    /// </summary>
+    /// <typeparam name="TAnswer">The type of the answer.</typeparam>
+    /// <param name="context">The domain context.</param>
+    /// <param name="keys">The stored answers.</param>
+    /// <param name="projectId">The project id.</param>
+    /// <param name="call">The request.</param>
+    /// <param name="change">Changes the project and returns the answer. It runs once per attempt.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The answer of the change, or the first answer when the request is a repeat.</returns>
+    /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
+    /// <exception cref="BusinessConflictException">Code <see cref="WorkBreakdown.BusyErrorCode"/>: every attempt lost against another save.</exception>
+    public static Task<TAnswer> ChangeWorkBreakdownWithRisksAsync<TAnswer>(AppDomainContext context, IdempotencyKeys keys, Guid projectId, IdempotentCall call, Func<Project, TAnswer> change, CancellationToken cancellationToken)
+        where TAnswer : class
+        => ChangeOnceAsync(context, keys, () => LoadWithRisksAsync(context, projectId, ProjectLists.WorkItems, cancellationToken), call, change, WorkBreakdown.BusyException, cancellationToken);
 
     /// <summary>
     /// Changes the boundaries of a project as <see cref="ChangeWorkBreakdownAsync"/> does its work items. The documents are not loaded.
@@ -160,6 +214,42 @@ internal static class ProjectLoading
     public static Task<TAnswer> ChangeBoundariesWithDocumentsAsync<TAnswer>(AppDomainContext context, IdempotencyKeys keys, Guid projectId, IdempotentCall call, Func<Project, TAnswer> change, CancellationToken cancellationToken)
         where TAnswer : class
         => ChangeOnceAsync(context, keys, () => LoadWithBoundariesAndDocumentsAsync(context, projectId, cancellationToken), call, change, BoundaryList.BusyException, cancellationToken);
+
+    /// <summary>
+    /// Changes the boundaries of a project as <see cref="ChangeBoundariesAsync"/> does, for a change that also concerns the risks linked to them.
+    /// </summary>
+    /// <typeparam name="TAnswer">The type of the answer.</typeparam>
+    /// <param name="context">The domain context.</param>
+    /// <param name="keys">The stored answers.</param>
+    /// <param name="projectId">The project id.</param>
+    /// <param name="otherLists">The lists the change needs besides the boundaries and the risks.</param>
+    /// <param name="call">The request.</param>
+    /// <param name="change">Changes the project and returns the answer. It runs once per attempt.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The answer of the change, or the first answer when the request is a repeat.</returns>
+    /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
+    /// <exception cref="BusinessConflictException">Code <see cref="BoundaryList.BusyErrorCode"/>: every attempt lost against another save.</exception>
+    public static Task<TAnswer> ChangeBoundariesWithRisksAsync<TAnswer>(AppDomainContext context, IdempotencyKeys keys, Guid projectId, ProjectLists otherLists, IdempotentCall call, Func<Project, TAnswer> change, CancellationToken cancellationToken)
+        where TAnswer : class
+        => ChangeOnceAsync(context, keys, () => LoadWithRisksAsync(context, projectId, ProjectLists.Boundaries | otherLists, cancellationToken), call, change, BoundaryList.BusyException, cancellationToken);
+
+    /// <summary>
+    /// Changes the risks of a project as <see cref="ChangeWorkBreakdownAsync"/> does its work items.
+    /// </summary>
+    /// <typeparam name="TAnswer">The type of the answer.</typeparam>
+    /// <param name="context">The domain context.</param>
+    /// <param name="keys">The stored answers.</param>
+    /// <param name="projectId">The project id.</param>
+    /// <param name="otherLists">The lists the change checks a link against; <see cref="ProjectLists.None"/> for a change without links.</param>
+    /// <param name="call">The request.</param>
+    /// <param name="change">Changes the project and returns the answer. It runs once per attempt.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The answer of the change, or the first answer when the request is a repeat.</returns>
+    /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
+    /// <exception cref="BusinessConflictException">Code <see cref="RiskList.BusyErrorCode"/>: every attempt lost against another save.</exception>
+    public static Task<TAnswer> ChangeRisksAsync<TAnswer>(AppDomainContext context, IdempotencyKeys keys, Guid projectId, ProjectLists otherLists, IdempotentCall call, Func<Project, TAnswer> change, CancellationToken cancellationToken)
+        where TAnswer : class
+        => ChangeOnceAsync(context, keys, () => LoadWithRisksAsync(context, projectId, otherLists, cancellationToken), call, change, RiskList.BusyException, cancellationToken);
 
     /// <summary>
     /// Changes the documents of a project, and starts over when another change was saved in between.
@@ -258,9 +348,9 @@ internal static class ProjectLoading
         {
             await context.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException exception)
+        catch (DbUpdateException exception) when (exception is DbUpdateConcurrencyException || IsRiskLinkBroken(exception))
         {
-            // The library answers this exception with 409 on its own, but under the generic Conflict code; clients match on ProjectChanged
+            // The library answers a concurrency exception with 409 on its own, but under the generic Conflict code; clients match on ProjectChanged
             throw Project.ChangedException(exception);
         }
     }
@@ -281,7 +371,7 @@ internal static class ProjectLoading
         {
             await context.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException exception)
+        catch (DbUpdateException exception) when (exception is DbUpdateConcurrencyException || IsRiskLinkBroken(exception))
         {
             throw Project.AreasChangedException(exception);
         }
@@ -359,13 +449,20 @@ internal static class ProjectLoading
         }
     }
 
-    // Another request changed the same data first, sent the same key first, took the same document name first, or won a deadlock.
+    // Another request changed the same data first, sent the same key first, took the same document name first, linked a risk or deleted what it links to, or won a deadlock.
     // None of them left a part of this attempt behind
     private static bool IsLostRace(Exception exception)
         => exception is DbUpdateConcurrencyException
             || (exception is DbUpdateException update && IdempotencyKeys.IsLostRace(update))
             || IsDocumentNameTaken(exception)
+            || IsRiskLinkBroken(exception)
             || SqlDeadlock.IsVictim(exception);
+
+    // One member linked a risk while another deleted its work item or boundary. No version tells, because neither save writes a row the other one checks
+    private static bool IsRiskLinkBroken(Exception exception)
+        => exception is DbUpdateException update
+            && (SqlForeignKeyViolation.IsViolation(update, ProjectRiskConfiguration.WorkItemForeignKeyName)
+                || SqlForeignKeyViolation.IsViolation(update, ProjectRiskConfiguration.BoundaryForeignKeyName));
 
     private static bool IsDocumentNameTaken(Exception exception)
         => exception is DbUpdateException update && SqlUniqueViolation.IsViolation(update, ProjectDocumentConfiguration.ProjectNameIndexName);

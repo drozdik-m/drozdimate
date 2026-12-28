@@ -20,6 +20,7 @@ import { WorkItemRow, type WorkItemRowActions } from '../components/WorkItemRow'
 import { WorkItemTree } from '../components/WorkItemTree';
 import { estimateOf, type EstimateField } from '../estimation/estimate';
 import { TotalNote } from '../estimation/notes';
+import { useRevealFromHash } from '../hooks/useRevealFromHash';
 import { maxWorkItemLevels } from '../limits';
 import { statusOf, type PendingView, type WorkItemField } from '../workItems/pendingWorkItems';
 import { rowsToExpand, viewWorkItems, type WorkItemDraft } from '../workItems/workItemQueue';
@@ -187,7 +188,9 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
     }
   }, [isAreaUnknown, queryClient, projectId]);
 
-  // The queue asks to show a row: a moved, restored or copied one
+  useRevealFromHash('item-', queue);
+
+  // The queue asks to show a row: a moved, restored or copied one, or one the address names
   const lastReveal = useRef(reveal?.sequence);
   useEffect(() => {
     if (!reveal || reveal.sequence === lastReveal.current) {

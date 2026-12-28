@@ -78,7 +78,7 @@ public class BoundariesLoadingTests
             nameof(Project.ChangeBoundaryType) => () => project.ChangeBoundaryType(boundary.Id, BoundaryType.Exclusion),
             nameof(Project.DuplicateBoundary) => () => project.DuplicateBoundary(boundary.Id),
             nameof(Project.RemoveBoundary) => () => project.RemoveBoundary(boundary.Id),
-            nameof(Project.RestoreBoundary) => () => project.RestoreBoundary(new DeletedBoundary(BoundaryType.Constraint, [], boundary.Text, boundary.Description, document.Id)),
+            nameof(Project.RestoreBoundary) => () => project.RestoreBoundary(new DeletedBoundary(BoundaryType.Constraint, [], boundary.Text, boundary.Description, document.Id, [])),
             nameof(Project.SetBoundarySource) => () => project.SetBoundarySource(boundary.Id, document.Id, boundary.ConcurrencyToken),
             nameof(Project.RemoveDocument) => () => project.RemoveDocument(document.Id, document.ConcurrencyToken),
             nameof(Project.ComposeContext) => () => project.ComposeContext(),

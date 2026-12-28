@@ -58,6 +58,7 @@ internal static class ProjectEndpoints
             parentWorkItemId = (Guid?)null,
             previousSiblingIds = Array.Empty<Guid>(),
             items = new[] { new { id = Guid.NewGuid(), parentWorkItemId = (Guid?)null, name = "Restored", description = string.Empty, estimate = (object?)null } },
+            riskLinks = Array.Empty<object>(),
         }),
 
         // Boundaries
@@ -77,6 +78,34 @@ internal static class ProjectEndpoints
             text = "Restored",
             description = string.Empty,
             sourceDocumentId = (Guid?)null,
+            linkedRiskIds = Array.Empty<Guid>(),
+        }),
+
+        // Risks
+        ["GET api/projects/{projectId:guid}/risks"] = (_, _) => (string.Empty, null),
+        ["POST api/projects/{projectId:guid}/risks"] = (_, _) => (string.Empty, new { texts = new[] { "New" } }),
+        ["PUT api/projects/{projectId:guid}/risks/{riskId:guid}/text"] = (e, _) => (string.Empty, new { text = "Changed", version = e.Risk.ConcurrencyToken }),
+        ["PUT api/projects/{projectId:guid}/risks/{riskId:guid}/description"] = (e, _) => (string.Empty, new { description = "Details.", version = e.Risk.ConcurrencyToken }),
+        ["PUT api/projects/{projectId:guid}/risks/{riskId:guid}/rating"] = (e, _) => (string.Empty, new { rating = new { likelihood = "rare", impact = "minor" }, version = e.Risk.ConcurrencyToken }),
+        ["PUT api/projects/{projectId:guid}/risks/{riskId:guid}/impact-mh"] = (e, _) => (string.Empty, new { impactMh = 8, version = e.Risk.ConcurrencyToken }),
+        ["PUT api/projects/{projectId:guid}/risks/{riskId:guid}/response"] = (e, _) => (string.Empty, new { response = "accept", version = e.Risk.ConcurrencyToken }),
+        ["PUT api/projects/{projectId:guid}/risks/{riskId:guid}/response-note"] = (e, _) => (string.Empty, new { note = "New", version = e.Risk.ConcurrencyToken }),
+        ["PUT api/projects/{projectId:guid}/risks/{riskId:guid}/work-item"] = (e, _) => (string.Empty, new { workItemId = (Guid?)null, version = e.Risk.ConcurrencyToken }),
+        ["PUT api/projects/{projectId:guid}/risks/{riskId:guid}/boundary"] = (e, _) => (string.Empty, new { boundaryId = (Guid?)null, version = e.Risk.ConcurrencyToken }),
+        ["PUT api/projects/{projectId:guid}/risks/{riskId:guid}/place"] = (e, _) => (string.Empty, new { afterRiskId = e.OtherRisk.Id }),
+        ["POST api/projects/{projectId:guid}/risks/{riskId:guid}/duplicate"] = (_, _) => (string.Empty, null),
+        ["DELETE api/projects/{projectId:guid}/risks/{riskId:guid}"] = (_, _) => (string.Empty, null),
+        ["POST api/projects/{projectId:guid}/risks/restore"] = (e, _) => (string.Empty, new
+        {
+            previousRiskIds = Array.Empty<Guid>(),
+            text = "Restored",
+            description = string.Empty,
+            rating = new { likelihood = "rare", impact = "severe" },
+            impactMh = 8,
+            response = "accept",
+            responseNote = string.Empty,
+            workItemId = e.WorkItem.Id,
+            boundaryId = e.Boundary.Id,
         }),
     };
 
@@ -89,7 +118,7 @@ internal static class ProjectEndpoints
     /// Builds the request a member of the project would send.
     /// </summary>
     /// <param name="endpoint">The name of the endpoint.</param>
-    /// <param name="scenario">The project with its areas, documents, work items and boundaries.</param>
+    /// <param name="scenario">The project with its areas, documents, work items, boundaries and risks.</param>
     /// <param name="addressed">The project to address instead of the scenario's own.</param>
     /// <returns>The method, the path and the body.</returns>
     public static (HttpMethod Method, string Path, object? Body) Of(string endpoint, ProjectEndpointScenario scenario, Project? addressed = null)
@@ -104,7 +133,8 @@ internal static class ProjectEndpoints
             .Replace("{areaId:guid}", scenario.Area.Id.ToString(), StringComparison.Ordinal)
             .Replace("{documentId:guid}", scenario.Document.Id.ToString(), StringComparison.Ordinal)
             .Replace("{itemId:guid}", scenario.WorkItem.Id.ToString(), StringComparison.Ordinal)
-            .Replace("{boundaryId:guid}", scenario.Boundary.Id.ToString(), StringComparison.Ordinal);
+            .Replace("{boundaryId:guid}", scenario.Boundary.Id.ToString(), StringComparison.Ordinal)
+            .Replace("{riskId:guid}", scenario.Risk.Id.ToString(), StringComparison.Ordinal);
         return (new HttpMethod(parts[0]), $"/{path}{query}", body);
     }
 

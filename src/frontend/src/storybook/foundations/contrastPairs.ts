@@ -63,5 +63,7 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
     { foreground, background: 'surface', kind: 'ui' },
     { foreground, background: 'branch-surface', kind: 'ui' },
   ]),
+  // Cells and badges of the risk matrix
+  ...['low', 'medium', 'high'].map((level): ContrastPair => ({ foreground: `on-risk-${level}`, background: `risk-${level}`, kind: 'text' })),
   { foreground: 'disabled-text', background: 'disabled-surface', kind: 'ui', exempt: true },
 ];

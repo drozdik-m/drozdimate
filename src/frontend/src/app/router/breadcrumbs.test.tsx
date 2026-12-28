@@ -26,6 +26,7 @@ function application() {
     http.get(areasUrl, () => HttpResponse.json(areasModel)),
     http.get('*/api/projects/:id/work-items', () => HttpResponse.json({ items: [] })),
     http.get('*/api/projects/:id/boundaries', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/projects/:id/risks', () => HttpResponse.json({ items: [] })),
     ...documentsServer([brief]).handlers,
   );
 }
@@ -58,6 +59,7 @@ describe('breadcrumbs of each page', () => {
     [`${base}/boundaries`, [home, garden], 'Boundaries'],
     [`${base}/areas`, [home, garden], 'Areas'],
     [`${base}/work-items`, [home, garden], 'Work items'],
+    [`${base}/risks`, [home, garden], 'Risks'],
     [`${base}/settings`, [home, garden], 'Settings'],
     // These only redirect to Documents, also the address the description had
     [base, [home, garden], 'Documents'],
@@ -174,6 +176,7 @@ describe('a section that fails to load', () => {
     ['boundaries', '*/api/projects/:id/boundaries', 'Boundaries', { items: [] }],
     ['areas', areasUrl, 'Areas', areasModel],
     ['work-items', '*/api/projects/:id/work-items', 'Work items', { items: [] }],
+    ['risks', '*/api/projects/:id/risks', 'Risks', { items: [] }],
   ])('keeps the project usable around %s and can try again', async (section, url, name, model) => {
     application();
     let failing = true;

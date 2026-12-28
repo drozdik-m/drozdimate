@@ -57,7 +57,7 @@ public class WorkBreakdownLoadingTests
             nameof(Project.MoveWorkItem) => () => project.MoveWorkItem(item.Id, area.Id, null, null),
             nameof(Project.DuplicateWorkItem) => () => project.DuplicateWorkItem(item.Id),
             nameof(Project.RemoveWorkItem) => () => project.RemoveWorkItem(item.Id),
-            nameof(Project.RestoreWorkItems) => () => project.RestoreWorkItems(new DeletedWorkItems(area.Id, null, [], [])),
+            nameof(Project.RestoreWorkItems) => () => project.RestoreWorkItems(new DeletedWorkItems(area.Id, null, [], [], [])),
             _ => () => project.RemoveArea(area.Id, area.ConcurrencyToken, expectedWorkItemCount: 1),
         };
 

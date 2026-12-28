@@ -2,6 +2,7 @@ using Drozdimate.Domain.Projects;
 using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
+using Drozdimate.Domain.Projects.Risks;
 using Drozdimate.Domain.Projects.WorkItems;
 
 namespace Drozdimate.Business.Seeds.TestProject;
@@ -19,7 +20,7 @@ internal static class TestProjectSeed
     /// </summary>
     /// <param name="userId">The user record of the person who becomes the only member.</param>
     /// <param name="now">The current time.</param>
-    /// <returns>The project with its documents, boundaries, areas and work items.</returns>
+    /// <returns>The project with its documents, boundaries, areas, work items and risks.</returns>
     public static Project Create(Guid userId, DateTimeOffset now)
     {
         var project = Project.Create(ProjectName.CreateOrThrow(TestProjectContent.Name), userId);
@@ -38,6 +39,12 @@ internal static class TestProjectSeed
         foreach (var (area, seedArea) in project.Areas.Zip(seedAreas))
         {
             AddItems(project, area.Id, null, seedArea.Items);
+        }
+
+        // Last, because they are linked to work items and boundaries
+        foreach (var risk in TestProjectContent.Risks)
+        {
+            AddRisk(project, risk);
         }
 
         return project;
@@ -95,6 +102,50 @@ internal static class TestProjectSeed
 
             AddItems(project, areaId, item.Id, seedItem.Children);
         }
+    }
+
+    private static void AddRisk(Project project, SeedRisk seedRisk)
+    {
+        var risk = project.AddRisks([RiskText.CreateOrThrow(seedRisk.Text)])[0];
+        if (seedRisk.Description.Length > 0)
+        {
+            project.DescribeRisk(risk.Id, RiskDescription.CreateOrThrow(Normalize(seedRisk.Description)), risk.ConcurrencyToken);
+        }
+
+        // Without a value, these change nothing
+        project.RateRisk(risk.Id, seedRisk.Rating, risk.ConcurrencyToken);
+        project.SetRiskImpactMh(risk.Id, seedRisk.ImpactMh is { } impact ? RiskImpactMh.CreateOrThrow(impact) : null, risk.ConcurrencyToken);
+        project.RespondToRisk(risk.Id, seedRisk.Response, risk.ConcurrencyToken);
+        if (seedRisk.ResponseNote.Length > 0)
+        {
+            project.NoteRiskResponse(risk.Id, RiskResponseNote.CreateOrThrow(seedRisk.ResponseNote), risk.ConcurrencyToken);
+        }
+
+        if (seedRisk.WorkItem.Count > 0)
+        {
+            project.LinkRiskToWorkItem(risk.Id, FindItem(project, seedRisk.WorkItem), risk.ConcurrencyToken);
+        }
+
+        if (seedRisk.Boundary is not null)
+        {
+            var boundary = project.BoundaryList?.Boundaries.Single(e => e.Text.Value == seedRisk.Boundary);
+            project.LinkRiskToBoundary(risk.Id, boundary?.Id, risk.ConcurrencyToken);
+        }
+    }
+
+    /// <summary>
+    /// Finds a work item by the names that lead to it, from its area down.
+    /// </summary>
+    private static Guid? FindItem(Project project, IReadOnlyList<string> path)
+    {
+        var area = project.Areas.Single(e => e.Name.Value == path[0]);
+        Guid? itemId = null;
+        foreach (var name in path.Skip(1))
+        {
+            itemId = project.WorkBreakdown?.Items.Single(e => e.AreaId == area.Id && e.ParentWorkItemId == itemId && e.Name.Value == name).Id;
+        }
+
+        return itemId;
     }
 
     private static ThreePointEstimate ToEstimate(SeedEstimate estimate)

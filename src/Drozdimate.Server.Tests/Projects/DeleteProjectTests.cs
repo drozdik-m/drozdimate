@@ -217,6 +217,24 @@ public sealed class DeleteProjectTests(ITestOutputHelper testOutputHelper) : IAs
         Assert.Equal(0, await ProjectTestData.CountBoundariesAsync(app, boundaryIds));
     }
 
+    [Fact]
+    public async Task Deletes_the_risks_with_the_project()
+    {
+        // Arrange: ProjectRiskMappingTests covers linked risks and the cascade of the database alone
+        var me = await _data.CreateUserAsync();
+        await using var app = _data.AppFor(me);
+        var project = await ProjectTestData.CreateProjectWithRisksAsync(app, "Garden", me, new TestRisk("Someone may leave"), new TestRisk("The cloud may change", "Why"));
+        var riskIds = project.RiskList?.Risks.Select(e => e.Id).ToList() ?? [];
+        Assert.Equal(2, await ProjectTestData.CountRisksAsync(app, riskIds));
+
+        // Act
+        var response = await DeleteAsync(app, project.Id);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(0, await ProjectTestData.CountRisksAsync(app, riskIds));
+    }
+
     [Theory]
     [InlineData("FROM [projects].[Project]")]
     [InlineData("DELETE FROM [projects].[Project]")]

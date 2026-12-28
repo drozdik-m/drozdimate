@@ -9,8 +9,19 @@ type HarnessProps = Partial<Omit<DeleteProjectAreaDialogProps, 'open' | 'onOpenC
 // Owns `open` as the areas page will
 function Harness({ areaName = 'Design', onConfirm = vi.fn(), ...props }: HarnessProps) {
   const workItemCount = 'workItemCount' in props ? props.workItemCount : 0;
+  const linkedRiskCount = 'linkedRiskCount' in props ? props.linkedRiskCount : 0;
   const [open, setOpen] = useState(true);
-  return <DeleteProjectAreaDialog {...props} workItemCount={workItemCount} areaName={areaName} open={open} onOpenChange={setOpen} onConfirm={onConfirm} />;
+  return (
+    <DeleteProjectAreaDialog
+      {...props}
+      workItemCount={workItemCount}
+      linkedRiskCount={linkedRiskCount}
+      areaName={areaName}
+      open={open}
+      onOpenChange={setOpen}
+      onConfirm={onConfirm}
+    />
+  );
 }
 
 const expectClosed = () => waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
@@ -40,6 +51,29 @@ describe('DeleteProjectAreaDialog', () => {
 
     expect(await screen.findByText('Counting the work items…')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete area' })).toBeDisabled();
+  });
+
+  it('says how many risks lose their link, and nothing without any', async () => {
+    const { rerender } = render(<Harness linkedRiskCount={2} />);
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('2 risks will lose their link to a work item. It cannot be undone.');
+
+    rerender(<Harness linkedRiskCount={1} />);
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('1 risk will lose its link to a work item.');
+
+    rerender(<Harness linkedRiskCount={0} />);
+    expect(screen.getByRole('alertdialog')).not.toHaveTextContent('risk');
+  });
+
+  it('cannot be confirmed before the linked risks are known', async () => {
+    const { rerender } = render(<Harness linkedRiskCount={undefined} />);
+    expect(await screen.findByText('Looking for linked risks…')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete area' })).toBeDisabled();
+
+    const onRetryRisks = vi.fn();
+    rerender(<Harness linkedRiskCount={undefined} onRetryRisks={onRetryRisks} />);
+    expect(screen.getByRole('button', { name: 'Delete area' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onRetryRisks).toHaveBeenCalledOnce();
   });
 
   it('shows the new number after the area grew', async () => {

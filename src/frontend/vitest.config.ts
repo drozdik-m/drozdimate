@@ -8,8 +8,8 @@ import viteConfig from './vite.config.ts';
 export default mergeConfig(
   viteConfig,
   defineConfig({
-    // keycloakTheme.test.ts reads the Keycloak theme CSS and texts.test.tsx the texts of the spec; both live outside the frontend folder
-    server: { fs: { allow: ['.', '../Drozdimate.AppHost/keycloak/themes', '../../specs/008-pert-estimates'] } },
+    // keycloakTheme.test.ts reads the Keycloak theme CSS and texts.test.tsx and riskTexts.test.tsx the texts of their specs; all live outside the frontend folder
+    server: { fs: { allow: ['.', '../Drozdimate.AppHost/keycloak/themes', '../../specs/008-pert-estimates', '../../specs/012-project-risks'] } },
     test: {
       projects: [
         {
@@ -35,6 +35,7 @@ export default mergeConfig(
               '@base-ui/react/button',
               '@base-ui/react/checkbox',
               '@base-ui/react/collapsible',
+              '@base-ui/react/combobox',
               '@base-ui/react/field',
               '@base-ui/react/fieldset',
               '@base-ui/react/input',

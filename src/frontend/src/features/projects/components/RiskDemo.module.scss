@@ -1,0 +1,19 @@
+@use './textRowSizes' as *;
+
+// The widths where rows change. `phone` is a screen of 360 points without the page's edges
+.phone {
+  inline-size: 20.5rem;
+}
+
+.tablet {
+  inline-size: 48rem;
+}
+
+.desktop {
+  inline-size: 64rem;
+}
+
+// The sizes of a touch screen on any computer. Doubled, so it wins over the list's own values
+.touch.touch > * > * {
+  @include touch-sizes;
+}

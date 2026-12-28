@@ -1,0 +1,5 @@
+// The input starts where the text of a row does
+.Row {
+  padding-block: var(--space-1);
+  padding-inline-start: calc(var(--sortable-tree-start) + var(--border-width));
+}

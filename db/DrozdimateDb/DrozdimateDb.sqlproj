@@ -82,6 +82,8 @@
     <Build Include="projects\ProjectDocumentContent.sql" />
     <Build Include="projects\BoundaryList.sql" />
     <Build Include="projects\ProjectBoundary.sql" />
+    <Build Include="projects\RiskList.sql" />
+    <Build Include="projects\ProjectRisk.sql" />
     <Build Include="idempotency\IdempotentRequest.sql" />
   </ItemGroup>
   <ItemGroup>

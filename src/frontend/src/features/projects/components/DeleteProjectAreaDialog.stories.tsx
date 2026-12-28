@@ -20,7 +20,7 @@ function Demo(props: Omit<DeleteProjectAreaDialogProps, 'open' | 'onOpenChange'>
 const meta = {
   title: 'Projects/DeleteProjectAreaDialog',
   component: Demo,
-  args: { areaName: 'Design', workItemCount: 0, onConfirm: fn() },
+  args: { areaName: 'Design', workItemCount: 0, linkedRiskCount: 0, onConfirm: fn() },
   parameters: { layout: 'centered' },
 } satisfies Meta<typeof Demo>;
 
@@ -52,6 +52,24 @@ export const WithWorkItems: Story = {
 export const CountLoading: Story = {
   args: { workItemCount: undefined },
 };
+
+export const OneRisk: Story = {
+  args: { workItemCount: 12, linkedRiskCount: 1 },
+  play: async ({ canvasElement }) => {
+    await expect(await body(canvasElement).findByRole('alertdialog')).toHaveTextContent('1 risk will lose its link to a work item.');
+  },
+};
+
+export const SeveralRisks: Story = {
+  args: { workItemCount: 12, linkedRiskCount: 2 },
+  play: async ({ canvasElement }) => {
+    await expect(await body(canvasElement).findByRole('alertdialog')).toHaveTextContent('2 risks will lose their link to a work item.');
+  },
+};
+
+export const RisksLoading: Story = { args: { workItemCount: 12, linkedRiskCount: undefined } };
+
+export const RisksFailed: Story = { args: { workItemCount: 12, linkedRiskCount: undefined, onRetryRisks: fn() } };
 
 export const CountGrown: Story = {
   args: { workItemCount: 14, hasGrown: true },

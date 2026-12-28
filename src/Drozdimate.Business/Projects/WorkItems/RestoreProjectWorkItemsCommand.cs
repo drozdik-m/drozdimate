@@ -42,7 +42,7 @@ public class RestoreProjectWorkItemsCommandHandler(AppDomainContext context, Ide
     public Task<RestoredWorkItemsModel> HandleAsync(RestoreProjectWorkItemsCommand command, CancellationToken cancellationToken)
     {
         var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(RestoreProjectWorkItemsCommand), new { command.ProjectId, command.Data });
-        return ProjectLoading.ChangeWorkBreakdownAsync(
+        return ProjectLoading.ChangeWorkBreakdownWithRisksAsync(
             context,
             keys,
             command.ProjectId,

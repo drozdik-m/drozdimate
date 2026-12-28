@@ -3,6 +3,7 @@ using Drozdimate.Domain.Projects;
 using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
+using Drozdimate.Domain.Projects.Risks;
 using Drozdimate.Infrastructure;
 using Drozdimate.Infrastructure.Databases;
 using Drozdimate.Infrastructure.Idempotency;
@@ -33,7 +34,7 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
     /// <summary>
     /// How often a deadlock victim tries again. Test classes run in parallel, so storing and cleaning up can deadlock each other.
     /// </summary>
-    private const int DeadlockAttempts = 3;
+    private const int DeadlockAttempts = 6;
 
     private readonly UserTestData _users = new(testOutputHelper);
 
@@ -145,6 +146,47 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
                 var document = project.Documents?.SingleOrDefault(e => e.Name.Value == source) ?? project.AddDocument(DocumentDefinition(source), memberId, DocumentsAddedAt);
                 project.SetBoundarySource(boundary.Id, document.Id, boundary.ConcurrencyToken);
             }
+        }
+    }
+
+    /// <summary>
+    /// Stores a project of <paramref name="creatorId"/> with risks, added through the domain as a member would.
+    /// </summary>
+    /// <param name="app">The app under test.</param>
+    /// <param name="name">The project name.</param>
+    /// <param name="creatorId">The only member.</param>
+    /// <param name="risks">The risks in their order, without links, because the project has nothing else.</param>
+    /// <returns>The stored project.</returns>
+    public static async Task<Project> CreateProjectWithRisksAsync(TestedApp<Program> app, string name, Guid creatorId, params TestRisk[] risks)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+
+        var project = Project.Create(ProjectName.CreateOrThrow(name), creatorId);
+        AddRisks(project, risks);
+        await StoreAsync(app, project);
+        return project;
+    }
+
+    /// <summary>
+    /// Adds risks to a project that is not stored yet, through the domain.
+    /// </summary>
+    /// <param name="project">The project. It already has the work items and boundaries the risks link to.</param>
+    /// <param name="risks">The risks in their order.</param>
+    public static void AddRisks(Project project, params TestRisk[] risks)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(risks);
+
+        var added = project.AddRisks([.. risks.Select(e => RiskText.CreateOrThrow(e.Text))]);
+        foreach (var (risk, values) in added.Zip(risks))
+        {
+            project.DescribeRisk(risk.Id, RiskDescription.CreateOrThrow(values.Description), risk.ConcurrencyToken);
+            project.RateRisk(risk.Id, values.Rating, risk.ConcurrencyToken);
+            project.SetRiskImpactMh(risk.Id, values.ImpactMh is not null ? RiskImpactMh.CreateOrThrow(values.ImpactMh.Value) : null, risk.ConcurrencyToken);
+            project.RespondToRisk(risk.Id, values.Response, risk.ConcurrencyToken);
+            project.NoteRiskResponse(risk.Id, RiskResponseNote.CreateOrThrow(values.ResponseNote), risk.ConcurrencyToken);
+            project.LinkRiskToWorkItem(risk.Id, values.WorkItem is not null ? project.WorkBreakdown?.Items.Single(e => e.Name.Value == values.WorkItem).Id : null, risk.ConcurrencyToken);
+            project.LinkRiskToBoundary(risk.Id, values.Boundary is not null ? project.BoundaryList?.Boundaries.Single(e => e.Text.Value == values.Boundary).Id : null, risk.ConcurrencyToken);
         }
     }
 
@@ -291,6 +333,36 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
     }
 
     /// <summary>
+    /// Reads a project as stored now, with its risks, untracked.
+    /// </summary>
+    /// <param name="app">The app under test.</param>
+    /// <param name="id">The project id.</param>
+    /// <returns>The project, or <see langword="null"/> when it does not exist.</returns>
+    public static Task<Project?> FindProjectWithRisksAsync(TestedApp<Program> app, Guid id)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.GetScopedService<AppDomainContext>().AllProjects()
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(e => e.RiskList)
+            .SingleOrDefaultAsync(e => e.Id == id, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Counts stored risks, whose project may be deleted.
+    /// </summary>
+    /// <param name="app">The app under test.</param>
+    /// <param name="riskIds">The ids of the risks.</param>
+    /// <returns>The number of rows.</returns>
+    public static Task<int> CountRisksAsync(TestedApp<Program> app, IEnumerable<Guid> riskIds)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.GetScopedService<AppDomainContext>()
+            .Set<ProjectRisk>()
+            .CountAsync(e => riskIds.Contains(e.Id), TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
     /// Counts the stored contents of documents, which may be deleted themselves.
     /// </summary>
     /// <param name="app">The app under test.</param>
@@ -322,7 +394,7 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
     /// Deletes a project with one SQL statement, which relies on the cascade of the database alone.
     /// </summary>
     /// <remarks>
-    /// Test classes delete projects in parallel, and the cascade to members, areas, work items, documents and boundaries can deadlock two of them.
+    /// Test classes delete projects in parallel, and the cascade to members, areas, work items, documents, boundaries and risks can deadlock two of them.
     /// On small tables SQL Server prefers to scan the items of every project for the cascade. The hint, which EF cannot express,
     /// makes it look the rows up by key, so the locks stay on this project. A victim may still try again.
     /// </remarks>

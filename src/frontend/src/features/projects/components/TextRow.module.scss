@@ -1,0 +1,83 @@
+@use 'mixins' as *;
+@use './rowStyles' as *;
+
+.Item {
+  @include stacked-item(var(--text-row-control));
+}
+
+// The columns belong to each kind of row, which places the areas `handle`, `text`, `saving`, `info`, `actions` and its own.
+// Every control stands beside the first line of the text
+.Row {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: start;
+  min-block-size: var(--text-row-control);
+  padding-block: var(--border-width);
+  padding-inline-end: calc(var(--border-width) + var(--space-1));
+
+  &::before {
+    @include row-block(var(--sortable-tree-start));
+  }
+
+  @include quiet-actions(var(--text-row-action));
+}
+
+.Handle {
+  grid-area: handle;
+}
+
+.Text {
+  grid-area: text;
+  min-inline-size: 0;
+  padding-inline-start: var(--border-width);
+}
+
+.GoneText {
+  padding: calc((var(--text-row-control) - 1lh) / 2) calc(var(--space-2) + var(--border-width));
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.Saving,
+.Info,
+.Actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  block-size: var(--text-row-control);
+}
+
+.Saving {
+  grid-area: saving;
+}
+
+.Info {
+  --info-trigger-size: var(--text-row-control);
+
+  grid-area: info;
+}
+
+.Actions {
+  grid-area: actions;
+}
+
+.Wide {
+  display: var(--text-row-buttons);
+}
+
+.Narrow {
+  display: var(--text-row-menu);
+}
+
+.GoneDescription {
+  inline-size: 100%;
+  max-block-size: 12lh;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

@@ -1,0 +1,12 @@
+// Story-only widths. `phone` is a screen of 360 points without the page's edges; `panel` is the space inside a row there
+.phone {
+  inline-size: calc(var(--space-4) * 20.5);
+}
+
+.panel {
+  inline-size: calc(var(--space-4) * 19.5);
+}
+
+.desktop {
+  inline-size: calc(var(--space-4) * 60);
+}

@@ -42,10 +42,11 @@ public class RestoreProjectBoundaryCommandHandler(AppDomainContext context, Idem
     public Task<RestoredProjectBoundaryModel> HandleAsync(RestoreProjectBoundaryCommand command, CancellationToken cancellationToken)
     {
         var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(RestoreProjectBoundaryCommand), new { command.ProjectId, command.Data });
-        return ProjectLoading.ChangeBoundariesWithDocumentsAsync(
+        return ProjectLoading.ChangeBoundariesWithRisksAsync(
             context,
             keys,
             command.ProjectId,
+            ProjectLists.Documents,
             call,
             project =>
             {

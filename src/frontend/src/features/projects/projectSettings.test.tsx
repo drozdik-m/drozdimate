@@ -7,6 +7,7 @@ import type { components } from '@/lib/api/schema';
 import { currentUser, defaultEstimationModel, noDocuments, problem, projectList, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { workItem, workItemsServer } from '@/test/workItemsServer';
+import type { WorkItem } from './api';
 
 const project: components['schemas']['ProjectModel'] = {
   id: '0193f0b6-0000-7000-8000-000000000001',
@@ -19,7 +20,7 @@ const settingsPath = `/projects/${project.id}/settings`;
 const analysis = '0193f0d0-0000-7000-8000-0000000000a1';
 
 /** Answers for one project whose name and settings can be saved */
-function settingsServer() {
+function settingsServer(items: readonly WorkItem[] = [{ ...workItem('Gateway', analysis), estimate: { optimistic: 1000, mostLikely: 1000, pessimistic: 1000 } }]) {
   const state = {
     project,
     renames: [] as { name: string; version: string }[],
@@ -33,6 +34,7 @@ function settingsServer() {
   };
   const handlers = [
     noDocuments(),
+    ...workItemsServer(items).handlers,
     http.get('*/api/projects/:id', () => HttpResponse.json(state.project)),
     http.put('*/api/projects/:id/name', async ({ request }) => {
       const body = (await request.json()) as { name: string; version: string };
@@ -53,8 +55,8 @@ function settingsServer() {
   return { state, change, handlers };
 }
 
-async function openSettings(hash = '') {
-  const fake = settingsServer();
+async function openSettings(hash = '', items?: readonly WorkItem[]) {
+  const fake = settingsServer(items);
   server.use(currentUser(), projectList(), ...fake.handlers);
   const rendered = renderWithRouter(routeTree, { initialPath: settingsPath + hash });
   await screen.findByRole('heading', { level: 2, name: 'Estimation' });
@@ -68,7 +70,7 @@ describe('User Story 4: the places that notes link to', () => {
   it('shows the estimation part between the name and "Delete project", with the calculation closed', async () => {
     await openSettings();
 
-    expect(screen.getAllByRole('heading', { level: 2 }).map((element) => element.textContent)).toEqual(['Name', 'Estimation', 'Delete project']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((element) => element.textContent)).toEqual(['Name', 'Estimation', 'Risks', 'Delete project']);
     expect(screen.getByText(/These numbers control how wide the ranges are/)).toBeInTheDocument();
     expect(calculation()).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('link', { name: /Steve McConnell/ })).toHaveAttribute('target', '_blank');
@@ -87,6 +89,27 @@ describe('User Story 4: the places that notes link to', () => {
 
     await waitFor(() => expect(calculation()).toHaveFocus());
     expect(calculation()).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('focuses the risks for their link, and explains them with the numbers of this project', async () => {
+    await openSettings('#risks');
+
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Risks' })).toHaveFocus());
+    const part = screen.getByRole('region', { name: 'Risks' });
+    expect((await within(part).findAllByText('about 100 MH')).length).toBeGreaterThan(0);
+    expect(within(part).getByRole('link', { name: 'Risks' })).toHaveAttribute('href', `/projects/${project.id}/risks`);
+    // For reading only: nothing to pick
+    expect(within(part).queryAllByRole('button', { name: /: (Low|Medium|High)$/ })).toEqual([]);
+  });
+
+  it('explains risks also when the work items cannot be loaded', async () => {
+    const fake = settingsServer();
+    server.use(currentUser(), projectList(), ...fake.handlers);
+    server.use(http.get('*/api/projects/:id/work-items', () => problem(500)));
+    renderWithRouter(routeTree, { initialPath: settingsPath });
+    const part = await screen.findByRole('region', { name: 'Risks' });
+    expect(within(part).getAllByText('High').length).toBeGreaterThan(0);
+    expect(within(part).queryByText(/^about/)).not.toBeInTheDocument();
   });
 
   it('ignores any other hash', async () => {
@@ -229,7 +252,7 @@ describe('User Story 5: tuning the calculation', () => {
       ...workItem(`Item ${index + 1}`, analysis),
       estimate: { optimistic: 1, mostLikely: 2, pessimistic: 6 },
     }));
-    await openSettings();
+    await openSettings('', items);
     server.use(
       http.get('*/api/projects/:id/areas', () =>
         HttpResponse.json({
@@ -239,7 +262,6 @@ describe('User Story 5: tuning the calculation', () => {
           items: [{ id: analysis, name: 'Analysis', description: '', targetWorkloadShare: 100, position: 1, version: 'a1' }],
         }),
       ),
-      ...workItemsServer(items).handlers,
     );
     await go('Work items');
     expect(await screen.findByText('19 to 31 MH at 80 %')).toBeInTheDocument();

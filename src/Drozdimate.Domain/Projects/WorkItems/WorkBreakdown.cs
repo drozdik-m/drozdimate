@@ -322,7 +322,7 @@ public class WorkBreakdown : IDomainEntity<Guid>
     /// Removes an item with its subtree.
     /// </summary>
     /// <param name="itemId">The item.</param>
-    /// <returns>What is needed to restore it.</returns>
+    /// <returns>What is needed to restore it, without the links of risks.</returns>
     internal DeletedWorkItems Remove(Guid itemId)
     {
         var item = Find(itemId);
@@ -331,7 +331,7 @@ public class WorkBreakdown : IDomainEntity<Guid>
             .Where(e => e.Position < item.Position)
             .OrderByDescending(e => e.Position)
             .Select(e => e.Id);
-        var deleted = new DeletedWorkItems(item.AreaId, item.ParentWorkItemId, [.. previousSiblings], [.. subtree.Select(ToDeleted)]);
+        var deleted = new DeletedWorkItems(item.AreaId, item.ParentWorkItemId, [.. previousSiblings], [.. subtree.Select(ToDeleted)], RiskLinks: []);
 
         RemoveAll(subtree);
         ShiftSiblings(item.AreaId, item.ParentWorkItemId, item.Position + 1, by: -1);

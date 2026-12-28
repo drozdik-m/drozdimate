@@ -31,6 +31,11 @@ public class RestoreProjectBoundaryRequest
     /// Gets or sets the former source, or <see langword="null"/>. A document that no longer exists is left out.
     /// </summary>
     public required Guid? SourceDocumentId { get; set; }
+
+    /// <summary>
+    /// Gets or sets the risks to link again. One that is gone or has another boundary by now is ignored.
+    /// </summary>
+    public required IReadOnlyList<Guid> LinkedRiskIds { get; set; } = [];
 }
 
 /// <summary>
@@ -50,6 +55,8 @@ public class RestoreProjectBoundaryRequestValidator : AbstractValidator<RestoreP
         RuleFor(x => x.Text)
             .NotNull();
         RuleFor(x => x.Description)
+            .NotNull();
+        RuleFor(x => x.LinkedRiskIds)
             .NotNull();
     }
 }

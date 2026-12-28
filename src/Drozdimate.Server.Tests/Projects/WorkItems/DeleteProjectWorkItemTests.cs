@@ -1,6 +1,7 @@
 using System.Net;
 using Drozdimate.Business.Api.Projects.WorkItems;
 using Drozdimate.Domain.Projects.WorkItems;
+using Drozdimate.Server.Tests.Projects.Risks;
 
 namespace Drozdimate.Server.Tests.Projects.WorkItems;
 
@@ -80,6 +81,35 @@ public sealed class DeleteProjectWorkItemTests(ITestOutputHelper testOutputHelpe
         Assert.Equal(
             [("A", 10, 20, 30), ("A1", 1, 2.5m, 6), ("A2", null, null, null)],
             deleted.Items.Select(e => (e.Name, e.Estimate?.Optimistic, e.Estimate?.MostLikely, e.Estimate?.Pessimistic)));
+    }
+
+    [Fact]
+    public async Task Risks_lose_their_links_to_the_branch_and_the_answer_names_them()
+    {
+        // Arrange: one risk is linked to the branch, one below it and one to another item
+        await using var scenario = await RiskScenario.CreateAsync(_data, [new("A", WorkItem: "Plan"), new("B", WorkItem: "Draw"), new("C", WorkItem: "Build")]);
+
+        // Act
+        var deleted = await WorkItemScenario.ReadAsync<DeletedWorkItemsModel>(await scenario.DeleteWorkItemAsync("Plan"));
+
+        // Assert
+        Assert.Equal([(scenario["A"].Id, scenario.WorkItem("Plan")), (scenario["B"].Id, scenario.WorkItem("Draw"))], deleted.RiskLinks.Select(e => (e.RiskId, e.WorkItemId)));
+        await scenario.AssertStoredAsync(new TestRisk("A"), new TestRisk("B"), new TestRisk("C", WorkItem: "Build"));
+        await scenario.AssertVersionsAsync();
+    }
+
+    [Fact]
+    public async Task Without_a_linked_risk_the_answer_names_none()
+    {
+        // Arrange
+        await using var scenario = await RiskScenario.CreateAsync(_data, [new("A", WorkItem: "Draw")]);
+
+        // Act
+        var deleted = await WorkItemScenario.ReadAsync<DeletedWorkItemsModel>(await scenario.DeleteWorkItemAsync("Build"));
+
+        // Assert
+        Assert.Empty(deleted.RiskLinks);
+        await scenario.AssertUnchangedAsync();
     }
 
     /// <inheritdoc />

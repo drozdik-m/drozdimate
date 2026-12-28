@@ -1,0 +1,32 @@
+.Root {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  align-items: center;
+  inline-size: fit-content;
+  min-inline-size: 0;
+  padding: var(--space-1) var(--space-3);
+  font-variant-numeric: tabular-nums;
+  background-color: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.Effort {
+  font-weight: var(--font-weight-bold);
+}
+
+.Details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  color: var(--color-text-muted);
+}
+
+.Info {
+  --info-trigger-size: var(--control-height-sm);
+
+  @media (any-pointer: coarse) {
+    --info-trigger-size: var(--touch-target);
+  }
+}

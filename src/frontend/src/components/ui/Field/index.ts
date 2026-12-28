@@ -1,5 +1,8 @@
+export { ComboboxField, type ComboboxFieldProps, type ComboboxOption } from './ComboboxField';
 export { Field, type FieldControlProps, type FieldLabelProps } from './Field';
 export { Input, type InputProps } from './Input';
+export { MatrixField, type MatrixFieldProps, type MatrixValue } from './MatrixField';
+export { MatrixTable, type MatrixAxis, type MatrixCell, type MatrixHeading, type MatrixTableProps } from './MatrixTable';
 export { NumberField, type NumberFieldProps } from './NumberField';
 export { RadioGroupField, type RadioGroupFieldProps, type RadioGroupOption } from './RadioGroupField';
 export { SelectField, type SelectFieldProps, type SelectOption } from './SelectField';

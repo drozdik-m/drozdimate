@@ -48,7 +48,13 @@ export interface ProjectAreaRowProps {
   workItemCount?: number;
   /** The number of work items could not be loaded */
   workItemCountFailed?: boolean;
-  /** The person thinks about deleting the area: load the current number of its work items */
+  /** How many risks are linked to its work items; `undefined` while not known */
+  linkedRiskCount?: number;
+  /** Set when the risks could not be loaded */
+  onRetryRisks?: () => void;
+  /** They are being loaded once more */
+  retryingRisks?: boolean;
+  /** The person thinks about deleting the area: load the current numbers of its work items and linked risks */
   onAskDelete?: () => void;
   /** Deletes the stored area with the version the row holds and the confirmed number of work items. Resolves once the area is gone, also when it already was */
   onDelete: (version: string, workItemCount: number) => Promise<void>;
@@ -104,6 +110,9 @@ export function ProjectAreaRow({
   onSave,
   workItemCount,
   workItemCountFailed = false,
+  linkedRiskCount,
+  onRetryRisks,
+  retryingRisks,
   onAskDelete,
   onDelete,
   onDiscard,
@@ -308,6 +317,9 @@ export function ProjectAreaRow({
         <DeleteProjectAreaDialog
           areaName={saved.values.name}
           workItemCount={workItemCount}
+          linkedRiskCount={linkedRiskCount}
+          onRetryRisks={onRetryRisks}
+          retryingRisks={retryingRisks}
           hasGrown={deleting.hasGrown}
           hasUnsavedChanges={!isUnchanged}
           open={deleting.open}

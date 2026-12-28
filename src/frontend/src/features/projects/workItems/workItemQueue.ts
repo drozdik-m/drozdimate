@@ -81,12 +81,12 @@ export class WorkItemQueue extends ChangeQueue<WorkItemQueueTypes> {
     return isTyped(operation);
   }
 
-  protected fieldOf(operation: Pick<TypedOperation, 'kind'>): WorkItemField {
+  protected fieldOf(operation: TypedOperation): WorkItemField {
     return fieldOf(operation);
   }
 
-  protected versionOf(item: WorkItem, kind: TypedOperation['kind']): string {
-    return kind === 'estimate' ? item.estimateVersion : item.version;
+  protected versionOf(item: WorkItem, field: WorkItemField): string {
+    return field === 'estimate' ? item.estimateVersion : item.version;
   }
 
   protected isSameDraft(a: WorkItemDraft, b: WorkItemDraft): boolean {
@@ -109,11 +109,11 @@ export class WorkItemQueue extends ChangeQueue<WorkItemQueueTypes> {
       void this.run();
       return;
     }
-    this.changeContent('rename', key, baseVersion, (base) => ({ ...base, kind: 'rename', name }));
+    this.changeContent('name', key, baseVersion, (base) => ({ ...base, kind: 'rename', name }));
   }
 
   describe(key: string, description: string, baseVersion?: string) {
-    this.changeContent('describe', key, baseVersion, (base) => ({ ...base, kind: 'describe', description }));
+    this.changeContent('description', key, baseVersion, (base) => ({ ...base, kind: 'describe', description }));
   }
 
   /** Stores the typed numbers, which must form an estimate or all be empty. `baseVersion` is the version of the estimate shown when the person started */
@@ -335,13 +335,15 @@ export class WorkItemQueue extends ChangeQueue<WorkItemQueueTypes> {
     if (!entry?.copy) {
       return undefined;
     }
-    const { areaId, parentWorkItemId, items } = entry.copy;
+    const { areaId, parentWorkItemId, items, riskLinks } = entry.copy;
     return {
       areaId,
       // The parent may have been deleted and restored since, with a new id
-      parentWorkItemId: parentWorkItemId === null ? null : (this.idOf(this.keyOf(parentWorkItemId)) ?? parentWorkItemId),
+      parentWorkItemId: parentWorkItemId === null ? null : this.currentIdOf(parentWorkItemId),
       previousSiblingIds: entry.previousKeys.map((key) => this.idOf(key)).filter((id) => id !== undefined),
       items,
+      // So may the risks that were linked
+      riskLinks: riskLinks.map(({ riskId, workItemId }) => ({ riskId: this.linkedFrom?.currentIdOf(riskId) ?? riskId, workItemId })),
     };
   }
 

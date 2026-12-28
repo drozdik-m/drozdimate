@@ -9,6 +9,9 @@ import {
   documentOriginMaxLength,
   documentShortDescriptionMaxLength,
   nameMaxLength,
+  riskDescriptionMaxLength,
+  riskResponseNoteMaxLength,
+  riskTextMaxLength,
   workItemDescriptionMaxLength,
   workItemNameMaxLength,
 } from './limits';
@@ -20,6 +23,12 @@ import {
   projectAreaFormSchema,
   projectDocumentFormSchema,
   projectNameSchema,
+  riskDescriptionFormSchema,
+  riskImpactMhPrecisionMessage,
+  riskImpactMhRangeMessage,
+  riskImpactMhSchema,
+  riskResponseNoteFormSchema,
+  riskTextSchema,
   workItemDescriptionFormSchema,
   workItemNameSchema,
 } from './schemas';
@@ -196,5 +205,61 @@ describe('boundaryDescriptionFormSchema', () => {
   it('accepts the longest description and rejects one character more', () => {
     expect(boundaryDescriptionFormSchema.safeParse({ description: 'd'.repeat(boundaryDescriptionMaxLength) }).success).toBe(true);
     expect(boundaryDescriptionFormSchema.safeParse({ description: 'd'.repeat(boundaryDescriptionMaxLength + 1) }).success).toBe(false);
+  });
+});
+
+describe('riskTextSchema', () => {
+  const messageOf = (text: string) => riskTextSchema.safeParse(text).error?.issues[0]?.message;
+
+  it('joins lines and trims', () => {
+    expect(riskTextSchema.parse('  The gateway\nmay change ')).toBe('The gateway may change');
+  });
+
+  it.each([
+    ['   ', 'The text of a risk cannot be empty.'],
+    ['n'.repeat(riskTextMaxLength + 1), '1 character too long. A risk can have at most 500.'],
+    ['n'.repeat(riskTextMaxLength + 12), '12 characters too long. A risk can have at most 500.'],
+  ])('refuses %j', (text, message) => {
+    expect(messageOf(text)).toBe(message);
+  });
+
+  it('accepts the longest text, counting after trimming', () => {
+    expect(messageOf(` ${'n'.repeat(riskTextMaxLength)} `)).toBeUndefined();
+  });
+});
+
+describe('the description of a risk and the note about its response', () => {
+  it.each([
+    [riskDescriptionFormSchema, riskDescriptionMaxLength, 'The description of a risk cannot be longer than 5000 characters.'],
+    [riskResponseNoteFormSchema, riskResponseNoteMaxLength, 'The note about a response cannot be longer than 5000 characters.'],
+  ])('are any text up to the limit', (schema, maxLength, message) => {
+    expect(schema.safeParse({ description: '' }).success).toBe(true);
+    expect(schema.safeParse({ description: 'n'.repeat(maxLength) }).success).toBe(true);
+    expect(schema.safeParse({ description: 'n'.repeat(maxLength + 1) }).error?.issues[0]?.message).toBe(message);
+  });
+});
+
+describe('riskImpactMhSchema', () => {
+  it.each([
+    ['', null],
+    ['  ', null],
+    ['0', 0],
+    ['120', 120],
+    ['12,5', 12.5],
+    ['0.25', 0.25],
+    ['10000', 10_000],
+  ])('reads %j', (text, value) => {
+    expect(riskImpactMhSchema.parse(text)).toBe(value);
+  });
+
+  it.each([
+    ['10000.01', riskImpactMhRangeMessage],
+    ['-1', riskImpactMhRangeMessage],
+    ['many', riskImpactMhRangeMessage],
+    ['1.005', riskImpactMhPrecisionMessage],
+    // Not 1: a comma is a decimal separator here
+    ['1,000', riskImpactMhPrecisionMessage],
+  ])('refuses %j', (text, message) => {
+    expect(riskImpactMhSchema.safeParse(text).error?.issues[0]?.message).toBe(message);
   });
 });

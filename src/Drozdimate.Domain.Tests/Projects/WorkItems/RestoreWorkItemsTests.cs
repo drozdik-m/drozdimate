@@ -1,4 +1,5 @@
 using Drozdimate.Domain.Projects.WorkItems;
+using Drozdimate.Domain.Tests.Projects.Risks;
 using MartinDrozdik.DDD.Exceptions;
 
 namespace Drozdimate.Domain.Tests.Projects.WorkItems;
@@ -167,7 +168,7 @@ public class RestoreWorkItemsTests
 
         // Act
         var exception = Assert.Throws<BusinessRuleValidationException>(
-            () => tree.Project.RestoreWorkItems(new DeletedWorkItems(tree.Design, null, [], items)));
+            () => tree.Project.RestoreWorkItems(new DeletedWorkItems(tree.Design, null, [], items, [])));
 
         // Assert
         Assert.Equal(WorkBreakdown.RestoreInvalidErrorCode, exception.Code?.Key);
@@ -188,6 +189,59 @@ public class RestoreWorkItemsTests
         // Assert
         Assert.Equal([WorkItemTree.Estimate(10, 20, 30), WorkItemTree.Estimate(1, 2, 6), null], restored.Items.Select(e => e.Estimate));
         Assert.DoesNotContain(restored.Items, e => versions.Contains(e.EstimateConcurrencyToken));
+    }
+
+    [Fact]
+    public void The_links_of_risks_return_with_the_new_ids_and_keep_the_versions()
+    {
+        // Arrange
+        var tree = RiskSamples.TreeWithRisks();
+        var (top, deepest, other) = (RiskSamples.Link(tree, "R1", "A"), RiskSamples.Link(tree, "R2", "A1a"), RiskSamples.Link(tree, "R3", "B"));
+        var versions = new[] { top, deepest, other }.Select(e => e.ConcurrencyToken).ToList();
+        var deleted = tree.Project.RemoveWorkItem(tree["A"].Id);
+
+        // Act
+        tree.Project.RestoreWorkItems(deleted);
+
+        // Assert
+        Assert.Equal((tree["A"].Id, tree["A1a"].Id, tree["B"].Id), (top.WorkItemId, deepest.WorkItemId, other.WorkItemId));
+        Assert.Equal(versions, new[] { top, deepest, other }.Select(e => e.ConcurrencyToken));
+    }
+
+    [Fact]
+    public void A_risk_that_is_gone_or_has_another_link_by_then_is_left_alone()
+    {
+        // Arrange
+        var tree = RiskSamples.TreeWithRisks();
+        var (gone, relinked, waiting) = (RiskSamples.Link(tree, "R1", "A"), RiskSamples.Link(tree, "R2", "A"), RiskSamples.Link(tree, "R3", "A"));
+        var deleted = tree.Project.RemoveWorkItem(tree["A"].Id);
+        tree.Project.RemoveRisk(gone.Id);
+        RiskSamples.Link(tree, "R2", "B");
+
+        // Act
+        tree.Project.RestoreWorkItems(deleted);
+
+        // Assert
+        Assert.Equal((tree["B"].Id, tree["A"].Id), (relinked.WorkItemId, waiting.WorkItemId));
+        RiskSamples.AssertRisks(tree.Project, "R2 R3");
+    }
+
+    [Fact]
+    public void Links_with_unknown_risks_or_items_outside_the_copy_are_ignored()
+    {
+        // Arrange: an item that exists but was not deleted must not be linked either
+        var tree = RiskSamples.TreeWithRisks();
+        var risk = RiskSamples.Find(tree.Project, "R1");
+        var deleted = tree.Project.RemoveWorkItem(tree["A"].Id) with
+        {
+            RiskLinks = [new(Guid.CreateVersion7(), tree["B"].Id), new(risk.Id, tree["B"].Id), new(risk.Id, Guid.CreateVersion7())],
+        };
+
+        // Act
+        tree.Project.RestoreWorkItems(deleted);
+
+        // Assert
+        Assert.All(RiskSamples.ListOf(tree.Project).Risks, e => Assert.Null(e.WorkItemId));
     }
 
     private static DeletedWorkItem Copy(Guid id, Guid? parentId) => new(id, parentId, WorkItemTree.Name("Copy"), WorkItemDescription.Empty, Estimate: null);

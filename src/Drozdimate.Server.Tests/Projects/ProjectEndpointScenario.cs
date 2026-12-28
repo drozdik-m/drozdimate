@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using Drozdimate.Domain.Projects;
 using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
+using Drozdimate.Domain.Projects.Risks;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure;
 using Drozdimate.Server.Idempotency;
@@ -43,6 +44,10 @@ internal sealed class ProjectEndpointScenario
 
     public ProjectBoundary Boundary => Project.BoundaryList?.Boundaries.First() ?? throw new InvalidOperationException("Not loaded.");
 
+    public ProjectRisk Risk => Project.RiskList?.Risks.First() ?? throw new InvalidOperationException("Not loaded.");
+
+    public ProjectRisk OtherRisk => Project.RiskList?.Risks.Last() ?? throw new InvalidOperationException("Not loaded.");
+
     /// <summary>
     /// Stores the projects.
     /// </summary>
@@ -58,6 +63,10 @@ internal sealed class ProjectEndpointScenario
         project.AddDocument(ProjectTestData.DocumentDefinition("Brief"), member, ProjectTestData.DocumentsAddedAt);
         project.AddDocument(ProjectTestData.DocumentDefinition("Glossary"), member, ProjectTestData.DocumentsAddedAt);
         ProjectTestData.AddBoundaries(project, member, new TestBoundary(BoundaryType.Constraint, "Runs in Azure", "Why", "Brief"));
+        ProjectTestData.AddRisks(
+            project,
+            new TestRisk("The cloud may change", "Why", RiskRating.Create(RiskLikelihood.Possible, RiskImpact.Major), 120, RiskResponse.Reduce, "How", "Plan", "Runs in Azure"),
+            new TestRisk("Someone may leave"));
         await ProjectTestData.StoreAsync(app, project);
 
         var emptyProject = await ProjectTestData.CreateProjectAsync(app, "Empty", member);
@@ -95,6 +104,7 @@ internal sealed class ProjectEndpointScenario
             .Include(e => e.WorkBreakdown)
             .Include(e => e.Documents)
             .Include(e => e.BoundaryList)
+            .Include(e => e.RiskList)
             .Where(e => e.Id == Project.Id || e.Id == EmptyProject.Id)
             .ToListAsync(TestContext.Current.CancellationToken);
 
@@ -109,6 +119,8 @@ internal sealed class ProjectEndpointScenario
             .. (project.WorkBreakdown?.Items ?? []).Select(e => $"item {e.Id} {e.AreaId} {e.ParentWorkItemId} {e.Position} {e.ConcurrencyToken} {e.EstimateConcurrencyToken}"),
             $"boundaries {project.BoundaryList?.ConcurrencyToken}",
             .. (project.BoundaryList?.Boundaries ?? []).Select(e => $"boundary {e.Id} {e.Type.Name.Key} {e.Position} {e.SourceDocumentId} {e.ConcurrencyToken}"),
+            $"risks {project.RiskList?.ConcurrencyToken}",
+            .. (project.RiskList?.Risks ?? []).Select(e => $"risk {e.Id} {e.Position} {e.WorkItemId} {e.BoundaryId} {e.ConcurrencyToken}"),
         ];
     }
 

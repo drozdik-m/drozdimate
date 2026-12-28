@@ -2,6 +2,7 @@ using System.Globalization;
 using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
+using Drozdimate.Domain.Projects.Risks;
 using Drozdimate.Domain.Projects.WorkItems;
 using MartinDrozdik.DDD.Errors;
 using MartinDrozdik.DDD.Exceptions;
@@ -21,7 +22,7 @@ namespace Drozdimate.Domain.Projects;
 /// Documents work the same way, with <see cref="DocumentsConcurrencyToken"/> for the list and <see cref="ProjectDocument.ConcurrencyToken"/> for the texts of each document. They are loaded only when needed.
 /// The <see cref="EstimationSettings"/> have one too, <see cref="EstimationConcurrencyToken"/>, for the same reason.
 /// The work items are in the <see cref="WorkBreakdown"/>, which has its own versions too and is loaded only when needed.
-/// So are the constraints, assumptions and exclusions in the <see cref="BoundaryList"/>.
+/// So are the constraints, assumptions and exclusions in the <see cref="BoundaryList"/>, and the risks in the <see cref="RiskList"/>.
 /// </remarks>
 public class Project : IAggregateRoot<Guid>
 {
@@ -208,6 +209,15 @@ public class Project : IAggregateRoot<Guid>
     public BoundaryList? BoundaryList { get; private set; }
 
     /// <summary>
+    /// Gets what may happen during the project and would cost extra effort; <see langword="null"/> when it was not loaded.
+    /// </summary>
+    /// <remarks>
+    /// Risks never change an estimate or a total.
+    /// The methods that need them throw <see cref="InvalidOperationException"/> when they are missing, because a list that only looks empty would pass the limit and keep links to deleted entries.
+    /// </remarks>
+    public RiskList? RiskList { get; private set; }
+
+    /// <summary>
     /// Gets the project's documents in their order, never more than <see cref="MaxDocuments"/>; <see langword="null"/> when they were not loaded.
     /// </summary>
     /// <remarks>
@@ -230,11 +240,14 @@ public class Project : IAggregateRoot<Guid>
     private BoundaryList LoadedBoundaryList
         => BoundaryList ?? throw new InvalidOperationException("The project was loaded without its boundaries.");
 
+    private RiskList LoadedRiskList
+        => RiskList ?? throw new InvalidOperationException("The project was loaded without its risks.");
+
     private List<ProjectDocument> LoadedDocuments
         => _documents ?? throw new InvalidOperationException("The project was loaded without its documents.");
 
     /// <summary>
-    /// Creates a project without areas, documents and boundaries whose only member is its creator.
+    /// Creates a project without areas, documents, boundaries and risks whose only member is its creator.
     /// </summary>
     /// <param name="name">The name.</param>
     /// <param name="creatorUserId">The user record of the person creating the project.</param>
@@ -247,7 +260,14 @@ public class Project : IAggregateRoot<Guid>
             throw new ArgumentException("A project needs a creator.", nameof(creatorUserId));
         }
 
-        var project = new Project { Name = name, WorkBreakdown = WorkBreakdown.Create(), BoundaryList = BoundaryList.Create(), _documents = [] };
+        var project = new Project
+        {
+            Name = name,
+            WorkBreakdown = WorkBreakdown.Create(),
+            BoundaryList = BoundaryList.Create(),
+            RiskList = RiskList.Create(),
+            _documents = [],
+        };
         project._members.Add(ProjectMember.Create(creatorUserId));
         return project;
     }
@@ -538,7 +558,7 @@ public class Project : IAggregateRoot<Guid>
     }
 
     /// <summary>
-    /// Removes an area with its work items; the areas after it move up by one.
+    /// Removes an area with its work items; the areas after it move up by one, and risks lose their links to these items.
     /// </summary>
     /// <param name="areaId">The area.</param>
     /// <param name="expectedVersion">The area's <see cref="ProjectArea.ConcurrencyToken"/> the person saw.</param>
@@ -550,6 +570,7 @@ public class Project : IAggregateRoot<Guid>
     public void RemoveArea(Guid areaId, Guid expectedVersion, int expectedWorkItemCount)
     {
         var workBreakdown = LoadedWorkBreakdown;
+        var riskList = LoadedRiskList;
         var area = FindArea(areaId);
         EnsureAreaVersion(area, expectedVersion);
 
@@ -562,6 +583,7 @@ public class Project : IAggregateRoot<Guid>
                 .BuildConflictException();
         }
 
+        riskList.ForgetWorkItems(workBreakdown.Items.Where(e => e.AreaId == areaId).Select(e => e.Id).ToHashSet());
         workBreakdown.RemoveArea(areaId);
         _areas.Remove(area);
         foreach (var later in _areas.Where(e => e.Position > area.Position))
@@ -912,18 +934,24 @@ public class Project : IAggregateRoot<Guid>
     public ProjectBoundary DuplicateBoundary(Guid boundaryId) => LoadedBoundaryList.Duplicate(boundaryId);
 
     /// <summary>
-    /// Removes a boundary; those after it move up by one.
+    /// Removes a boundary; those after it move up by one, and risks lose their links to it.
     /// </summary>
     /// <param name="boundaryId">The boundary.</param>
     /// <returns>A copy that <see cref="RestoreBoundary"/> can put back.</returns>
     /// <exception cref="BusinessNotFoundException">The project has no such boundary.</exception>
-    public DeletedBoundary RemoveBoundary(Guid boundaryId) => LoadedBoundaryList.Remove(boundaryId);
+    public DeletedBoundary RemoveBoundary(Guid boundaryId)
+    {
+        var riskList = LoadedRiskList;
+        var deleted = LoadedBoundaryList.Remove(boundaryId);
+        return deleted with { LinkedRiskIds = riskList.ForgetBoundary(boundaryId) };
+    }
 
     /// <summary>
     /// Puts a removed boundary back, as a new one with a new id. The documents have to be loaded.
     /// </summary>
     /// <remarks>
     /// It returns after the nearest former neighbor that is still in its type, else to the first place. A source that no longer exists is left out.
+    /// Risks that were linked to it are linked again, unless they are gone or have another boundary by now.
     /// </remarks>
     /// <param name="deleted">The copy.</param>
     /// <returns>The new boundary, and whether its source was left out.</returns>
@@ -931,9 +959,218 @@ public class Project : IAggregateRoot<Guid>
     public RestoredBoundary RestoreBoundary(DeletedBoundary deleted)
     {
         ArgumentNullException.ThrowIfNull(deleted);
-        var boundaryList = LoadedBoundaryList;
+        var (boundaryList, riskList) = (LoadedBoundaryList, LoadedRiskList);
         var isSourceGone = deleted.SourceDocumentId is not null && !HasDocument(deleted.SourceDocumentId.Value);
-        return new RestoredBoundary(boundaryList.Restore(deleted, isSourceGone ? null : deleted.SourceDocumentId), isSourceGone);
+        var boundary = boundaryList.Restore(deleted, isSourceGone ? null : deleted.SourceDocumentId);
+        riskList.RememberBoundary(deleted.LinkedRiskIds, boundary.Id);
+        return new RestoredBoundary(boundary, isSourceGone);
+    }
+
+    /// <summary>
+    /// Adds risks after the last one, all of them or none.
+    /// </summary>
+    /// <param name="texts">The statements, in their order.</param>
+    /// <returns>The new risks.</returns>
+    /// <exception cref="BusinessRuleValidationException">The project would have too many risks: code <see cref="Risks.RiskList.LimitReachedErrorCode"/>.</exception>
+    public IReadOnlyList<ProjectRisk> AddRisks(IReadOnlyList<RiskText> texts)
+    {
+        ArgumentNullException.ThrowIfNull(texts);
+        return LoadedRiskList.Add(texts);
+    }
+
+    /// <summary>
+    /// Replaces the statement of a risk.
+    /// </summary>
+    /// <param name="riskId">The risk.</param>
+    /// <param name="text">The new statement.</param>
+    /// <param name="expectedVersion">The risk's <see cref="ProjectRisk.ConcurrencyToken"/> the person saw when they started editing.</param>
+    /// <returns>The risk, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such risk.</exception>
+    /// <exception cref="BusinessConflictException">The risk changed since that version: code <see cref="Risks.RiskList.RiskChangedErrorCode"/>.</exception>
+    public ProjectRisk ChangeRiskText(Guid riskId, RiskText text, Guid expectedVersion)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        var risk = LoadedRiskList.FindInVersion(riskId, expectedVersion);
+        risk.ChangeText(text);
+        return risk;
+    }
+
+    /// <summary>
+    /// Replaces the description of a risk.
+    /// </summary>
+    /// <param name="riskId">The risk.</param>
+    /// <param name="description">The new description.</param>
+    /// <param name="expectedVersion">The risk's <see cref="ProjectRisk.ConcurrencyToken"/> the person saw when they started editing.</param>
+    /// <returns>The risk, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such risk.</exception>
+    /// <exception cref="BusinessConflictException">The risk changed since that version: code <see cref="Risks.RiskList.RiskChangedErrorCode"/>.</exception>
+    public ProjectRisk DescribeRisk(Guid riskId, RiskDescription description, Guid expectedVersion)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+        var risk = LoadedRiskList.FindInVersion(riskId, expectedVersion);
+        risk.Describe(description);
+        return risk;
+    }
+
+    /// <summary>
+    /// Sets, replaces or removes the picked cell of the matrix.
+    /// </summary>
+    /// <param name="riskId">The risk.</param>
+    /// <param name="rating">The picked cell, or <see langword="null"/> for a risk that is not rated.</param>
+    /// <param name="expectedVersion">The risk's <see cref="ProjectRisk.ConcurrencyToken"/> the person saw.</param>
+    /// <returns>The risk, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such risk.</exception>
+    /// <exception cref="BusinessConflictException">The risk changed since that version: code <see cref="Risks.RiskList.RiskChangedErrorCode"/>.</exception>
+    public ProjectRisk RateRisk(Guid riskId, RiskRating? rating, Guid expectedVersion)
+    {
+        var risk = LoadedRiskList.FindInVersion(riskId, expectedVersion);
+        risk.Rate(rating);
+        return risk;
+    }
+
+    /// <summary>
+    /// Sets, replaces or removes the known impact of a risk in man-hours.
+    /// </summary>
+    /// <param name="riskId">The risk.</param>
+    /// <param name="impactMh">The impact, or <see langword="null"/> to use the share of the picked cell.</param>
+    /// <param name="expectedVersion">The risk's <see cref="ProjectRisk.ConcurrencyToken"/> the person saw when they started editing.</param>
+    /// <returns>The risk, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such risk.</exception>
+    /// <exception cref="BusinessConflictException">The risk changed since that version: code <see cref="Risks.RiskList.RiskChangedErrorCode"/>.</exception>
+    public ProjectRisk SetRiskImpactMh(Guid riskId, RiskImpactMh? impactMh, Guid expectedVersion)
+    {
+        var risk = LoadedRiskList.FindInVersion(riskId, expectedVersion);
+        risk.SetImpactMh(impactMh);
+        return risk;
+    }
+
+    /// <summary>
+    /// Sets, replaces or removes what the team does about a risk. The note about it stays.
+    /// </summary>
+    /// <param name="riskId">The risk.</param>
+    /// <param name="response">The response, or <see langword="null"/> for none.</param>
+    /// <param name="expectedVersion">The risk's <see cref="ProjectRisk.ConcurrencyToken"/> the person saw.</param>
+    /// <returns>The risk, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such risk.</exception>
+    /// <exception cref="BusinessConflictException">The risk changed since that version: code <see cref="Risks.RiskList.RiskChangedErrorCode"/>.</exception>
+    public ProjectRisk RespondToRisk(Guid riskId, RiskResponse? response, Guid expectedVersion)
+    {
+        var risk = LoadedRiskList.FindInVersion(riskId, expectedVersion);
+        risk.Respond(response);
+        return risk;
+    }
+
+    /// <summary>
+    /// Replaces the note about the response to a risk.
+    /// </summary>
+    /// <param name="riskId">The risk.</param>
+    /// <param name="note">The new note.</param>
+    /// <param name="expectedVersion">The risk's <see cref="ProjectRisk.ConcurrencyToken"/> the person saw when they started editing.</param>
+    /// <returns>The risk, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such risk.</exception>
+    /// <exception cref="BusinessConflictException">The risk changed since that version: code <see cref="Risks.RiskList.RiskChangedErrorCode"/>.</exception>
+    public ProjectRisk NoteRiskResponse(Guid riskId, RiskResponseNote note, Guid expectedVersion)
+    {
+        ArgumentNullException.ThrowIfNull(note);
+        var risk = LoadedRiskList.FindInVersion(riskId, expectedVersion);
+        risk.NoteResponse(note);
+        return risk;
+    }
+
+    /// <summary>
+    /// Sets, replaces or removes the work item a risk would hit. The work items have to be loaded.
+    /// </summary>
+    /// <param name="riskId">The risk.</param>
+    /// <param name="itemId">A work item of this project, or <see langword="null"/> for none.</param>
+    /// <param name="expectedVersion">The risk's <see cref="ProjectRisk.ConcurrencyToken"/> the person saw.</param>
+    /// <returns>The risk, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such risk.</exception>
+    /// <exception cref="BusinessConflictException">The risk changed since that version: code <see cref="Risks.RiskList.RiskChangedErrorCode"/>.</exception>
+    /// <exception cref="BusinessRuleValidationException">The project has no such work item: code <see cref="Risks.RiskList.WorkItemNotFoundErrorCode"/>.</exception>
+    public ProjectRisk LinkRiskToWorkItem(Guid riskId, Guid? itemId, Guid expectedVersion)
+    {
+        var riskList = LoadedRiskList;
+        if (itemId is not null && !HasWorkItem(itemId.Value))
+        {
+            throw LinkNotFoundException(RiskList.WorkItemNotFoundErrorCode, nameof(ProjectRisk.WorkItemId), "The work item does not exist in this project.");
+        }
+
+        var risk = riskList.FindInVersion(riskId, expectedVersion);
+        risk.LinkToWorkItem(itemId);
+        return risk;
+    }
+
+    /// <summary>
+    /// Sets, replaces or removes the boundary a risk comes from. The boundaries have to be loaded.
+    /// </summary>
+    /// <param name="riskId">The risk.</param>
+    /// <param name="boundaryId">A boundary of this project, or <see langword="null"/> for none.</param>
+    /// <param name="expectedVersion">The risk's <see cref="ProjectRisk.ConcurrencyToken"/> the person saw.</param>
+    /// <returns>The risk, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such risk.</exception>
+    /// <exception cref="BusinessConflictException">The risk changed since that version: code <see cref="Risks.RiskList.RiskChangedErrorCode"/>.</exception>
+    /// <exception cref="BusinessRuleValidationException">The project has no such boundary: code <see cref="Risks.RiskList.BoundaryNotFoundErrorCode"/>.</exception>
+    public ProjectRisk LinkRiskToBoundary(Guid riskId, Guid? boundaryId, Guid expectedVersion)
+    {
+        var riskList = LoadedRiskList;
+        if (boundaryId is not null && !HasBoundary(boundaryId.Value))
+        {
+            throw LinkNotFoundException(RiskList.BoundaryNotFoundErrorCode, nameof(ProjectRisk.BoundaryId), "The boundary does not exist in this project.");
+        }
+
+        var risk = riskList.FindInVersion(riskId, expectedVersion);
+        risk.LinkToBoundary(boundaryId);
+        return risk;
+    }
+
+    /// <summary>
+    /// Moves a risk. The place it already has changes nothing.
+    /// </summary>
+    /// <param name="riskId">The risk.</param>
+    /// <param name="afterRiskId">The risk to follow, or <see langword="null"/> for the first place.</param>
+    /// <returns>The risk, in its former version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such risk.</exception>
+    /// <exception cref="BusinessConflictException">The risk to follow no longer exists: code <see cref="Risks.RiskList.MoveTargetChangedErrorCode"/>.</exception>
+    public ProjectRisk MoveRisk(Guid riskId, Guid? afterRiskId) => LoadedRiskList.Move(riskId, afterRiskId);
+
+    /// <summary>
+    /// Copies a risk with everything it has, directly after the original.
+    /// </summary>
+    /// <param name="riskId">The risk.</param>
+    /// <returns>The copy, a new risk with a new id.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such risk.</exception>
+    /// <exception cref="BusinessRuleValidationException">The project would have too many risks: code <see cref="Risks.RiskList.LimitReachedErrorCode"/>.</exception>
+    public ProjectRisk DuplicateRisk(Guid riskId) => LoadedRiskList.Duplicate(riskId);
+
+    /// <summary>
+    /// Removes a risk; those after it move up by one.
+    /// </summary>
+    /// <param name="riskId">The risk.</param>
+    /// <returns>A copy that <see cref="RestoreRisk"/> can put back.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such risk.</exception>
+    public DeletedRisk RemoveRisk(Guid riskId) => LoadedRiskList.Remove(riskId);
+
+    /// <summary>
+    /// Puts a removed risk back, as a new one with a new id. The work items and the boundaries have to be loaded.
+    /// </summary>
+    /// <remarks>
+    /// It returns after the nearest former neighbor that still exists, else to the first place. A link to an entry that no longer exists is left out.
+    /// </remarks>
+    /// <param name="deleted">The copy.</param>
+    /// <returns>The new risk, and which links were left out.</returns>
+    /// <exception cref="BusinessRuleValidationException">The project would have too many risks: code <see cref="Risks.RiskList.LimitReachedErrorCode"/>.</exception>
+    public RestoredRisk RestoreRisk(DeletedRisk deleted)
+    {
+        ArgumentNullException.ThrowIfNull(deleted);
+        var (riskList, items, boundaries) = (LoadedRiskList, LoadedWorkBreakdown.Items, LoadedBoundaryList.Boundaries);
+        var isItemGone = deleted.WorkItemId is not null && items.All(e => e.Id != deleted.WorkItemId);
+        var isBoundaryGone = deleted.BoundaryId is not null && boundaries.All(e => e.Id != deleted.BoundaryId);
+        var risk = riskList.Restore(deleted with
+        {
+            WorkItemId = isItemGone ? null : deleted.WorkItemId,
+            BoundaryId = isBoundaryGone ? null : deleted.BoundaryId,
+        });
+        return new RestoredRisk(risk, isItemGone, isBoundaryGone);
     }
 
     /// <summary>
@@ -1030,12 +1267,17 @@ public class Project : IAggregateRoot<Guid>
     public IReadOnlyList<ProjectWorkItem> DuplicateWorkItem(Guid itemId) => LoadedWorkBreakdown.Duplicate(itemId);
 
     /// <summary>
-    /// Removes a work item with everything below it.
+    /// Removes a work item with everything below it. Risks lose their links to these items.
     /// </summary>
     /// <param name="itemId">The item.</param>
     /// <returns>A copy that <see cref="RestoreWorkItems"/> can put back.</returns>
     /// <exception cref="BusinessNotFoundException">The project has no such item.</exception>
-    public DeletedWorkItems RemoveWorkItem(Guid itemId) => LoadedWorkBreakdown.Remove(itemId);
+    public DeletedWorkItems RemoveWorkItem(Guid itemId)
+    {
+        var riskList = LoadedRiskList;
+        var deleted = LoadedWorkBreakdown.Remove(itemId);
+        return deleted with { RiskLinks = riskList.ForgetWorkItems(deleted.Items.Select(e => e.Id).ToHashSet()) };
+    }
 
     /// <summary>
     /// Puts removed work items back, as new items with new ids.
@@ -1043,6 +1285,7 @@ public class Project : IAggregateRoot<Guid>
     /// <remarks>
     /// They return after the nearest former sibling that is still there.
     /// When their former parent is gone or can no longer hold them, they go to the end of the area's top level.
+    /// Risks that were linked to them are linked again, unless they are gone or have another work item by now.
     /// </remarks>
     /// <param name="deleted">The copy.</param>
     /// <returns>The new items, their ids by the former ones, and where they went.</returns>
@@ -1053,9 +1296,11 @@ public class Project : IAggregateRoot<Guid>
     public RestoredWorkItems RestoreWorkItems(DeletedWorkItems deleted)
     {
         ArgumentNullException.ThrowIfNull(deleted);
-        var workBreakdown = LoadedWorkBreakdown;
+        var (workBreakdown, riskList) = (LoadedWorkBreakdown, LoadedRiskList);
         FindArea(deleted.AreaId);
-        return workBreakdown.Restore(deleted);
+        var restored = workBreakdown.Restore(deleted);
+        riskList.RememberWorkItems(deleted.RiskLinks, restored.NewIds);
+        return restored;
     }
 
     /// <summary>
@@ -1078,6 +1323,15 @@ public class Project : IAggregateRoot<Guid>
         var workBreakdown = LoadedWorkBreakdown;
         return TotalOf(workBreakdown.LeavesOf(FindArea(areaId).Id));
     }
+
+    /// <summary>
+    /// Calculates the effort to keep aside for the risks. The work items have to be loaded.
+    /// </summary>
+    /// <remarks>
+    /// The reserve stands beside <see cref="CalculateEffort"/> and is not part of it.
+    /// </remarks>
+    /// <returns>The reserve, and how many risks it leaves out.</returns>
+    public RiskReserve CalculateRiskReserve() => RiskReserve.Of(LoadedRiskList.Risks, CalculateEffort().Effort?.Expected);
 
     /// <summary>
     /// Compares names of areas or documents the way the database's unique indexes do: ignoring letter case and character width.
@@ -1104,6 +1358,13 @@ public class Project : IAggregateRoot<Guid>
             .WithDetail(detailKey, message)
             .BuildValidationException();
     }
+
+    private static BusinessRuleValidationException LinkNotFoundException(string code, string property, string message)
+        => new ErrorBuilder()
+            .WithCode(code)
+            .WithMessage(message)
+            .WithDetail(property, message)
+            .BuildValidationException();
 
     private static void EnsureAreaVersion(ProjectArea area, Guid expectedVersion)
     {
@@ -1161,6 +1422,10 @@ public class Project : IAggregateRoot<Guid>
         => _areas.Find(e => e.Id == areaId) ?? throw new BusinessNotFoundException("The area does not exist.");
 
     private bool HasDocument(Guid documentId) => LoadedDocuments.Exists(e => e.Id == documentId);
+
+    private bool HasWorkItem(Guid itemId) => LoadedWorkBreakdown.Items.Any(e => e.Id == itemId);
+
+    private bool HasBoundary(Guid boundaryId) => LoadedBoundaryList.Boundaries.Any(e => e.Id == boundaryId);
 
     private ProjectDocument FindDocument(Guid documentId)
         => LoadedDocuments.Find(e => e.Id == documentId) ?? throw new BusinessNotFoundException("The document does not exist.");

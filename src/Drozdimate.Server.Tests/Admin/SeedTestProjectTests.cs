@@ -4,11 +4,13 @@ using System.Net.Http.Json;
 using Drozdimate.Business.Api.Projects;
 using Drozdimate.Business.Api.Projects.Boundaries;
 using Drozdimate.Business.Api.Projects.Documents;
+using Drozdimate.Business.Api.Projects.Risks;
 using Drozdimate.Business.Api.Projects.WorkItems;
 using Drozdimate.Domain.Projects;
 using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
+using Drozdimate.Domain.Projects.Risks;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure;
 using Drozdimate.Server.Authentication;
@@ -157,6 +159,113 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
             () => AssertBoundary(7, boundaries.Exists(e => e.Text.Value.Contains("<b>důležité</b> 💧", StringComparison.Ordinal))));
 
         static bool HasDescription(ProjectBoundary boundary) => boundary.Description.Value.Length > 0;
+    }
+
+    [Fact]
+    public async Task The_risks_cover_every_situation()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+
+        // Act
+        var project = await SeedAsync(app);
+
+        // Assert, numbered as in FR-024 of feature 012
+        var risks = RisksOf(project);
+        var rated = risks.Where(e => e.Rating is not null).ToList();
+        Assert.Equal(11, risks.Count);
+        Assert.StartsWith("Because the call centre loses two people in summer", risks[0].Text.Value, StringComparison.Ordinal);
+        Assert.Equal("Výpadek <b>SMS</b> brány 💧", risks[10].Text.Value);
+
+        Assert.Multiple(
+            () => AssertRisk(1, rated.DistinctBy(e => e.Rating?.Likelihood).Count() == 4 && rated.DistinctBy(e => e.Rating?.Impact).Count() == 4),
+            () => AssertRisk(1, rated.DistinctBy(e => e.Rating?.Level).Count() == 3 && risks.Select(e => e.Response).OfType<RiskResponse>().Distinct().Count() == 4),
+            () => AssertRisk(2, risks.Exists(HasOnlyText) && risks.Exists(HasEverything)),
+            () => AssertRisk(3, rated.Exists(e => e.ImpactMh is null) && rated.Exists(e => e.ImpactMh?.Value > 0) && rated.Exists(e => e.ImpactMh?.Value == 0)),
+            () => AssertRisk(3, risks.Exists(e => e.Rating is null && e.ImpactMh is not null)),
+            () => AssertRisk(4, risks.DistinctBy(e => (e.WorkItemId is not null, e.BoundaryId is not null)).Count() == 4),
+            () => AssertRisk(4, risks.Where(e => e.WorkItemId is not null).GroupBy(e => e.WorkItemId).Any(e => e.Count() == 2)),
+            () => AssertRisk(5, risks.Exists(e => e.Text.Value.Length == ProjectRiskLimits.TextMaxLength) && risks.Exists(e => e.Text.Value.Length <= 40)),
+            () => AssertRisk(6, risks.Exists(e => e.Description.Value.Length >= 900 && e.Description.Value.Split("\n\n").Length >= 4)),
+            () => AssertRisk(7, risks.Exists(e => e.Text.Value.Contains("<b>SMS</b> brány 💧", StringComparison.Ordinal))));
+
+        static bool HasOnlyText(ProjectRisk risk)
+            => (risk.Rating, risk.ImpactMh, risk.Response, risk.WorkItemId, risk.BoundaryId) == default
+                && risk.Description.Value.Length == 0
+                && risk.ResponseNote.Value.Length == 0;
+
+        static bool HasEverything(ProjectRisk risk)
+            => risk is { Rating: not null, ImpactMh: not null, Response: not null, WorkItemId: not null, BoundaryId: not null }
+                && risk.Description.Value.Length > 0
+                && risk.ResponseNote.Value.Length > 0;
+    }
+
+    [Fact]
+    public async Task The_risks_are_linked_to_the_entries_of_the_specification()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+
+        // Act
+        var project = await SeedAsync(app);
+
+        // Assert: specs/012-project-risks/seed-risks.md
+        var items = BreakdownOf(project).Items.ToDictionary(e => e.Id, e => e.Name.Value);
+        var boundaries = BoundariesOf(project);
+        var assumptions = boundaries.Where(e => e.Type == BoundaryType.Assumption).Select(e => e.Id).ToList();
+        Assert.Equal(
+            [
+                (null, null),
+                ("Payment gateway", 3),
+                (null, 4),
+                ("Billing system", null),
+                ("Billing system", null),
+                ("Clean up duplicate accounts", null),
+                (null, 1),
+                (null, null),
+                (null, null),
+                (null, null),
+                (null, null),
+            ],
+            RisksOf(project).Select(e => (NameOf(e.WorkItemId), NumberOf(e.BoundaryId))));
+
+        string? NameOf(Guid? itemId) => itemId is { } id ? items[id] : null;
+        int? NumberOf(Guid? boundaryId) => boundaryId is { } id ? assumptions.IndexOf(id) + 1 : null;
+    }
+
+    [Fact]
+    public async Task The_numbers_of_the_risks_are_those_of_the_specification()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+
+        // Act
+        var project = await SeedAsync(app);
+
+        // Assert: specs/012-project-risks/seed-risks.md, "Expected numbers"
+        Assert.Equal(
+            [
+                "not rated",
+                "Medium: 120.0, 48.0",
+                "Low: 25.3, 10.1",
+                "High: 252.9, 177.0",
+                "Medium: 632.3, 31.6",
+                "High: 252.9, 101.2",
+                "Low: 25.3, 17.7",
+                "High: 0.0, 0.0",
+                "not rated",
+                "Low: 75.9, 15.2",
+                "Low: 75.9, 3.8",
+            ],
+            RisksOf(project).Select(e => Describe(e, project.CalculateEffort().Effort?.Expected)));
+
+        var reserve = project.CalculateRiskReserve();
+        Assert.Equal((11, 2, 0), (reserve.RiskCount, reserve.NotRatedCount, reserve.WithoutImpactCount));
+        Assert.NotNull(reserve.Effort);
+        Assert.Equal("404.6", Shown(reserve.Effort));
     }
 
     [Fact]
@@ -329,6 +438,7 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
             .. project.Areas.Select(e => e.Description.Value),
             .. BreakdownOf(project).Items.Select(e => e.Description.Value),
             .. BoundariesOf(project).Select(e => e.Description.Value),
+            .. RisksOf(project).SelectMany(e => new[] { e.Description.Value, e.ResponseNote.Value }),
         ];
         Assert.All(texts, text => Assert.DoesNotContain('\r', text));
     }
@@ -361,6 +471,8 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
         Assert.Equal(DocumentsOf(first).Select(e => e.Name.Value), DocumentsOf(second).Select(e => e.Name.Value));
         Assert.Equal(BoundariesOf(first).Select(e => (e.Id, e.ConcurrencyToken)), BoundariesOf(firstNow).Select(e => (e.Id, e.ConcurrencyToken)));
         Assert.Equal(BoundariesOf(first).Select(e => e.Text.Value), BoundariesOf(second).Select(e => e.Text.Value));
+        Assert.Equal(RisksOf(first).Select(e => (e.Id, e.ConcurrencyToken)), RisksOf(firstNow).Select(e => (e.Id, e.ConcurrencyToken)));
+        Assert.Equal(RisksOf(first).Select(e => e.Text.Value), RisksOf(second).Select(e => e.Text.Value));
     }
 
     [Fact]
@@ -444,6 +556,9 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
     private static void AssertBoundary(int number, bool isCovered)
         => Assert.True(isCovered, $"No boundary shows situation {number} of FR-009.");
 
+    private static void AssertRisk(int number, bool isCovered)
+        => Assert.True(isCovered, $"No risk shows situation {number} of FR-024.");
+
     private static void AssertEstimated(string situation, bool isCovered)
         => Assert.True(isCovered, $"The estimates should cover {situation}.");
 
@@ -457,6 +572,18 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
             : string.Create(CultureInfo.InvariantCulture, $"{total.Effort.Expected:0.0}: {total.Effort.Low:0} to {total.Effort.High:0}");
         return (name, total.LeafCount, total.LeafCount - total.EstimatedLeafCount, effort);
     }
+
+    /// <summary>
+    /// Writes the level of a risk, its impact and its expected extra effort as the specification lists them.
+    /// </summary>
+    private static string Describe(ProjectRisk risk, double? projectEffort)
+        => risk.Rating is null ? "not rated" : $"{risk.Rating.Level}: {Shown(risk.EffortIn(projectEffort).Impact)}, {Shown(risk.EffortIn(projectEffort).Expected)}";
+
+    /// <summary>
+    /// Rounds as the pages do, half up and with a tolerance for numbers a computer cannot hold exactly.
+    /// </summary>
+    private static string Shown(double? effort)
+        => string.Create(CultureInfo.InvariantCulture, $"{Math.Floor(((effort ?? double.NaN) * 10) + 0.5 + 1e-9) / 10:0.0}");
 
     private static bool HasAddress(ProjectDocumentOrigin origin) => origin.Value.Contains("https://", StringComparison.Ordinal);
 
@@ -478,6 +605,12 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
     {
         Assert.NotNull(project.BoundaryList);
         return [.. project.BoundaryList.Boundaries];
+    }
+
+    private static List<ProjectRisk> RisksOf(Project project)
+    {
+        Assert.NotNull(project.RiskList);
+        return [.. project.RiskList.Risks];
     }
 
     private static string ContentOf(ProjectDocument document)
@@ -507,6 +640,7 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
             .AsSplitQuery()
             .Include(e => e.WorkBreakdown)
             .Include(e => e.BoundaryList)
+            .Include(e => e.RiskList)
             .Include(e => e.Documents!)
             .ThenInclude(e => e.Content)
             .SingleAsync(e => e.Id == id, TestContext.Current.CancellationToken);
