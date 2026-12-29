@@ -116,7 +116,7 @@ describe('the texts about estimation', () => {
 });
 
 describe('the notes in Work items', () => {
-  const settingsAddress = '/projects/p1/settings';
+  const settingsAddress = '/projects/p1/settings/estimation';
 
   it.each([...estimateFields, 'expected' as const])('explain the column %s', async (column) => {
     const root = await renderText(<ColumnNote column={column} projectId="p1" />);
@@ -131,7 +131,7 @@ describe('the notes in Work items', () => {
     const root = await renderText(<TotalNote of={of} projectId="p1" settings={defaultEstimation} />);
 
     expect(shown(root)).toEqual(quoted(note(`Total of ${of === 'area' ? 'an area' : 'the project'}`)));
-    expect(within(root).getByRole('link', { name: 'Estimation settings' })).toHaveAttribute('href', `${settingsAddress}#estimation`);
+    expect(within(root).getByRole('link', { name: 'Estimation settings' })).toHaveAttribute('href', settingsAddress);
     expect(within(root).getByRole('link', { name: 'How it is calculated' })).toHaveAttribute('href', `${settingsAddress}#calculation`);
   });
 

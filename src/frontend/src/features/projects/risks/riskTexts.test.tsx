@@ -56,6 +56,6 @@ describe('the texts about risks', () => {
     const note = renderText(reserveNote('p1'));
 
     expect(shown(note)).toEqual(quotesOf('## Note beside the reserve'));
-    expect(within(note).getByRole('link', { name: 'How risks are rated' })).toHaveAttribute('href', '/projects/p1/settings#risks');
+    expect(within(note).getByRole('link', { name: 'How risks are rated' })).toHaveAttribute('href', '/projects/p1/settings/risks');
   });
 });

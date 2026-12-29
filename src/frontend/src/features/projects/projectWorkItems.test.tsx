@@ -7,6 +7,7 @@ import type { SortableTreeRootProps } from '@/components/ui/SortableTree';
 import type { components } from '@/lib/api/schema';
 import { setSignInNavigator } from '@/lib/api/signIn';
 import { anonymousUser, currentUser, defaultEstimationModel, defaultWarrantyModel, noDocuments, problem, projectList, server } from '@/test/msw';
+import { goToSection } from '@/test/projectMenu';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { risk, risksServer, type LinkedRisks } from '@/test/risksServer';
 import { workItem, workItemsServer } from '@/test/workItemsServer';
@@ -134,7 +135,6 @@ async function rename(name: string, next: string) {
 /** Further apart than two clicks that were meant as one */
 const pause = () => new Promise((resolve) => setTimeout(resolve, 320));
 
-const go = (name: string) => userEvent.click(within(screen.getByRole('navigation', { name: 'Project sections' })).getByRole('link', { name }));
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -420,7 +420,7 @@ describe('leaving with changes on the way', () => {
     const { fake, router } = await start(sample());
     const release = fake.hold();
     await rename('Report', 'Monthly report');
-    await go('Settings');
+    await goToSection('Settings');
     expect(router.state.location.pathname).toBe(path);
     release();
 
@@ -432,7 +432,7 @@ describe('leaving with changes on the way', () => {
     const { fake, router } = await start(sample());
     const release = fake.hold();
     await rename('Report', 'Monthly report');
-    await go('Settings');
+    await goToSection('Settings');
 
     expect(await screen.findByRole('alertdialog', { name: 'Leave without saving?' }, { timeout: 3000 })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Stay' }));
@@ -446,11 +446,11 @@ describe('leaving with changes on the way', () => {
     fake.fail('rename', { status: 400 });
     await rename('Report', 'Monthly report{Enter}');
     await screen.findByText('Not saved.');
-    await go('Settings');
+    await goToSection('Settings');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${projectId}/settings`));
-    await go('Work items');
+    await goToSection('Work items');
     await waitFor(() => expect(shown()).toContain('Report'));
   });
 });
@@ -578,11 +578,11 @@ describe('User Story 3: deleting', () => {
     const release = fake.hold();
     await click('Delete Report');
     // The delete goes on without the section
-    await go('Settings');
+    await goToSection('Settings');
     await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${projectId}/settings`));
     release();
     await waitFor(() => expect(stored(fake)).toEqual(['Login', '-Form', '-Reset']));
-    await go('Work items');
+    await goToSection('Work items');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Undo delete (2)' }));
     const entries = await screen.findAllByRole('menuitem');
@@ -597,10 +597,10 @@ describe('User Story 3: deleting', () => {
   it('undoes from the message in another section', async () => {
     const { fake } = await start(sample());
     await click('Delete Report');
-    await go('Settings');
+    await goToSection('Settings');
     await undoInToast();
     await waitFor(() => expect(sentActions(fake)).toEqual(['remove', 'restore']));
-    await go('Work items');
+    await goToSection('Work items');
     await waitFor(() => expect(shown()).toContain('Report'));
   });
 
@@ -789,7 +789,7 @@ describe('User Story 5: descriptions', () => {
     fireEvent.change(await box('Report'), { target: { value: 'x'.repeat(5001) } });
     await userEvent.keyboard('{Escape}');
     expect(await box('Report')).toBeInvalid();
-    await go('Settings');
+    await goToSection('Settings');
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
     expect(fake.state.sent).toHaveLength(0);
   });
@@ -1124,7 +1124,7 @@ describe('estimating leaves', () => {
       const { router } = await start(sample());
       await open('Report');
       await userEvent.keyboard('5');
-      await go('Settings');
+      await goToSection('Settings');
 
       await userEvent.click(await screen.findByRole('button', { name: 'Stay' }, { timeout: 3000 }));
       expect(router.state.location.pathname).toBe(path);
@@ -1192,10 +1192,10 @@ describe('estimating leaves', () => {
       const without = [projectTotal(), areaTotal(analysis), sums('Login')];
       const risks = risksServer([risk('Late', { rating: { likelihood: 'likely', impact: 'severe' }, impactMh: 500, workItemId: items[0].id })]);
       server.use(...risks.handlers);
-      await go('Risks');
+      await goToSection('Risks');
       expect(await screen.findByText('350.0 MH risk reserve')).toBeInTheDocument();
 
-      await go('Work items');
+      await goToSection('Work items');
       await waitFor(() => expect(projectTotal()).toHaveLength(2));
       expect([projectTotal(), areaTotal(analysis), sums('Login')]).toEqual(without);
     });
@@ -1354,7 +1354,7 @@ describe('User Story 4: ranges', () => {
     })),
     workItem('Sketches', design),
   ];
-  const settingsPath = `/projects/${projectId}/settings`;
+  const estimationPath = `/projects/${projectId}/settings/estimation`;
   const areaTotal = (areaId: string) => document.querySelector(`[data-area="${areaId}"]`)?.textContent ?? '';
   const openNote = async (name: string) => {
     await userEvent.click(screen.getByRole('button', { name: `About the total of ${name}` }));
@@ -1409,18 +1409,19 @@ describe('User Story 4: ranges', () => {
     act(() => within(note).getByRole('link', { name: 'Estimation settings' }).focus());
     await userEvent.keyboard('{Enter}');
 
-    await waitFor(() => expect(router.state.location).toMatchObject({ pathname: settingsPath, hash: 'estimation' }));
+    await waitFor(() => expect(router.state.location).toMatchObject({ pathname: estimationPath, hash: '' }));
     await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Estimation' })).toHaveFocus());
     expect(screen.getByRole('button', { name: 'How it is calculated' })).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('link to the opened calculation', async () => {
-    await start(ten());
+    const { router } = await start(ten());
     await userEvent.click(within(await openNote('Analysis')).getByRole('link', { name: 'How it is calculated' }));
 
     const title = await screen.findByRole('button', { name: 'How it is calculated' });
     await waitFor(() => expect(title).toHaveFocus());
     expect(title).toHaveAttribute('aria-expanded', 'true');
+    expect(router.state.location.pathname).toBe(estimationPath);
   });
 
   it('ask before a link leaves typed numbers that are not stored', async () => {

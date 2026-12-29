@@ -162,4 +162,17 @@ describe('SectionLayout.NavGroup', () => {
 
     expect(screen.getByRole('link', { name: 'Client brief' })).toHaveAttribute('aria-current', 'page');
   });
+
+  it('keeps the name of an entry with an icon', () => {
+    render(
+      <Group expanded>
+        <SectionLayout.NavSubItem href="/p/1/settings/general" icon={<svg data-testid="icon" />}>
+          General
+        </SectionLayout.NavSubItem>
+      </Group>,
+    );
+
+    expect(screen.getByRole('link', { name: 'General' })).toContainElement(screen.getByTestId('icon'));
+    expect(screen.getByTestId('icon').closest('[aria-hidden="true"]')).not.toBeNull();
+  });
 });

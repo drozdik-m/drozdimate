@@ -1,0 +1,8 @@
+.Calculation {
+  margin-block: var(--space-4);
+
+  // A link leads here, so the text does not touch the edge of the window
+  button {
+    scroll-margin-block-start: var(--space-4);
+  }
+}

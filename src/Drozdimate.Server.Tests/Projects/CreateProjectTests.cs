@@ -84,7 +84,8 @@ public sealed class CreateProjectTests(ITestOutputHelper testOutputHelper) : IAs
         // Assert
         var model = await response.Content.ReadFromJsonAsync<ProjectModel>(TestContext.Current.CancellationToken);
         Assert.NotNull(model);
-        Assert.Equal(20, model.Warranty);
+        Assert.Equal(ProjectLimits.WarrantyDefault, model.Warranty);
+        Assert.Equal(ProjectLimits.WarrantyDefault, Warranty.Default.Value);
 
         var stored = await ProjectTestData.FindProjectAsync(app, model.Id);
         Assert.NotNull(stored);

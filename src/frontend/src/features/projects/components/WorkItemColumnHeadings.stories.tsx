@@ -63,6 +63,6 @@ export const NoteOpen: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'About Expected' }));
     const note = await screen.findByRole('dialog', { name: 'About Expected' });
     await waitFor(() => expect(within(note).getByText('The effort to plan with, calculated from your three numbers.')).toBeVisible());
-    await expect(within(note).getByRole('link', { name: 'How it is calculated' })).toHaveAttribute('href', '/projects/demo/settings#calculation');
+    await expect(within(note).getByRole('link', { name: 'How it is calculated' })).toHaveAttribute('href', '/projects/demo/settings/estimation#calculation');
   },
 };

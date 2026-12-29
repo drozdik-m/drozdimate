@@ -16,6 +16,8 @@ export { CreateProjectDialog, type CreateProjectDialogProps } from './components
 export { ProjectDocumentName, type ProjectDocumentNameProps } from './components/ProjectDocumentName';
 export { ProjectName, type ProjectNameProps } from './components/ProjectName';
 export { ProjectList, type ProjectListProps } from './components/ProjectList';
+export { EstimationSettingsPage, type EstimationSettingsPageProps } from './pages/EstimationSettingsPage';
+export { GeneralSettingsPage, type GeneralSettingsPageProps } from './pages/GeneralSettingsPage';
 export { NewProjectDocumentPage, type NewProjectDocumentPageProps } from './pages/NewProjectDocumentPage';
 export { ProjectAreasPage, type ProjectAreasPageProps } from './pages/ProjectAreasPage';
 export { ProjectBoundariesPage, type ProjectBoundariesPageProps } from './pages/ProjectBoundariesPage';
@@ -26,4 +28,7 @@ export { ProjectLayout, type ProjectLayoutProps } from './pages/ProjectLayout';
 export { ProjectRisksPage, type ProjectRisksPageProps } from './pages/ProjectRisksPage';
 export { ProjectSettingsPage, type ProjectSettingsPageProps } from './pages/ProjectSettingsPage';
 export { ProjectWorkItemsPage, type ProjectWorkItemsPageProps } from './pages/ProjectWorkItemsPage';
+export { RisksSettingsPage, type RisksSettingsPageProps } from './pages/RisksSettingsPage';
+export { WarrantySettingsPage, type WarrantySettingsPageProps } from './pages/WarrantySettingsPage';
 export { projectSections } from './sections';
+export { settingsPages } from './settingsPages';

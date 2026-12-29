@@ -11,7 +11,7 @@ likelihoods, impacts and responses are those of FR-008, FR-009 and FR-018 and ar
 
 **Introduction**
 
-> A risk is something that may or may not happen. In "Risks", you place each one in a matrix instead of guessing hours directly.
+> A risk is something that may or may not happen. In the project's Risks, you place each one in a matrix instead of guessing hours directly.
 >
 > The scales are the same in every project and cannot be changed.
 

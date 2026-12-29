@@ -6,6 +6,8 @@ import { AdminPage } from '@/features/admin';
 import { AuthenticatedLayout, currentUserQuery, requireRole, SignInFailedPage, toSignInFailureReason } from '@/features/auth';
 import { HomePage } from '@/features/home';
 import {
+  EstimationSettingsPage,
+  GeneralSettingsPage,
   NewProjectDocumentPage,
   projectAreasQuery,
   ProjectBoundariesPage,
@@ -26,6 +28,9 @@ import {
   ProjectSettingsPage,
   ProjectWorkItemsPage,
   projectWorkItemsQuery,
+  RisksSettingsPage,
+  settingsPages,
+  WarrantySettingsPage,
 } from '@/features/projects';
 import { ApiError } from '@/lib/api/errors';
 import { AppErrorComponent, AppNotFoundComponent, SectionErrorComponent } from './errorComponent';
@@ -265,13 +270,71 @@ const projectRisksRoute = createRoute({
   },
 });
 
+/** The settings of a project. Its pages are children, so each adds its crumb after "Settings" */
 const projectSettingsRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: 'settings',
   staticData: { breadcrumb: projectSections.settings },
+  component: Outlet,
+});
+
+const projectSettingsIndexRoute = createRoute({
+  getParentRoute: () => projectSettingsRoute,
+  path: '/',
+  staticData: { breadcrumb: 'inherited' },
   component: function ProjectSettingsRoute() {
-    const { projectId } = projectSettingsRoute.useParams();
+    const { projectId } = projectSettingsIndexRoute.useParams();
     return <ProjectSettingsPage projectId={projectId} />;
+  },
+});
+
+const generalSettingsRoute = createRoute({
+  getParentRoute: () => projectSettingsRoute,
+  path: settingsPages.general.path,
+  staticData: { breadcrumb: settingsPages.general },
+  component: function GeneralSettingsRoute() {
+    const { projectId } = generalSettingsRoute.useParams();
+    return <GeneralSettingsPage projectId={projectId} />;
+  },
+});
+
+const estimationSettingsRoute = createRoute({
+  getParentRoute: () => projectSettingsRoute,
+  path: settingsPages.estimation.path,
+  staticData: { breadcrumb: settingsPages.estimation },
+  component: function EstimationSettingsRoute() {
+    const { projectId } = estimationSettingsRoute.useParams();
+    return <EstimationSettingsPage projectId={projectId} />;
+  },
+});
+
+const risksSettingsRoute = createRoute({
+  getParentRoute: () => projectSettingsRoute,
+  path: settingsPages.risks.path,
+  staticData: { breadcrumb: settingsPages.risks },
+  component: function RisksSettingsRoute() {
+    const { projectId } = risksSettingsRoute.useParams();
+    return <RisksSettingsPage projectId={projectId} />;
+  },
+});
+
+const warrantySettingsRoute = createRoute({
+  getParentRoute: () => projectSettingsRoute,
+  path: settingsPages.warranty.path,
+  staticData: { breadcrumb: settingsPages.warranty },
+  component: function WarrantySettingsRoute() {
+    const { projectId } = warrantySettingsRoute.useParams();
+    return <WarrantySettingsPage projectId={projectId} />;
+  },
+});
+
+/** An unknown page of Settings falls back to the overview */
+const unknownSettingsRoute = createRoute({
+  getParentRoute: () => projectSettingsRoute,
+  path: '$',
+  staticData: { breadcrumb: 'inherited' },
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: '/projects/$projectId/settings', params: { projectId: params.projectId }, replace: true });
   },
 });
 
@@ -297,7 +360,14 @@ export const routeTree = rootRoute.addChildren([
       projectAreasRoute,
       projectWorkItemsRoute,
       projectRisksRoute,
-      projectSettingsRoute,
+      projectSettingsRoute.addChildren([
+        projectSettingsIndexRoute,
+        generalSettingsRoute,
+        estimationSettingsRoute,
+        risksSettingsRoute,
+        warrantySettingsRoute,
+        unknownSettingsRoute,
+      ]),
       projectUnknownSectionRoute,
     ]),
   ]),

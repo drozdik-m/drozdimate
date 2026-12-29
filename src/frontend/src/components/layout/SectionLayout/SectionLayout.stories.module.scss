@@ -2,3 +2,15 @@
   padding: var(--space-4);
   border: var(--border-width) dashed var(--color-border-subtle);
 }
+
+// As high as the header, the breadcrumbs and the name of a project
+.Above {
+  block-size: calc(var(--space-8) * 3);
+  margin-block-end: var(--space-4);
+  border: var(--border-width) dashed var(--color-border-subtle);
+}
+
+// Higher than any window, so the page scrolls
+.Tall {
+  min-block-size: 200dvh;
+}

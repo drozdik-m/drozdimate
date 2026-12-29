@@ -151,8 +151,8 @@ export function RiskDetailsPanel({
             <p className={styles.Text}>
               <Link
                 className={styles.Rated}
-                href={`/projects/${projectId}/settings#risks`}
-                render={<RouterLink to="/projects/$projectId/settings" params={{ projectId }} hash="risks" />}
+                href={`/projects/${projectId}/settings/risks`}
+                render={<RouterLink to="/projects/$projectId/settings/risks" params={{ projectId }} state={{ focusHeading: true }} />}
               >
                 How risks are rated
               </Link>

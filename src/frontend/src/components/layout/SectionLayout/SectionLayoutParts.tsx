@@ -2,11 +2,13 @@ import { Collapsible } from '@base-ui/react/collapsible';
 import { mergeProps } from '@base-ui/react/merge-props';
 import { useRender } from '@base-ui/react/use-render';
 import { ChevronRight } from 'lucide-react';
-import { Children, useLayoutEffect, useRef, type ComponentPropsWithRef, type ReactElement, type ReactNode } from 'react';
+import { Children, useRef, type ComponentPropsWithRef, type ReactElement, type ReactNode } from 'react';
 import { IconButton } from '@/components/ui/Button';
 import { Tooltip } from '@/components/ui/Tooltip';
 import { cx } from '@/lib/cx';
 import styles from './SectionLayout.module.scss';
+import { useCurrentInSight } from './useCurrentInSight';
+import { useRoomBelow } from './useRoomBelow';
 
 type DivProps = ComponentPropsWithRef<'div'>;
 
@@ -15,16 +17,24 @@ export function SectionLayoutRoot({ className, ...props }: DivProps) {
   return <div {...props} className={cx(styles.Root, className)} />;
 }
 
-export interface SectionLayoutNavProps extends Omit<ComponentPropsWithRef<'nav'>, 'aria-label'> {
+export interface SectionLayoutNavProps extends Omit<ComponentPropsWithRef<'nav'>, 'aria-label' | 'ref'> {
   /** Names the menu for screen readers, such as "Project sections" */
   'aria-label': string;
   children: ReactNode;
 }
 
-/** The section menu: a row that scrolls inside itself on small screens, a column on the left from md */
+/**
+ * The section menu: a row that scrolls inside itself on small screens, a column on the left from lg.
+ * The column is at most as high as the room below its top edge and then scrolls inside itself too (014 FR-019).
+ */
 export function SectionLayoutNav({ className, children, ...props }: SectionLayoutNavProps) {
+  const navRef = useRef<HTMLElement>(null);
+  // First the height, then what is in sight
+  useRoomBelow(navRef);
+  useCurrentInSight(navRef);
+
   return (
-    <nav {...props} className={cx(styles.Nav, className)}>
+    <nav {...props} ref={navRef} className={cx(styles.Nav, className)}>
       <ul className={styles.List}>{children}</ul>
     </nav>
   );
@@ -128,35 +138,11 @@ export function SectionLayoutNavGroup({
   );
 }
 
-/** The list scrolls inside itself. Whenever another entry becomes the current one, the list brings it into sight and the page stays where it is */
+/** The entries of a group. A long list scrolls inside itself */
 function SubList({ children }: { children: ReactNode }) {
   const listRef = useRef<HTMLUListElement>(null);
 
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    if (!list) {
-      return;
-    }
-
-    let shown: Element | null = null;
-    const showCurrent = () => {
-      const current = list.querySelector('[aria-current="page"]');
-      if (current && current !== shown) {
-        const entry = current.getBoundingClientRect();
-        const box = list.getBoundingClientRect();
-        // Half an entry of room, so its frame is not cut and the next entry shows that the list goes on
-        const room = entry.height / 2;
-        list.scrollTop += Math.min(0, entry.top - room - box.top) + Math.max(0, entry.bottom + room - box.bottom);
-      }
-      shown = current;
-    };
-    showCurrent();
-
-    // A router link sets aria-current itself, so the change is not visible in the properties here
-    const observer = new MutationObserver(showCurrent);
-    observer.observe(list, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-current'] });
-    return () => observer.disconnect();
-  }, []);
+  useCurrentInSight(listRef);
 
   return (
     <ul ref={listRef} className={styles.SubList}>
@@ -165,7 +151,7 @@ function SubList({ children }: { children: ReactNode }) {
   );
 }
 
-export interface SectionLayoutNavSubItemProps extends Omit<SectionLayoutNavItemProps, 'icon' | 'children'> {
+export interface SectionLayoutNavSubItemProps extends Omit<SectionLayoutNavItemProps, 'children'> {
   /** The name of the entry, shown on one line */
   children: string;
   /** Marks the entry with an icon; screen readers hear the text after the name */
@@ -173,7 +159,7 @@ export interface SectionLayoutNavSubItemProps extends Omit<SectionLayoutNavItemP
 }
 
 /** One entry of a group. A name that does not fit is cut, and its tooltip shows it in full */
-export function SectionLayoutNavSubItem({ current, render, className, children, mark, ...props }: SectionLayoutNavSubItemProps) {
+export function SectionLayoutNavSubItem({ current, icon, render, className, children, mark, ...props }: SectionLayoutNavSubItemProps) {
   const labelRef = useRef<HTMLSpanElement>(null);
   const link = useRender({
     defaultTagName: 'a',
@@ -184,6 +170,11 @@ export function SectionLayoutNavSubItem({ current, render, className, children, 
         ...(current && { 'aria-current': 'page' as const }),
         children: (
           <>
+            {icon && (
+              <span className={styles.Icon} aria-hidden="true">
+                {icon}
+              </span>
+            )}
             <span ref={labelRef} className={styles.SubLabel}>
               {children}
             </span>

@@ -11,7 +11,7 @@ export interface DeleteProjectAreaProps {
   project: Pick<Project, 'id' | 'name'>;
 }
 
-/** The danger area of Settings: deletes the project for every member after two confirmations (FR-029 to FR-032) */
+/** The danger area of the General settings: deletes the project for every member after two confirmations (FR-029 to FR-032) */
 export function DeleteProjectArea({ project }: DeleteProjectAreaProps) {
   const navigate = useNavigate();
   const toast = useToast();
@@ -35,9 +35,9 @@ export function DeleteProjectArea({ project }: DeleteProjectAreaProps) {
 
   return (
     <section className={styles.Root} aria-labelledby="delete-project-heading">
-      <h2 id="delete-project-heading" className={styles.Heading}>
+      <h3 id="delete-project-heading" className={styles.Heading}>
         Delete project
-      </h2>
+      </h3>
       <p className={styles.Text}>
         Deleting removes the project and its description for every member. This cannot be undone.
       </p>

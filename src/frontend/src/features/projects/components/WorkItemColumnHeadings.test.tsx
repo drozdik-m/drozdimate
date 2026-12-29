@@ -30,6 +30,6 @@ describe('WorkItemColumnHeadings', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'About Expected' }));
 
     const note = await screen.findByRole('dialog', { name: 'About Expected' });
-    expect(within(note).getByRole('link', { name: 'How it is calculated' })).toHaveAttribute('href', '/projects/p1/settings#calculation');
+    expect(within(note).getByRole('link', { name: 'How it is calculated' })).toHaveAttribute('href', '/projects/p1/settings/estimation#calculation');
   });
 });

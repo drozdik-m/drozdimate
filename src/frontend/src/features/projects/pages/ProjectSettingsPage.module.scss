@@ -3,29 +3,11 @@
 .Root {
   display: flex;
   flex-direction: column;
-  gap: var(--space-7);
-  max-inline-size: calc(var(--space-8) * 10);
-}
-
-.Section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
 }
 
 .Heading {
   margin: 0;
-
-  // Links lead here, so the text does not touch the edge of the window
-  scroll-margin-block-start: var(--space-4);
   font-size: var(--font-size-xl);
   line-height: var(--line-height-tight);
-}
-
-.Calculation {
-  margin-block: var(--space-4);
-
-  button {
-    scroll-margin-block-start: var(--space-4);
-  }
 }

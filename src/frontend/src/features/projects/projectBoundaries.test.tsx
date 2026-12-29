@@ -8,6 +8,7 @@ import type { components } from '@/lib/api/schema';
 import { boundariesServer, boundary } from '@/test/boundariesServer';
 import { documentsServer, storedDocument } from '@/test/documentsServer';
 import { anonymousUser, currentUser, defaultEstimationModel, defaultWarrantyModel, problem, projectList, server } from '@/test/msw';
+import { goToSection } from '@/test/projectMenu';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import type { LinkedRisks } from '@/test/risksServer';
 import type { Boundary, BoundaryType } from './api';
@@ -81,7 +82,6 @@ const handleOf = (name: string) => screen.getByRole('button', { name: `Move ${na
 const textInput = (name: string) => screen.getByRole('textbox', { name: `Text of ${name}` });
 const newInput = (noun = 'constraint') => screen.getByRole('textbox', { name: `New ${noun}` });
 const groupToggle = (name: string) => screen.getByRole('button', { name });
-const go = (name: string) => userEvent.click(within(screen.getByRole('navigation', { name: 'Project sections' })).getByRole('link', { name }));
 
 /** The texts on screen in one group */
 const shown = (group = 'Constraints') =>
@@ -300,9 +300,9 @@ describe('User Story 1: listing boundaries', () => {
     await waitFor(() => expect(action('Add assumption')).toHaveFocus());
     expect(screen.getByText('No assumptions yet')).toBeInTheDocument();
 
-    await go('Documents');
+    await goToSection('Documents');
     await screen.findByRole('heading', { level: 2, name: 'Documents' });
-    await go('Boundaries');
+    await goToSection('Boundaries');
     await screen.findByRole('button', { name: 'Undo delete (3)' });
     await undo('"No import"');
     await undo('"Texts supplied"');
@@ -388,21 +388,21 @@ describe('User Story 1: listing boundaries', () => {
     const { fake, router } = await start(sample());
     const release = fake.hold();
     await edit('Two languages', 'Three languages');
-    await go('Settings');
+    await goToSection('Settings');
     expect(router.state.location.pathname).toBe(path);
     release();
     await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${projectId}/settings`));
     expect(fake.texts('constraint')).toContain('Three languages');
 
-    await go('Boundaries');
+    await goToSection('Boundaries');
     await screen.findByRole('button', { name: 'Constraints' });
     fake.fail('text', { status: 400 });
     await edit('EU hosting', 'Lost{Enter}');
     await screen.findByText('Not saved.');
-    await go('Settings');
+    await goToSection('Settings');
     await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${projectId}/settings`));
-    await go('Boundaries');
+    await goToSection('Boundaries');
     await waitFor(() => expect(shown()).toContain('EU hosting'));
   });
 
@@ -632,7 +632,7 @@ describe('User Story 3: details and source', () => {
     await waitFor(() => expect(fake.byText('Two languages').sourceDocumentId).toBe(brief.id));
     expect(await box('Two languages')).toBeInvalid();
 
-    await go('Settings');
+    await goToSection('Settings');
     expect(await screen.findByRole('alertdialog')).toBeInTheDocument();
     expect(fake.actions()).toEqual(['source']);
   });

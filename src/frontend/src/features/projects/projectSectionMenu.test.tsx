@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
 import { routeTree } from '@/app/router/routes';
 import { documentsServer, storedDocument } from '@/test/documentsServer';
 import { currentUser, defaultEstimationModel, defaultWarrantyModel, server } from '@/test/msw';
+import { goToSection, goToSettingsPage, sectionLink, settingsPageLink } from '@/test/projectMenu';
 import { renderWithRouter } from '@/test/renderWithRouter';
 
 const gardenId = '0193f0b6-0000-7000-8000-000000000001';
@@ -63,11 +64,12 @@ describe('the sections', () => {
 
   it('opens Risks from its entry', async () => {
     const { router } = start('settings');
-    await userEvent.click(await link('Risks'));
+    await menu();
+    await goToSection('Risks');
 
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${gardenId}/risks`));
     expect(await screen.findByRole('heading', { level: 2, name: 'Risks' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/projects/${gardenId}/risks`);
-    expect(await link('Risks')).toHaveAttribute('aria-current', 'page');
+    expect(sectionLink('Risks')).toHaveAttribute('aria-current', 'page');
   });
 });
 
@@ -126,7 +128,7 @@ describe('the submenu of the documents', () => {
     await screen.findByRole('heading', { level: 2, name: 'Areas' });
     expect(await arrow('Show documents')).toBeInTheDocument();
     await userEvent.click(await link('Settings'));
-    await screen.findByRole('heading', { level: 2, name: 'Delete project' });
+    await screen.findByRole('heading', { level: 2, name: 'Settings' });
     expect(await arrow('Show documents')).toBeInTheDocument();
 
     await userEvent.click(await link('Documents'));
@@ -166,12 +168,98 @@ describe('the submenu of the documents', () => {
   it('has no arrow without documents, and gets one with the first', async () => {
     const { fake } = start('documents/new', documentsServer());
     await userEvent.type(await screen.findByRole('textbox', { name: /^Name/ }), 'Notes');
-    expect(within(await menu()).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(await menu()).queryByRole('button', { name: /documents$/ })).not.toBeInTheDocument();
 
     await userEvent.keyboard('{Enter}');
 
     expect(await link('Notes')).toHaveAttribute('aria-current', 'page');
     expect(fake.names()).toEqual(['Notes']);
+  });
+});
+
+describe('the submenu of Settings', () => {
+  const settingsArrow = async (name: 'Show settings pages' | 'Hide settings pages') => within(await menu()).findByRole('button', { name });
+  /** The entries shown below "Settings", the last section; none while folded */
+  const pages = async () => {
+    const names = within(await menu())
+      .getAllByRole('link')
+      .map((entry) => entry.textContent);
+    return names.slice(names.indexOf('Settings') + 1);
+  };
+  const allPages = ['General', 'Estimation', 'Risks', 'Warranty'];
+  const settingsPath = `/projects/${gardenId}/settings`;
+
+  it('is folded in another section, and the arrow unfolds it without leaving the page', async () => {
+    const { router } = start('areas');
+    expect(await settingsArrow('Show settings pages')).toHaveAttribute('aria-expanded', 'false');
+    expect(await pages()).toEqual([]);
+
+    await userEvent.click(await settingsArrow('Show settings pages'));
+
+    expect(await pages()).toEqual(allPages);
+    expect(router.state.location.pathname).toBe(`/projects/${gardenId}/areas`);
+  });
+
+  it('unfolds with the link, also on the overview itself', async () => {
+    const { router } = start('areas');
+    await menu();
+    await goToSection('Settings');
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(settingsPath));
+    expect(await pages()).toEqual(allPages);
+    expect(sectionLink('Settings')).toHaveAttribute('aria-current', 'page');
+
+    await userEvent.click(await settingsArrow('Hide settings pages'));
+    await goToSection('Settings');
+    expect(await settingsArrow('Hide settings pages')).toBeInTheDocument();
+  });
+
+  it('is unfolded at the address of a page, whose entry is the current one, and not the section with the same name', async () => {
+    const { router } = start('settings/risks');
+    await screen.findByRole('heading', { level: 2, name: 'Risks' });
+
+    expect(settingsPageLink('Risks')).toHaveAttribute('aria-current', 'page');
+    expect(sectionLink('Risks')).not.toHaveAttribute('aria-current');
+    expect(sectionLink('Settings')).toHaveAttribute('aria-current', 'true');
+
+    await goToSettingsPage('Warranty');
+    await screen.findByRole('heading', { level: 2, name: 'Warranty' });
+    expect(router.state.location.pathname).toBe(`${settingsPath}/warranty`);
+    expect(settingsPageLink('Warranty')).toHaveAttribute('aria-current', 'page');
+    expect(settingsPageLink('Risks')).not.toHaveAttribute('aria-current');
+  });
+
+  it('marks "Settings" while it is folded with a page open', async () => {
+    start('settings/general');
+    await userEvent.click(await settingsArrow('Hide settings pages'));
+
+    await waitFor(async () => expect(await pages()).toEqual([]));
+    expect(sectionLink('Settings')).toHaveAttribute('aria-current', 'true');
+  });
+
+  it('folds without the documents, and they without it', async () => {
+    start('settings');
+    expect(await arrow('Show documents')).toBeInTheDocument();
+    expect(await settingsArrow('Hide settings pages')).toBeInTheDocument();
+
+    await userEvent.click(await arrow('Show documents'));
+    await userEvent.click(await settingsArrow('Hide settings pages'));
+
+    expect(await arrow('Hide documents')).toBeInTheDocument();
+    expect(await settingsArrow('Show settings pages')).toBeInTheDocument();
+  });
+
+  it('is reached with Tab: the link, the arrow, then the entries', async () => {
+    start('settings');
+    await screen.findByRole('heading', { level: 2, name: 'Settings' });
+    act(() => sectionLink('Settings').focus());
+
+    await userEvent.tab();
+    expect(await settingsArrow('Hide settings pages')).toHaveFocus();
+    for (const name of allPages) {
+      await userEvent.tab();
+      expect(settingsPageLink(name)).toHaveFocus();
+    }
   });
 });
 
@@ -189,7 +277,7 @@ describe('while the documents are not known', () => {
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Areas' })).toBeInTheDocument();
     expect(await link('Documents')).toBeInTheDocument();
-    expect(within(await menu()).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(await menu()).queryByRole('button', { name: /documents$/ })).not.toBeInTheDocument();
     answer?.();
   });
 
@@ -199,7 +287,7 @@ describe('while the documents are not known', () => {
     const { router } = start('areas', fake);
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Areas' })).toBeInTheDocument();
-    expect(within(await menu()).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(await menu()).queryByRole('button', { name: /documents$/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 
     await userEvent.click(await link('Documents'));

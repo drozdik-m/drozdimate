@@ -919,6 +919,15 @@ Visual rules:
 - `'none'` is for pages outside the application, such as sign-in errors. `'inherited'` is for index routes and
   redirects. A new `'none'` needs the user's approval.
 
+### Project settings
+
+- A setting of a project MUST stand on the settings page of its topic, or on a new one. The entry of a page in
+  `settingsPages` gives it its heading, its menu entry, its crumb and its card on the Settings overview.
+- A settings page MUST offer "Use default", or "Use defaults" when it has several settings. The action fills in the
+  values of a new project, stores nothing before "Save", and is unavailable while the fields already hold them.
+- The defaults stand in the server's `*Limits` and are repeated in the feature's `limits.ts`.
+- Values without a default, such as the project name, and pages for reading only are exempt from "Use default".
+
 ### Frontend tests
 
 - Vitest with React Testing Library and user-event; MSW mocks the API at the network level.
@@ -958,6 +967,7 @@ Constitution Check for every plan:
 - [ ] Needed UI components are listed, with Storybook and a review checkpoint before pages.
 - [ ] Styles and tokens use relative units only; no `px` anywhere in styles.
 - [ ] Every new page declares its breadcrumb; the plan lists text, icon and parent.
+- [ ] Every new project setting has a settings page with "Use default"; the plan names the page and the default.
 - [ ] Frontend uses generated API types, TanStack Query, no `any`, no business rules in components.
 - [ ] Open decisions are listed as questions for the user, not assumed.
 
@@ -973,4 +983,4 @@ Constitution Check for every plan:
   principle, explains why, and the user approves it.
 - Reviews (human or `/code-review`) check changes against these principles.
 
-**Version**: 1.9.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-28
+**Version**: 1.10.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-29

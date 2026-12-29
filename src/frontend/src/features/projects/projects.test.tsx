@@ -233,7 +233,7 @@ function projectServer(initial: Project) {
 }
 
 describe('project settings', () => {
-  const settingsPath = `/projects/${gardenId}/settings`;
+  const settingsPath = `/projects/${gardenId}/settings/general`;
 
   async function openSettings(project = garden) {
     const fake = projectServer(project);
@@ -367,8 +367,8 @@ describe('project deletion', () => {
   async function openDeleteDialog() {
     const fake = projectServer(garden);
     server.use(currentUser(), ...fake.handlers);
-    const rendered = renderWithRouter(routeTree, { initialPath: `/projects/${gardenId}/settings` });
-    await screen.findByRole('heading', { level: 2, name: 'Delete project' });
+    const rendered = renderWithRouter(routeTree, { initialPath: `/projects/${gardenId}/settings/general` });
+    await screen.findByRole('heading', { level: 3, name: 'Delete project' });
     await userEvent.click(screen.getByRole('button', { name: 'Delete project' }));
     const dialog = await screen.findByRole('alertdialog', { name: 'Delete Garden?' });
     return { ...rendered, fake, dialog };
@@ -387,7 +387,7 @@ describe('project deletion', () => {
 
     await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
     expect(fake.deletes).toHaveLength(0);
-    expect(router.state.location.pathname).toBe(`/projects/${gardenId}/settings`);
+    expect(router.state.location.pathname).toBe(`/projects/${gardenId}/settings/general`);
   });
 
   it('sends nothing when cancelled at step 2', async () => {
@@ -417,7 +417,7 @@ describe('project deletion', () => {
   it('goes home after a delete even with an edited name, without asking', async () => {
     const fake = projectServer(garden);
     server.use(currentUser(), ...fake.handlers);
-    const { router } = renderWithRouter(routeTree, { initialPath: `/projects/${gardenId}/settings` });
+    const { router } = renderWithRouter(routeTree, { initialPath: `/projects/${gardenId}/settings/general` });
     await userEvent.type(await screen.findByRole('textbox', { name: /Project name/ }), ' 2027');
     await userEvent.click(screen.getByRole('button', { name: 'Delete project' }));
 
@@ -436,7 +436,7 @@ describe('project deletion', () => {
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('The project could not be deleted. Try again.');
     expect(dialog).toBeVisible();
-    expect(router.state.location.pathname).toBe(`/projects/${gardenId}/settings`);
+    expect(router.state.location.pathname).toBe(`/projects/${gardenId}/settings/general`);
   });
 });
 
@@ -471,7 +471,7 @@ describe('project sections', () => {
     await userEvent.click((await sections()).settings);
 
     await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${gardenId}/settings`));
-    expect(await screen.findByRole('textbox', { name: /Project name/ })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'Settings' })).toBeInTheDocument();
     expect((await sections()).settings).toHaveAttribute('aria-current', 'page');
 
     router.history.back();
@@ -493,13 +493,13 @@ describe('project sections', () => {
   });
 
   it('asks before switching sections with unsaved text', async () => {
-    const { router } = renderProject(`/projects/${gardenId}/settings`);
+    const { router } = renderProject(`/projects/${gardenId}/settings/general`);
     await userEvent.type(await screen.findByRole('textbox', { name: /Project name/ }), ' draft');
 
     await userEvent.click((await sections()).documents);
 
     const dialog = await screen.findByRole('alertdialog', { name: 'Leave without saving?' });
-    expect(router.state.location.pathname).toBe(`/projects/${gardenId}/settings`);
+    expect(router.state.location.pathname).toBe(`/projects/${gardenId}/settings/general`);
 
     await userEvent.click(within(dialog).getByRole('button', { name: 'Leave without saving' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${gardenId}/documents`));

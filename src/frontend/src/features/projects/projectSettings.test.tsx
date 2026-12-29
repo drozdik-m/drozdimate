@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
 import { routeTree } from '@/app/router/routes';
 import type { components } from '@/lib/api/schema';
 import { currentUser, defaultEstimationModel, defaultWarrantyModel, noDocuments, problem, projectList, server } from '@/test/msw';
+import { goToSection, goToSettingsPage } from '@/test/projectMenu';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { workItem, workItemsServer } from '@/test/workItemsServer';
 import type { WorkItem } from './api';
@@ -70,52 +71,154 @@ function settingsServer(items: readonly WorkItem[] = [{ ...workItem('Gateway', a
   return { state, change, changeWarranty, handlers };
 }
 
-async function openSettings(hash = '', items?: readonly WorkItem[]) {
+type PageName = 'General' | 'Estimation' | 'Risks' | 'Warranty';
+const addressOf = (page: PageName) => `${settingsPath}/${page.toLowerCase()}`;
+const pageHeading = (name: string) => screen.findByRole('heading', { level: 2, name });
+
+/** Opens a page of Settings by its address */
+async function openPage(page: PageName, { hash = '', items }: { hash?: string; items?: readonly WorkItem[] } = {}) {
   const fake = settingsServer(items);
   server.use(currentUser(), projectList(), ...fake.handlers);
-  const rendered = renderWithRouter(routeTree, { initialPath: settingsPath + hash });
-  await screen.findByRole('heading', { level: 2, name: 'Estimation' });
-  return { ...rendered, fake };
+  const rendered = renderWithRouter(routeTree, { initialPath: addressOf(page) + hash });
+  await pageHeading(page);
+  /** Moves on to another address, as a link does */
+  const goTo = (path: string) => act(() => rendered.router.history.push(path));
+  return { ...rendered, fake, goTo };
 }
 
-const heading = () => screen.getByRole('heading', { level: 2, name: 'Estimation' });
 const calculation = () => screen.getByRole('button', { name: 'How it is calculated' });
 
-describe('User Story 4: the places that notes link to', () => {
-  it('shows the estimation part between the name and "Delete project", with the calculation closed', async () => {
-    await openSettings();
+describe('Feature 014: the pages of Settings', () => {
+  // What tells the content of a page
+  const content = {
+    General: () => screen.queryByRole('textbox', { name: /Project name/ }),
+    Estimation: () => screen.queryByRole('textbox', { name: 'Correlation between items' }),
+    Risks: () => screen.queryByRole('heading', { level: 3, name: 'The matrix' }),
+    Warranty: () => screen.queryByRole('textbox', { name: 'Warranty (%)' }),
+  };
+  const pages = Object.keys(content) as PageName[];
 
-    expect(screen.getAllByRole('heading', { level: 2 }).map((element) => element.textContent)).toEqual([
-      'Name',
-      'Estimation',
-      'Risks',
-      'Warranty',
-      'Delete project',
-    ]);
-    expect(screen.getByText(/These numbers control how wide the ranges are/)).toBeInTheDocument();
-    expect(calculation()).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByRole('link', { name: /Steve McConnell/ })).toHaveAttribute('target', '_blank');
+  it.each(pages)('%s holds its own content and nothing of the others', async (page) => {
+    await openPage(page);
+
+    expect(pages.filter((name) => content[name]() !== null)).toEqual([page]);
+    expect(screen.queryAllByRole('button', { name: 'Delete project' })).toHaveLength(page === 'General' ? 1 : 0);
     expect(document.body).toHaveFocus();
   });
 
-  it('focuses the estimation part for its link and leaves the calculation closed', async () => {
-    await openSettings('#estimation');
+  it('asks before another page opens, and "Stay" keeps the change', async () => {
+    const { router } = await openPage('Warranty');
+    const field = screen.getByRole('textbox', { name: 'Warranty (%)' });
+    await userEvent.clear(field);
+    await userEvent.type(field, '30');
+    await goToSettingsPage('Estimation');
 
-    await waitFor(() => expect(heading()).toHaveFocus());
+    expect(await screen.findAllByRole('alertdialog', { name: 'Leave without saving?' })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Stay' }));
+    expect(router.state.location.pathname).toBe(addressOf('Warranty'));
+    expect(field).toHaveValue('30');
+
+    await goToSettingsPage('Estimation');
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
+    expect(await pageHeading('Estimation')).toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
+  it('has no conflict when one page is saved after another', async () => {
+    const { fake } = await openPage('General');
+    await userEvent.type(screen.getByRole('textbox', { name: /Project name/ }), ' 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Save name' }));
+    await screen.findByText('Name saved');
+
+    await goToSettingsPage('Estimation');
+    await pageHeading('Estimation');
+    const correlation = screen.getByRole('textbox', { name: 'Correlation between items' });
+    await userEvent.clear(correlation);
+    await userEvent.type(correlation, '0.5');
+    await userEvent.click(screen.getByRole('button', { name: 'Save estimation settings' }));
+    await screen.findByText('Estimation settings saved');
+
+    await goToSettingsPage('Warranty');
+    await pageHeading('Warranty');
+    const warranty = screen.getByRole('textbox', { name: 'Warranty (%)' });
+    await userEvent.clear(warranty);
+    await userEvent.type(warranty, '30');
+    await userEvent.click(screen.getByRole('button', { name: 'Save warranty' }));
+    await screen.findByText('Warranty saved');
+
+    expect(fake.state.project).toMatchObject({ name: 'Shop 2', estimation: { correlation: 0.5 }, warranty: 30 });
+  });
+});
+
+describe('Feature 014: the overview', () => {
+  async function openOverview(hash = '') {
+    server.use(currentUser(), projectList(), ...settingsServer().handlers);
+    const rendered = renderWithRouter(routeTree, { initialPath: settingsPath + hash });
+    await pageHeading('Settings');
+    return rendered;
+  }
+
+  it('shows a card for each page and none of their content', async () => {
+    await openOverview();
+
+    const cards = within(screen.getByRole('list', { name: 'Settings pages' }));
+    expect(cards.getAllByRole('link').map((link) => link.textContent)).toEqual(['General', 'Estimation', 'Risks', 'Warranty']);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('opens a page from its card, with the focus on its heading', async () => {
+    const { router } = await openOverview();
+    await userEvent.click(within(screen.getByRole('list', { name: 'Settings pages' })).getByRole('link', { name: 'Risks' }));
+
+    await waitFor(async () => expect(await pageHeading('Risks')).toHaveFocus());
+    expect(router.state.location.pathname).toBe(addressOf('Risks'));
+  });
+
+  it.each(['#estimation', '#risks', '#calculation'])('opens for the earlier address with %s', async (hash) => {
+    await openOverview(hash);
+
+    expect(screen.getByRole('list', { name: 'Settings pages' })).toBeInTheDocument();
+    expect(document.body).toHaveFocus();
+  });
+
+  it('is asked about too before a change is lost', async () => {
+    const { router } = await openPage('General');
+    await userEvent.type(screen.getByRole('textbox', { name: /Project name/ }), ' 2');
+    await goToSection('Settings');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
+    expect(await pageHeading('Settings')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(settingsPath);
+  });
+});
+
+describe('User Story 4: the places that notes link to', () => {
+  it('introduces the estimation settings, with the calculation closed', async () => {
+    await openPage('Estimation');
+
+    expect(screen.getByText(/These numbers control how wide the ranges are/)).toBeInTheDocument();
     expect(calculation()).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('link', { name: /Steve McConnell/ })).toHaveAttribute('target', '_blank');
   });
 
   it('opens and focuses the calculation for its link', async () => {
-    await openSettings('#calculation');
+    await openPage('Estimation', { hash: '#calculation' });
 
     await waitFor(() => expect(calculation()).toHaveFocus());
     expect(calculation()).toHaveAttribute('aria-expanded', 'true');
   });
 
-  it('focuses the risks for their link, and explains them with the numbers of this project', async () => {
-    await openSettings('#risks');
+  it('ignores any other hash', async () => {
+    await openPage('Estimation', { hash: '#other' });
 
-    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Risks' })).toHaveFocus());
+    expect(document.body).toHaveFocus();
+    expect(calculation()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('explains risks with the numbers of this project', async () => {
+    await openPage('Risks');
+
     const part = screen.getByRole('region', { name: 'Risks' });
     expect((await within(part).findAllByText('about 100 MH')).length).toBeGreaterThan(0);
     expect(within(part).getByRole('link', { name: 'Risks' })).toHaveAttribute('href', `/projects/${project.id}/risks`);
@@ -127,27 +230,17 @@ describe('User Story 4: the places that notes link to', () => {
     const fake = settingsServer();
     server.use(currentUser(), projectList(), ...fake.handlers);
     server.use(http.get('*/api/projects/:id/work-items', () => problem(500)));
-    renderWithRouter(routeTree, { initialPath: settingsPath });
+    renderWithRouter(routeTree, { initialPath: addressOf('Risks') });
     const part = await screen.findByRole('region', { name: 'Risks' });
     expect(within(part).getAllByText('High').length).toBeGreaterThan(0);
     expect(within(part).queryByText(/^about/)).not.toBeInTheDocument();
-  });
-
-  it('ignores any other hash', async () => {
-    await openSettings('#other');
-
-    expect(document.body).toHaveFocus();
-    expect(calculation()).toHaveAttribute('aria-expanded', 'false');
   });
 });
 
 describe('User Story 5: tuning the calculation', () => {
   const correlation = () => screen.getByRole('textbox', { name: 'Correlation between items' });
   const divisor = () => screen.getByRole('textbox', { name: 'Spread divisor' });
-  const nameField = () => screen.getByRole('textbox', { name: /Project name/ });
   const save = () => screen.getByRole('button', { name: 'Save estimation settings' });
-  const go = (name: string) =>
-    userEvent.click(within(screen.getByRole('navigation', { name: 'Project sections' })).getByRole('link', { name }));
 
   async function retype(field: HTMLElement, text: string) {
     await userEvent.clear(field);
@@ -157,7 +250,7 @@ describe('User Story 5: tuning the calculation', () => {
   }
 
   it('shows the defaults of a new project', async () => {
-    await openSettings();
+    await openPage('Estimation');
 
     expect(correlation()).toHaveValue('0.2');
     expect(divisor()).toHaveValue('6');
@@ -166,7 +259,7 @@ describe('User Story 5: tuning the calculation', () => {
   });
 
   it('stores numbers typed with a comma or a point, and confirms with a message', async () => {
-    const { fake } = await openSettings();
+    const { fake } = await openPage('Estimation');
     await retype(correlation(), '0,4');
     await retype(divisor(), '2.6');
     await userEvent.click(screen.getByRole('radio', { name: '95 %' }));
@@ -178,7 +271,7 @@ describe('User Story 5: tuning the calculation', () => {
   });
 
   it.each(['', '1.01', '0.255', 'some'])('stores nothing for the correlation "%s" and says what is allowed', async (text) => {
-    const { fake } = await openSettings();
+    const { fake } = await openPage('Estimation');
     await retype(correlation(), text);
     await userEvent.click(save());
 
@@ -188,7 +281,7 @@ describe('User Story 5: tuning the calculation', () => {
   });
 
   it('fills in the defaults, which are stored only with "Save"', async () => {
-    const { fake } = await openSettings();
+    const { fake } = await openPage('Estimation');
     await retype(divisor(), '2');
     await userEvent.click(save());
     await screen.findByText('Estimation settings saved');
@@ -202,7 +295,7 @@ describe('User Story 5: tuning the calculation', () => {
   });
 
   it('keeps typed values when someone else changed the settings, and loads theirs on request', async () => {
-    const { fake } = await openSettings();
+    const { fake } = await openPage('Estimation');
     fake.change({ correlation: 0.3 });
     await retype(correlation(), '0.5');
     await userEvent.click(save());
@@ -216,43 +309,8 @@ describe('User Story 5: tuning the calculation', () => {
     await waitFor(() => expect(correlation()).toHaveValue('0.3'));
   });
 
-  it('asks once before leaving two changed forms, and staying keeps both', async () => {
-    const { router } = await openSettings();
-    await userEvent.type(nameField(), ' 2');
-    await retype(correlation(), '0.5');
-    await go('Documents');
-
-    expect(await screen.findAllByRole('alertdialog', { name: 'Leave without saving?' })).toHaveLength(1);
-    await userEvent.click(screen.getByRole('button', { name: 'Stay' }));
-    expect(router.state.location.pathname).toBe(settingsPath);
-    expect(nameField()).toHaveValue('Shop 2');
-    expect(correlation()).toHaveValue('0.5');
-
-    await go('Documents');
-    await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${project.id}/documents`));
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-  });
-
-  it('keeps the other form while one is saved, and still asks for it', async () => {
-    const { fake } = await openSettings();
-    await userEvent.type(nameField(), ' 2');
-    await retype(correlation(), '0.5');
-    await userEvent.click(screen.getByRole('button', { name: 'Save name' }));
-    await screen.findByText('Name saved');
-    expect(correlation()).toHaveValue('0.5');
-    await go('Documents');
-    await userEvent.click(await screen.findByRole('button', { name: 'Stay' }));
-
-    await userEvent.type(nameField(), '3');
-    await userEvent.click(save());
-    await screen.findByText('Estimation settings saved');
-    expect(nameField()).toHaveValue('Shop 23');
-    expect(fake.state.project).toMatchObject({ name: 'Shop 2', estimation: { correlation: 0.5 } });
-  });
-
   it('opens sources in a new tab and the calculation in place, with typed values kept', async () => {
-    await openSettings();
+    await openPage('Estimation');
     await retype(correlation(), '0.5');
 
     const links = screen.getAllByRole('link');
@@ -273,7 +331,7 @@ describe('User Story 5: tuning the calculation', () => {
       ...workItem(`Item ${index + 1}`, analysis),
       estimate: { optimistic: 1, mostLikely: 2, pessimistic: 6 },
     }));
-    await openSettings('', items);
+    const { goTo } = await openPage('Estimation', { items });
     server.use(
       http.get('*/api/projects/:id/areas', () =>
         HttpResponse.json({
@@ -284,15 +342,15 @@ describe('User Story 5: tuning the calculation', () => {
         }),
       ),
     );
-    await go('Work items');
+    await goToSection('Work items');
     expect(await screen.findByText('19 to 31 MH at 80 %')).toBeInTheDocument();
     expect(screen.getAllByText(/^25\.0 MH/)).toHaveLength(2);
 
-    await go('Settings');
+    goTo(addressOf('Estimation'));
     await userEvent.click(await screen.findByRole('radio', { name: '95 %' }));
     await userEvent.click(save());
     await screen.findByText('Estimation settings saved');
-    await go('Work items');
+    await goToSection('Work items');
 
     expect(await screen.findByText('16 to 34 MH at 95 %')).toBeInTheDocument();
     expect(screen.getAllByText(/^25\.0 MH/)).toHaveLength(2);
@@ -301,11 +359,7 @@ describe('User Story 5: tuning the calculation', () => {
 
 describe('Feature 013: the warranty', () => {
   const warranty = () => screen.getByRole('textbox', { name: 'Warranty (%)' });
-  const correlation = () => screen.getByRole('textbox', { name: 'Correlation between items' });
-  const nameField = () => screen.getByRole('textbox', { name: /Project name/ });
   const save = () => screen.getByRole('button', { name: 'Save warranty' });
-  const go = (name: string) =>
-    userEvent.click(within(screen.getByRole('navigation', { name: 'Project sections' })).getByRole('link', { name }));
 
   async function retype(field: HTMLElement, text: string) {
     await userEvent.clear(field);
@@ -313,7 +367,7 @@ describe('Feature 013: the warranty', () => {
   }
 
   it('shows the 20 % of a new project, and stores another number with its version', async () => {
-    const { fake } = await openSettings();
+    const { fake, goTo } = await openPage('Warranty');
     expect(warranty()).toHaveValue('20');
     expect(save()).toHaveAttribute('aria-disabled', 'true');
 
@@ -325,41 +379,42 @@ describe('Feature 013: the warranty', () => {
     expect(warranty()).toHaveValue('30');
 
     // Shown again from what the server answered
-    await go('Documents');
-    await go('Settings');
-    await screen.findByRole('heading', { level: 2, name: 'Warranty' });
+    await goToSection('Documents');
+    await pageHeading('Documents');
+    goTo(addressOf('Warranty'));
+    await pageHeading('Warranty');
     expect(warranty()).toHaveValue('30');
   });
 
-  it('keeps what is typed in the other forms, and asks once before leaving them', async () => {
-    const { router, fake } = await openSettings();
-    await userEvent.type(nameField(), ' 2');
-    await retype(correlation(), '0.5');
-    await retype(warranty(), '30');
-    await go('Documents');
-
-    expect(await screen.findAllByRole('alertdialog', { name: 'Leave without saving?' })).toHaveLength(1);
-    await userEvent.click(screen.getByRole('button', { name: 'Stay' }));
-    expect(router.state.location.pathname).toBe(settingsPath);
-
-    await userEvent.click(save());
-    await screen.findByText('Warranty saved');
-    expect(nameField()).toHaveValue('Shop 2');
-    expect(correlation()).toHaveValue('0.5');
-    expect(fake.state).toMatchObject({ renames: [], saves: [], project: { name: 'Shop', warranty: 30 } });
-  });
-
   it('asks before leaving when only the warranty is changed', async () => {
-    const { router } = await openSettings();
+    const { router } = await openPage('Warranty');
     await retype(warranty(), '30');
-    await go('Documents');
+    await goToSection('Documents');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${project.id}/documents`));
   });
 
+  it('returns to the default with "Use default" and "Save", and asks before the first alone is lost', async () => {
+    const { router, fake } = await openPage('Warranty');
+    await retype(warranty(), '30');
+    await userEvent.click(save());
+    await screen.findByText('Warranty saved');
+    const { warrantyVersion } = fake.state.project;
+
+    await userEvent.click(screen.getByRole('button', { name: 'Use default' }));
+    expect(warranty()).toHaveValue('20');
+    await goToSection('Documents');
+    await userEvent.click(await screen.findByRole('button', { name: 'Stay' }));
+    expect(router.state.location.pathname).toBe(addressOf('Warranty'));
+    expect(fake.state.warranties).toHaveLength(1);
+
+    await userEvent.click(save());
+    await waitFor(() => expect(fake.state.warranties[1]).toEqual({ warranty: 20, version: warrantyVersion }));
+  });
+
   it('keeps the typed value when someone else changed the warranty, and loads theirs on request', async () => {
-    const { fake } = await openSettings();
+    const { fake } = await openPage('Warranty');
     fake.changeWarranty(45);
     await retype(warranty(), '30');
     await userEvent.click(save());
@@ -373,24 +428,8 @@ describe('Feature 013: the warranty', () => {
     await waitFor(() => expect(warranty()).toHaveValue('45'));
   });
 
-  it('is no conflict after the name and the estimation settings were saved', async () => {
-    const { fake } = await openSettings();
-    await userEvent.type(nameField(), ' 2');
-    await userEvent.click(screen.getByRole('button', { name: 'Save name' }));
-    await screen.findByText('Name saved');
-    await retype(correlation(), '0.5');
-    await userEvent.click(screen.getByRole('button', { name: 'Save estimation settings' }));
-    await screen.findByText('Estimation settings saved');
-
-    await retype(warranty(), '30');
-    await userEvent.click(save());
-
-    await screen.findByText('Warranty saved');
-    expect(fake.state.project).toMatchObject({ name: 'Shop 2', estimation: { correlation: 0.5 }, warranty: 30 });
-  });
-
   it('changes no number in Work items', async () => {
-    await openSettings('', [{ ...workItem('Gateway', analysis), estimate: { optimistic: 1, mostLikely: 2, pessimistic: 6 } }]);
+    const { goTo } = await openPage('Warranty', { items: [{ ...workItem('Gateway', analysis), estimate: { optimistic: 1, mostLikely: 2, pessimistic: 6 } }] });
     server.use(
       http.get('*/api/projects/:id/areas', () =>
         HttpResponse.json({
@@ -402,14 +441,14 @@ describe('Feature 013: the warranty', () => {
       ),
     );
     const efforts = async () => {
-      await go('Work items');
+      await goToSection('Work items');
       await screen.findAllByText(/ MH at 80 %$/);
       return screen.getAllByText(/ MH/).map((element) => element.textContent);
     };
     const before = await efforts();
 
-    await go('Settings');
-    await screen.findByRole('heading', { level: 2, name: 'Warranty' });
+    goTo(addressOf('Warranty'));
+    await pageHeading('Warranty');
     await retype(warranty(), '100');
     await userEvent.click(save());
     await screen.findByText('Warranty saved');

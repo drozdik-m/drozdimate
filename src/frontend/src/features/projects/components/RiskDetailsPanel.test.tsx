@@ -74,7 +74,7 @@ describe('RiskDetailsPanel', () => {
     renderPanel();
 
     expect(screen.getByRole('link', { name: 'Work items' })).toHaveAttribute('href', '/projects/p1/work-items');
-    expect(screen.getByRole('link', { name: 'How risks are rated' })).toHaveAttribute('href', '/projects/p1/settings#risks');
+    expect(screen.getByRole('link', { name: 'How risks are rated' })).toHaveAttribute('href', '/projects/p1/settings/risks');
   });
 
   it.each([

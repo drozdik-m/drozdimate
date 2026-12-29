@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { ArchiveX, FileText, Files, Settings } from 'lucide-react';
+import { ArchiveX, Calculator, FileText, Files, Settings, ShieldAlert, SlidersHorizontal, Wrench } from 'lucide-react';
 import { useState } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
+import { cx } from '@/lib/cx';
 import { SectionLayout } from './SectionLayout';
 import styles from './SectionLayout.stories.module.scss';
 
@@ -272,3 +273,141 @@ const expectNoSecondLevel = async ({ canvas }: GroupPlayContext) => {
 export const GroupWidth960: GroupStory = { ...groupStory({ current: 'Glossary' }, 'width960'), play: expectNoSecondLevel };
 
 export const GroupMobile: GroupStory = { ...groupStory({ current: 'Glossary' }, 'mobile1'), play: expectNoSecondLevel };
+
+interface TwoGroupsDemoProps {
+  documents: string[];
+  current: string;
+  /** Something above the menu and a long page, as around a project */
+  inPage?: boolean;
+}
+
+const settings = [
+  { name: 'General', icon: <SlidersHorizontal /> },
+  { name: 'Estimation', icon: <Calculator /> },
+  { name: 'Risk rating', icon: <ShieldAlert /> },
+  { name: 'Warranty', icon: <Wrench /> },
+];
+
+function TwoGroupsDemo({ documents: names, current: initial, inPage = false }: TwoGroupsDemoProps) {
+  const [current, setCurrent] = useState(initial);
+  const [folded, setFolded] = useState<readonly string[]>([]);
+  const open = (page: string) => (event: React.MouseEvent) => {
+    event.preventDefault();
+    setCurrent(page);
+  };
+  const groupProps = (label: string, entries: readonly string[]) => ({
+    label,
+    href: '#section',
+    current: current === label,
+    containsCurrent: entries.includes(current),
+    onClick: open(label),
+    expanded: !folded.includes(label),
+    onExpandedChange: (expanded: boolean) => setFolded((all) => (expanded ? all.filter((other) => other !== label) : [...all, label])),
+    toggleLabel: `${folded.includes(label) ? 'Show' : 'Hide'} ${label.toLowerCase()}`,
+  });
+
+  return (
+    <>
+      {inPage && <div className={styles.Above} />}
+      <SectionLayout.Root>
+        <SectionLayout.Nav aria-label="Project sections">
+          <SectionLayout.NavGroup {...groupProps('Documents', names)} icon={<Files />}>
+            {names.map((name) => (
+              <SectionLayout.NavSubItem key={name} href="#document" current={current === name} onClick={open(name)}>
+                {name}
+              </SectionLayout.NavSubItem>
+            ))}
+          </SectionLayout.NavGroup>
+          {['Boundaries', 'Areas', 'Work items', 'Risks'].map((name) => (
+            <SectionLayout.NavItem key={name} href="#section" icon={<FileText />} current={current === name} onClick={open(name)}>
+              {name}
+            </SectionLayout.NavItem>
+          ))}
+          <SectionLayout.NavGroup
+            {...groupProps(
+              'Settings',
+              settings.map(({ name }) => name),
+            )}
+            icon={<Settings />}
+          >
+            {settings.map(({ name, icon }) => (
+              <SectionLayout.NavSubItem key={name} href="#page" icon={icon} current={current === name} onClick={open(name)}>
+                {name}
+              </SectionLayout.NavSubItem>
+            ))}
+          </SectionLayout.NavGroup>
+        </SectionLayout.Nav>
+        <SectionLayout.Content>
+          <div className={cx(styles.Panel, inPage && styles.Tall)}>
+            <h2>{current}</h2>
+            <p>The selected page.</p>
+          </div>
+        </SectionLayout.Content>
+      </SectionLayout.Root>
+    </>
+  );
+}
+
+type TwoGroupsStory = StoryObj<TwoGroupsDemoProps>;
+
+const twoGroupsStory = (args: Partial<TwoGroupsDemoProps>, viewport = 'width1280'): TwoGroupsStory => ({
+  args: { documents: documents.slice(0, 3), current: 'Warranty', ...args },
+  render: (props) => <TwoGroupsDemo {...props} />,
+  globals: { viewport: { value: viewport, isRotated: false } },
+});
+
+/** Entries of a fixed kind have icons, documents have none */
+export const GroupWithIcons: TwoGroupsStory = {
+  ...twoGroupsStory({}),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('link', { name: 'Warranty' })).toHaveAttribute('aria-current', 'page');
+    const menu = canvas.getByRole('navigation');
+    // Everything fits, so nothing scrolls
+    await expect(menu.scrollHeight).toBe(menu.clientHeight);
+  },
+};
+
+export const GroupWithIconsMobile: TwoGroupsStory = {
+  ...twoGroupsStory({}, 'mobile1'),
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'true');
+    await expect(canvas.queryByRole('link', { name: 'Warranty' })).not.toBeInTheDocument();
+  },
+};
+
+/** The menu takes the room below its top edge, scrolls inside itself, and opens with the current entry in sight */
+export const TallerThanRoom: TwoGroupsStory = {
+  ...twoGroupsStory({ documents: manyDocuments, inPage: true }),
+  play: async ({ canvas, canvasElement }) => {
+    const view = canvasElement.ownerDocument.defaultView as Window;
+    const menu = canvas.getByRole('navigation');
+    const box = () => menu.getBoundingClientRect();
+    const entry = canvas.getByRole('link', { name: 'Warranty' }).getBoundingClientRect();
+    await expect(view.scrollY).toBe(0);
+    await expect(menu.scrollHeight).toBeGreaterThan(menu.clientHeight);
+    await expect(box().bottom).toBeLessThan(view.innerHeight);
+    await expect(entry.top).toBeGreaterThanOrEqual(box().top);
+    await expect(entry.bottom).toBeLessThanOrEqual(box().bottom);
+  },
+};
+
+/** The menu grows while the page is scrolled down, and shrinks on the way back */
+export const TallerThanRoomScrolled: TwoGroupsStory = {
+  ...twoGroupsStory({ documents: manyDocuments, inPage: true }),
+  play: async ({ canvas, canvasElement }) => {
+    const view = canvasElement.ownerDocument.defaultView as Window;
+    const box = () => canvas.getByRole('navigation').getBoundingClientRect();
+    const heightAtTop = box().height;
+
+    // In the middle of the page and at its end
+    for (const position of [view.innerHeight / 2, view.document.documentElement.scrollHeight]) {
+      view.scrollTo(0, position);
+      await waitFor(() => expect(box().height).toBeGreaterThan(heightAtTop));
+      await expect(box().top).toBeGreaterThanOrEqual(0);
+      await expect(box().bottom).toBeLessThan(view.innerHeight);
+    }
+
+    view.scrollTo(0, 0);
+    await waitFor(() => expect(box().height).toBe(heightAtTop));
+  },
+};

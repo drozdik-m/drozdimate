@@ -9,7 +9,7 @@ import { Prose } from '@/components/ui/Prose';
 /** `risks` leads to the risks of the project */
 export const introductionText = (risks: ReactNode) => (
   <>
-    <p>A risk is something that may or may not happen. In &quot;{risks}&quot;, you place each one in a matrix instead of guessing hours directly.</p>
+    <p>A risk is something that may or may not happen. In the project&apos;s {risks}, you place each one in a matrix instead of guessing hours directly.</p>
     <p>The scales are the same in every project and cannot be changed.</p>
   </>
 );
@@ -91,8 +91,8 @@ export const reserveNote = (projectId: string) => (
     </ul>
     <p>
       <Link
-        href={`/projects/${projectId}/settings#risks`}
-        render={<RouterLink to="/projects/$projectId/settings" params={{ projectId }} hash="risks" />}
+        href={`/projects/${projectId}/settings/risks`}
+        render={<RouterLink to="/projects/$projectId/settings/risks" params={{ projectId }} state={{ focusHeading: true }} />}
       >
         How risks are rated
       </Link>

@@ -46,6 +46,7 @@ describe('breadcrumbs of each page', () => {
   const home = ['Projects', '/'];
   const garden = ['Garden', `${base}/documents`];
   const documents = ['Documents', `${base}/documents`];
+  const settings = ['Settings', `${base}/settings`];
 
   it.each([
     ['/', [], 'Projects'],
@@ -61,6 +62,12 @@ describe('breadcrumbs of each page', () => {
     [`${base}/work-items`, [home, garden], 'Work items'],
     [`${base}/risks`, [home, garden], 'Risks'],
     [`${base}/settings`, [home, garden], 'Settings'],
+    [`${base}/settings/general`, [home, garden, settings], 'General'],
+    [`${base}/settings/estimation`, [home, garden, settings], 'Estimation'],
+    [`${base}/settings/risks`, [home, garden, settings], 'Risks'],
+    [`${base}/settings/warranty`, [home, garden, settings], 'Warranty'],
+    // An unknown page of Settings redirects to the overview
+    [`${base}/settings/no-such-page`, [home, garden], 'Settings'],
     // These only redirect to Documents, also the address the description had
     [base, [home, garden], 'Documents'],
     [`${base}/no-such-section`, [home, garden], 'Documents'],
@@ -99,13 +106,13 @@ describe('going back', () => {
 
   it('asks about unsaved text before it would be lost', async () => {
     application();
-    const { router } = renderWithRouter(routeTree, { initialPath: `${base}/settings` });
+    const { router } = renderWithRouter(routeTree, { initialPath: `${base}/settings/general` });
     await userEvent.type(await screen.findByRole('textbox', { name: /Project name/ }), ' draft');
 
     await userEvent.click(within(await breadcrumbs()).getByRole('link', { name: 'Garden' }));
     await userEvent.click(within(await screen.findByRole('alertdialog', { name: 'Leave without saving?' })).getByRole('button', { name: 'Stay' }));
 
-    expect(router.state.location.pathname).toBe(`${base}/settings`);
+    expect(router.state.location.pathname).toBe(`${base}/settings/general`);
     expect(await screen.findByRole('textbox', { name: /Project name/ })).toHaveValue('Garden draft');
   });
 });
@@ -160,7 +167,7 @@ describe('loading', () => {
     await userEvent.click(screen.getByRole('link', { name: 'Areas' }));
     await waitFor(() => expect(answer).toBeDefined());
     // Settings is still on screen
-    expect(screen.getByRole('heading', { level: 2, name: 'Delete project' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Settings' })).toBeInTheDocument();
     expect(texts(await breadcrumbs())).toEqual(['Projects', 'Garden', 'Settings']);
 
     // Then the section's own progress takes its place

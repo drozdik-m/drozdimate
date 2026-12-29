@@ -589,6 +589,8 @@ describe('deleting a document', () => {
 
   it('is refused when the texts changed, shows the latest ones, and works the second time', async () => {
     const { fake } = await start(sample(), 'Requirements');
+    // The route and the page each load the document when it opens. A later load would already bring version 3
+    await waitFor(() => expect(fake.state.reads.one).toBe(2));
     fake.byOther.save('Requirements', { content: 'Version 3' });
     await click('Delete');
     await confirm();

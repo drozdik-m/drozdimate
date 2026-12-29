@@ -27,9 +27,16 @@
 
   @include up(lg) {
     position: sticky;
-    inset-block-start: var(--space-4);
-    padding: 0;
-    overflow: visible;
+    inset-block-start: var(--space-2);
+
+    // As high as the room below, with the space of the page's padding left under it. With less, a short page would start to scroll.
+    // At the end of the page the menu moves up. Its top edge then counts as the place where it sticks, or the height would follow it
+    max-block-size: calc(100dvh - max(var(--top-edge, var(--space-2)), var(--space-2)) - var(--space-6));
+
+    // The same room for ring and shadow, taken back outside, so the entries stand where they would without it
+    padding: var(--space-2) calc(var(--focus-offset) + var(--focus-width));
+    margin: calc(-1 * var(--space-2)) calc(-1 * (var(--focus-offset) + var(--focus-width)));
+    overflow-y: auto;
   }
 }
 

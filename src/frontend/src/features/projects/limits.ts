@@ -10,6 +10,9 @@ export const warrantyMin = 0;
 /** The largest warranty, in whole percent */
 export const warrantyMax = 100;
 
+/** The warranty of a new project, in whole percent */
+export const defaultWarranty = 20;
+
 // Equal to ProjectAreaLimits in Drozdimate.Business.Api/Projects/Areas.
 
 /** The longest area name, after trimming */

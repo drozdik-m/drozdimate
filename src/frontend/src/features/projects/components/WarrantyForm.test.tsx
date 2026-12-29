@@ -27,12 +27,13 @@ async function renderForm(warranty: Warranty = { percent: 20, version: 'v1' }) {
     onLoadLatest: vi.fn(async (): Promise<Warranty> => ({ percent: 45, version: 'v9' })),
     onDirtyChange: vi.fn(),
   };
-  renderWithRouter(createRootRoute({ staticData: { breadcrumb: 'none' }, component: () => <WarrantyForm warranty={warranty} {...props} /> }));
+  renderWithRouter(createRootRoute({ staticData: { breadcrumb: 'none' }, component: () => <WarrantyForm projectId="p1" warranty={warranty} {...props} /> }));
   await screen.findByRole('textbox');
   return props;
 }
 
 const field = () => screen.getByRole('textbox', { name: /^Warranty.*\(%\)$/ });
+const useDefault = () => screen.getByRole('button', { name: 'Use default' });
 const save = () => screen.getByRole('button', { name: 'Save warranty' });
 
 async function retype(text: string) {
@@ -56,10 +57,12 @@ describe('WarrantyForm', () => {
 
     expect(
       screen.getByText(
-        'Extra effort for fixing defects free of charge after delivery, as a percentage on top of the estimate. The usual value is 20 %.',
+        'Extra effort for fixing defects free of charge after delivery, as a percentage on top of the estimate. The default is 20 %.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText('What may go wrong during the project belongs in Risks, which has its own reserve.')).toBeInTheDocument();
+    const link = screen.getByRole('link', { name: 'Risks section' });
+    expect(link).toHaveAttribute('href', '/projects/p1/risks');
+    expect(link.closest('p')).toHaveTextContent("What may go wrong during the project belongs in the project's Risks section, which has its own reserve.");
   });
 
   it('stores the warranty with the version it was edited from', async () => {
@@ -78,6 +81,44 @@ describe('WarrantyForm', () => {
     await retype('0');
     await userEvent.click(save());
     await waitFor(() => expect(onSave).toHaveBeenLastCalledWith({ percent: 0, version: 'v2' }));
+  });
+
+  it('has no default to use while the field holds it', async () => {
+    await renderForm();
+
+    expect(useDefault()).toHaveAttribute('aria-disabled', 'true');
+    await retype('30');
+    expect(useDefault()).not.toHaveAttribute('aria-disabled', 'true');
+    await retype('20');
+    expect(useDefault()).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('fills in the default, which is stored only with "Save"', async () => {
+    const { onSave, onDirtyChange } = await renderForm({ percent: 30, version: 'v1' });
+
+    await userEvent.click(useDefault());
+
+    expect(field()).toHaveValue('20');
+    expect(useDefault()).toHaveAttribute('aria-disabled', 'true');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(true);
+    expect(onSave).not.toHaveBeenCalled();
+
+    await userEvent.click(save());
+    await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith({ percent: 20, version: 'v1' }));
+  });
+
+  it.each(['', '101', '2,5'])('replaces "%s" by the default, and its error goes away', async (text) => {
+    await renderForm();
+    await retype(text);
+    await userEvent.click(save());
+    await screen.findByText(warrantyMessage);
+
+    await userEvent.click(useDefault());
+
+    expect(field()).toHaveValue('20');
+    await waitFor(() => expect(screen.queryByText(warrantyMessage)).not.toBeInTheDocument());
+    // The stored one is 20 too, so nothing is left to save
+    expect(save()).toHaveAttribute('aria-disabled', 'true');
   });
 
   it.each([

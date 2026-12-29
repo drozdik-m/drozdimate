@@ -9,17 +9,26 @@ import type { EstimateField } from './estimate';
 
 interface SettingsLinkProps {
   projectId: string;
-  /** The part of Settings it leads to */
+  /** The Estimation page of Settings, or the calculation on it */
   part: 'estimation' | 'calculation';
 }
 
 function SettingsLink({ projectId, part }: SettingsLinkProps) {
-  return (
+  const address = `/projects/${projectId}/settings/estimation`;
+
+  return part === 'estimation' ? (
     <Link
-      href={`/projects/${projectId}/settings#${part}`}
-      render={<RouterLink to="/projects/$projectId/settings" params={{ projectId }} hash={part} />}
+      href={address}
+      render={<RouterLink to="/projects/$projectId/settings/estimation" params={{ projectId }} state={{ focusHeading: true }} />}
     >
-      {part === 'estimation' ? 'Estimation settings' : 'How it is calculated'}
+      Estimation settings
+    </Link>
+  ) : (
+    <Link
+      href={`${address}#calculation`}
+      render={<RouterLink to="/projects/$projectId/settings/estimation" params={{ projectId }} hash="calculation" />}
+    >
+      How it is calculated
     </Link>
   );
 }

@@ -19,6 +19,7 @@ const meta = {
     withRouter,
   ],
   args: {
+    projectId: 'demo',
     warranty: { percent: 20, version: 'v1' },
     onSave: fn(async ({ percent }: Warranty) => ({ percent, version: 'v2' })),
     onLoadLatest: fn(async () => ({ percent: 45, version: 'v2' })),
@@ -41,7 +42,22 @@ const change: Play = async (context) => {
   await context.userEvent.click(context.canvas.getByRole('button', { name: 'Save warranty' }));
 };
 
-export const Default: Story = {};
+export const Default: Story = {
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Use default' })).toHaveAttribute('aria-disabled', 'true');
+  },
+};
+
+/** Another number is stored: "Use default" fills in 20, and "Save" stores it */
+export const DefaultAvailable: Story = {
+  args: { warranty: { percent: 30, version: 'v1' } },
+  play: async ({ args, canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Use default' }));
+    await expect(canvas.getByRole('textbox')).toHaveValue('20');
+    await expect(canvas.getByRole('button', { name: 'Save warranty' })).toBeEnabled();
+    await expect(args.onSave).not.toHaveBeenCalled();
+  },
+};
 
 export const Changed: Story = {
   play: async (context) => {

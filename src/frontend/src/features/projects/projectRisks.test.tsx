@@ -8,6 +8,7 @@ import type { components } from '@/lib/api/schema';
 import { boundariesServer, boundary } from '@/test/boundariesServer';
 import { documentsServer } from '@/test/documentsServer';
 import { anonymousUser, currentUser, defaultEstimationModel, defaultWarrantyModel, problem, projectList, server } from '@/test/msw';
+import { goToSection } from '@/test/projectMenu';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { risk, risksServer } from '@/test/risksServer';
 import { workItem, workItemsServer } from '@/test/workItemsServer';
@@ -101,7 +102,6 @@ const click = (name: string) => userEvent.click(action(name));
 const handleOf = (name: string) => screen.getByRole('button', { name: `Move ${name}` });
 const textInput = (name: string) => screen.getByRole('textbox', { name: `Text of ${name}` });
 const newInput = () => screen.getByRole('textbox', { name: 'New risk' });
-const go = (name: string) => userEvent.click(within(screen.getByRole('navigation', { name: 'Project sections' })).getByRole('link', { name }));
 const box = (name: string) => screen.findByRole('textbox', { name: `Description of ${name}` });
 
 /** The texts on screen */
@@ -259,9 +259,9 @@ describe('User Story 1: listing risks', () => {
     await waitFor(() => expect(action('Add risk')).toHaveFocus());
     expect(screen.getByRole('region', { name: 'No risks yet' })).toBeInTheDocument();
 
-    await go('Documents');
+    await goToSection('Documents');
     await screen.findByRole('heading', { level: 2, name: 'Documents' });
-    await go('Risks');
+    await goToSection('Risks');
     await screen.findByRole('button', { name: 'Undo delete (3)' });
     await undo('"Someone leaves"');
     await undo('"Bank is late"');
@@ -371,21 +371,21 @@ describe('User Story 1: listing risks', () => {
     const { fake, router } = await start(sample());
     const release = fake.hold();
     await edit('Texts are late', 'Texts never come');
-    await go('Settings');
+    await goToSection('Settings');
     expect(router.state.location.pathname).toBe(path);
     release();
     await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${projectId}/settings`));
     expect(fake.texts()).toContain('Texts never come');
 
-    await go('Risks');
+    await goToSection('Risks');
     await screen.findByRole('button', { name: 'Edit Bank is late' });
     fake.fail('text', { status: 400 });
     await edit('Bank is late', 'Lost{Enter}');
     await screen.findByText('Not saved.');
-    await go('Settings');
+    await goToSection('Settings');
     await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${projectId}/settings`));
-    await go('Risks');
+    await goToSection('Risks');
     await waitFor(() => expect(shown()).toContain('Bank is late'));
   });
 
@@ -482,11 +482,11 @@ describe('User Story 2: rating a risk in the matrix', () => {
   it('follows a new estimate', async () => {
     await start([risk('Bank is late', { rating: possibleMajor })], { workItems: thousand() });
     await waitFor(() => expect(partOfRow('Bank is late', 'effort')).toBe('40.0 MH'));
-    await go('Work items');
+    await goToSection('Work items');
     await userEvent.click(await screen.findByRole('button', { name: /^Estimate Gateway: / }));
     await userEvent.clear(screen.getByRole('textbox', { name: 'Optimistic of Gateway' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Optimistic of Gateway' }), '400{Enter}');
-    await go('Risks');
+    await goToSection('Risks');
     // (400 + 4 × 1000 + 1000) ÷ 6 = 900
     await screen.findByRole('list', { name: 'Risks' });
     expect(partOfRow('Bank is late', 'effort')).toBe('36.0 MH');
@@ -516,7 +516,7 @@ describe('User Story 2: rating a risk in the matrix', () => {
     await click('Details of Bank is late');
     await userEvent.click(screen.getByRole('link', { name: 'How risks are rated' }));
     await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Risks' })).toHaveFocus());
-    expect(router.state.location.pathname).toBe(`/projects/${projectId}/settings`);
+    expect(router.state.location.pathname).toBe(`/projects/${projectId}/settings/risks`);
   });
 });
 
@@ -645,7 +645,7 @@ describe('User Story 4: the risk reserve', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'About the risk reserve' }));
     const note = await screen.findByRole('dialog', { name: 'About the risk reserve' });
     expect(note).toHaveTextContent('It is not part of the expected effort of the project.');
-    expect(within(note).getByRole('link', { name: 'How risks are rated' })).toHaveAttribute('href', `/projects/${projectId}/settings#risks`);
+    expect(within(note).getByRole('link', { name: 'How risks are rated' })).toHaveAttribute('href', `/projects/${projectId}/settings/risks`);
   });
 
   it('waits for the work items, and can load them again', async () => {
@@ -762,7 +762,7 @@ describe('User Story 6: links to work items and boundaries', () => {
     await userEvent.click(await linkIn('Bank is late', 'Linked work item: Repeat a payment'));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Move Repeat a payment' })).toHaveFocus());
 
-    await go('Risks');
+    await goToSection('Risks');
     await userEvent.click(await screen.findByRole('link', { name: 'Linked boundary: The gateway stays the same' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Move The gateway stays the same' })).toHaveFocus());
   });
@@ -819,20 +819,20 @@ describe('User Story 6: links to work items and boundaries', () => {
   it('shows the current name of a renamed entry', async () => {
     await start([risk('Bank is late', { boundaryId: stays.id })], entries);
     await linkIn('Bank is late', 'Linked boundary: The gateway stays the same');
-    await go('Boundaries');
+    await goToSection('Boundaries');
     await userEvent.click(await screen.findByRole('button', { name: 'Edit The gateway stays the same' }));
     await userEvent.keyboard('{Control>}a{/Control}Another gateway{Enter}');
-    await go('Risks');
+    await goToSection('Risks');
     expect(await screen.findByRole('link', { name: /^Linked boundary: .*Another gateway/ })).toBeInTheDocument();
   });
 
   it('loses the link with the entry, and gets it back with the undo', async () => {
     await start([risk('Bank is late', { workItemId: repeat.id })], entries);
     await linkIn('Bank is late', 'Linked work item: Repeat a payment');
-    await go('Work items');
+    await goToSection('Work items');
     // The whole branch
     await userEvent.click(await screen.findByRole('button', { name: 'Delete Payment gateway', hidden: true }));
-    await go('Risks');
+    await goToSection('Risks');
     await waitFor(() => expect(within(rowOf('Bank is late')).queryByRole('link')).not.toBeInTheDocument());
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(await linkIn('Bank is late', 'Linked work item: Repeat a payment')).toBeInTheDocument();

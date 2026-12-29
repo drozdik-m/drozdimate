@@ -22,4 +22,9 @@ public static class ProjectLimits
     /// The largest warranty, in whole percent.
     /// </summary>
     public const int WarrantyMax = 100;
+
+    /// <summary>
+    /// The warranty of a new project, in whole percent.
+    /// </summary>
+    public const int WarrantyDefault = 20;
 }

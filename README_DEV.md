@@ -43,7 +43,7 @@ Need a new feature? You will need to use the standard spec-kit workflow:
 /speckit-converge # verify completeness
 ```
 
-If you need to add or update new core rule, use update the constitution:
+If you need to add or update new core rule, update the constitution:
 
 ```powershell
 /speckit-constitution <ask stuff here>
