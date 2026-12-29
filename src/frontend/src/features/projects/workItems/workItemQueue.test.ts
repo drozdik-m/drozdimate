@@ -170,7 +170,7 @@ describe('WorkItemQueue', () => {
   describe('failures of typed text', () => {
     it('keeps a refused item with its reason, and stores it on retry', async () => {
       const app = start(data.items);
-      app.fake.fail('add', { status: 409, code: 'WorkBreakdownBusy' });
+      app.fake.fail('add', { status: 409, code: 'ProjectBusy' });
       const key = app.queue.add(top, 'One');
       await app.idle();
 
@@ -393,7 +393,7 @@ describe('WorkItemQueue', () => {
 
     it('keeps refused numbers beside the stored ones, and stores them on retry', async () => {
       const app = start(data.items.map((item) => (item.id === data.form.id ? { ...item, estimate: estimated } : item)));
-      app.fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
+      app.fake.fail('estimate', { status: 409, code: 'ProjectBusy' });
       app.queue.estimate(data.form.id, texts('2', '3', '7'));
       await app.idle();
 
@@ -535,7 +535,7 @@ describe('WorkItemQueue', () => {
 
       it('brings back numbers that could not be stored, from a refused change and from open inputs', async () => {
         const app = start(withEstimates());
-        app.fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
+        app.fake.fail('estimate', { status: 409, code: 'ProjectBusy' });
         app.queue.estimate(data.form.id, texts('2', '3', '7'));
         await app.idle();
         app.queue.lastSeen.set(data.reset.id, data.reset);
@@ -556,7 +556,7 @@ describe('WorkItemQueue', () => {
 
       it('copies the stored estimate of an item, not the numbers that could not be stored', async () => {
         const app = start(withEstimates());
-        app.fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
+        app.fake.fail('estimate', { status: 409, code: 'ProjectBusy' });
         app.queue.estimate(data.form.id, texts('2', '3', '7'));
         await app.idle();
 
@@ -745,7 +745,7 @@ describe('WorkItemQueue', () => {
 
     it('stores unsaved text and numbers on retry after an undo, also ones with an unknown outcome', async () => {
       const app = start(data.items);
-      app.fake.fail('rename', { status: 409, code: 'WorkBreakdownBusy' });
+      app.fake.fail('rename', { status: 409, code: 'ProjectBusy' });
       app.fake.fail('estimate', 'offline', 'offline', 'offline');
       app.queue.rename(data.form.id, 'Better form', data.form.version);
       app.queue.estimate(data.form.id, { optimistic: '1', mostLikely: '2', pessimistic: '6' }, data.form.estimateVersion);
@@ -784,7 +784,7 @@ describe('WorkItemQueue', () => {
       const app = start(data.items);
       const theirs = { optimistic: 4, mostLikely: 6, pessimistic: 14 };
       app.fake.state.items = app.fake.state.items.map((item) => (item.id === data.form.id ? { ...item, estimate: theirs, estimateVersion: 'e2' } : item));
-      app.fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
+      app.fake.fail('estimate', { status: 409, code: 'ProjectBusy' });
       app.queue.estimate(data.form.id, { optimistic: '1', mostLikely: '2', pessimistic: '6' }, data.form.estimateVersion);
       await app.idle();
       app.queue.remove(data.login.id);

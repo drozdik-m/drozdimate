@@ -6,6 +6,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.Documents;
 
@@ -37,16 +38,14 @@ public class MarkProjectDocumentCommandHandler(AppDomainContext context, TimePro
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the project has no such document.</exception>
-    /// <exception cref="BusinessConflictException">Not stored, because others kept changing the documents at the same moment.</exception>
-    public Task<ProjectDocumentListModel> HandleAsync(MarkProjectDocumentCommand command, CancellationToken cancellationToken)
-        => ProjectLoading.ChangeDocumentsAsync(
-            context,
-            command.ProjectId,
-            project =>
-            {
-                var state = ProjectDocumentState.FromStructEnum(command.Data.State);
-                var document = project.MarkDocument(command.DocumentId, state, command.UserId, timeProvider.GetUtcNow());
-                return ProjectDocumentMapping.ToListModelAsync(context, document, cancellationToken);
-            },
-            cancellationToken);
+    public async Task<ProjectDocumentListModel> HandleAsync(MarkProjectDocumentCommand command, CancellationToken cancellationToken)
+    {
+        var project = await context.Projects
+            .Include(e => e.Documents)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
+
+        var state = ProjectDocumentState.FromStructEnum(command.Data.State);
+        var document = project.MarkDocument(command.DocumentId, state, command.UserId, timeProvider.GetUtcNow());
+        return await ProjectDocumentMapping.ToListModelAsync(context, document, cancellationToken);
+    }
 }

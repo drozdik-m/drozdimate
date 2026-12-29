@@ -82,9 +82,4 @@ public static class WorkItemErrorCodes
     /// The parent or the neighbor a move names is no longer there. Answered with 409 Conflict.
     /// </summary>
     public const string MoveTargetChanged = "WorkItemMoveTargetChanged";
-
-    /// <summary>
-    /// Others kept changing the work items at the same moment, so nothing was stored. The same request can be sent again. Answered with 409 Conflict.
-    /// </summary>
-    public const string Busy = "WorkBreakdownBusy";
 }

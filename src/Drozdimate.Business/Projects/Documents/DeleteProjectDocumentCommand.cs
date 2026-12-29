@@ -5,6 +5,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.Documents;
 
@@ -51,16 +52,16 @@ public class DeleteProjectDocumentCommandHandler(AppDomainContext context) : ICo
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the project has no such document (perhaps deleted already).</exception>
-    /// <exception cref="BusinessConflictException">Someone saved the texts since that version, or others kept changing the documents at the same moment.</exception>
-    public Task<ProjectDocumentsModel> HandleAsync(DeleteProjectDocumentCommand command, CancellationToken cancellationToken)
-        => ProjectLoading.ChangeDocumentsWithBoundariesAsync(
-            context,
-            command.ProjectId,
-            project =>
-            {
-                // The content is not loaded; the database deletes it with the document
-                project.RemoveDocument(command.DocumentId, command.Version);
-                return ProjectDocumentMapping.ToModelAsync(context, project, cancellationToken);
-            },
-            cancellationToken);
+    /// <exception cref="BusinessConflictException">Someone saved the texts since that version.</exception>
+    public async Task<ProjectDocumentsModel> HandleAsync(DeleteProjectDocumentCommand command, CancellationToken cancellationToken)
+    {
+        var project = await context.Projects
+            .Include(e => e.Documents)
+            .Include(e => e.BoundaryList)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
+
+        // The content is not loaded; the database deletes it with the document
+        project.RemoveDocument(command.DocumentId, command.Version);
+        return await ProjectDocumentMapping.ToModelAsync(context, project, cancellationToken);
+    }
 }

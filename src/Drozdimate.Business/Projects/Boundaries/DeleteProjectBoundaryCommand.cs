@@ -6,6 +6,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.Boundaries;
 
@@ -18,10 +19,13 @@ namespace Drozdimate.Business.Projects.Boundaries;
 /// <param name="IdempotencyKey">The key of the action; a repeat with the same key returns the first answer.</param>
 /// <returns>What <see cref="RestoreProjectBoundaryCommand"/> needs to undo it.</returns>
 public record DeleteProjectBoundaryCommand(Guid ProjectId, Guid BoundaryId, Guid UserId, Guid IdempotencyKey)
-    : ICommand<DeletedProjectBoundaryModel>, IValidatedMessage<DeleteProjectBoundaryCommand>, IIdRequest<Guid>
+    : ICommand<DeletedProjectBoundaryModel>, IValidatedMessage<DeleteProjectBoundaryCommand>, IIdRequest<Guid>, IIdempotentProjectCommand
 {
     /// <inheritdoc />
     Guid IIdRequest<Guid>.Id => ProjectId;
+
+    /// <inheritdoc />
+    object IIdempotentCommand.Content => new { ProjectId, BoundaryId };
 
     /// <inheritdoc />
     public AbstractValidator<DeleteProjectBoundaryCommand> Validator
@@ -32,22 +36,17 @@ public record DeleteProjectBoundaryCommand(Guid ProjectId, Guid BoundaryId, Guid
 /// Handles <see cref="DeleteProjectBoundaryCommand"/>.
 /// </summary>
 /// <param name="context">The domain context.</param>
-/// <param name="keys">The stored answers of earlier changes.</param>
-public class DeleteProjectBoundaryCommandHandler(AppDomainContext context, IdempotencyKeys keys) : ICommandHandler<DeleteProjectBoundaryCommand, DeletedProjectBoundaryModel>
+public class DeleteProjectBoundaryCommandHandler(AppDomainContext context) : ICommandHandler<DeleteProjectBoundaryCommand, DeletedProjectBoundaryModel>
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the project has no such boundary.</exception>
-    /// <exception cref="BusinessConflictException">Not stored, because others kept changing the boundaries at the same moment.</exception>
-    public Task<DeletedProjectBoundaryModel> HandleAsync(DeleteProjectBoundaryCommand command, CancellationToken cancellationToken)
+    public async Task<DeletedProjectBoundaryModel> HandleAsync(DeleteProjectBoundaryCommand command, CancellationToken cancellationToken)
     {
-        var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(DeleteProjectBoundaryCommand), new { command.ProjectId, command.BoundaryId });
-        return ProjectLoading.ChangeBoundariesWithRisksAsync(
-            context,
-            keys,
-            command.ProjectId,
-            ProjectLists.None,
-            call,
-            project => ProjectBoundaryMapping.ToModel(project.RemoveBoundary(command.BoundaryId)),
-            cancellationToken);
+        var project = await context.Projects
+            .Include(e => e.BoundaryList)
+            .Include(e => e.RiskList)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
+
+        return ProjectBoundaryMapping.ToModel(project.RemoveBoundary(command.BoundaryId));
     }
 }

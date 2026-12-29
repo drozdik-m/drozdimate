@@ -62,6 +62,30 @@ public sealed class ProjectRiskIdempotencyTests(ITestOutputHelper testOutputHelp
 
     [Theory]
     [MemberData(nameof(Changes))]
+    public async Task An_equal_request_stored_right_before_the_loading_has_the_same_result(string action)
+    {
+        // Arrange: the key is still unknown when this request looks it up, but the project it loads is already changed
+        await using var scenario = await RiskScenario.CreateAsync(_data, RiskActions.Samples);
+        var (method, subPath, body) = RiskActions.Of(action, scenario);
+        var key = Guid.NewGuid().ToString();
+        HttpResponseMessage? first = null;
+        await using var app = RaceInterceptor.AppWithRace(
+            testOutputHelper,
+            scenario.Me,
+            async () => first = await scenario.SendAsync(method, subPath, body, key),
+            RaceInterceptor.LoadMarker);
+
+        // Act
+        var second = await scenario.SendAsync(method, subPath, body, key, app);
+
+        // Assert
+        Assert.NotNull(first);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+        Assert.Equal(await BodyAsync(first), await BodyAsync(second));
+    }
+
+    [Theory]
+    [MemberData(nameof(Changes))]
     public async Task Without_a_valid_key_a_change_gets_400(string action)
     {
         // Arrange

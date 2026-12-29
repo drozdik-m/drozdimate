@@ -29,13 +29,12 @@ public record CreateProjectCommand(Guid UserId, CreateProjectRequest Data)
 public class CreateProjectCommandHandler(AppDomainContext context) : ICommandHandler<CreateProjectCommand, ProjectModel>
 {
     /// <inheritdoc />
-    public async Task<ProjectModel> HandleAsync(CreateProjectCommand command, CancellationToken cancellationToken)
+    public Task<ProjectModel> HandleAsync(CreateProjectCommand command, CancellationToken cancellationToken)
     {
         var project = Project.Create(ProjectName.CreateOrThrow(command.Data.Name), command.UserId);
 
         context.Projects.Add(project);
-        await context.SaveChangesAsync(cancellationToken);
 
-        return ProjectMapping.ToModel(project);
+        return Task.FromResult(ProjectMapping.ToModel(project));
     }
 }

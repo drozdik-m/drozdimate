@@ -1,7 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <PackageReference Include="MartinDrozdik.DDD.Options" Version="0.17.0" />
+    <PackageReference Include="MartinDrozdik.DDD.Options" Version="0.17.1" />
+    <PackageReference Include="Polly.Core" Version="8.4.2" />
   </ItemGroup>
 
   <ItemGroup>

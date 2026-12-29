@@ -6,6 +6,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.WorkItems;
 
@@ -19,10 +20,13 @@ namespace Drozdimate.Business.Projects.WorkItems;
 /// <param name="Data">The content of the request.</param>
 /// <returns>The item, with its new estimate version.</returns>
 public record EstimateProjectWorkItemCommand(Guid ProjectId, Guid ItemId, Guid UserId, Guid IdempotencyKey, EstimateWorkItemRequest Data)
-    : ICommand<ProjectWorkItemModel>, IValidatedMessage<EstimateProjectWorkItemCommand>, IIdRequest<Guid>, IDataRequest<EstimateWorkItemRequest>
+    : ICommand<ProjectWorkItemModel>, IValidatedMessage<EstimateProjectWorkItemCommand>, IIdRequest<Guid>, IDataRequest<EstimateWorkItemRequest>, IIdempotentProjectCommand
 {
     /// <inheritdoc />
     Guid IIdRequest<Guid>.Id => ProjectId;
+
+    /// <inheritdoc />
+    object IIdempotentCommand.Content => new { ProjectId, ItemId, Data };
 
     /// <inheritdoc />
     public AbstractValidator<EstimateProjectWorkItemCommand> Validator
@@ -33,26 +37,19 @@ public record EstimateProjectWorkItemCommand(Guid ProjectId, Guid ItemId, Guid U
 /// Handles <see cref="EstimateProjectWorkItemCommand"/>.
 /// </summary>
 /// <param name="context">The domain context.</param>
-/// <param name="keys">The stored answers of earlier changes.</param>
-public class EstimateProjectWorkItemCommandHandler(AppDomainContext context, IdempotencyKeys keys) : ICommandHandler<EstimateProjectWorkItemCommand, ProjectWorkItemModel>
+public class EstimateProjectWorkItemCommandHandler(AppDomainContext context) : ICommandHandler<EstimateProjectWorkItemCommand, ProjectWorkItemModel>
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the project has no such item.</exception>
     /// <exception cref="BusinessRuleValidationException">A number or their order breaks a rule, or the item has children.</exception>
-    /// <exception cref="BusinessConflictException">The estimate changed since that version, or others kept changing the work items at the same moment.</exception>
-    public Task<ProjectWorkItemModel> HandleAsync(EstimateProjectWorkItemCommand command, CancellationToken cancellationToken)
+    /// <exception cref="BusinessConflictException">The estimate changed since that version.</exception>
+    public async Task<ProjectWorkItemModel> HandleAsync(EstimateProjectWorkItemCommand command, CancellationToken cancellationToken)
     {
-        var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(EstimateProjectWorkItemCommand), new { command.ProjectId, command.ItemId, command.Data });
-        return ProjectLoading.ChangeWorkBreakdownAsync(
-            context,
-            keys,
-            command.ProjectId,
-            call,
-            project =>
-            {
-                var item = project.EstimateWorkItem(command.ItemId, ProjectWorkItemMapping.ToEstimate(command.Data.Estimate), command.Data.Version);
-                return ProjectWorkItemMapping.ToModel(project, item);
-            },
-            cancellationToken);
+        var project = await context.Projects
+            .Include(e => e.WorkBreakdown)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
+
+        var item = project.EstimateWorkItem(command.ItemId, ProjectWorkItemMapping.ToEstimate(command.Data.Estimate), command.Data.Version);
+        return ProjectWorkItemMapping.ToModel(project, item);
     }
 }

@@ -111,7 +111,7 @@ describe('BoundaryQueue', () => {
 
     it('splits a refused list into one row per text', async () => {
       const app = start(items);
-      app.fake.fail('add', { status: 409, code: 'BoundaryListBusy' });
+      app.fake.fail('add', { status: 409, code: 'ProjectBusy' });
       const [first, second] = app.queue.add('exclusion', ['SEO', 'Training']);
       await app.idle();
 
@@ -382,13 +382,13 @@ describe('BoundaryQueue', () => {
 
     it('replaces the message of a menu move that fails, but not the one of a later move', async () => {
       const app = start(items);
-      app.fake.fail('type', { status: 409, code: 'BoundaryListBusy' });
+      app.fake.fail('type', { status: 409, code: 'ProjectBusy' });
       app.queue.changeType(app.keyOf('Texts supplied'), 'constraint');
       await app.idle();
       expect(app.lastNotice()).toMatchObject({ tone: 'error', title: '"Texts supplied" was not moved', key: 'move' });
       expect(app.screen('assumption')).toEqual(['Texts supplied', 'One currency']);
 
-      app.fake.fail('type', { status: 409, code: 'BoundaryListBusy' });
+      app.fake.fail('type', { status: 409, code: 'ProjectBusy' });
       app.queue.changeType(app.keyOf('Texts supplied'), 'constraint');
       app.queue.changeType(app.keyOf('One currency'), 'constraint');
       await app.idle();
@@ -457,7 +457,7 @@ describe('BoundaryQueue', () => {
     it.each([
       ['the limit', limit, 'A project can have at most 500 boundaries.'],
       ['a deleted original', { status: 404 }, 'It no longer exists.'],
-      ['a busy list', { status: 409, code: 'BoundaryListBusy' }, 'Others are changing the boundaries right now. Nothing was changed, please try again.'],
+      ['a busy list', { status: 409, code: 'ProjectBusy' }, 'Others are changing this project right now. Nothing was changed, please try again.'],
     ])('takes the copy back because of %s, and replaces its message', async (_, fault, description) => {
       const app = start(items);
       app.fake.fail('duplicate', fault);
@@ -482,7 +482,7 @@ describe('BoundaryQueue', () => {
 
     it('keeps a text that waited for a copy that failed, and saves it as a new one with everything it had', async () => {
       const app = start(items);
-      app.fake.fail('duplicate', { status: 409, code: 'BoundaryListBusy' });
+      app.fake.fail('duplicate', { status: 409, code: 'ProjectBusy' });
       const copyKey = app.queue.duplicate(app.keyOf('EU hosting')) as string;
       app.queue.changeText(copyKey, 'EU backups', '');
       await app.idle();
@@ -621,7 +621,7 @@ describe('BoundaryQueue', () => {
     it('takes a text that is not saved with it and brings it back', async () => {
       const app = start(items);
       const { id, version } = app.itemOf('Two languages');
-      app.fake.fail('text', { status: 409, code: 'BoundaryListBusy' });
+      app.fake.fail('text', { status: 409, code: 'ProjectBusy' });
       app.queue.changeText(id, 'Three languages', version);
       await app.idle();
 

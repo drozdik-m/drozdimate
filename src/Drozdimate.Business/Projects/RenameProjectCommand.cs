@@ -35,10 +35,9 @@ public class RenameProjectCommandHandler(AppDomainContext context) : ICommandHan
     /// <exception cref="BusinessConflictException">The project changed since that version.</exception>
     public async Task<ProjectModel> HandleAsync(RenameProjectCommand command, CancellationToken cancellationToken)
     {
-        var project = await ProjectLoading.LoadForMemberAsync(context, command.Id, cancellationToken);
+        var project = await context.Projects.GetProjectAsync(command.Id, cancellationToken);
 
         project.Rename(ProjectName.CreateOrThrow(command.Data.Name), command.Data.Version);
-        await ProjectLoading.SaveAsync(context, cancellationToken);
 
         return ProjectMapping.ToModel(project);
     }

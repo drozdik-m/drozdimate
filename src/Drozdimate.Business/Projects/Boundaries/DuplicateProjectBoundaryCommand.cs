@@ -6,6 +6,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.Boundaries;
 
@@ -18,10 +19,13 @@ namespace Drozdimate.Business.Projects.Boundaries;
 /// <param name="IdempotencyKey">The key of the action; a repeat with the same key returns the first answer.</param>
 /// <returns>The copy.</returns>
 public record DuplicateProjectBoundaryCommand(Guid ProjectId, Guid BoundaryId, Guid UserId, Guid IdempotencyKey)
-    : ICommand<ProjectBoundaryModel>, IValidatedMessage<DuplicateProjectBoundaryCommand>, IIdRequest<Guid>
+    : ICommand<ProjectBoundaryModel>, IValidatedMessage<DuplicateProjectBoundaryCommand>, IIdRequest<Guid>, IIdempotentProjectCommand
 {
     /// <inheritdoc />
     Guid IIdRequest<Guid>.Id => ProjectId;
+
+    /// <inheritdoc />
+    object IIdempotentCommand.Content => new { ProjectId, BoundaryId };
 
     /// <inheritdoc />
     public AbstractValidator<DuplicateProjectBoundaryCommand> Validator
@@ -32,22 +36,17 @@ public record DuplicateProjectBoundaryCommand(Guid ProjectId, Guid BoundaryId, G
 /// Handles <see cref="DuplicateProjectBoundaryCommand"/>.
 /// </summary>
 /// <param name="context">The domain context.</param>
-/// <param name="keys">The stored answers of earlier changes.</param>
-public class DuplicateProjectBoundaryCommandHandler(AppDomainContext context, IdempotencyKeys keys) : ICommandHandler<DuplicateProjectBoundaryCommand, ProjectBoundaryModel>
+public class DuplicateProjectBoundaryCommandHandler(AppDomainContext context) : ICommandHandler<DuplicateProjectBoundaryCommand, ProjectBoundaryModel>
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the project has no such boundary.</exception>
     /// <exception cref="BusinessRuleValidationException">The project would have too many boundaries.</exception>
-    /// <exception cref="BusinessConflictException">Not stored, because others kept changing the boundaries at the same moment.</exception>
-    public Task<ProjectBoundaryModel> HandleAsync(DuplicateProjectBoundaryCommand command, CancellationToken cancellationToken)
+    public async Task<ProjectBoundaryModel> HandleAsync(DuplicateProjectBoundaryCommand command, CancellationToken cancellationToken)
     {
-        var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(DuplicateProjectBoundaryCommand), new { command.ProjectId, command.BoundaryId });
-        return ProjectLoading.ChangeBoundariesAsync(
-            context,
-            keys,
-            command.ProjectId,
-            call,
-            project => ProjectBoundaryMapping.ToModel(project.DuplicateBoundary(command.BoundaryId)),
-            cancellationToken);
+        var project = await context.Projects
+            .Include(e => e.BoundaryList)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
+
+        return ProjectBoundaryMapping.ToModel(project.DuplicateBoundary(command.BoundaryId));
     }
 }

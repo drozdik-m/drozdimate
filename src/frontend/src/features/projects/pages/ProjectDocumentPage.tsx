@@ -6,9 +6,10 @@ import { InlineError } from '@/components/ui/InlineError';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { useToast } from '@/components/ui/Toast';
 import {
+  isProjectBusy,
   isProjectDocumentChanged,
-  isProjectDocumentsBusy,
   isProjectGone,
+  projectBusyMessage,
   projectDocumentQuery,
   projectBoundariesQuery,
   projectDocumentsQuery,
@@ -94,7 +95,7 @@ function describeFailure(error: unknown, fallback: string): string {
   if (isProjectGone(error)) {
     return projectGoneMessage;
   }
-  return isProjectDocumentsBusy(error) ? 'Others are changing the documents right now. Nothing was changed; try again.' : fallback;
+  return isProjectBusy(error) ? projectBusyMessage : fallback;
 }
 
 function LoadedDocument({ projectId, document, isProjectDeleted, isDeleted, onRefetch }: LoadedDocumentProps) {

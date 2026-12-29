@@ -6,6 +6,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.Boundaries;
 
@@ -18,10 +19,13 @@ namespace Drozdimate.Business.Projects.Boundaries;
 /// <param name="Data">The content of the request.</param>
 /// <returns>The new boundary, and whether its source is gone.</returns>
 public record RestoreProjectBoundaryCommand(Guid ProjectId, Guid UserId, Guid IdempotencyKey, RestoreProjectBoundaryRequest Data)
-    : ICommand<RestoredProjectBoundaryModel>, IValidatedMessage<RestoreProjectBoundaryCommand>, IIdRequest<Guid>, IDataRequest<RestoreProjectBoundaryRequest>
+    : ICommand<RestoredProjectBoundaryModel>, IValidatedMessage<RestoreProjectBoundaryCommand>, IIdRequest<Guid>, IDataRequest<RestoreProjectBoundaryRequest>, IIdempotentProjectCommand
 {
     /// <inheritdoc />
     Guid IIdRequest<Guid>.Id => ProjectId;
+
+    /// <inheritdoc />
+    object IIdempotentCommand.Content => new { ProjectId, Data };
 
     /// <inheritdoc />
     public AbstractValidator<RestoreProjectBoundaryCommand> Validator
@@ -32,31 +36,24 @@ public record RestoreProjectBoundaryCommand(Guid ProjectId, Guid UserId, Guid Id
 /// Handles <see cref="RestoreProjectBoundaryCommand"/>.
 /// </summary>
 /// <param name="context">The domain context.</param>
-/// <param name="keys">The stored answers of earlier changes.</param>
-public class RestoreProjectBoundaryCommandHandler(AppDomainContext context, IdempotencyKeys keys) : ICommandHandler<RestoreProjectBoundaryCommand, RestoredProjectBoundaryModel>
+public class RestoreProjectBoundaryCommandHandler(AppDomainContext context) : ICommandHandler<RestoreProjectBoundaryCommand, RestoredProjectBoundaryModel>
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
     /// <exception cref="BusinessRuleValidationException">The copy is not valid, or the project would have too many boundaries.</exception>
-    /// <exception cref="BusinessConflictException">Not stored, because others kept changing the boundaries at the same moment.</exception>
-    public Task<RestoredProjectBoundaryModel> HandleAsync(RestoreProjectBoundaryCommand command, CancellationToken cancellationToken)
+    public async Task<RestoredProjectBoundaryModel> HandleAsync(RestoreProjectBoundaryCommand command, CancellationToken cancellationToken)
     {
-        var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(RestoreProjectBoundaryCommand), new { command.ProjectId, command.Data });
-        return ProjectLoading.ChangeBoundariesWithRisksAsync(
-            context,
-            keys,
-            command.ProjectId,
-            ProjectLists.Documents,
-            call,
-            project =>
-            {
-                var restored = project.RestoreBoundary(ProjectBoundaryMapping.ToDeletedBoundary(command.Data));
-                return new RestoredProjectBoundaryModel
-                {
-                    Boundary = ProjectBoundaryMapping.ToModel(restored.Boundary),
-                    SourceRemoved = restored.SourceRemoved,
-                };
-            },
-            cancellationToken);
+        var project = await context.Projects
+            .Include(e => e.BoundaryList)
+            .Include(e => e.RiskList)
+            .Include(e => e.Documents)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
+
+        var restored = project.RestoreBoundary(ProjectBoundaryMapping.ToDeletedBoundary(command.Data));
+        return new RestoredProjectBoundaryModel
+        {
+            Boundary = ProjectBoundaryMapping.ToModel(restored.Boundary),
+            SourceRemoved = restored.SourceRemoved,
+        };
     }
 }

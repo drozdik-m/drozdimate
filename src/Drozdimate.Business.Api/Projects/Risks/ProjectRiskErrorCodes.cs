@@ -62,9 +62,4 @@ public static class ProjectRiskErrorCodes
     /// The neighbor a move names is no longer in the list. Answered with 409 Conflict.
     /// </summary>
     public const string MoveTargetChanged = "RiskMoveTargetChanged";
-
-    /// <summary>
-    /// Others kept changing the risks at the same moment, so nothing was stored. The same request can be sent again. Answered with 409 Conflict.
-    /// </summary>
-    public const string Busy = "RiskListBusy";
 }

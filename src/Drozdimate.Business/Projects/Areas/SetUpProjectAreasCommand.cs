@@ -38,14 +38,13 @@ public class SetUpProjectAreasCommandHandler(AppDomainContext context) : IComman
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
     /// <exception cref="BusinessRuleValidationException">No areas, too many, two with the same name, or a value that breaks its rule, under <c>Areas[i].&lt;Field&gt;</c>.</exception>
-    /// <exception cref="BusinessConflictException">The project already has areas, or another area change was saved at the same moment.</exception>
+    /// <exception cref="BusinessConflictException">The project already has areas.</exception>
     public async Task<ProjectAreasModel> HandleAsync(SetUpProjectAreasCommand command, CancellationToken cancellationToken)
     {
-        var project = await ProjectLoading.LoadForMemberAsync(context, command.ProjectId, cancellationToken);
+        var project = await context.Projects.GetProjectAsync(command.ProjectId, cancellationToken);
 
         var definitions = command.Data.Areas.Select(ToDefinition).ToList();
         project.SetUpAreas(definitions);
-        await ProjectLoading.SaveAreasAsync(context, cancellationToken);
 
         return ProjectAreaMapping.ToModel(project);
     }

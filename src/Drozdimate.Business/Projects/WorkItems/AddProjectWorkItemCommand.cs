@@ -7,6 +7,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.WorkItems;
 
@@ -19,10 +20,13 @@ namespace Drozdimate.Business.Projects.WorkItems;
 /// <param name="Data">The content of the request.</param>
 /// <returns>The new item.</returns>
 public record AddProjectWorkItemCommand(Guid ProjectId, Guid UserId, Guid IdempotencyKey, AddWorkItemRequest Data)
-    : ICommand<ProjectWorkItemModel>, IValidatedMessage<AddProjectWorkItemCommand>, IIdRequest<Guid>, IDataRequest<AddWorkItemRequest>
+    : ICommand<ProjectWorkItemModel>, IValidatedMessage<AddProjectWorkItemCommand>, IIdRequest<Guid>, IDataRequest<AddWorkItemRequest>, IIdempotentProjectCommand
 {
     /// <inheritdoc />
     Guid IIdRequest<Guid>.Id => ProjectId;
+
+    /// <inheritdoc />
+    object IIdempotentCommand.Content => new { ProjectId, Data };
 
     /// <inheritdoc />
     public AbstractValidator<AddProjectWorkItemCommand> Validator
@@ -33,26 +37,18 @@ public record AddProjectWorkItemCommand(Guid ProjectId, Guid UserId, Guid Idempo
 /// Handles <see cref="AddProjectWorkItemCommand"/>.
 /// </summary>
 /// <param name="context">The domain context.</param>
-/// <param name="keys">The stored answers of earlier changes.</param>
-public class AddProjectWorkItemCommandHandler(AppDomainContext context, IdempotencyKeys keys) : ICommandHandler<AddProjectWorkItemCommand, ProjectWorkItemModel>
+public class AddProjectWorkItemCommandHandler(AppDomainContext context) : ICommandHandler<AddProjectWorkItemCommand, ProjectWorkItemModel>
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the area or parent does not exist.</exception>
     /// <exception cref="BusinessRuleValidationException">The name breaks its rule, or the project has too many items or levels.</exception>
-    /// <exception cref="BusinessConflictException">Not stored, because others kept changing the work items at the same moment.</exception>
-    public Task<ProjectWorkItemModel> HandleAsync(AddProjectWorkItemCommand command, CancellationToken cancellationToken)
+    public async Task<ProjectWorkItemModel> HandleAsync(AddProjectWorkItemCommand command, CancellationToken cancellationToken)
     {
-        var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(AddProjectWorkItemCommand), new { command.ProjectId, command.Data });
-        return ProjectLoading.ChangeWorkBreakdownAsync(
-            context,
-            keys,
-            command.ProjectId,
-            call,
-            project =>
-            {
-                var item = project.AddWorkItem(command.Data.AreaId, command.Data.ParentWorkItemId, WorkItemName.CreateOrThrow(command.Data.Name));
-                return ProjectWorkItemMapping.ToModel(project, item);
-            },
-            cancellationToken);
+        var project = await context.Projects
+            .Include(e => e.WorkBreakdown)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
+
+        var item = project.AddWorkItem(command.Data.AreaId, command.Data.ParentWorkItemId, WorkItemName.CreateOrThrow(command.Data.Name));
+        return ProjectWorkItemMapping.ToModel(project, item);
     }
 }

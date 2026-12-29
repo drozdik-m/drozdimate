@@ -332,10 +332,10 @@ describe('User Story 1: listing work', () => {
 
   it('says that others are busy, keeps the text and stores it on retry', async () => {
     const { fake } = await start(sample());
-    fake.fail('rename', { status: 409, code: 'WorkBreakdownBusy' });
+    fake.fail('rename', { status: 409, code: 'ProjectBusy' });
     await rename('Report', 'My report{Enter}');
 
-    await waitFor(() => expect(screen.getAllByText(/Others are changing the work items right now/).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getAllByText(/Others are changing this project right now/).length).toBeGreaterThan(0));
     await click('Retry the name My report');
     await waitFor(() => expect(stored(fake)).toContain('My report'));
   });
@@ -624,7 +624,7 @@ describe('User Story 3: deleting', () => {
 
   it('brings the item back when the delete is refused, and says why', async () => {
     const { fake } = await start(sample());
-    fake.fail('remove', { status: 409, code: 'WorkBreakdownBusy' });
+    fake.fail('remove', { status: 409, code: 'ProjectBusy' });
     await click('Delete Report');
     expect(await toast('"Report" was not deleted')).toBeInTheDocument();
     expect(shown()).toContain('Report');
@@ -1021,7 +1021,7 @@ describe('estimating leaves', () => {
   describe('User Story 1: numbers that are not stored', () => {
     it('keeps them in the row with a retry', async () => {
       const { fake } = await start(estimated({ Report: estimate(1, 1, 1) }));
-      fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
+      fake.fail('estimate', { status: 409, code: 'ProjectBusy' });
       await open('Report');
       await userEvent.keyboard('1{Tab}2{Tab}6{Enter}');
 
@@ -1037,7 +1037,7 @@ describe('estimating leaves', () => {
 
     it('opens with the failed numbers, and drops them when the stored ones are typed', async () => {
       const { fake } = await start(estimated({ Report: estimate(1, 1, 1) }));
-      fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
+      fake.fail('estimate', { status: 409, code: 'ProjectBusy' });
       await open('Report');
       await userEvent.keyboard('1{Tab}2{Tab}6{Enter}');
       await screen.findByText('Not saved.');
@@ -1203,7 +1203,7 @@ describe('estimating leaves', () => {
       const { fake } = await start(estimated({ Fields: estimate(1, 2, 6), Report: estimate(1, 1, 1) }));
       expect(sums('Login')).toEqual(['1', '2', '6', '2.5']);
       expect(projectTotal()).toEqual(['3.5 MH expected', '2 of 4 not estimated']);
-      fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
+      fake.fail('estimate', { status: 409, code: 'ProjectBusy' });
       const release = fake.hold();
 
       await open('Reset');
@@ -1520,7 +1520,7 @@ describe('estimates in a changing tree', () => {
 
   it('copies the stored estimate and leaves typed numbers with their item, also through a delete and its undo', async () => {
     const { fake } = await start(estimated());
-    fake.fail('estimate', { status: 409, code: 'WorkBreakdownBusy' });
+    fake.fail('estimate', { status: 409, code: 'ProjectBusy' });
     await type('Fields', '2{Tab}3{Tab}7{Enter}{Escape}');
     await screen.findByText('Not saved.');
 

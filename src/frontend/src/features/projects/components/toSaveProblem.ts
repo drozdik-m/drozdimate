@@ -1,6 +1,13 @@
 import { ApiError } from '@/lib/api/errors';
 import { toFieldErrors } from '@/lib/forms';
-import { isProjectChanged, isProjectDocumentChanged, isProjectDocumentLimitReached, isProjectDocumentsBusy, isProjectGone } from '../api';
+import {
+  isProjectBusy,
+  isProjectChanged,
+  isProjectDocumentChanged,
+  isProjectDocumentLimitReached,
+  isProjectGone,
+  projectBusyMessage,
+} from '../api';
 import { maxDocuments } from '../limits';
 
 /** Why a project save failed, as the forms show it. `gone` is the whole project, `documentGone` only the document in the form */
@@ -17,8 +24,8 @@ export function toSaveProblem(error: unknown, fieldNames: readonly string[], fal
   if (isProjectGone(error)) {
     return { kind: 'gone' };
   }
-  if (isProjectDocumentsBusy(error)) {
-    return { kind: 'failed', message: 'Others are changing the documents right now. Nothing was changed; try again.' };
+  if (isProjectBusy(error)) {
+    return { kind: 'failed', message: projectBusyMessage };
   }
   if (isProjectDocumentLimitReached(error)) {
     return { kind: 'failed', message: `A project can have at most ${maxDocuments} documents.` };

@@ -1,4 +1,5 @@
 using System.Net;
+using Drozdimate.Business.Api.Projects;
 using Drozdimate.Business.Api.Projects.WorkItems;
 using Drozdimate.Infrastructure;
 using Drozdimate.Server.Authentication;
@@ -46,7 +47,7 @@ public sealed class WorkItemDeadlockTests(ITestOutputHelper testOutputHelper) : 
         var response = await AddWithDeadlocksAsync(scenario, sql, deadlocks: 3);
 
         // Assert
-        await WorkItemScenario.AssertProblemAsync(response, HttpStatusCode.Conflict, WorkItemErrorCodes.Busy);
+        await WorkItemScenario.AssertProblemAsync(response, HttpStatusCode.Conflict, ProjectErrorCodes.Busy);
         await scenario.AssertUnchangedAsync();
     }
 

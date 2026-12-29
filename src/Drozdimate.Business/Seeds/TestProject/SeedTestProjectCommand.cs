@@ -24,14 +24,12 @@ public record SeedTestProjectCommand(Guid UserId) : ICommand<ProjectModel>;
 public class SeedTestProjectCommandHandler(AppDomainContext context, TimeProvider timeProvider) : ICommandHandler<SeedTestProjectCommand, ProjectModel>
 {
     /// <inheritdoc />
-    public async Task<ProjectModel> HandleAsync(SeedTestProjectCommand command, CancellationToken cancellationToken)
+    public Task<ProjectModel> HandleAsync(SeedTestProjectCommand command, CancellationToken cancellationToken)
     {
         var project = TestProjectSeed.Create(command.UserId, timeProvider.GetUtcNow());
 
-        // One save is one transaction, so either everything is stored or nothing
         context.Projects.Add(project);
-        await context.SaveChangesAsync(cancellationToken);
 
-        return ProjectMapping.ToModel(project);
+        return Task.FromResult(ProjectMapping.ToModel(project));
     }
 }

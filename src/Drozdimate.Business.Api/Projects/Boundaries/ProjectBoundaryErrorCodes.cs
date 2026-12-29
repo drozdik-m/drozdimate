@@ -42,9 +42,4 @@ public static class ProjectBoundaryErrorCodes
     /// The neighbor a move names is no longer in the target type. Answered with 409 Conflict.
     /// </summary>
     public const string MoveTargetChanged = "BoundaryMoveTargetChanged";
-
-    /// <summary>
-    /// Others kept changing the boundaries at the same moment, so nothing was stored. The same request can be sent again. Answered with 409 Conflict.
-    /// </summary>
-    public const string Busy = "BoundaryListBusy";
 }

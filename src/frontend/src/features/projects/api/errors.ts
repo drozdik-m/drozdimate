@@ -30,9 +30,12 @@ export function isProjectDocumentChanged(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'ProjectDocumentChanged';
 }
 
-/** Others kept changing the documents while the server tried; nothing was changed and another try can work */
-export function isProjectDocumentsBusy(error: unknown): boolean {
-  return error instanceof ApiError && error.code === 'ProjectDocumentsBusy';
+/** What to tell the person when `isProjectBusy` */
+export const projectBusyMessage = 'Others are changing this project right now. Nothing was changed, please try again.';
+
+/** Others kept changing the project while the server tried; nothing was changed and another try can work */
+export function isProjectBusy(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'ProjectBusy';
 }
 
 /** The project already has as many documents as it can; nothing was added */

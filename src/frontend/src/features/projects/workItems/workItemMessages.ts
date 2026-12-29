@@ -1,4 +1,5 @@
 import { ApiError } from '@/lib/api/errors';
+import { projectBusyMessage } from '../api';
 import { maxWorkItemLevels, maxWorkItems } from '../limits';
 import type { WorkItemField } from './pendingWorkItems';
 
@@ -8,7 +9,7 @@ export const isBranchMessage = 'This item has children now, so it is not estimat
 const messages: Readonly<Partial<Record<string, string>>> = {
   WorkItemLimitReached: `A project can have at most ${maxWorkItems.toLocaleString('en')} work items.`,
   WorkItemTooDeep: `Work items can have at most ${maxWorkItemLevels} levels.`,
-  WorkBreakdownBusy: 'Others are changing the work items right now. Nothing was changed, please try again.',
+  ProjectBusy: projectBusyMessage,
   WorkItemChanged: 'Someone changed this item after you opened it, so your change was not saved.',
   WorkItemEstimateChanged: 'Someone changed this estimate after you opened it, so your numbers were not saved.',
   WorkItemIsBranch: isBranchMessage,

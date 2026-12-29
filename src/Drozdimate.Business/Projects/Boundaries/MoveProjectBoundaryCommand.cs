@@ -7,6 +7,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.Boundaries;
 
@@ -20,10 +21,13 @@ namespace Drozdimate.Business.Projects.Boundaries;
 /// <param name="Data">The content of the request.</param>
 /// <returns>The moved boundary.</returns>
 public record MoveProjectBoundaryCommand(Guid ProjectId, Guid BoundaryId, Guid UserId, Guid IdempotencyKey, MoveProjectBoundaryRequest Data)
-    : ICommand<ProjectBoundaryModel>, IValidatedMessage<MoveProjectBoundaryCommand>, IIdRequest<Guid>, IDataRequest<MoveProjectBoundaryRequest>
+    : ICommand<ProjectBoundaryModel>, IValidatedMessage<MoveProjectBoundaryCommand>, IIdRequest<Guid>, IDataRequest<MoveProjectBoundaryRequest>, IIdempotentProjectCommand
 {
     /// <inheritdoc />
     Guid IIdRequest<Guid>.Id => ProjectId;
+
+    /// <inheritdoc />
+    object IIdempotentCommand.Content => new { ProjectId, BoundaryId, Data };
 
     /// <inheritdoc />
     public AbstractValidator<MoveProjectBoundaryCommand> Validator
@@ -34,21 +38,17 @@ public record MoveProjectBoundaryCommand(Guid ProjectId, Guid BoundaryId, Guid U
 /// Handles <see cref="MoveProjectBoundaryCommand"/>.
 /// </summary>
 /// <param name="context">The domain context.</param>
-/// <param name="keys">The stored answers of earlier changes.</param>
-public class MoveProjectBoundaryCommandHandler(AppDomainContext context, IdempotencyKeys keys) : ICommandHandler<MoveProjectBoundaryCommand, ProjectBoundaryModel>
+public class MoveProjectBoundaryCommandHandler(AppDomainContext context) : ICommandHandler<MoveProjectBoundaryCommand, ProjectBoundaryModel>
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the project has no such boundary.</exception>
-    /// <exception cref="BusinessConflictException">The neighbor is not in that type, or others kept changing the boundaries at the same moment.</exception>
-    public Task<ProjectBoundaryModel> HandleAsync(MoveProjectBoundaryCommand command, CancellationToken cancellationToken)
+    /// <exception cref="BusinessConflictException">The neighbor is not in that type.</exception>
+    public async Task<ProjectBoundaryModel> HandleAsync(MoveProjectBoundaryCommand command, CancellationToken cancellationToken)
     {
-        var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(MoveProjectBoundaryCommand), new { command.ProjectId, command.BoundaryId, command.Data });
-        return ProjectLoading.ChangeBoundariesAsync(
-            context,
-            keys,
-            command.ProjectId,
-            call,
-            project => ProjectBoundaryMapping.ToModel(project.MoveBoundary(command.BoundaryId, BoundaryType.FromStructEnum(command.Data.Type), command.Data.AfterBoundaryId)),
-            cancellationToken);
+        var project = await context.Projects
+            .Include(e => e.BoundaryList)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
+
+        return ProjectBoundaryMapping.ToModel(project.MoveBoundary(command.BoundaryId, BoundaryType.FromStructEnum(command.Data.Type), command.Data.AfterBoundaryId));
     }
 }

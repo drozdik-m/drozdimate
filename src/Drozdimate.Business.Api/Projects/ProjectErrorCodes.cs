@@ -4,7 +4,7 @@ namespace Drozdimate.Business.Api.Projects;
 /// Stable error codes of the Projects module that callers react to, sent as the <c>code</c> of the problem details.
 /// </summary>
 /// <remarks>
-/// They repeat the domain's codes, which the API contracts cannot reference. Any other failure carries the library's <c>InvalidObject</c> code.
+/// Except for <see cref="Busy"/>, they repeat the domain's codes, which the API contracts cannot reference. Any other failure carries the library's <c>InvalidObject</c> code.
 /// </remarks>
 public static class ProjectErrorCodes
 {
@@ -22,6 +22,11 @@ public static class ProjectErrorCodes
     /// Someone changed the project since the caller loaded the version it sent. Answered with 409 Conflict.
     /// </summary>
     public const string Changed = "ProjectChanged";
+
+    /// <summary>
+    /// Others kept changing the project at the same moment, so nothing was stored. The same request can be sent again. Answered with 409 Conflict.
+    /// </summary>
+    public const string Busy = "ProjectBusy";
 
     /// <summary>
     /// The user already is a member of the project.

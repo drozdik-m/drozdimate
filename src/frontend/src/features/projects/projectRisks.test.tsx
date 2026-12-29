@@ -494,7 +494,7 @@ describe('User Story 2: rating a risk in the matrix', () => {
 
   it('takes a refused rating back and says so', async () => {
     const { fake } = await start([risk('Bank is late', { rating: possibleMajor })]);
-    fake.fail('rate', { status: 409, code: 'RiskListBusy' });
+    fake.fail('rate', { status: 409, code: 'ProjectBusy' });
     await click('Details of Bank is late');
     await userEvent.click(cell(/^Rare, Minor/));
 
@@ -693,7 +693,7 @@ describe('User Story 5: planning a response', () => {
 
   it('takes a refused response back and says so', async () => {
     const { fake } = await start([risk('Bank is late', { response: 'accept' })]);
-    fake.fail('respond', { status: 409, code: 'RiskListBusy' });
+    fake.fail('respond', { status: 409, code: 'ProjectBusy' });
     await click('Details of Bank is late');
     await userEvent.click(response('Bank is late'));
     await userEvent.click(await screen.findByRole('option', { name: /^Avoid/ }));
@@ -710,7 +710,7 @@ describe('User Story 5: planning a response', () => {
     expect(await screen.findByText(/^The note about a response cannot be longer than/)).toBeInTheDocument();
     expect(fake.actions()).toEqual([]);
 
-    fake.fail('note', { status: 409, code: 'RiskListBusy' });
+    fake.fail('note', { status: 409, code: 'ProjectBusy' });
     await userEvent.click(note());
     fireEvent.change(note(), { target: { value: 'Shorter' } });
     await userEvent.click(impact());

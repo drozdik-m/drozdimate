@@ -7,6 +7,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.Risks;
 
@@ -19,10 +20,13 @@ namespace Drozdimate.Business.Projects.Risks;
 /// <param name="Data">The content of the request.</param>
 /// <returns>The new risks, in the order of the texts.</returns>
 public record AddProjectRisksCommand(Guid ProjectId, Guid UserId, Guid IdempotencyKey, AddProjectRisksRequest Data)
-    : ICommand<ProjectRisksModel>, IValidatedMessage<AddProjectRisksCommand>, IIdRequest<Guid>, IDataRequest<AddProjectRisksRequest>
+    : ICommand<ProjectRisksModel>, IValidatedMessage<AddProjectRisksCommand>, IIdRequest<Guid>, IDataRequest<AddProjectRisksRequest>, IIdempotentProjectCommand
 {
     /// <inheritdoc />
     Guid IIdRequest<Guid>.Id => ProjectId;
+
+    /// <inheritdoc />
+    object IIdempotentCommand.Content => new { ProjectId, Data };
 
     /// <inheritdoc />
     public AbstractValidator<AddProjectRisksCommand> Validator
@@ -33,23 +37,17 @@ public record AddProjectRisksCommand(Guid ProjectId, Guid UserId, Guid Idempoten
 /// Handles <see cref="AddProjectRisksCommand"/>.
 /// </summary>
 /// <param name="context">The domain context.</param>
-/// <param name="keys">The stored answers of earlier changes.</param>
-public class AddProjectRisksCommandHandler(AppDomainContext context, IdempotencyKeys keys) : ICommandHandler<AddProjectRisksCommand, ProjectRisksModel>
+public class AddProjectRisksCommandHandler(AppDomainContext context) : ICommandHandler<AddProjectRisksCommand, ProjectRisksModel>
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
     /// <exception cref="BusinessRuleValidationException">A text breaks its rule, or the project would have too many risks.</exception>
-    /// <exception cref="BusinessConflictException">Not stored, because others kept changing the risks at the same moment.</exception>
-    public Task<ProjectRisksModel> HandleAsync(AddProjectRisksCommand command, CancellationToken cancellationToken)
+    public async Task<ProjectRisksModel> HandleAsync(AddProjectRisksCommand command, CancellationToken cancellationToken)
     {
-        var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(AddProjectRisksCommand), new { command.ProjectId, command.Data });
-        return ProjectLoading.ChangeRisksAsync(
-            context,
-            keys,
-            command.ProjectId,
-            ProjectLists.None,
-            call,
-            project => ProjectRiskMapping.ToModel(project.AddRisks([.. command.Data.Texts.Select(RiskText.CreateOrThrow)])),
-            cancellationToken);
+        var project = await context.Projects
+            .Include(e => e.RiskList)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
+
+        return ProjectRiskMapping.ToModel(project.AddRisks([.. command.Data.Texts.Select(RiskText.CreateOrThrow)]));
     }
 }

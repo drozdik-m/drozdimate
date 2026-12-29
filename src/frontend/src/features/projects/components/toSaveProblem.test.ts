@@ -15,7 +15,7 @@ describe('toSaveProblem', () => {
   });
 
   it.each([
-    [409, 'ProjectDocumentsBusy', 'Others are changing the documents right now. Nothing was changed; try again.'],
+    [409, 'ProjectBusy', 'Others are changing this project right now. Nothing was changed, please try again.'],
     [400, 'ProjectDocumentLimitReached', 'A project can have at most 50 documents.'],
   ])('explains %i %s', (status, code, message) => {
     expect(problemOf(new ApiError(status, { code }))).toEqual({ kind: 'failed', message });

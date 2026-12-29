@@ -6,6 +6,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.Documents;
 
@@ -18,10 +19,13 @@ namespace Drozdimate.Business.Projects.Documents;
 /// <param name="Data">The texts of the document.</param>
 /// <returns>The new document, without its content.</returns>
 public record AddProjectDocumentCommand(Guid ProjectId, Guid UserId, Guid IdempotencyKey, AddProjectDocumentRequest Data)
-    : ICommand<ProjectDocumentListModel>, IValidatedMessage<AddProjectDocumentCommand>, IIdRequest<Guid>, IDataRequest<AddProjectDocumentRequest>
+    : ICommand<ProjectDocumentListModel>, IValidatedMessage<AddProjectDocumentCommand>, IIdRequest<Guid>, IDataRequest<AddProjectDocumentRequest>, IIdempotentProjectCommand
 {
     /// <inheritdoc />
     Guid IIdRequest<Guid>.Id => ProjectId;
+
+    /// <inheritdoc />
+    object IIdempotentCommand.Content => new { ProjectId, Data };
 
     /// <inheritdoc />
     public AbstractValidator<AddProjectDocumentCommand> Validator
@@ -32,35 +36,20 @@ public record AddProjectDocumentCommand(Guid ProjectId, Guid UserId, Guid Idempo
 /// Handles <see cref="AddProjectDocumentCommand"/>.
 /// </summary>
 /// <param name="context">The domain context.</param>
-/// <param name="keys">The stored answers of earlier changes.</param>
 /// <param name="timeProvider">The clock.</param>
-public class AddProjectDocumentCommandHandler(AppDomainContext context, IdempotencyKeys keys, TimeProvider timeProvider) : ICommandHandler<AddProjectDocumentCommand, ProjectDocumentListModel>
+public class AddProjectDocumentCommandHandler(AppDomainContext context, TimeProvider timeProvider) : ICommandHandler<AddProjectDocumentCommand, ProjectDocumentListModel>
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
     /// <exception cref="BusinessRuleValidationException">A text breaks its rule, another document has the name, or the project has no room for another one.</exception>
-    /// <exception cref="BusinessConflictException">Not stored, because others kept changing the documents at the same moment.</exception>
-    public Task<ProjectDocumentListModel> HandleAsync(AddProjectDocumentCommand command, CancellationToken cancellationToken)
+    public async Task<ProjectDocumentListModel> HandleAsync(AddProjectDocumentCommand command, CancellationToken cancellationToken)
     {
-        var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(AddProjectDocumentCommand), new { command.ProjectId, command.Data });
-        return ProjectLoading.ChangeDocumentsAsync(
-            context,
-            command.ProjectId,
-            async project =>
-            {
-                // Repeat of a stored request. Membership was checked before, so the answer never reaches someone who has left the project
-                var earlierAnswer = await keys.FindAnswerAsync<ProjectDocumentListModel>(call, cancellationToken);
-                if (earlierAnswer is not null)
-                {
-                    return earlierAnswer;
-                }
+        var project = await context.Projects
+            .Include(e => e.Documents)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
 
-                var definition = ProjectDocumentMapping.ToDefinition(command.Data.Name, command.Data.ShortDescription, command.Data.Origin, command.Data.Content);
-                var document = project.AddDocument(definition, command.UserId, timeProvider.GetUtcNow());
-                var answer = await ProjectDocumentMapping.ToListModelAsync(context, document, cancellationToken);
-                keys.Remember(call, answer);
-                return answer;
-            },
-            cancellationToken);
+        var definition = ProjectDocumentMapping.ToDefinition(command.Data.Name, command.Data.ShortDescription, command.Data.Origin, command.Data.Content);
+        var document = project.AddDocument(definition, command.UserId, timeProvider.GetUtcNow());
+        return await ProjectDocumentMapping.ToListModelAsync(context, document, cancellationToken);
     }
 }

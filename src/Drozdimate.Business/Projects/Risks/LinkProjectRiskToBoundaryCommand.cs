@@ -6,6 +6,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.Risks;
 
@@ -19,10 +20,13 @@ namespace Drozdimate.Business.Projects.Risks;
 /// <param name="Data">The content of the request.</param>
 /// <returns>The risk, with its new version.</returns>
 public record LinkProjectRiskToBoundaryCommand(Guid ProjectId, Guid RiskId, Guid UserId, Guid IdempotencyKey, LinkProjectRiskToBoundaryRequest Data)
-    : ICommand<ProjectRiskModel>, IValidatedMessage<LinkProjectRiskToBoundaryCommand>, IIdRequest<Guid>, IDataRequest<LinkProjectRiskToBoundaryRequest>
+    : ICommand<ProjectRiskModel>, IValidatedMessage<LinkProjectRiskToBoundaryCommand>, IIdRequest<Guid>, IDataRequest<LinkProjectRiskToBoundaryRequest>, IIdempotentProjectCommand
 {
     /// <inheritdoc />
     Guid IIdRequest<Guid>.Id => ProjectId;
+
+    /// <inheritdoc />
+    object IIdempotentCommand.Content => new { ProjectId, RiskId, Data };
 
     /// <inheritdoc />
     public AbstractValidator<LinkProjectRiskToBoundaryCommand> Validator
@@ -33,23 +37,19 @@ public record LinkProjectRiskToBoundaryCommand(Guid ProjectId, Guid RiskId, Guid
 /// Handles <see cref="LinkProjectRiskToBoundaryCommand"/>.
 /// </summary>
 /// <param name="context">The domain context.</param>
-/// <param name="keys">The stored answers of earlier changes.</param>
-public class LinkProjectRiskToBoundaryCommandHandler(AppDomainContext context, IdempotencyKeys keys) : ICommandHandler<LinkProjectRiskToBoundaryCommand, ProjectRiskModel>
+public class LinkProjectRiskToBoundaryCommandHandler(AppDomainContext context) : ICommandHandler<LinkProjectRiskToBoundaryCommand, ProjectRiskModel>
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the project has no such risk.</exception>
     /// <exception cref="BusinessRuleValidationException">The project has no such boundary.</exception>
-    /// <exception cref="BusinessConflictException">The risk changed since that version, or others kept changing the risks at the same moment.</exception>
-    public Task<ProjectRiskModel> HandleAsync(LinkProjectRiskToBoundaryCommand command, CancellationToken cancellationToken)
+    /// <exception cref="BusinessConflictException">The risk changed since that version.</exception>
+    public async Task<ProjectRiskModel> HandleAsync(LinkProjectRiskToBoundaryCommand command, CancellationToken cancellationToken)
     {
-        var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(LinkProjectRiskToBoundaryCommand), new { command.ProjectId, command.RiskId, command.Data });
-        return ProjectLoading.ChangeRisksAsync(
-            context,
-            keys,
-            command.ProjectId,
-            ProjectLists.Boundaries,
-            call,
-            project => ProjectRiskMapping.ToModel(project.LinkRiskToBoundary(command.RiskId, command.Data.BoundaryId, command.Data.Version)),
-            cancellationToken);
+        var project = await context.Projects
+            .Include(e => e.RiskList)
+            .Include(e => e.BoundaryList)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
+
+        return ProjectRiskMapping.ToModel(project.LinkRiskToBoundary(command.RiskId, command.Data.BoundaryId, command.Data.Version));
     }
 }

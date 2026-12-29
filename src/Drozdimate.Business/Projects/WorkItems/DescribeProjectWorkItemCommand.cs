@@ -7,6 +7,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.WorkItems;
 
@@ -20,10 +21,13 @@ namespace Drozdimate.Business.Projects.WorkItems;
 /// <param name="Data">The content of the request.</param>
 /// <returns>The item, with its new version.</returns>
 public record DescribeProjectWorkItemCommand(Guid ProjectId, Guid ItemId, Guid UserId, Guid IdempotencyKey, DescribeWorkItemRequest Data)
-    : ICommand<ProjectWorkItemModel>, IValidatedMessage<DescribeProjectWorkItemCommand>, IIdRequest<Guid>, IDataRequest<DescribeWorkItemRequest>
+    : ICommand<ProjectWorkItemModel>, IValidatedMessage<DescribeProjectWorkItemCommand>, IIdRequest<Guid>, IDataRequest<DescribeWorkItemRequest>, IIdempotentProjectCommand
 {
     /// <inheritdoc />
     Guid IIdRequest<Guid>.Id => ProjectId;
+
+    /// <inheritdoc />
+    object IIdempotentCommand.Content => new { ProjectId, ItemId, Data };
 
     /// <inheritdoc />
     public AbstractValidator<DescribeProjectWorkItemCommand> Validator
@@ -34,26 +38,19 @@ public record DescribeProjectWorkItemCommand(Guid ProjectId, Guid ItemId, Guid U
 /// Handles <see cref="DescribeProjectWorkItemCommand"/>.
 /// </summary>
 /// <param name="context">The domain context.</param>
-/// <param name="keys">The stored answers of earlier changes.</param>
-public class DescribeProjectWorkItemCommandHandler(AppDomainContext context, IdempotencyKeys keys) : ICommandHandler<DescribeProjectWorkItemCommand, ProjectWorkItemModel>
+public class DescribeProjectWorkItemCommandHandler(AppDomainContext context) : ICommandHandler<DescribeProjectWorkItemCommand, ProjectWorkItemModel>
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the project has no such item.</exception>
     /// <exception cref="BusinessRuleValidationException">The description is too long.</exception>
-    /// <exception cref="BusinessConflictException">The item changed since that version, or others kept changing the work items at the same moment.</exception>
-    public Task<ProjectWorkItemModel> HandleAsync(DescribeProjectWorkItemCommand command, CancellationToken cancellationToken)
+    /// <exception cref="BusinessConflictException">The item changed since that version.</exception>
+    public async Task<ProjectWorkItemModel> HandleAsync(DescribeProjectWorkItemCommand command, CancellationToken cancellationToken)
     {
-        var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(DescribeProjectWorkItemCommand), new { command.ProjectId, command.ItemId, command.Data });
-        return ProjectLoading.ChangeWorkBreakdownAsync(
-            context,
-            keys,
-            command.ProjectId,
-            call,
-            project =>
-            {
-                var item = project.DescribeWorkItem(command.ItemId, WorkItemDescription.CreateOrThrow(command.Data.Description), command.Data.Version);
-                return ProjectWorkItemMapping.ToModel(project, item);
-            },
-            cancellationToken);
+        var project = await context.Projects
+            .Include(e => e.WorkBreakdown)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
+
+        var item = project.DescribeWorkItem(command.ItemId, WorkItemDescription.CreateOrThrow(command.Data.Description), command.Data.Version);
+        return ProjectWorkItemMapping.ToModel(project, item);
     }
 }

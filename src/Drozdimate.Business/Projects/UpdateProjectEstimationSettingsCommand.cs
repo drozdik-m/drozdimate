@@ -36,17 +36,14 @@ public class UpdateProjectEstimationSettingsCommandHandler(AppDomainContext cont
     /// <exception cref="BusinessConflictException">The settings changed since that version.</exception>
     public async Task<ProjectModel> HandleAsync(UpdateProjectEstimationSettingsCommand command, CancellationToken cancellationToken)
     {
+        var project = await context.Projects.GetProjectAsync(command.Id, cancellationToken);
+
         var data = command.Data;
-        var project = await ProjectLoading.ChangeEstimationSettingsAsync(
-            context,
-            command.Id,
-            project => project.UpdateEstimationSettings(
-                EstimationSettings.Create(
-                    ItemCorrelation.CreateOrThrow(data.Correlation),
-                    SpreadDivisor.CreateOrThrow(data.SpreadDivisor),
-                    RangeConfidence.CreateOrThrow(data.RangeConfidence)),
-                data.Version),
-            cancellationToken);
+        var settings = EstimationSettings.Create(
+            ItemCorrelation.CreateOrThrow(data.Correlation),
+            SpreadDivisor.CreateOrThrow(data.SpreadDivisor),
+            RangeConfidence.CreateOrThrow(data.RangeConfidence));
+        project.UpdateEstimationSettings(settings, data.Version);
 
         return ProjectMapping.ToModel(project);
     }

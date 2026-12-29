@@ -69,11 +69,6 @@ public static class ProjectDocumentErrorCodes
     public const string DocumentsChanged = "ProjectDocumentsChanged";
 
     /// <summary>
-    /// Nothing was stored, because others kept changing the documents at the same moment. Answered with 409 Conflict.
-    /// </summary>
-    public const string DocumentsBusy = "ProjectDocumentsBusy";
-
-    /// <summary>
     /// The project has neither a current document nor a boundary, so there is no context to build.
     /// </summary>
     public const string ContextEmpty = "ProjectContextEmpty";

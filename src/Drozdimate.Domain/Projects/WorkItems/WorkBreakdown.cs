@@ -66,11 +66,6 @@ public class WorkBreakdown : IDomainEntity<Guid>
     /// </summary>
     public const string RestoreInvalidErrorCode = "WorkItemRestoreInvalid";
 
-    /// <summary>
-    /// The code of a change that lost the race against other changes too many times.
-    /// </summary>
-    public const string BusyErrorCode = "WorkBreakdownBusy";
-
     private readonly List<ProjectWorkItem> _items = [];
 
     private WorkBreakdown()
@@ -93,18 +88,6 @@ public class WorkBreakdown : IDomainEntity<Guid>
     /// A change of a name, a description or an estimate leaves it alone.
     /// </remarks>
     public Guid ConcurrencyToken { get; private set; } = Guid.CreateVersion7();
-
-    /// <summary>
-    /// The error for a change that could not be saved because others kept changing the structure at the same moment.
-    /// </summary>
-    /// <param name="cause">The database's exception.</param>
-    /// <returns>The exception, with code <see cref="BusyErrorCode"/>; the web layer answers it with 409 Conflict.</returns>
-    public static BusinessConflictException BusyException(Exception cause)
-        => new ErrorBuilder()
-            .WithCode(BusyErrorCode)
-            .WithMessage("Others are changing the work items right now. Nothing was changed, please try again.")
-            .WithCause(cause)
-            .BuildConflictException();
 
     /// <summary>
     /// Tells whether an item has children. Only leaves are estimated; a branch sums up its children.

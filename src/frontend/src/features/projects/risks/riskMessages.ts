@@ -1,9 +1,10 @@
 import { ApiError } from '@/lib/api/errors';
+import { projectBusyMessage } from '../api';
 import { maxRisks } from '../limits';
 
 const messages: Readonly<Partial<Record<string, string>>> = {
   RiskLimitReached: `A project can have at most ${maxRisks} risks.`,
-  RiskListBusy: 'Others are changing the risks right now. Nothing was changed, please try again.',
+  ProjectBusy: projectBusyMessage,
   RiskChanged: 'Someone changed this risk after you opened it, so your change was not saved.',
   RiskMoveTargetChanged: 'Someone changed the place it was moved to.',
   RiskWorkItemNotFound: 'The work item no longer exists.',

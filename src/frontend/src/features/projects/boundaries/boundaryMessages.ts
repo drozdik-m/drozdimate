@@ -1,11 +1,12 @@
 import { ApiError } from '@/lib/api/errors';
+import { projectBusyMessage } from '../api';
 import { maxBoundaries } from '../limits';
 
 const limitMessage = `A project can have at most ${maxBoundaries} boundaries.`;
 
 const messages: Readonly<Partial<Record<string, string>>> = {
   BoundaryLimitReached: limitMessage,
-  BoundaryListBusy: 'Others are changing the boundaries right now. Nothing was changed, please try again.',
+  ProjectBusy: projectBusyMessage,
   BoundaryChanged: 'Someone changed this boundary after you opened it, so your change was not saved.',
   BoundaryMoveTargetChanged: 'Someone changed the place it was moved to.',
   BoundarySourceNotFound: 'The document no longer exists.',

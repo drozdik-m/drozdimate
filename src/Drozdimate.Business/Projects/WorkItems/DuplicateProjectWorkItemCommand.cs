@@ -6,6 +6,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.WorkItems;
 
@@ -18,10 +19,13 @@ namespace Drozdimate.Business.Projects.WorkItems;
 /// <param name="IdempotencyKey">The key of the action; a repeat with the same key returns the first answer.</param>
 /// <returns>The copies, the copy of the item first.</returns>
 public record DuplicateProjectWorkItemCommand(Guid ProjectId, Guid ItemId, Guid UserId, Guid IdempotencyKey)
-    : ICommand<ProjectWorkItemsModel>, IValidatedMessage<DuplicateProjectWorkItemCommand>, IIdRequest<Guid>
+    : ICommand<ProjectWorkItemsModel>, IValidatedMessage<DuplicateProjectWorkItemCommand>, IIdRequest<Guid>, IIdempotentProjectCommand
 {
     /// <inheritdoc />
     Guid IIdRequest<Guid>.Id => ProjectId;
+
+    /// <inheritdoc />
+    object IIdempotentCommand.Content => new { ProjectId, ItemId };
 
     /// <inheritdoc />
     public AbstractValidator<DuplicateProjectWorkItemCommand> Validator
@@ -32,26 +36,18 @@ public record DuplicateProjectWorkItemCommand(Guid ProjectId, Guid ItemId, Guid 
 /// Handles <see cref="DuplicateProjectWorkItemCommand"/>.
 /// </summary>
 /// <param name="context">The domain context.</param>
-/// <param name="keys">The stored answers of earlier changes.</param>
-public class DuplicateProjectWorkItemCommandHandler(AppDomainContext context, IdempotencyKeys keys) : ICommandHandler<DuplicateProjectWorkItemCommand, ProjectWorkItemsModel>
+public class DuplicateProjectWorkItemCommandHandler(AppDomainContext context) : ICommandHandler<DuplicateProjectWorkItemCommand, ProjectWorkItemsModel>
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the project has no such item.</exception>
     /// <exception cref="BusinessRuleValidationException">The project would have too many items.</exception>
-    /// <exception cref="BusinessConflictException">Not stored, because others kept changing the work items at the same moment.</exception>
-    public Task<ProjectWorkItemsModel> HandleAsync(DuplicateProjectWorkItemCommand command, CancellationToken cancellationToken)
+    public async Task<ProjectWorkItemsModel> HandleAsync(DuplicateProjectWorkItemCommand command, CancellationToken cancellationToken)
     {
-        var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(DuplicateProjectWorkItemCommand), new { command.ProjectId, command.ItemId });
-        return ProjectLoading.ChangeWorkBreakdownAsync(
-            context,
-            keys,
-            command.ProjectId,
-            call,
-            project =>
-            {
-                var copies = project.DuplicateWorkItem(command.ItemId);
-                return new ProjectWorkItemsModel { Items = ProjectWorkItemMapping.ToModels(project, copies) };
-            },
-            cancellationToken);
+        var project = await context.Projects
+            .Include(e => e.WorkBreakdown)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
+
+        var copies = project.DuplicateWorkItem(command.ItemId);
+        return new ProjectWorkItemsModel { Items = ProjectWorkItemMapping.ToModels(project, copies) };
     }
 }

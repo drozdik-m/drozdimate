@@ -5,6 +5,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.Documents;
 
@@ -35,15 +36,14 @@ public class MoveProjectDocumentCommandHandler(AppDomainContext context) : IComm
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the project has no such document.</exception>
     /// <exception cref="BusinessRuleValidationException">The position is outside the list.</exception>
-    /// <exception cref="BusinessConflictException">The list changed since that version, or others kept changing the documents at the same moment.</exception>
-    public Task<ProjectDocumentsModel> HandleAsync(MoveProjectDocumentCommand command, CancellationToken cancellationToken)
-        => ProjectLoading.ChangeDocumentsAsync(
-            context,
-            command.ProjectId,
-            project =>
-            {
-                project.MoveDocument(command.DocumentId, command.Data.Position, command.Data.Version);
-                return ProjectDocumentMapping.ToModelAsync(context, project, cancellationToken);
-            },
-            cancellationToken);
+    /// <exception cref="BusinessConflictException">The list changed since that version.</exception>
+    public async Task<ProjectDocumentsModel> HandleAsync(MoveProjectDocumentCommand command, CancellationToken cancellationToken)
+    {
+        var project = await context.Projects
+            .Include(e => e.Documents)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
+
+        project.MoveDocument(command.DocumentId, command.Data.Position, command.Data.Version);
+        return await ProjectDocumentMapping.ToModelAsync(context, project, cancellationToken);
+    }
 }

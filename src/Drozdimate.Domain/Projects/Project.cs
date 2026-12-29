@@ -117,11 +117,6 @@ public class Project : IAggregateRoot<Guid>
     public const string DocumentPositionOutOfRangeErrorCode = "ProjectDocumentPositionOutOfRange";
 
     /// <summary>
-    /// The code of a document change that lost the race against other changes too many times.
-    /// </summary>
-    public const string DocumentsBusyErrorCode = "ProjectDocumentsBusy";
-
-    /// <summary>
     /// The code of composing the context of a project that has neither a current document nor a boundary.
     /// </summary>
     public const string ContextEmptyErrorCode = "ProjectContextEmpty";
@@ -318,26 +313,14 @@ public class Project : IAggregateRoot<Guid>
     }
 
     /// <summary>
-    /// The error for a save based on an older version of the estimation settings, or for one that kept losing against other saves of the project.
+    /// The error for a save based on an older version of the estimation settings.
     /// </summary>
-    /// <remarks>
-    /// The domain throws it when the version a person sent is not the current one. The business layer throws it too
-    /// when every attempt to save found that someone else saved the project in between. The web layer answers it with 409 Conflict.
-    /// </remarks>
-    /// <param name="cause">The database's concurrency exception, when the conflict was found on save.</param>
-    /// <returns>The exception, with code <see cref="EstimationSettingsChangedErrorCode"/>.</returns>
-    public static BusinessConflictException EstimationSettingsChangedException(Exception? cause = null)
-    {
-        var builder = new ErrorBuilder()
+    /// <returns>The exception, with code <see cref="EstimationSettingsChangedErrorCode"/>; the web layer answers it with 409 Conflict.</returns>
+    public static BusinessConflictException EstimationSettingsChangedException()
+        => new ErrorBuilder()
             .WithCode(EstimationSettingsChangedErrorCode)
-            .WithMessage("Someone changed the estimation settings since they were loaded.");
-        if (cause is not null)
-        {
-            builder.WithCause(cause);
-        }
-
-        return builder.BuildConflictException();
-    }
+            .WithMessage("Someone changed the estimation settings since they were loaded.")
+            .BuildConflictException();
 
     /// <summary>
     /// The error for a move based on an older version of the document list.
@@ -347,18 +330,6 @@ public class Project : IAggregateRoot<Guid>
         => new ErrorBuilder()
             .WithCode(DocumentsChangedErrorCode)
             .WithMessage("Someone changed the list of documents since it was loaded.")
-            .BuildConflictException();
-
-    /// <summary>
-    /// The error for a document change that could not be saved because others kept changing the documents at the same moment.
-    /// </summary>
-    /// <param name="cause">The database's exception.</param>
-    /// <returns>The exception, with code <see cref="DocumentsBusyErrorCode"/>; the web layer answers it with 409 Conflict.</returns>
-    public static BusinessConflictException DocumentsBusyException(Exception cause)
-        => new ErrorBuilder()
-            .WithCode(DocumentsBusyErrorCode)
-            .WithMessage("Others are changing the documents right now. Nothing was changed, please try again.")
-            .WithCause(cause)
             .BuildConflictException();
 
     /// <summary>

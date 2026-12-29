@@ -2,11 +2,12 @@ export {
   hasMoreWorkItems,
   isEstimationSettingsChanged,
   isProjectAreaChanged,
+  isProjectBusy,
   isProjectChanged,
   isProjectDocumentChanged,
   isProjectDocumentLimitReached,
-  isProjectDocumentsBusy,
   isProjectGone,
+  projectBusyMessage,
 } from './errors';
 export { projectKeys } from './projectKeys';
 export {

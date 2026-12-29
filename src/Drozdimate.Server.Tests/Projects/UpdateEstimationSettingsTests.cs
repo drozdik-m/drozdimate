@@ -4,8 +4,11 @@ using Drozdimate.Business.Api.Projects;
 using Drozdimate.Business.Api.Projects.Estimation;
 using Drozdimate.Domain.Projects;
 using Drozdimate.Domain.Projects.Estimation;
+using Drozdimate.Infrastructure;
+using Drozdimate.Server.Authentication;
 using Drozdimate.Server.Tests.Projects.WorkItems;
 using MartinDrozdik.DDD.Testing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Drozdimate.Server.Tests.Projects;
 
@@ -157,6 +160,29 @@ public sealed class UpdateEstimationSettingsTests(ITestOutputHelper testOutputHe
         // Assert
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Equal(EstimationErrorCodes.SettingsChanged, (await ProjectTestData.ReadProblemAsync(response)).Code);
+        await AssertUnchangedAsync(app, project);
+    }
+
+    [Fact]
+    public async Task Settings_that_lose_every_attempt_get_409_for_a_busy_project_and_change_nothing()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = _data.AppFor(me);
+        var project = await ProjectTestData.CreateProjectAsync(app, "Garden", me);
+        var interceptor = new DeadlockInterceptor("UPDATE [projects].[Project]", deadlocks: 3);
+        await using var busyApp = new ServerAppBuilder(testOutputHelper)
+            .WithSession([AppRoles.User], me)
+            .WithServices(services => services.ConfigureDbContext<AppDomainContext>(options => options.AddInterceptors(interceptor)))
+            .Build();
+
+        // Act
+        var response = await PutAsync(busyApp, project.Id, 0.4m, 6, 80, project.EstimationConcurrencyToken);
+
+        // Assert
+        Assert.Equal(3, interceptor.Thrown);
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(ProjectErrorCodes.Busy, (await ProjectTestData.ReadProblemAsync(response)).Code);
         await AssertUnchangedAsync(app, project);
     }
 

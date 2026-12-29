@@ -6,6 +6,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.Risks;
 
@@ -19,10 +20,13 @@ namespace Drozdimate.Business.Projects.Risks;
 /// <param name="Data">The content of the request.</param>
 /// <returns>The risk, with its new version.</returns>
 public record SetProjectRiskImpactMhCommand(Guid ProjectId, Guid RiskId, Guid UserId, Guid IdempotencyKey, SetProjectRiskImpactMhRequest Data)
-    : ICommand<ProjectRiskModel>, IValidatedMessage<SetProjectRiskImpactMhCommand>, IIdRequest<Guid>, IDataRequest<SetProjectRiskImpactMhRequest>
+    : ICommand<ProjectRiskModel>, IValidatedMessage<SetProjectRiskImpactMhCommand>, IIdRequest<Guid>, IDataRequest<SetProjectRiskImpactMhRequest>, IIdempotentProjectCommand
 {
     /// <inheritdoc />
     Guid IIdRequest<Guid>.Id => ProjectId;
+
+    /// <inheritdoc />
+    object IIdempotentCommand.Content => new { ProjectId, RiskId, Data };
 
     /// <inheritdoc />
     public AbstractValidator<SetProjectRiskImpactMhCommand> Validator
@@ -33,23 +37,18 @@ public record SetProjectRiskImpactMhCommand(Guid ProjectId, Guid RiskId, Guid Us
 /// Handles <see cref="SetProjectRiskImpactMhCommand"/>.
 /// </summary>
 /// <param name="context">The domain context.</param>
-/// <param name="keys">The stored answers of earlier changes.</param>
-public class SetProjectRiskImpactMhCommandHandler(AppDomainContext context, IdempotencyKeys keys) : ICommandHandler<SetProjectRiskImpactMhCommand, ProjectRiskModel>
+public class SetProjectRiskImpactMhCommandHandler(AppDomainContext context) : ICommandHandler<SetProjectRiskImpactMhCommand, ProjectRiskModel>
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the project has no such risk.</exception>
     /// <exception cref="BusinessRuleValidationException">The number is not allowed.</exception>
-    /// <exception cref="BusinessConflictException">The risk changed since that version, or others kept changing the risks at the same moment.</exception>
-    public Task<ProjectRiskModel> HandleAsync(SetProjectRiskImpactMhCommand command, CancellationToken cancellationToken)
+    /// <exception cref="BusinessConflictException">The risk changed since that version.</exception>
+    public async Task<ProjectRiskModel> HandleAsync(SetProjectRiskImpactMhCommand command, CancellationToken cancellationToken)
     {
-        var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(SetProjectRiskImpactMhCommand), new { command.ProjectId, command.RiskId, command.Data });
-        return ProjectLoading.ChangeRisksAsync(
-            context,
-            keys,
-            command.ProjectId,
-            ProjectLists.None,
-            call,
-            project => ProjectRiskMapping.ToModel(project.SetRiskImpactMh(command.RiskId, ProjectRiskMapping.ToImpactMh(command.Data.ImpactMh), command.Data.Version)),
-            cancellationToken);
+        var project = await context.Projects
+            .Include(e => e.RiskList)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
+
+        return ProjectRiskMapping.ToModel(project.SetRiskImpactMh(command.RiskId, ProjectRiskMapping.ToImpactMh(command.Data.ImpactMh), command.Data.Version));
     }
 }

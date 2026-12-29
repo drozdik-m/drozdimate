@@ -42,39 +42,6 @@ public class RecordSignInCommandHandler(AppDomainContext context, TimeProvider t
         var email = EmailAddress.CreateOrThrow(command.Data.Email);
         var displayName = DisplayName.CreateOptional(command.Data.DisplayName);
 
-        try
-        {
-            return await RecordAsync(identity, email, displayName, cancellationToken);
-        }
-        catch (DbUpdateException exception) when (exception is DbUpdateConcurrencyException || SqlUniqueViolation.IsViolation(exception))
-        {
-            // A simultaneous sign-in of the same person saved first.
-            // The retry finds that record and updates it; its e-mail check still reports an address that belongs to someone else.
-            context.ChangeTracker.Clear();
-        }
-
-        try
-        {
-            return await RecordAsync(identity, email, displayName, cancellationToken);
-        }
-        catch (DbUpdateException exception) when (SqlUniqueViolation.IsViolation(exception, UserConfiguration.EmailIndexName))
-        {
-            throw EmailTaken();
-        }
-    }
-
-    private static BusinessRuleValidationException EmailTaken()
-    {
-        const string message = "The e-mail address belongs to another user.";
-        return new ErrorBuilder()
-            .WithCode(UserErrorCodes.EmailTaken)
-            .WithMessage(message)
-            .WithDetail(nameof(RecordSignInRequest.Email), message)
-            .BuildValidationException();
-    }
-
-    private async Task<Guid> RecordAsync(ExternalIdentity identity, EmailAddress email, DisplayName? displayName, CancellationToken cancellationToken)
-    {
         // Load the person and whoever holds the e-mail address in one query.
         // Two separate reads could disagree while a simultaneous sign-in of the same person inserts its record.
         var candidates = await context.Users
@@ -85,7 +52,7 @@ public class RecordSignInCommandHandler(AppDomainContext context, TimeProvider t
         // The e-mail address may belong to this person only
         if (candidates.Exists(e => e.Identity != identity))
         {
-            throw EmailTaken();
+            throw EmailTakenException();
         }
 
         // Create or update
@@ -100,7 +67,45 @@ public class RecordSignInCommandHandler(AppDomainContext context, TimeProvider t
             context.Users.Add(user);
         }
 
-        await context.SaveChangesAsync(cancellationToken);
         return user.Id;
+    }
+
+    /// <summary>
+    /// Tells whether a simultaneous sign-in saved first.
+    /// </summary>
+    /// <remarks>
+    /// When it was the same person, the next attempt finds that record and updates it. Its e-mail check still reports an address that belongs to someone else.
+    /// </remarks>
+    /// <param name="exception">The exception of the save.</param>
+    /// <returns><see langword="true"/> when the sign-in may run again.</returns>
+    internal static bool IsLostRace(Exception exception)
+        => exception is DbUpdateConcurrencyException || (exception is DbUpdateException update && SqlUniqueViolation.IsViolation(update));
+
+    /// <summary>
+    /// Tells whether the database refused the e-mail address because another person has it.
+    /// </summary>
+    /// <param name="exception">The exception of the save.</param>
+    /// <returns><see langword="true"/> when the address is taken.</returns>
+    internal static bool IsEmailTaken(Exception exception)
+        => exception is DbUpdateException update && SqlUniqueViolation.IsViolation(update, UserConfiguration.EmailIndexName);
+
+    /// <summary>
+    /// The error for an e-mail address that belongs to another person.
+    /// </summary>
+    /// <param name="cause">The database's exception, when the database refused the address.</param>
+    /// <returns>The exception, with code <see cref="UserErrorCodes.EmailTaken"/> and a detail for the address.</returns>
+    internal static BusinessRuleValidationException EmailTakenException(Exception? cause = null)
+    {
+        const string message = "The e-mail address belongs to another user.";
+        var builder = new ErrorBuilder()
+            .WithCode(UserErrorCodes.EmailTaken)
+            .WithMessage(message)
+            .WithDetail(nameof(RecordSignInRequest.Email), message);
+        if (cause is not null)
+        {
+            builder.WithCause(cause);
+        }
+
+        return builder.BuildValidationException();
     }
 }

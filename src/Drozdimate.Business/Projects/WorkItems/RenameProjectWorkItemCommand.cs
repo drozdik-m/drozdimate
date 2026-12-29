@@ -7,6 +7,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.WorkItems;
 
@@ -20,10 +21,13 @@ namespace Drozdimate.Business.Projects.WorkItems;
 /// <param name="Data">The content of the request.</param>
 /// <returns>The item, with its new version.</returns>
 public record RenameProjectWorkItemCommand(Guid ProjectId, Guid ItemId, Guid UserId, Guid IdempotencyKey, RenameWorkItemRequest Data)
-    : ICommand<ProjectWorkItemModel>, IValidatedMessage<RenameProjectWorkItemCommand>, IIdRequest<Guid>, IDataRequest<RenameWorkItemRequest>
+    : ICommand<ProjectWorkItemModel>, IValidatedMessage<RenameProjectWorkItemCommand>, IIdRequest<Guid>, IDataRequest<RenameWorkItemRequest>, IIdempotentProjectCommand
 {
     /// <inheritdoc />
     Guid IIdRequest<Guid>.Id => ProjectId;
+
+    /// <inheritdoc />
+    object IIdempotentCommand.Content => new { ProjectId, ItemId, Data };
 
     /// <inheritdoc />
     public AbstractValidator<RenameProjectWorkItemCommand> Validator
@@ -34,26 +38,19 @@ public record RenameProjectWorkItemCommand(Guid ProjectId, Guid ItemId, Guid Use
 /// Handles <see cref="RenameProjectWorkItemCommand"/>.
 /// </summary>
 /// <param name="context">The domain context.</param>
-/// <param name="keys">The stored answers of earlier changes.</param>
-public class RenameProjectWorkItemCommandHandler(AppDomainContext context, IdempotencyKeys keys) : ICommandHandler<RenameProjectWorkItemCommand, ProjectWorkItemModel>
+public class RenameProjectWorkItemCommandHandler(AppDomainContext context) : ICommandHandler<RenameProjectWorkItemCommand, ProjectWorkItemModel>
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the project has no such item.</exception>
     /// <exception cref="BusinessRuleValidationException">The name breaks its rule.</exception>
-    /// <exception cref="BusinessConflictException">The item changed since that version, or others kept changing the work items at the same moment.</exception>
-    public Task<ProjectWorkItemModel> HandleAsync(RenameProjectWorkItemCommand command, CancellationToken cancellationToken)
+    /// <exception cref="BusinessConflictException">The item changed since that version.</exception>
+    public async Task<ProjectWorkItemModel> HandleAsync(RenameProjectWorkItemCommand command, CancellationToken cancellationToken)
     {
-        var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(RenameProjectWorkItemCommand), new { command.ProjectId, command.ItemId, command.Data });
-        return ProjectLoading.ChangeWorkBreakdownAsync(
-            context,
-            keys,
-            command.ProjectId,
-            call,
-            project =>
-            {
-                var item = project.RenameWorkItem(command.ItemId, WorkItemName.CreateOrThrow(command.Data.Name), command.Data.Version);
-                return ProjectWorkItemMapping.ToModel(project, item);
-            },
-            cancellationToken);
+        var project = await context.Projects
+            .Include(e => e.WorkBreakdown)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
+
+        var item = project.RenameWorkItem(command.ItemId, WorkItemName.CreateOrThrow(command.Data.Name), command.Data.Version);
+        return ProjectWorkItemMapping.ToModel(project, item);
     }
 }

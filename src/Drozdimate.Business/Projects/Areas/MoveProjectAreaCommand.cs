@@ -35,13 +35,12 @@ public class MoveProjectAreaCommandHandler(AppDomainContext context) : ICommandH
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the project has no such area.</exception>
     /// <exception cref="BusinessRuleValidationException">The position is outside the list.</exception>
-    /// <exception cref="BusinessConflictException">The list changed since that version, or another area change was saved at the same moment.</exception>
+    /// <exception cref="BusinessConflictException">The list changed since that version.</exception>
     public async Task<ProjectAreasModel> HandleAsync(MoveProjectAreaCommand command, CancellationToken cancellationToken)
     {
-        var project = await ProjectLoading.LoadForMemberAsync(context, command.ProjectId, cancellationToken);
+        var project = await context.Projects.GetProjectAsync(command.ProjectId, cancellationToken);
 
         project.MoveArea(command.AreaId, command.Data.Position, command.Data.Version);
-        await ProjectLoading.SaveAreasAsync(context, cancellationToken);
 
         return ProjectAreaMapping.ToModel(project);
     }

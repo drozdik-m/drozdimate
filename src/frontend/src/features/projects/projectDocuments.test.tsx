@@ -442,8 +442,8 @@ describe('editing a document', () => {
     ['the connection is lost', 'offline', 'The server could not be reached. Your changes are still here; try again.'],
     [
       'others keep changing the documents',
-      { status: 409, code: 'ProjectDocumentsBusy' },
-      'Others are changing the documents right now. Nothing was changed; try again.',
+      { status: 409, code: 'ProjectBusy' },
+      'Others are changing this project right now. Nothing was changed, please try again.',
     ],
   ] as const)('keeps the text for another try when %s', async (_case, fault, message) => {
     const { fake } = await edit('Glossary');

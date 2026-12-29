@@ -34,13 +34,11 @@ public class AddProjectAreaCommandHandler(AppDomainContext context) : ICommandHa
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member.</exception>
     /// <exception cref="BusinessRuleValidationException">A value breaks its rule, the name is taken, or the project has the most areas allowed.</exception>
-    /// <exception cref="BusinessConflictException">Another area change was saved at the same moment.</exception>
     public async Task<ProjectAreasModel> HandleAsync(AddProjectAreaCommand command, CancellationToken cancellationToken)
     {
-        var project = await ProjectLoading.LoadForMemberAsync(context, command.ProjectId, cancellationToken);
+        var project = await context.Projects.GetProjectAsync(command.ProjectId, cancellationToken);
 
         project.AddArea(ProjectAreaMapping.ToDefinition(command.Data));
-        await ProjectLoading.SaveAreasAsync(context, cancellationToken);
 
         return ProjectAreaMapping.ToModel(project);
     }

@@ -35,13 +35,12 @@ public class UpdateProjectAreaCommandHandler(AppDomainContext context) : IComman
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the project has no such area.</exception>
     /// <exception cref="BusinessRuleValidationException">A value breaks its rule, or another area has the name.</exception>
-    /// <exception cref="BusinessConflictException">The area changed since that version, or another area change was saved at the same moment.</exception>
+    /// <exception cref="BusinessConflictException">The area changed since that version.</exception>
     public async Task<ProjectAreasModel> HandleAsync(UpdateProjectAreaCommand command, CancellationToken cancellationToken)
     {
-        var project = await ProjectLoading.LoadForMemberAsync(context, command.ProjectId, cancellationToken);
+        var project = await context.Projects.GetProjectAsync(command.ProjectId, cancellationToken);
 
         project.UpdateArea(command.AreaId, ProjectAreaMapping.ToDefinition(command.Data), command.Data.Version);
-        await ProjectLoading.SaveAreasAsync(context, cancellationToken);
 
         return ProjectAreaMapping.ToModel(project);
     }

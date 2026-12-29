@@ -6,6 +6,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.Boundaries;
 
@@ -19,10 +20,13 @@ namespace Drozdimate.Business.Projects.Boundaries;
 /// <param name="Data">The content of the request.</param>
 /// <returns>The boundary, with its new version.</returns>
 public record SetProjectBoundarySourceCommand(Guid ProjectId, Guid BoundaryId, Guid UserId, Guid IdempotencyKey, SetProjectBoundarySourceRequest Data)
-    : ICommand<ProjectBoundaryModel>, IValidatedMessage<SetProjectBoundarySourceCommand>, IIdRequest<Guid>, IDataRequest<SetProjectBoundarySourceRequest>
+    : ICommand<ProjectBoundaryModel>, IValidatedMessage<SetProjectBoundarySourceCommand>, IIdRequest<Guid>, IDataRequest<SetProjectBoundarySourceRequest>, IIdempotentProjectCommand
 {
     /// <inheritdoc />
     Guid IIdRequest<Guid>.Id => ProjectId;
+
+    /// <inheritdoc />
+    object IIdempotentCommand.Content => new { ProjectId, BoundaryId, Data };
 
     /// <inheritdoc />
     public AbstractValidator<SetProjectBoundarySourceCommand> Validator
@@ -33,22 +37,19 @@ public record SetProjectBoundarySourceCommand(Guid ProjectId, Guid BoundaryId, G
 /// Handles <see cref="SetProjectBoundarySourceCommand"/>.
 /// </summary>
 /// <param name="context">The domain context.</param>
-/// <param name="keys">The stored answers of earlier changes.</param>
-public class SetProjectBoundarySourceCommandHandler(AppDomainContext context, IdempotencyKeys keys) : ICommandHandler<SetProjectBoundarySourceCommand, ProjectBoundaryModel>
+public class SetProjectBoundarySourceCommandHandler(AppDomainContext context) : ICommandHandler<SetProjectBoundarySourceCommand, ProjectBoundaryModel>
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the project has no such boundary.</exception>
     /// <exception cref="BusinessRuleValidationException">The project has no such document.</exception>
-    /// <exception cref="BusinessConflictException">The boundary changed since that version, or others kept changing the boundaries at the same moment.</exception>
-    public Task<ProjectBoundaryModel> HandleAsync(SetProjectBoundarySourceCommand command, CancellationToken cancellationToken)
+    /// <exception cref="BusinessConflictException">The boundary changed since that version.</exception>
+    public async Task<ProjectBoundaryModel> HandleAsync(SetProjectBoundarySourceCommand command, CancellationToken cancellationToken)
     {
-        var call = new IdempotentCall(command.UserId, command.IdempotencyKey, nameof(SetProjectBoundarySourceCommand), new { command.ProjectId, command.BoundaryId, command.Data });
-        return ProjectLoading.ChangeBoundariesWithDocumentsAsync(
-            context,
-            keys,
-            command.ProjectId,
-            call,
-            project => ProjectBoundaryMapping.ToModel(project.SetBoundarySource(command.BoundaryId, command.Data.SourceDocumentId, command.Data.Version)),
-            cancellationToken);
+        var project = await context.Projects
+            .Include(e => e.BoundaryList)
+            .Include(e => e.Documents)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
+
+        return ProjectBoundaryMapping.ToModel(project.SetBoundarySource(command.BoundaryId, command.Data.SourceDocumentId, command.Data.Version));
     }
 }

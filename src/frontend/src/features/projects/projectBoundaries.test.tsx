@@ -247,7 +247,7 @@ describe('User Story 1: listing boundaries', () => {
 
   it('gives each text of a refused list its own Retry and Discard', async () => {
     const { fake } = await start();
-    fake.fail('add', { status: 409, code: 'BoundaryListBusy' });
+    fake.fail('add', { status: 409, code: 'ProjectBusy' });
     await click('Add exclusion');
     await userEvent.paste('SEO\nTraining');
     await userEvent.keyboard('{Enter}');
@@ -473,7 +473,7 @@ describe('User Story 2: resolving assumptions', () => {
 
   it('takes back a refused move from the menu and replaces its message', async () => {
     const { fake } = await start(sample());
-    fake.fail('type', { status: 409, code: 'BoundaryListBusy' });
+    fake.fail('type', { status: 409, code: 'ProjectBusy' });
     await moveTo('One currency', 'Constraints');
 
     expect(await screen.findByText('"One currency" was not moved')).toBeInTheDocument();
@@ -718,7 +718,7 @@ describe('Duplicating', () => {
   it('keeps the text typed for a copy that was refused, to save it as a new boundary', async () => {
     const { fake } = await start(sample());
     const release = fake.hold();
-    fake.fail('duplicate', { status: 409, code: 'BoundaryListBusy' });
+    fake.fail('duplicate', { status: 409, code: 'ProjectBusy' });
     await click('Duplicate EU hosting');
     await userEvent.keyboard('EU backups');
     release();

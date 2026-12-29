@@ -5,6 +5,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects.Areas;
 
@@ -52,13 +53,15 @@ public class DeleteProjectAreaCommandHandler(AppDomainContext context) : IComman
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the project has no such area (perhaps deleted already).</exception>
-    /// <exception cref="BusinessConflictException">The area changed since that version, it holds more work items than agreed, or another area change was saved at the same moment.</exception>
+    /// <exception cref="BusinessConflictException">The area changed since that version, it holds more work items than agreed.</exception>
     public async Task<ProjectAreasModel> HandleAsync(DeleteProjectAreaCommand command, CancellationToken cancellationToken)
     {
-        var project = await ProjectLoading.LoadWithRisksAsync(context, command.ProjectId, ProjectLists.WorkItems, cancellationToken);
+        var project = await context.Projects
+            .Include(e => e.WorkBreakdown)
+            .Include(e => e.RiskList)
+            .GetProjectAsync(command.ProjectId, cancellationToken);
 
         project.RemoveArea(command.AreaId, command.Version, command.WorkItemCount);
-        await ProjectLoading.SaveAreasAsync(context, cancellationToken);
 
         return ProjectAreaMapping.ToModel(project);
     }

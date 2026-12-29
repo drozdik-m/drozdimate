@@ -329,17 +329,38 @@ public class UpdateFaqCommandHandler(AppDomainContext context) : ICommandHandler
             ?? throw new BusinessNotFoundException();
 
         entity.Update(FaqQuestion.Create(command.Data.Question), /* ... */);
-        await context.SaveChangesAsync(cancellationToken);
     }
 }
+```
+
+The pipeline the command is registered with does the rest:
+
+```csharp
+var retried = validation
+    .Merge(new ExceptionTranslationPipelineIntegrator(
+        e => ProjectRaces.IsLost(e) ? ProjectRaces.ToError(e) : null))
+    .Merge(new RetryPipelineIntegrator(ProjectRaces.IsLost))
+    .Merge<SaveChangesPipelineIntegrator<AppDomainContext>>()
+    .Merge<IdempotencyPipelineIntegrator>();
 ```
 
 Rules:
 
 - Naming: `Create<X>Command`, `Update<X>Command`, `Delete<X>Command`, `<Verb><X>Command`,
   `Get<X>Query`, `Get<X>ListQuery`.
-- Commands load tracked aggregates, call domain behaviour, and call `SaveChangesAsync` once.
-  Handlers never set aggregate state directly.
+- Command handlers load tracked aggregates, call domain behaviour and return the answer. They MUST
+  NOT call `SaveChangesAsync`, and they never set aggregate state directly.
+- Every command is registered with a pipeline that contains
+  `SaveChangesPipelineIntegrator<AppDomainContext>`, which
+  saves once after the handler. Conflict errors, retries and idempotency keys are pipeline steps
+  too, never code in a handler.
+- Pipeline steps run in the order they are merged, from the outside in: validation, conflict error,
+  retry, save, idempotency, handler. A command leaves out the steps it does not need, and keeps this
+  order.
+- A retried handler runs several times in one scope, so it MUST NOT keep state between calls or
+  cause effects outside the database.
+- A handler includes the parts of an aggregate it needs with `Include`. The domain throws when a
+  part it needs is not loaded.
 - Queries use `AsNoTracking()` and map entities to Business.Api models. Project with `Select` when a
   list query reads few columns from a wide table.
 - Missing aggregates throw `BusinessNotFoundException` (mapped to 404 by the web layer).
@@ -952,4 +973,4 @@ Constitution Check for every plan:
   principle, explains why, and the user approves it.
 - Reviews (human or `/code-review`) check changes against these principles.
 
-**Version**: 1.8.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-28
+**Version**: 1.9.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-28

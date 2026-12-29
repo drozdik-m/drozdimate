@@ -4,6 +4,7 @@ using FluentValidation;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Commands;
 using MartinDrozdik.DDD.Mediator.Pipelines.Validations;
+using Microsoft.EntityFrameworkCore;
 
 namespace Drozdimate.Business.Projects;
 
@@ -25,17 +26,15 @@ public class DeleteProjectCommandHandler(AppDomainContext context) : ICommandHan
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project (perhaps deleted already), or the person is not a member.</exception>
-    /// <exception cref="BusinessConflictException">Code <see cref="Domain.Projects.Project.ChangedErrorCode"/>: the project was changed at the same moment.</exception>
-    public Task HandleAsync(DeleteProjectCommand command, CancellationToken cancellationToken)
-        => ProjectLoading.RetryDeadlocksAsync(
-            context,
-            async () =>
-            {
-                var project = await ProjectLoading.LoadWithRisksAsync(context, command.Id, ProjectLists.WorkItems, cancellationToken);
+    public async Task HandleAsync(DeleteProjectCommand command, CancellationToken cancellationToken)
+    {
+        // Memberships, areas, work items, documents, boundaries and risks go with it.
+        // The items are loaded, because EF has to delete them before their areas, and the risks, because EF has to delete them before the items they link to
+        var project = await context.Projects
+            .Include(e => e.WorkBreakdown)
+            .Include(e => e.RiskList)
+            .GetProjectAsync(command.Id, cancellationToken);
 
-                // Memberships, areas, work items, documents, boundaries and risks go with it.
-                // The items are loaded, because EF has to delete them before their areas, and the risks, because EF has to delete them before the items they link to
-                context.Projects.Remove(project);
-                await ProjectLoading.SaveAsync(context, cancellationToken);
-            });
+        context.Projects.Remove(project);
+    }
 }
