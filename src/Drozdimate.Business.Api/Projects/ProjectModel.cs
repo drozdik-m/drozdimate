@@ -26,4 +26,14 @@ public class ProjectModel
     /// Gets the numbers that decide how wide the project's ranges are, with a version of their own.
     /// </summary>
     public required EstimationSettingsModel Estimation { get; init; }
+
+    /// <summary>
+    /// Gets the extra effort for fixing defects free of charge after delivery, in whole percent.
+    /// </summary>
+    public required int Warranty { get; init; }
+
+    /// <summary>
+    /// Gets the version of the warranty. An edit of it sends this one back; the server refuses it with <see cref="ProjectErrorCodes.WarrantyChanged"/> when someone saved in between.
+    /// </summary>
+    public required Guid WarrantyVersion { get; init; }
 }

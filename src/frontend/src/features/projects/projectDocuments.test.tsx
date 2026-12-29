@@ -7,7 +7,7 @@ import type { SortableMove } from '@/components/ui/SortableList';
 import { setSignInNavigator } from '@/lib/api/signIn';
 import { boundariesServer, boundary } from '@/test/boundariesServer';
 import { documentsServer, storedDocument, type StoredDocument } from '@/test/documentsServer';
-import { anonymousUser, currentUser, defaultEstimationModel, problem, server } from '@/test/msw';
+import { anonymousUser, currentUser, defaultEstimationModel, defaultWarrantyModel, problem, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import type { Boundary } from './api';
 
@@ -38,7 +38,7 @@ beforeAll(async () => {
 
 const gardenId = '0193f0b6-0000-7000-8000-000000000001';
 const root = `/projects/${gardenId}/documents`;
-const project = { id: gardenId, name: 'Garden', version: 'p1', estimation: defaultEstimationModel };
+const project = { id: gardenId, name: 'Garden', version: 'p1', estimation: defaultEstimationModel, ...defaultWarrantyModel };
 
 const brief = () =>
   storedDocument('Brief', { shortDescription: 'Read this **first**.', origin: 'From https://example.com/brief.docx', content: '# Goals\n\nLess calls.' });

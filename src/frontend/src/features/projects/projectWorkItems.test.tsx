@@ -6,7 +6,7 @@ import { routeTree } from '@/app/router/routes';
 import type { SortableTreeRootProps } from '@/components/ui/SortableTree';
 import type { components } from '@/lib/api/schema';
 import { setSignInNavigator } from '@/lib/api/signIn';
-import { anonymousUser, currentUser, defaultEstimationModel, noDocuments, problem, projectList, server } from '@/test/msw';
+import { anonymousUser, currentUser, defaultEstimationModel, defaultWarrantyModel, noDocuments, problem, projectList, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { risk, risksServer, type LinkedRisks } from '@/test/risksServer';
 import { workItem, workItemsServer } from '@/test/workItemsServer';
@@ -43,6 +43,7 @@ const project: components['schemas']['ProjectModel'] = {
   name: 'Shop',
   version: 'v1',
   estimation: defaultEstimationModel,
+  ...defaultWarrantyModel,
 };
 
 /** Login (Form (Fields), Reset), Report in Analysis; Sketches in Design */

@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RouteBreadcrumb } from '@/app/router/breadcrumb';
 import { routeTree } from '@/app/router/routes';
 import { documentsServer, storedDocument } from '@/test/documentsServer';
-import { currentUser, defaultEstimationModel, problem, projectList, server } from '@/test/msw';
+import { currentUser, defaultEstimationModel, defaultWarrantyModel, problem, projectList, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 
 const projectId = '0193f0b6-0000-7000-8000-000000000001';
@@ -17,7 +17,7 @@ const areasModel = { version: 'v1', shareTotal: 0, sharesComplete: false, items:
 
 /** A signed-in administrator with one project, "Garden", that can be renamed */
 function application() {
-  const project = { id: projectId, name: 'Garden', version: '0193f0c2-0000-7000-8000-000000000001', estimation: defaultEstimationModel };
+  const project = { id: projectId, name: 'Garden', version: '0193f0c2-0000-7000-8000-000000000001', estimation: defaultEstimationModel, ...defaultWarrantyModel };
   server.use(
     currentUser({ roles: ['user', 'admin'] }),
     projectList([{ id: projectId, name: 'Garden' }]),
@@ -133,7 +133,7 @@ describe('loading', () => {
     server.use(
       http.get('*/api/projects/:id', async () => {
         await new Promise<void>((resolve) => (answer = resolve));
-        return HttpResponse.json({ id: projectId, name: 'Garden', version: 'v1', estimation: defaultEstimationModel });
+        return HttpResponse.json({ id: projectId, name: 'Garden', version: 'v1', estimation: defaultEstimationModel, ...defaultWarrantyModel });
       }),
     );
     renderWithRouter(routeTree, { initialPath: `${base}/documents` });

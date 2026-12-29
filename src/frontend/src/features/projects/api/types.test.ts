@@ -16,19 +16,22 @@ const model: components['schemas']['ProjectWorkItemModel'] = {
 };
 
 describe('toProject', () => {
-  it('keeps every field and turns the settings into numbers', () => {
+  it('keeps every field and turns the settings and the warranty into numbers', () => {
     expect(
       toProject({
         id: 'shop',
         name: 'Shop',
         version: 'v1',
         estimation: { correlation: '0.2', spreadDivisor: '6', rangeConfidence: '80', version: 's1' },
+        warranty: '20',
+        warrantyVersion: 'w1',
       }),
     ).toEqual({
       id: 'shop',
       name: 'Shop',
       version: 'v1',
       estimation: { correlation: 0.2, spreadDivisor: 6, rangeConfidence: 80, version: 's1' },
+      warranty: { percent: 20, version: 'w1' },
     });
   });
 });

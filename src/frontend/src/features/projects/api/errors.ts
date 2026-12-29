@@ -15,6 +15,11 @@ export function isEstimationSettingsChanged(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'EstimationSettingsChanged';
 }
 
+/** Someone changed the warranty after this page loaded it; nothing was stored */
+export function isWarrantyChanged(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'ProjectWarrantyChanged';
+}
+
 /** The area holds more work items than the person agreed to delete with it; nothing was deleted */
 export function hasMoreWorkItems(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'ProjectAreaWorkItemsChanged';

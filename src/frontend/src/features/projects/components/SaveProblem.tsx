@@ -5,8 +5,8 @@ import { Link } from '@/components/ui/Link';
 import styles from './SaveProblem.module.scss';
 import type { SaveProblem } from './toSaveProblem';
 
-/** What was saved: the project itself, one of its areas, its estimation settings, or one of its documents */
-export type SaveSubject = 'project' | 'area' | 'estimation' | 'document';
+/** What was saved: the project itself, one of its areas, its estimation settings, its warranty, or one of its documents */
+export type SaveSubject = 'project' | 'area' | 'estimation' | 'warranty' | 'document';
 
 export interface SaveProblemMessageProps {
   problem: SaveProblem;
@@ -25,6 +25,7 @@ const changedText: Record<SaveSubject, string> = {
   project: 'Someone saved this project after you opened it, so your change was not saved. It is still in the form.',
   area: 'Someone changed this area after you opened it, so your change was not saved. It is still in the row.',
   estimation: 'Someone changed these settings after you opened them, so your change was not saved. It is still in the form.',
+  warranty: 'Someone changed the warranty after you opened it, so your change was not saved. It is still in the form.',
   document: 'Someone changed this document after you opened it, so your change was not saved. It is still in the form.',
 };
 
@@ -84,6 +85,7 @@ const replaceText: Record<SaveSubject, string> = {
   project: 'This replaces what you typed with the project as saved now. Copy your text first if you want to keep it.',
   area: 'This replaces what you typed in this row with the area as saved now. Copy your text first if you want to keep it.',
   estimation: 'This replaces the three values in this form with the settings as saved now.',
+  warranty: 'This replaces the number in this form with the warranty as saved now.',
   document: 'This replaces the four texts in this form with the document as saved now. Copy your texts first if you want to keep them.',
 };
 

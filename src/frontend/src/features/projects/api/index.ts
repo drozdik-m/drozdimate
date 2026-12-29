@@ -7,6 +7,7 @@ export {
   isProjectDocumentChanged,
   isProjectDocumentLimitReached,
   isProjectGone,
+  isWarrantyChanged,
   projectBusyMessage,
 } from './errors';
 export { projectKeys } from './projectKeys';
@@ -38,6 +39,7 @@ export type {
   ProjectListItem,
   Risk,
   ThreePointEstimate,
+  Warranty,
   WorkItem,
 } from './types';
 export { toBoundaries, toBoundary, toEstimate, toProject, toProjectAreas, toRisk, toRiskContent, toRisks, toWorkItems } from './types';
@@ -55,3 +57,4 @@ export { useSetUpProjectAreas } from './useSetUpProjectAreas';
 export { useUpdateEstimationSettings } from './useUpdateEstimationSettings';
 export { useUpdateProjectArea, type UpdateProjectAreaInput } from './useUpdateProjectArea';
 export { useUpdateProjectDocument, type UpdateProjectDocumentInput } from './useUpdateProjectDocument';
+export { useUpdateWarranty } from './useUpdateWarranty';

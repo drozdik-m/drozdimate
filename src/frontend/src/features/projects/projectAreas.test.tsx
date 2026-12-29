@@ -8,7 +8,7 @@ import type { SortableMove } from '@/components/ui/SortableList';
 import type { components } from '@/lib/api/schema';
 import { holdSession } from '@/lib/api/sessionHold';
 import { setSignInNavigator } from '@/lib/api/signIn';
-import { anonymousUser, currentUser, defaultCurrentUser, defaultEstimationModel, noDocuments, problem, server } from '@/test/msw';
+import { anonymousUser, currentUser, defaultCurrentUser, defaultEstimationModel, defaultWarrantyModel, noDocuments, problem, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { risk } from '@/test/risksServer';
 import { workItem } from '@/test/workItemsServer';
@@ -54,6 +54,7 @@ const garden: Project = {
   name: 'Garden',
   version: '0193f0c2-0000-7000-8000-000000000001',
   estimation: defaultEstimationModel,
+  ...defaultWarrantyModel,
 };
 
 let nextId = 1;

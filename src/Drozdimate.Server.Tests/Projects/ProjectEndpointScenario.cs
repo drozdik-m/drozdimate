@@ -112,7 +112,7 @@ internal sealed class ProjectEndpointScenario
 
         static IEnumerable<string> Describe(Project project) =>
         [
-            $"project {project.Id} {project.Name.Value} {project.ConcurrencyToken} {project.AreasConcurrencyToken} {project.DocumentsConcurrencyToken} {project.EstimationConcurrencyToken}",
+            $"project {project.Id} {project.Name.Value} {project.ConcurrencyToken} {project.AreasConcurrencyToken} {project.DocumentsConcurrencyToken} {project.EstimationConcurrencyToken} {project.Warranty.Value} {project.WarrantyConcurrencyToken}",
             .. project.Members.Select(e => $"member {project.Id} {e.UserId}"),
             .. project.Areas.Select(e => $"area {e.Id} {e.Position} {e.ConcurrencyToken}"),
             .. (project.Documents ?? []).Select(e => $"document {e.Id} {e.Position} {e.State.Name.Key} {e.ConcurrencyToken}"),

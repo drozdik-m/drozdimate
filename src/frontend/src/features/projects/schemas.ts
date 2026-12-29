@@ -25,6 +25,8 @@ import {
   spreadDivisorMax,
   spreadDivisorMaxDecimals,
   spreadDivisorMin,
+  warrantyMax,
+  warrantyMin,
   workItemDescriptionMaxLength,
   workItemNameMaxLength,
 } from './limits';
@@ -213,3 +215,17 @@ export const estimationSettingsFormSchema = z.object({
 
 /** The estimation settings as the form holds them */
 export type EstimationSettingsFormValues = z.input<typeof estimationSettingsFormSchema>;
+
+/** The message for a warranty that is missing, outside its limits or not a whole number, as the server words it */
+export const warrantyMessage = `The warranty must be a whole number from ${warrantyMin} to ${warrantyMax}.`;
+
+/** The warranty; `null` while the field is empty, which is not 0 */
+export const warrantyFormSchema = z.object({
+  warranty: z
+    .number()
+    .nullable()
+    .refine((percent) => percent !== null && Number.isInteger(percent) && percent >= warrantyMin && percent <= warrantyMax, warrantyMessage),
+});
+
+/** The warranty as the form holds it */
+export type WarrantyFormValues = z.input<typeof warrantyFormSchema>;

@@ -3,7 +3,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
 import { Suspense } from 'react';
 import { describe, expect, it } from 'vitest';
-import { currentUser, defaultEstimationModel, server } from '@/test/msw';
+import { currentUser, defaultEstimationModel, defaultWarrantyModel, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { workItem, workItemsServer } from '@/test/workItemsServer';
 import { projectQuery, type WorkItem } from '../api';
@@ -24,7 +24,7 @@ async function start(items: readonly WorkItem[], { failing = false } = {}) {
   fake.state.readStatus = failing ? 500 : undefined;
   server.use(
     currentUser(),
-    http.get('*/api/projects/:id', () => HttpResponse.json({ id: projectId, name: 'Shop', version: 'v1', estimation: defaultEstimationModel })),
+    http.get('*/api/projects/:id', () => HttpResponse.json({ id: projectId, name: 'Shop', version: 'v1', estimation: defaultEstimationModel, ...defaultWarrantyModel })),
     ...fake.handlers,
   );
   const seen: { efforts: ProjectEffort[]; queue?: WorkItemQueue } = { efforts: [] };

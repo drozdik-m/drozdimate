@@ -608,6 +608,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{id}/warranty": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Edit a project's warranty */
+        put: operations["UpdateProjectWarranty"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/work-items": {
         parameters: {
             query?: never;
@@ -1171,6 +1188,10 @@ export interface components {
             /** Format: uuid */
             version: string;
             estimation: components["schemas"]["EstimationSettingsModel"];
+            /** Format: int32 */
+            warranty: number | string;
+            /** Format: uuid */
+            warrantyVersion: string;
         };
         /** ProjectRiskModel */
         ProjectRiskModel: {
@@ -1383,6 +1404,13 @@ export interface components {
             shortDescription: string;
             origin: string;
             content: string;
+            /** Format: uuid */
+            version: string;
+        };
+        /** UpdateProjectWarrantyRequest */
+        UpdateProjectWarrantyRequest: {
+            /** Format: int32 */
+            warranty: number | string;
             /** Format: uuid */
             version: string;
         };
@@ -4777,6 +4805,88 @@ export interface operations {
                 "application/json": components["schemas"]["UpdateEstimationSettingsRequest"];
                 "text/json": components["schemas"]["UpdateEstimationSettingsRequest"];
                 "application/*+json": components["schemas"]["UpdateEstimationSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    UpdateProjectWarranty: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProjectWarrantyRequest"];
+                "text/json": components["schemas"]["UpdateProjectWarrantyRequest"];
+                "application/*+json": components["schemas"]["UpdateProjectWarrantyRequest"];
             };
         };
         responses: {

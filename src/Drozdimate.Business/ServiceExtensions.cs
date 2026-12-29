@@ -81,6 +81,7 @@ public static class ServiceExtensions
             config.WithCommand<RenameProjectCommand, ProjectModel, RenameProjectCommandHandler>(rename);
             config.WithCommand<DeleteProjectCommand, DeleteProjectCommandHandler>(delete);
             config.WithCommand<UpdateProjectEstimationSettingsCommand, ProjectModel, UpdateProjectEstimationSettingsCommandHandler>(projectChange);
+            config.WithCommand<UpdateProjectWarrantyCommand, ProjectModel, UpdateProjectWarrantyCommandHandler>(projectChange);
 
             // Project areas
             var areas = integration

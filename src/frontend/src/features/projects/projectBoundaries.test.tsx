@@ -7,7 +7,7 @@ import type { SortableTreeRootProps } from '@/components/ui/SortableTree';
 import type { components } from '@/lib/api/schema';
 import { boundariesServer, boundary } from '@/test/boundariesServer';
 import { documentsServer, storedDocument } from '@/test/documentsServer';
-import { anonymousUser, currentUser, defaultEstimationModel, problem, projectList, server } from '@/test/msw';
+import { anonymousUser, currentUser, defaultEstimationModel, defaultWarrantyModel, problem, projectList, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import type { LinkedRisks } from '@/test/risksServer';
 import type { Boundary, BoundaryType } from './api';
@@ -33,7 +33,7 @@ vi.mock('@/lib/api/idempotency', async (importOriginal) => ({
 
 const projectId = '0193f0b6-0000-7000-8000-000000000001';
 const path = `/projects/${projectId}/boundaries`;
-const project: components['schemas']['ProjectModel'] = { id: projectId, name: 'Shop', version: 'v1', estimation: defaultEstimationModel };
+const project: components['schemas']['ProjectModel'] = { id: projectId, name: 'Shop', version: 'v1', estimation: defaultEstimationModel, ...defaultWarrantyModel };
 const tooLong = 'x'.repeat(512);
 
 const brief = storedDocument('Brief');

@@ -4,6 +4,12 @@
 /** The longest project name, after trimming */
 export const nameMaxLength = 100;
 
+/** The smallest warranty, in whole percent */
+export const warrantyMin = 0;
+
+/** The largest warranty, in whole percent */
+export const warrantyMax = 100;
+
 // Equal to ProjectAreaLimits in Drozdimate.Business.Api/Projects/Areas.
 
 /** The longest area name, after trimming */

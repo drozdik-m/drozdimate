@@ -24,6 +24,7 @@ internal static class ProjectEndpoints
         ["DELETE api/projects/{id:guid}"] = (_, _) => (string.Empty, null),
         ["PUT api/projects/{id:guid}/name"] = (e, _) => (string.Empty, new { name = "Renamed", version = e.Project.ConcurrencyToken }),
         ["PUT api/projects/{id:guid}/estimation-settings"] = (e, _) => (string.Empty, new { correlation = 0.4, spreadDivisor = 2, rangeConfidence = 95, version = e.Project.EstimationConcurrencyToken }),
+        ["PUT api/projects/{id:guid}/warranty"] = (e, _) => (string.Empty, new { warranty = 30, version = e.Project.WarrantyConcurrencyToken }),
 
         // Areas
         ["GET api/projects/{projectId:guid}/areas"] = (_, _) => (string.Empty, null),

@@ -27,6 +27,12 @@ export const defaultEstimationModel: components['schemas']['EstimationSettingsMo
   version: '0193f0d0-0000-7000-8000-000000000001',
 };
 
+/** The warranty of a new project with its version, to spread in fixtures of projects */
+export const defaultWarrantyModel: Pick<components['schemas']['ProjectModel'], 'warranty' | 'warrantyVersion'> = {
+  warranty: 20,
+  warrantyVersion: '0193f0d0-0000-7000-8000-000000000002',
+};
+
 /**
  * Answers `GET /api/auth/me` with the default person, changed by `overrides`.
  */

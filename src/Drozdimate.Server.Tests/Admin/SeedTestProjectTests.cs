@@ -389,6 +389,7 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
             () => AssertEstimated("a pessimistic number five times the most likely one", numbers.Exists(e => e.MostLikely > 0 && e.Pessimistic >= 5 * e.MostLikely)),
             () => AssertEstimated("a leaf on the last level", leaves.Exists(e => e.Estimate is not null && breakdown.LevelOf(e.Id) == WorkBreakdown.MaxLevels)));
         Assert.Equal(EstimationSettings.Default, project.EstimationSettings);
+        Assert.Equal(Warranty.Default, project.Warranty);
     }
 
     [Fact]

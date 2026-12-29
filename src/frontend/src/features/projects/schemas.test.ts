@@ -29,6 +29,8 @@ import {
   riskImpactMhSchema,
   riskResponseNoteFormSchema,
   riskTextSchema,
+  warrantyFormSchema,
+  warrantyMessage,
   workItemDescriptionFormSchema,
   workItemNameSchema,
 } from './schemas';
@@ -261,5 +263,15 @@ describe('riskImpactMhSchema', () => {
     ['1,000', riskImpactMhPrecisionMessage],
   ])('refuses %j', (text, message) => {
     expect(riskImpactMhSchema.safeParse(text).error?.issues[0]?.message).toBe(message);
+  });
+});
+
+describe('warrantyFormSchema', () => {
+  it.each([0, 20, 100])('accepts %s', (warranty) => {
+    expect(warrantyFormSchema.parse({ warranty })).toEqual({ warranty });
+  });
+
+  it.each([null, -1, 101, 2.5])('rejects %s', (warranty) => {
+    expect(warrantyFormSchema.safeParse({ warranty }).error?.issues.map((issue) => issue.message)).toEqual([warrantyMessage]);
   });
 });

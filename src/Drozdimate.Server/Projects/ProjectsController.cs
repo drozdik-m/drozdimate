@@ -136,4 +136,24 @@ public class ProjectsController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectModel> UpdateEstimationSettingsAsync(Guid id, UpdateEstimationSettingsRequest request, CancellationToken cancellationToken)
         => mediator.SendCommand<UpdateProjectEstimationSettingsCommand, ProjectModel>(new UpdateProjectEstimationSettingsCommand(id, request), cancellationToken);
+
+    /// <summary>
+    /// Changes the warranty of one of the signed-in person's projects.
+    /// </summary>
+    /// <param name="id">The project id.</param>
+    /// <param name="request">The warranty and the version it was edited from.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The project with the new warranty and its new version.</returns>
+    [HttpPut("{id:guid}/warranty")]
+    [EndpointName("UpdateProjectWarranty")]
+    [EndpointSummary("Edit a project's warranty")]
+    [ProducesResponseType<ProjectModel>(StatusCodes.Status200OK, MediaTypeNames.Application.Json)]
+    [ProducesResponseType<HttpValidationProblemDetails>(StatusCodes.Status400BadRequest, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
+    public Task<ProjectModel> UpdateWarrantyAsync(Guid id, UpdateProjectWarrantyRequest request, CancellationToken cancellationToken)
+        => mediator.SendCommand<UpdateProjectWarrantyCommand, ProjectModel>(new UpdateProjectWarrantyCommand(id, request), cancellationToken);
 }

@@ -76,6 +76,13 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
 
         builder.Property(x => x.EstimationConcurrencyToken).IsConcurrencyToken();
 
+        builder.Property(x => x.Warranty)
+               .HasConversion(WarrantyConversion.Converter)
+               .HasPrecision(3, 0)
+               .IsRequired();
+
+        builder.Property(x => x.WarrantyConcurrencyToken).IsConcurrencyToken();
+
         builder.Ignore(x => x.AreaShareTotal);
         builder.Ignore(x => x.HasCompleteAreaShares);
 

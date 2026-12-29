@@ -10,6 +10,9 @@ CREATE TABLE [projects].[Project]
     [SpreadDivisor]          DECIMAL(2, 1)     NOT NULL CONSTRAINT [CK_Project_SpreadDivisor] CHECK ([SpreadDivisor] BETWEEN 1 AND 6),
     [RangeConfidence]        DECIMAL(3, 0)     NOT NULL CONSTRAINT [CK_Project_RangeConfidence] CHECK ([RangeConfidence] IN (50, 80, 90, 95)),
 
+    -- Warranty
+    [Warranty]               DECIMAL(3, 0)     NOT NULL CONSTRAINT [CK_Project_Warranty] CHECK ([Warranty] BETWEEN 0 AND 100),
+
     -- Audit
     [CreatedAt]              DATETIMEOFFSET(7) NOT NULL,
     [UpdatedAt]              DATETIMEOFFSET(7) NOT NULL,
@@ -18,5 +21,6 @@ CREATE TABLE [projects].[Project]
     [ConcurrencyToken]       UNIQUEIDENTIFIER  NOT NULL,
     [AreasConcurrencyToken]  UNIQUEIDENTIFIER  NOT NULL,
     [EstimationConcurrencyToken] UNIQUEIDENTIFIER NOT NULL,
+    [WarrantyConcurrencyToken] UNIQUEIDENTIFIER NOT NULL,
     [DocumentsConcurrencyToken] UNIQUEIDENTIFIER NOT NULL,
 );

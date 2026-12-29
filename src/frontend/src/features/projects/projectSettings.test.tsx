@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
 import { routeTree } from '@/app/router/routes';
 import type { components } from '@/lib/api/schema';
-import { currentUser, defaultEstimationModel, noDocuments, problem, projectList, server } from '@/test/msw';
+import { currentUser, defaultEstimationModel, defaultWarrantyModel, noDocuments, problem, projectList, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { workItem, workItemsServer } from '@/test/workItemsServer';
 import type { WorkItem } from './api';
@@ -14,6 +14,7 @@ const project: components['schemas']['ProjectModel'] = {
   name: 'Shop',
   version: 'v1',
   estimation: defaultEstimationModel,
+  ...defaultWarrantyModel,
 };
 const settingsPath = `/projects/${project.id}/settings`;
 
@@ -25,12 +26,17 @@ function settingsServer(items: readonly WorkItem[] = [{ ...workItem('Gateway', a
     project,
     renames: [] as { name: string; version: string }[],
     saves: [] as (typeof defaultEstimationModel)[],
+    warranties: [] as { warranty: number; version: string }[],
   };
   let versions = 1;
   const nextVersion = () => `0193f0d0-0000-7000-8000-9${String(++versions).padStart(11, '0')}`;
   /** Someone else changes the settings */
   const change = (settings: Partial<typeof defaultEstimationModel>) => {
     state.project = { ...state.project, estimation: { ...state.project.estimation, ...settings, version: nextVersion() } };
+  };
+  /** Someone else changes the warranty */
+  const changeWarranty = (warranty: number) => {
+    state.project = { ...state.project, warranty, warrantyVersion: nextVersion() };
   };
   const handlers = [
     noDocuments(),
@@ -51,8 +57,17 @@ function settingsServer(items: readonly WorkItem[] = [{ ...workItem('Gateway', a
       change(body);
       return HttpResponse.json(state.project);
     }),
+    http.put('*/api/projects/:id/warranty', async ({ request }) => {
+      const body = (await request.json()) as { warranty: number; version: string };
+      state.warranties.push(body);
+      if (body.version !== state.project.warrantyVersion) {
+        return problem(409, { code: 'ProjectWarrantyChanged' });
+      }
+      changeWarranty(body.warranty);
+      return HttpResponse.json(state.project);
+    }),
   ];
-  return { state, change, handlers };
+  return { state, change, changeWarranty, handlers };
 }
 
 async function openSettings(hash = '', items?: readonly WorkItem[]) {
@@ -70,7 +85,13 @@ describe('User Story 4: the places that notes link to', () => {
   it('shows the estimation part between the name and "Delete project", with the calculation closed', async () => {
     await openSettings();
 
-    expect(screen.getAllByRole('heading', { level: 2 }).map((element) => element.textContent)).toEqual(['Name', 'Estimation', 'Risks', 'Delete project']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((element) => element.textContent)).toEqual([
+      'Name',
+      'Estimation',
+      'Risks',
+      'Warranty',
+      'Delete project',
+    ]);
     expect(screen.getByText(/These numbers control how wide the ranges are/)).toBeInTheDocument();
     expect(calculation()).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('link', { name: /Steve McConnell/ })).toHaveAttribute('target', '_blank');
@@ -275,5 +296,124 @@ describe('User Story 5: tuning the calculation', () => {
 
     expect(await screen.findByText('16 to 34 MH at 95 %')).toBeInTheDocument();
     expect(screen.getAllByText(/^25\.0 MH/)).toHaveLength(2);
+  });
+});
+
+describe('Feature 013: the warranty', () => {
+  const warranty = () => screen.getByRole('textbox', { name: 'Warranty (%)' });
+  const correlation = () => screen.getByRole('textbox', { name: 'Correlation between items' });
+  const nameField = () => screen.getByRole('textbox', { name: /Project name/ });
+  const save = () => screen.getByRole('button', { name: 'Save warranty' });
+  const go = (name: string) =>
+    userEvent.click(within(screen.getByRole('navigation', { name: 'Project sections' })).getByRole('link', { name }));
+
+  async function retype(field: HTMLElement, text: string) {
+    await userEvent.clear(field);
+    await userEvent.type(field, text);
+  }
+
+  it('shows the 20 % of a new project, and stores another number with its version', async () => {
+    const { fake } = await openSettings();
+    expect(warranty()).toHaveValue('20');
+    expect(save()).toHaveAttribute('aria-disabled', 'true');
+
+    await retype(warranty(), '30');
+    await userEvent.click(save());
+
+    expect(await screen.findByText('Warranty saved')).toBeInTheDocument();
+    expect(fake.state.warranties).toEqual([{ warranty: 30, version: defaultWarrantyModel.warrantyVersion }]);
+    expect(warranty()).toHaveValue('30');
+
+    // Shown again from what the server answered
+    await go('Documents');
+    await go('Settings');
+    await screen.findByRole('heading', { level: 2, name: 'Warranty' });
+    expect(warranty()).toHaveValue('30');
+  });
+
+  it('keeps what is typed in the other forms, and asks once before leaving them', async () => {
+    const { router, fake } = await openSettings();
+    await userEvent.type(nameField(), ' 2');
+    await retype(correlation(), '0.5');
+    await retype(warranty(), '30');
+    await go('Documents');
+
+    expect(await screen.findAllByRole('alertdialog', { name: 'Leave without saving?' })).toHaveLength(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Stay' }));
+    expect(router.state.location.pathname).toBe(settingsPath);
+
+    await userEvent.click(save());
+    await screen.findByText('Warranty saved');
+    expect(nameField()).toHaveValue('Shop 2');
+    expect(correlation()).toHaveValue('0.5');
+    expect(fake.state).toMatchObject({ renames: [], saves: [], project: { name: 'Shop', warranty: 30 } });
+  });
+
+  it('asks before leaving when only the warranty is changed', async () => {
+    const { router } = await openSettings();
+    await retype(warranty(), '30');
+    await go('Documents');
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${project.id}/documents`));
+  });
+
+  it('keeps the typed value when someone else changed the warranty, and loads theirs on request', async () => {
+    const { fake } = await openSettings();
+    fake.changeWarranty(45);
+    await retype(warranty(), '30');
+    await userEvent.click(save());
+
+    expect(await screen.findByText(/Someone changed the warranty after you opened it/)).toBeInTheDocument();
+    expect(warranty()).toHaveValue('30');
+    expect(fake.state.project.warranty).toBe(45);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Load latest version' }));
+    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Load latest version' }));
+    await waitFor(() => expect(warranty()).toHaveValue('45'));
+  });
+
+  it('is no conflict after the name and the estimation settings were saved', async () => {
+    const { fake } = await openSettings();
+    await userEvent.type(nameField(), ' 2');
+    await userEvent.click(screen.getByRole('button', { name: 'Save name' }));
+    await screen.findByText('Name saved');
+    await retype(correlation(), '0.5');
+    await userEvent.click(screen.getByRole('button', { name: 'Save estimation settings' }));
+    await screen.findByText('Estimation settings saved');
+
+    await retype(warranty(), '30');
+    await userEvent.click(save());
+
+    await screen.findByText('Warranty saved');
+    expect(fake.state.project).toMatchObject({ name: 'Shop 2', estimation: { correlation: 0.5 }, warranty: 30 });
+  });
+
+  it('changes no number in Work items', async () => {
+    await openSettings('', [{ ...workItem('Gateway', analysis), estimate: { optimistic: 1, mostLikely: 2, pessimistic: 6 } }]);
+    server.use(
+      http.get('*/api/projects/:id/areas', () =>
+        HttpResponse.json({
+          version: 'list-v1',
+          shareTotal: 100,
+          sharesComplete: true,
+          items: [{ id: analysis, name: 'Analysis', description: '', targetWorkloadShare: 100, position: 1, version: 'a1' }],
+        }),
+      ),
+    );
+    const efforts = async () => {
+      await go('Work items');
+      await screen.findAllByText(/ MH at 80 %$/);
+      return screen.getAllByText(/ MH/).map((element) => element.textContent);
+    };
+    const before = await efforts();
+
+    await go('Settings');
+    await screen.findByRole('heading', { level: 2, name: 'Warranty' });
+    await retype(warranty(), '100');
+    await userEvent.click(save());
+    await screen.findByText('Warranty saved');
+
+    expect(await efforts()).toEqual(before);
   });
 });

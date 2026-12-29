@@ -12,3 +12,16 @@
   display: flex;
   justify-content: flex-end;
 }
+
+// A short number: the field is as wide as its input and buttons, and a message below it keeps the whole width
+.Percent {
+  align-items: flex-start;
+
+  input {
+    inline-size: calc(var(--space-8) * 2);
+  }
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
 import { routeTree } from '@/app/router/routes';
 import { documentsServer, storedDocument } from '@/test/documentsServer';
-import { currentUser, defaultEstimationModel, server } from '@/test/msw';
+import { currentUser, defaultEstimationModel, defaultWarrantyModel, server } from '@/test/msw';
 import { renderWithRouter } from '@/test/renderWithRouter';
 
 const gardenId = '0193f0b6-0000-7000-8000-000000000001';
@@ -19,7 +19,7 @@ function start(path: string, fake = documentsServer(sample())) {
     ...fake.handlers,
     http.get('*/api/projects', () => HttpResponse.json([{ id: gardenId, name: 'Garden' }, { id: orchardId, name: 'Orchard' }])),
     http.get('*/api/projects/:id', ({ params }) =>
-      HttpResponse.json({ id: params.id, name: params.id === gardenId ? 'Garden' : 'Orchard', version: 'p1', estimation: defaultEstimationModel }),
+      HttpResponse.json({ id: params.id, name: params.id === gardenId ? 'Garden' : 'Orchard', version: 'p1', estimation: defaultEstimationModel, ...defaultWarrantyModel }),
     ),
     http.get('*/api/projects/:id/areas', () => HttpResponse.json({ version: 'a1', shareTotal: 0, sharesComplete: false, items: [] })),
     http.get('*/api/projects/:id/work-items', () => HttpResponse.json({ items: [] })),

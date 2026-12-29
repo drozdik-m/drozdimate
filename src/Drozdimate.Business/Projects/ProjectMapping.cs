@@ -27,6 +27,8 @@ internal static class ProjectMapping
             RangeConfidence = project.EstimationSettings.RangeConfidence.Value,
             Version = project.EstimationConcurrencyToken,
         },
+        Warranty = project.Warranty.Value,
+        WarrantyVersion = project.WarrantyConcurrencyToken,
     };
 
     /// <summary>

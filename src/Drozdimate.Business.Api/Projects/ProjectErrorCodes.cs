@@ -29,6 +29,16 @@ public static class ProjectErrorCodes
     public const string Busy = "ProjectBusy";
 
     /// <summary>
+    /// The warranty is not from <see cref="ProjectLimits.WarrantyMin"/> to <see cref="ProjectLimits.WarrantyMax"/>. The message is under <c>Warranty</c>.
+    /// </summary>
+    public const string WarrantyOutOfRange = "ProjectWarrantyOutOfRange";
+
+    /// <summary>
+    /// Someone changed the warranty since the caller loaded the version it sent. Answered with 409 Conflict.
+    /// </summary>
+    public const string WarrantyChanged = "ProjectWarrantyChanged";
+
+    /// <summary>
     /// The user already is a member of the project.
     /// </summary>
     public const string MemberAlreadyAdded = "ProjectMemberAlreadyAdded";

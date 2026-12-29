@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Drozdimate.Business.Api.Projects;
+using Drozdimate.Domain.Projects;
 using Drozdimate.Domain.Projects.Estimation;
 using MartinDrozdik.DDD.Testing;
 
@@ -68,6 +69,26 @@ public sealed class CreateProjectTests(ITestOutputHelper testOutputHelper) : IAs
         Assert.NotNull(stored);
         Assert.Equal(EstimationSettings.Default, stored.EstimationSettings);
         Assert.Equal(model.Estimation.Version, stored.EstimationConcurrencyToken);
+    }
+
+    [Fact]
+    public async Task A_new_project_has_the_default_warranty()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = _data.AppFor(me);
+
+        // Act
+        var response = await PostAsync(app, "Garden");
+
+        // Assert
+        var model = await response.Content.ReadFromJsonAsync<ProjectModel>(TestContext.Current.CancellationToken);
+        Assert.NotNull(model);
+        Assert.Equal(20, model.Warranty);
+
+        var stored = await ProjectTestData.FindProjectAsync(app, model.Id);
+        Assert.NotNull(stored);
+        Assert.Equal((Warranty.Default, model.WarrantyVersion), (stored.Warranty, stored.WarrantyConcurrencyToken));
     }
 
     [Theory]

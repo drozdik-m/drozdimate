@@ -20,7 +20,7 @@ namespace Drozdimate.Domain.Projects;
 /// Areas have their own versions: <see cref="AreasConcurrencyToken"/> for the list and <see cref="ProjectArea.ConcurrencyToken"/> for each area.
 /// Area changes leave <see cref="ConcurrencyToken"/> alone, so they never conflict with an edit of the name.
 /// Documents work the same way, with <see cref="DocumentsConcurrencyToken"/> for the list and <see cref="ProjectDocument.ConcurrencyToken"/> for the texts of each document. They are loaded only when needed.
-/// The <see cref="EstimationSettings"/> have one too, <see cref="EstimationConcurrencyToken"/>, for the same reason.
+/// The <see cref="EstimationSettings"/> and the <see cref="Warranty"/> have one each for the same reason: <see cref="EstimationConcurrencyToken"/> and <see cref="WarrantyConcurrencyToken"/>.
 /// The work items are in the <see cref="WorkBreakdown"/>, which has its own versions too and is loaded only when needed.
 /// So are the constraints, assumptions and exclusions in the <see cref="BoundaryList"/>, and the risks in the <see cref="RiskList"/>.
 /// </remarks>
@@ -85,6 +85,11 @@ public class Project : IAggregateRoot<Guid>
     /// The code of a change to the estimation settings based on an older version of them.
     /// </summary>
     public const string EstimationSettingsChangedErrorCode = "EstimationSettingsChanged";
+
+    /// <summary>
+    /// The code of a change to the warranty based on an older version of it.
+    /// </summary>
+    public const string WarrantyChangedErrorCode = "ProjectWarrantyChanged";
 
     /// <summary>
     /// The most documents a project can have, current and outdated ones together.
@@ -185,6 +190,19 @@ public class Project : IAggregateRoot<Guid>
     /// Gets the version of the estimation settings, regenerated when they change.
     /// </summary>
     public Guid EstimationConcurrencyToken { get; private set; } = Guid.CreateVersion7();
+
+    /// <summary>
+    /// Gets the extra effort for fixing defects free of charge after delivery.
+    /// </summary>
+    /// <remarks>
+    /// It changes no estimate, total or reserve.
+    /// </remarks>
+    public Warranty Warranty { get; private set; } = Warranty.Default;
+
+    /// <summary>
+    /// Gets the version of the warranty, regenerated when it changes.
+    /// </summary>
+    public Guid WarrantyConcurrencyToken { get; private set; } = Guid.CreateVersion7();
 
     /// <summary>
     /// Gets the project's work items, as one tree per area; <see langword="null"/> when they were not loaded.
@@ -323,6 +341,16 @@ public class Project : IAggregateRoot<Guid>
             .BuildConflictException();
 
     /// <summary>
+    /// The error for a save based on an older version of the warranty.
+    /// </summary>
+    /// <returns>The exception, with code <see cref="WarrantyChangedErrorCode"/>; the web layer answers it with 409 Conflict.</returns>
+    public static BusinessConflictException WarrantyChangedException()
+        => new ErrorBuilder()
+            .WithCode(WarrantyChangedErrorCode)
+            .WithMessage("Someone changed the warranty since it was loaded.")
+            .BuildConflictException();
+
+    /// <summary>
     /// The error for a move based on an older version of the document list.
     /// </summary>
     /// <returns>The exception, with code <see cref="DocumentsChangedErrorCode"/>; the web layer answers it with 409 Conflict.</returns>
@@ -386,6 +414,24 @@ public class Project : IAggregateRoot<Guid>
 
         EstimationSettings = settings;
         EstimationConcurrencyToken = Guid.CreateVersion7();
+    }
+
+    /// <summary>
+    /// Changes the warranty. Estimates, totals and the risk reserve stay as they are.
+    /// </summary>
+    /// <param name="warranty">The new warranty.</param>
+    /// <param name="expectedVersion">The <see cref="WarrantyConcurrencyToken"/> the person saw when they started editing.</param>
+    /// <exception cref="BusinessConflictException">The warranty changed since that version: code <see cref="WarrantyChangedErrorCode"/>.</exception>
+    public void ChangeWarranty(Warranty warranty, Guid expectedVersion)
+    {
+        ArgumentNullException.ThrowIfNull(warranty);
+        if (expectedVersion != WarrantyConcurrencyToken)
+        {
+            throw WarrantyChangedException();
+        }
+
+        Warranty = warranty;
+        WarrantyConcurrencyToken = Guid.CreateVersion7();
     }
 
     /// <summary>

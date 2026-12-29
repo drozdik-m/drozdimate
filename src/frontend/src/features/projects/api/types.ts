@@ -14,16 +14,24 @@ export interface EstimationSettings {
   version: string;
 }
 
+/** The extra effort for fixing defects free of charge after delivery, with a `version` of its own */
+export interface Warranty {
+  /** Whole percent, 0 to 100 */
+  percent: number;
+  version: string;
+}
+
 /** One project with its current `version`, the token that saving the name sends back */
-export interface Project extends Omit<ProjectModel, 'estimation'> {
+export interface Project extends Omit<ProjectModel, 'estimation' | 'warranty' | 'warrantyVersion'> {
   estimation: EstimationSettings;
+  warranty: Warranty;
 }
 
 /**
  * The generated types also allow numbers as strings, because the server would read those.
  * This turns an answer into plain numbers once, at the API edge.
  */
-export function toProject({ estimation, ...project }: ProjectModel): Project {
+export function toProject({ estimation, warranty, warrantyVersion, ...project }: ProjectModel): Project {
   return {
     ...project,
     estimation: {
@@ -32,6 +40,7 @@ export function toProject({ estimation, ...project }: ProjectModel): Project {
       rangeConfidence: Number(estimation.rangeConfidence),
       version: estimation.version,
     },
+    warranty: { percent: Number(warranty), version: warrantyVersion },
   };
 }
 
