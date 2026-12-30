@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { IconButton } from '@/components/ui/Button';
 import { ApiError } from '@/lib/api/errors';
 import { setServerFieldErrors, toFieldErrors, useAppForm } from '@/lib/forms';
+import { plainNumber, wholeNumberOf } from '@/lib/numbers';
 import { hasMoreWorkItems, isProjectAreaChanged, isProjectGone, type ProjectArea } from '../api';
 import { areaDescriptionMaxLength, areaShareMax, areaShareMin } from '../limits';
 import { projectAreaFormSchema, type ProjectAreaFormValues } from '../schemas';
@@ -62,7 +63,7 @@ export interface ProjectAreaRowProps {
   onDiscard: () => void;
   /** The row has unsaved changes, or is a draft */
   onDirtyChange: (dirty: boolean) => void;
-  /** The share typed in the row, `null` while empty; for the total with unsaved changes */
+  /** The share typed in the row, `null` while it is no whole number; for the total with unsaved changes */
   onShareChange: (share: number | null) => void;
   /** Fetches the area as stored now. Resolves with `undefined` when it no longer exists */
   onLoadLatest: () => Promise<ProjectArea | undefined>;
@@ -79,9 +80,15 @@ interface Saved {
 }
 
 const savedFrom = (area: ProjectArea): Saved => ({
-  values: { name: area.name, description: area.description, targetWorkloadShare: area.targetWorkloadShare },
+  values: { name: area.name, description: area.description, targetWorkloadShare: plainNumber(area.targetWorkloadShare) },
   version: area.version,
 });
+
+/** "10" and "10 " are the same share. A text that is no number differs from every stored one */
+const isSameRow = (typed: ProjectAreaFormValues, saved: ProjectAreaFormValues) =>
+  typed.name === saved.name &&
+  typed.description === saved.description &&
+  wholeNumberOf(typed.targetWorkloadShare) === wholeNumberOf(saved.targetWorkloadShare);
 
 function toProblem(error: unknown, fallback: string): SaveProblem {
   if (isProjectAreaChanged(error)) {
@@ -124,7 +131,7 @@ export function ProjectAreaRow({
 }: ProjectAreaRowProps) {
   const isDraft = area === undefined;
   const [saved, setSaved] = useState<Saved>(() =>
-    area ? savedFrom(area) : { values: draft?.values ?? { name: '', description: '', targetWorkloadShare: 0 }, version: undefined },
+    area ? savedFrom(area) : { values: draft?.values ?? { name: '', description: '', targetWorkloadShare: '0' }, version: undefined },
   );
   const [problem, setProblem] = useState<SaveProblem>();
   const [confirmingReload, setConfirmingReload] = useState(false);
@@ -139,9 +146,7 @@ export function ProjectAreaRow({
     onSubmit: async ({ value, formApi }) => {
       setProblem(undefined);
       try {
-        // The schema has refused an empty share, so it is a number here
-        const values: ProjectAreaValues = { ...value, name: value.name.trim(), targetWorkloadShare: value.targetWorkloadShare ?? 0 };
-        const stored = await onSave(values, area ? saved.version : undefined);
+        const stored = await onSave(schema.parse(value), area ? saved.version : undefined);
         if (stored) {
           const next = savedFrom(stored);
           setSaved(next);
@@ -156,8 +161,8 @@ export function ProjectAreaRow({
     },
   });
 
-  const isUnchanged = useStore(form.store, (state) => state.isDefaultValue);
-  const share = useStore(form.store, (state) => state.values.targetWorkloadShare);
+  const isUnchanged = useStore(form.store, ({ values }) => isSameRow(values, saved.values));
+  const share = useStore(form.store, ({ values }) => wholeNumberOf(values.targetWorkloadShare) ?? null);
   const dirty = isDraft || !isUnchanged;
 
   useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
@@ -171,12 +176,12 @@ export function ProjectAreaRow({
       return;
     }
     seenVersion.current = area.version;
-    if (area.version !== saved.version && form.state.isDefaultValue && !form.state.isSubmitting) {
+    if (area.version !== saved.version && isUnchanged && !form.state.isSubmitting) {
       const next = savedFrom(area);
       setSaved(next);
       form.reset(next.values);
     }
-  }, [area, saved.version, form]);
+  }, [area, saved.version, form, isUnchanged]);
 
   useEffect(() => {
     if (autoFocusName) {
@@ -284,8 +289,7 @@ export function ProjectAreaRow({
             <div className={styles.Actions}>
               <form.AppForm>
                 <form.SubmitButton
-                  disableWhenUnchanged={!isDraft}
-                  disabled={problem?.kind === 'gone'}
+                  disabled={(!isDraft && isUnchanged) || problem?.kind === 'gone'}
                   // Focus stays here after a save, when the button disables
                   focusableWhenDisabled
                   className={styles.Action}

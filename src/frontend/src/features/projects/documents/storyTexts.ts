@@ -1,5 +1,6 @@
+import { plainNumber } from '@/lib/numbers';
 /** Repeated in long texts of stories: headings, paragraphs, lists, a table and code, as in documents of clients */
-const section = (index: number) => `## Section ${index}
+const section = (index: number) => `## Section ${plainNumber(index)}
 
 The portal shows **contracts, invoices and meter readings** of a customer. Every change is confirmed by e-mail, and
 [the workshop notes](https://example.com/notes) say who approved it.

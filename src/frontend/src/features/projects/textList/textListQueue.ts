@@ -1,5 +1,6 @@
 import { ApiError } from '@/lib/api/errors';
 import { createIdempotencyKey, OutcomeUnknownError } from '@/lib/api/idempotency';
+import { formatNumber } from '@/lib/numbers';
 import { ChangeQueue, isNotFound, noAnswerMessage, type QueueTexts, type QueueTypes } from '../changes/changeQueue';
 import { withDeletedNeighbors, type ChangeFailure, type RestoreOperation } from '../changes/pendingChange';
 import {
@@ -163,7 +164,7 @@ export abstract class TextListQueue<T extends TextListTypes> extends ChangeQueue
       this.options.notify({
         tone: 'error',
         title: 'Not saved',
-        description: invalid.length === 1 ? invalid[0].failure?.message : `${invalid.length} of the texts are too long.`,
+        description: invalid.length === 1 ? invalid[0].failure?.message : `${formatNumber(invalid.length)} of the texts are too long.`,
       });
     }
     const valid = rows.filter((row) => !invalid.some(({ key }) => key === row.key));

@@ -1,25 +1,12 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRootRoute } from '@tanstack/react-router';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/api/errors';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import type { Warranty } from '../api';
 import { warrantyMessage } from '../schemas';
 import { WarrantyForm } from './WarrantyForm';
-
-// An English browser reads the comma of "2,5" as a thousands separator. Without this, a Czech machine would hide it.
-// Before all tests, because the field keeps the formatters it has created
-beforeAll(() => {
-  const { NumberFormat } = Intl;
-  vi.spyOn(Intl, 'NumberFormat').mockImplementation(function (locales, options) {
-    return new NumberFormat(locales ?? 'en-US', options);
-  });
-});
-
-afterAll(() => {
-  vi.restoreAllMocks();
-});
 
 async function renderForm(warranty: Warranty = { percent: 20, version: 'v1' }) {
   const props = {
@@ -83,6 +70,16 @@ describe('WarrantyForm', () => {
     await waitFor(() => expect(onSave).toHaveBeenLastCalledWith({ percent: 0, version: 'v2' }));
   });
 
+  it('takes "20 " for the stored 20 and for the default', async () => {
+    const { onDirtyChange } = await renderForm();
+
+    await retype('20 ');
+
+    expect(save()).toHaveAttribute('aria-disabled', 'true');
+    expect(useDefault()).toHaveAttribute('aria-disabled', 'true');
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+  });
+
   it('has no default to use while the field holds it', async () => {
     await renderForm();
 
@@ -107,7 +104,7 @@ describe('WarrantyForm', () => {
     await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith({ percent: 20, version: 'v1' }));
   });
 
-  it.each(['', '101', '2,5'])('replaces "%s" by the default, and its error goes away', async (text) => {
+  it.each(['', '101', '2,5', '1,000'])('replaces "%s" by the default, and its error goes away', async (text) => {
     await renderForm();
     await retype(text);
     await userEvent.click(save());
@@ -121,13 +118,7 @@ describe('WarrantyForm', () => {
     expect(save()).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it.each([
-    ['', ''],
-    ['-1', '-1'],
-    ['101', '101'],
-    ['2,5', '2,5'],
-    ['2.5', '2,5'],
-  ])('refuses "%s" and keeps it in the field', async (text, shown) => {
+  it.each(['', '-1', '101', '2,5', '2.5', '20.0', '1,000', '1 000'])('refuses "%s" and keeps it in the field', async (text) => {
     const { onSave } = await renderForm();
 
     await retype(text);
@@ -135,7 +126,7 @@ describe('WarrantyForm', () => {
 
     expect(await screen.findByText(warrantyMessage)).toBeInTheDocument();
     expect(field()).toHaveAccessibleDescription(warrantyMessage);
-    expect(field()).toHaveValue(shown);
+    expect(field()).toHaveValue(text);
     expect(onSave).not.toHaveBeenCalled();
   });
 

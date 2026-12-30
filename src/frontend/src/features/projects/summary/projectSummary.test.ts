@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { plainSpaces } from '@/test/plainSpaces';
 import type { WorkItemStatus } from '../workItems/pendingWorkItems';
 import { effortIn, effortUnits, effortWithUnit, rangeWithUnit, sumIn } from './effortUnit';
 import { summarize, type EffortNumbers, type FinalNumber, type ProjectSummary, type ShareStatus } from './projectSummary';
@@ -27,15 +28,15 @@ const shownFinal = (final: FinalNumber | undefined) => final && [final.expected,
 
 describe('the final numbers', () => {
   it.each([
-    [0, '1000.0 900.0 1100.0'],
-    [20, '1200.0 1080.0 1320.0'],
-    [100, '2000.0 1800.0 2200.0'],
+    [0, '1,000.0 900.0 1,100.0'],
+    [20, '1,200.0 1,080.0 1,320.0'],
+    [100, '2,000.0 1,800.0 2,200.0'],
   ])('raise the number and both ends of its range by a warranty of %i %%', (warranty, expected) => {
     // One item with a range of 900 to 1100: 1.282 × gap ÷ 6 = 100
     const half = 300 / 1.282;
     const { final } = summaryOf({ workItems: [workItem('A', [1000 - half, 1000, 1000 + half])], warranty }).estimate;
 
-    expect(shownFinal(final?.withoutWarranty)).toBe('1000.0 900.0 1100.0');
+    expect(shownFinal(final?.withoutWarranty)).toBe('1,000.0 900.0 1,100.0');
     expect(shownFinal(final?.withWarranty)).toBe(expected);
   });
 
@@ -75,9 +76,9 @@ describe('the possible risk range', () => {
     });
 
     expect(riskRange.cases.map(({ kind, extraEffort, withoutWarranty, withWarranty }) => [kind, ...[extraEffort, withoutWarranty, withWarranty].map(mh)])).toEqual([
-      ['noneHappens', '0.0', '1000.0', '1200.0'],
-      ['onAverage', '12.0', '1012.0', '1212.0'],
-      ['allHappen', '30.0', '1030.0', '1230.0'],
+      ['noneHappens', '0.0', '1,000.0', '1,200.0'],
+      ['onAverage', '12.0', '1,012.0', '1,212.0'],
+      ['allHappen', '30.0', '1,030.0', '1,230.0'],
     ]);
     expect(riskRange).toMatchObject({ riskCount: 3, notRatedCount: 1 });
     expect(reserve.share).toBeCloseTo(1.2, 9);
@@ -115,7 +116,7 @@ describe('the table by area', () => {
   it.each([
     [0, '0 0 0 0.0 0.0', '100 200 600 300.0 250.0'],
     [20, '20 40 120 60.0 50.0', '120 240 720 360.0 300.0'],
-    [100, '100 200 600 300.0 250.0', '200 400 1200 600.0 500.0'],
+    [100, '100 200 600 300.0 250.0', '200 400 1,200 600.0 500.0'],
   ])('takes a warranty of %i %% in every column', (warranty, ofWarranty, withWarranty) => {
     const { totals } = summaryOf({ workItems: [workItem('A', [100, 200, 600])], warranty }).table;
 
@@ -190,6 +191,8 @@ describe('work items that stand out', () => {
     }).workItemsThatStandOut;
 
     expect(entries.map(({ name, place }) => `${place} › ${name}`)).toEqual(['Area 1 › B', 'Area 2 › D', 'Area 1 › Branch › A']);
+    // The ends of the bar
+    expect(entries.map(({ min, max }) => [min, max])).toEqual([[0, 90], [0.3, 70.6], [0.1, 70.4]]);
   });
 
   it('leave out rows that are gone, and have no id while they are not stored', () => {
@@ -267,7 +270,7 @@ describe('the Test Project', () => {
       'Analysis | 112 188 392 230.7 209.3 | 8.3 | 10 | onTarget | -1.7',
       'UX and UI design | 132 204 384 240.0 222.0 | 8.8 | 8 | onTarget | 0.8',
       'Architecture | 44 80 200 108.0 94.0 | 3.7 | 5 | onTarget | -1.3',
-      'Backend development | 244 420 1016 560.0 490.0 | 19.4 | 25 | bitOff | -5.6',
+      'Backend development | 244 420 1,016 560.0 490.0 | 19.4 | 25 | bitOff | -5.6',
       'Frontend development | 260 436 916 537.3 486.7 | 19.2 | 20 | onTarget | -0.8',
       'Integrations | 112 192 496 266.7 229.3 | 9.1 | 8 | onTarget | 1.1',
       'Data migration |  |  | 4 |  | ',
@@ -278,23 +281,23 @@ describe('the Test Project', () => {
       'Others |  |  | 0 |  | ',
     ]);
     expect(Object.values(table?.totals ?? {}).map(shownNumbers)).toEqual([
-      '1346.25 2240 4868 2818.1 2529.0',
+      '1,346.25 2,240 4,868 2,818.1 2,529.0',
       '269.25 448 973.6 563.6 505.8',
-      '1615.5 2688 5841.6 3381.7 3034.9',
+      '1,615.5 2,688 5,841.6 3,381.7 3,034.9',
     ]);
     expect(table).toMatchObject({ shareTotal: 100, leafCount: 100, missingCount: 14 });
   });
 
   it('has the final numbers and the risk range of the specification', () => {
     const { withoutWarranty, withWarranty } = estimate?.final ?? {};
-    const inBoth = (final: FinalNumber | undefined) => final && effortUnits.map((unit) => `${effortWithUnit(unit, final.expected)}, ${rangeWithUnit(unit, final.expected, final)}`);
+    const inBoth = (final: FinalNumber | undefined) => final && effortUnits.map((unit) => plainSpaces(`${effortWithUnit(unit, final.expected)}, ${rangeWithUnit(unit, final.expected, final)}`));
 
-    expect(inBoth(withoutWarranty)).toEqual(['2529.0 MH, 2179 to 2879 MH', '316.1 MD, 272 to 360 MD']);
-    expect(inBoth(withWarranty)).toEqual(['3034.9 MH, 2614 to 3455 MH', '379.4 MD, 327 to 432 MD']);
+    expect(inBoth(withoutWarranty)).toEqual(['2,529.0 MH, 2,179 to 2,879 MH', '316.1 MD, 272 to 360 MD']);
+    expect(inBoth(withWarranty)).toEqual(['3,034.9 MH, 2,614 to 3,455 MH', '379.4 MD, 327 to 432 MD']);
     expect(riskRange?.cases.map(({ extraEffort, withoutWarranty: without, withWarranty: withIt }) => [extraEffort, without, withIt].map(mh).join(' '))).toEqual([
-      '0.0 2529.0 3034.9',
-      '404.6 2933.6 3439.4',
-      '1460.4 3989.4 4495.2',
+      '0.0 2,529.0 3,034.9',
+      '404.6 2,933.6 3,439.4',
+      '1,460.4 3,989.4 4,495.2',
     ]);
   });
 

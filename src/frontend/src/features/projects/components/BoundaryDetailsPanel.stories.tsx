@@ -61,7 +61,7 @@ export const OverTheLimit: Story = {
     await userEvent.click(option);
     await waitFor(() => expect(args.onSourceChange).toHaveBeenCalledWith('brief'));
     await expect(args.onStore).not.toHaveBeenCalled();
-    await expect(canvas.getByText(/cannot be longer than 5000 characters/)).toBeInTheDocument();
+    await expect(canvas.getByText(/cannot be longer than 5,000 characters/)).toBeInTheDocument();
   },
 };
 

@@ -3,6 +3,7 @@ import { useRender } from '@base-ui/react/use-render';
 import type { ComponentPropsWithRef } from 'react';
 import { Link, type LinkProps } from '@/components/ui/Link';
 import { cx } from '@/lib/cx';
+import { plainNumber } from '@/lib/numbers';
 import styles from './Card.module.scss';
 
 export interface CardRootProps extends Omit<ComponentPropsWithRef<'div'>, 'className'> {
@@ -33,7 +34,7 @@ export interface CardTitleProps extends ComponentPropsWithRef<'h3'> {
 }
 
 export function CardTitle({ level = 3, className, ...props }: CardTitleProps) {
-  const Heading: `h${typeof level}` = `h${level}`;
+  const Heading: `h${typeof level}` = `h${plainNumber(level)}`;
   return <Heading {...props} className={cx(styles.Title, className)} />;
 }
 

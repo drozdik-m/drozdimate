@@ -55,9 +55,9 @@ export function FormTextAreaField(props: BoundProps<TextAreaFieldProps>) {
   );
 }
 
-/** NumberField bound to the surrounding form.AppField; the value is `null` while the field is empty */
+/** NumberField bound to the surrounding form.AppField; the value is the text as typed, which the schema of the form reads */
 export function FormNumberField(props: BoundProps<NumberFieldProps>) {
-  const field = useFieldContext<number | null>();
+  const field = useFieldContext<string>();
 
   return (
     <NumberField

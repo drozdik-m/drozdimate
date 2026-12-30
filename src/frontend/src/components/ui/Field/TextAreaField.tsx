@@ -1,13 +1,13 @@
 import type { Field as BaseField } from '@base-ui/react/field';
 import type { CSSProperties, ReactNode } from 'react';
 import { cx } from '@/lib/cx';
+import { formatNumber, plainNumber } from '@/lib/numbers';
 import { Field } from './Field';
 import styles from './Field.module.scss';
 
 /** From this share of the limit on, the counter is highlighted and screen readers are told once */
 const nearLimitShare = 0.9;
 
-const formatCount = (count: number) => count.toLocaleString('en');
 
 export interface TextAreaFieldProps extends Omit<BaseField.Control.Props, 'className' | 'size' | 'value' | 'render'> {
   label: string;
@@ -69,15 +69,15 @@ export function TextAreaField({
         required={required}
         className={cx(styles.TextArea, unlimitedHeight && styles.unlimitedHeight, monospace && styles.monospace)}
         // The starting height in lines; a custom property, so the stylesheet keeps the rest of the sizing
-        style={rows === undefined ? undefined : ({ '--field-height': `calc(${rows}lh + 2 * var(--space-2))` } as CSSProperties)}
+        style={rows === undefined ? undefined : ({ '--field-height': `calc(${plainNumber(rows)}lh + 2 * var(--space-2))` } as CSSProperties)}
         render={<textarea />}
       />
       {description && <Field.Description>{description}</Field.Description>}
       {/* A description too, so Base UI links it to the box next to the other messages */}
       {maxLength !== undefined && (
         <Field.Description className={cx(styles.Counter, near && styles.near, over && styles.over)}>
-          {formatCount(count)} / {formatCount(maxLength)} characters
-          {over && <> ({formatCount(count - maxLength)} over the limit)</>}
+          {formatNumber(count)} / {formatNumber(maxLength)} characters
+          {over && <> ({formatNumber(count - maxLength)} over the limit)</>}
         </Field.Description>
       )}
       <span className={styles.SrOnly} aria-live="polite">

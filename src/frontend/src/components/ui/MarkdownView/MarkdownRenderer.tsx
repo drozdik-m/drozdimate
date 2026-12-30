@@ -3,6 +3,7 @@ import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Link } from '@/components/ui/Link';
 import { ProseTable } from '@/components/ui/Prose';
+import { plainNumber } from '@/lib/numbers';
 
 // research R-10. Raw HTML is dropped (skipHtml), and react-markdown's default urlTransform removes
 // javascript: and other unsafe protocols from links and image sources before these components see them.
@@ -62,7 +63,7 @@ function headingOf(writtenLevel: 1 | 2 | 3 | 4 | 5 | 6) {
         </div>
       );
     }
-    const Heading = `h${level}` as 'h3' | 'h4' | 'h5' | 'h6';
+    const Heading = `h${plainNumber(level)}` as 'h3' | 'h4' | 'h5' | 'h6';
     return <Heading data-look={writtenLevel}>{children}</Heading>;
   };
 }

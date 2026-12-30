@@ -1,26 +1,30 @@
 import { useLocation } from '@tanstack/react-router';
-import { useEffect, type ReactNode } from 'react';
+import { MoveHorizontal } from 'lucide-react';
+import { useEffect } from 'react';
 import { InlineError } from '@/components/ui/InlineError';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { SegmentedControl, type SegmentedControlOption } from '@/components/ui/SegmentedControl';
+import { formatNumber, withUnit } from '@/lib/numbers';
 import { AreaEffortTable } from '../components/AreaEffortTable';
 import { BoundarySummary } from '../components/BoundarySummary';
+import { CostliestRisks } from '../components/CostliestRisks';
 import { FinalNumbers } from '../components/FinalNumbers';
 import { InfoNote } from '../components/InfoNote';
 import { NothingYet } from '../components/NothingYet';
 import { ProjectGoneNotice } from '../components/ProjectGoneNotice';
+import { RiskFigures } from '../components/RiskFigures';
 import { RiskHeatMap } from '../components/RiskHeatMap';
 import { RiskRange } from '../components/RiskRange';
-import { RiskReserveSummary } from '../components/RiskReserveSummary';
 import { SectionLink, type SectionLinkProps } from '../components/SectionLink';
 import { SettingsLink } from '../components/SettingsLink';
-import { StandoutList } from '../components/StandoutList';
+import { SummarySection } from '../components/SummarySection';
 import { TodoList } from '../components/TodoList';
+import { WidestEstimates } from '../components/WidestEstimates';
 import { useFocusHeading } from '../hooks/useFocusHeading';
 import { reserveNote } from '../risks/riskTexts';
 import { projectSections } from '../sections';
 import { hoursPerManDay, unitNames, type EffortUnit } from '../summary/effortUnit';
-import { ReservePoint, TodoNote } from '../summary/notes';
+import { ReservePoint, StandoutRisksNote, StandoutWorkItemsNote, TodoNote } from '../summary/notes';
 import { todosOf, type SummaryPart } from '../summary/todos';
 import { useEffortUnit } from '../summary/useEffortUnit';
 import { useProjectSummary } from '../summary/useProjectSummary';
@@ -48,7 +52,7 @@ export function ProjectSummaryPage({ projectId }: ProjectSummaryPageProps) {
           {projectSections.summary.text}
         </h2>
         <div className={styles.Unit}>
-          <span className={styles.Conversion}>1 MD = {hoursPerManDay} MH</span>
+          <span className={styles.Conversion}>{withUnit('1', 'MD')} = {withUnit(formatNumber(hoursPerManDay), 'MH')}</span>
           <SegmentedControl label="Unit of effort" options={units} value={unit} onValueChange={setUnit} />
         </div>
       </div>
@@ -61,48 +65,68 @@ function SummaryParts({ projectId, unit }: ProjectSummaryPageProps & { unit: Eff
   const { project, summary, areas, checks, isProjectGone, ...parts } = useProjectSummary(projectId);
   const { estimate, riskRange, table, workItemsThatStandOut, risksThatStandOut, risks, reserve, boundaries } = parts;
 
-  const isNothingEstimated = estimate.state === 'loaded' && !estimate.final;
+  /** The sections the data comes from (015 FR-020) */
+  const linksTo = (...sections: SectionLinkProps['to'][]) => sections.map((section) => <SectionLink key={section} projectId={projectId} to={section} />);
 
   return (
     <>
       {isProjectGone && <ProjectGoneNotice />}
 
       <div className={styles.Overview}>
-        <div className={styles.Columns}>
-          <Part title="Final numbers" projectId={projectId} from={['workItems', 'risks']}>
-            <FinalNumbers
-              projectId={projectId}
-              unit={unit}
-              estimate={estimate}
-              settings={project.estimation}
-              warranty={project.warranty.percent}
-              hasAreas={areas && areas.items.length > 0}
-            />
-            {!isNothingEstimated && <RiskRange projectId={projectId} unit={unit} range={riskRange} />}
-          </Part>
-          <Part
-            title="To do before you send it"
-            note={
-              <InfoNote label="About the to-dos">
-                <TodoNote />
-              </InfoNote>
-            }
-          >
-            <TodoList projectId={projectId} todos={todosOf(summary, areas)} checks={checks} />
-          </Part>
-        </div>
+        <SummarySection title="Final numbers" links={linksTo('workItems', 'risks')}>
+          <FinalNumbers
+            projectId={projectId}
+            unit={unit}
+            estimate={estimate}
+            settings={project.estimation}
+            warranty={project.warranty.percent}
+            hasAreas={areas && areas.items.length > 0}
+            aside={<RiskRange projectId={projectId} unit={unit} range={riskRange} />}
+          />
+        </SummarySection>
+        <SummarySection
+          title="To do before you send it"
+          id={partIds.todo}
+          guidance
+          note={
+            <InfoNote label="About the to-dos">
+              <TodoNote />
+            </InfoNote>
+          }
+        >
+          <TodoList projectId={projectId} todos={todosOf(summary, areas)} checks={checks} />
+        </SummarySection>
       </div>
 
-      <Part title="Estimation" id="estimation" projectId={projectId} from={['workItems']}>
+      <SummarySection title="Estimation" id={partIds.estimation} icon={projectSections.areas.icon} links={linksTo('workItems')}>
         <AreaEffortTable projectId={projectId} unit={unit} table={table} warranty={project.warranty.percent} />
-      </Part>
+      </SummarySection>
 
-      <Part title="What could blow up" id="blow-up" projectId={projectId} from={['workItems', 'risks']}>
-        <StandoutList kind="workItems" projectId={projectId} unit={unit} standouts={workItemsThatStandOut} />
-        <StandoutList kind="risks" projectId={projectId} unit={unit} standouts={risksThatStandOut} />
-      </Part>
+      <SummarySection
+        title="Widest estimates"
+        id={partIds.widestEstimates}
+        icon={MoveHorizontal}
+        guidance
+        links={linksTo('workItems')}
+        note={
+          <InfoNote label="About Widest estimates">
+            <StandoutWorkItemsNote unit={unit} standouts={summary.workItemsThatStandOut} />
+          </InfoNote>
+        }
+      >
+        <WidestEstimates projectId={projectId} unit={unit} standouts={workItemsThatStandOut} />
+      </SummarySection>
 
-      <Part title="Risks" projectId={projectId} from={['risks']} settings={<SettingsLink projectId={projectId} to="risks" />}>
+      <SummarySection
+        title="Risks"
+        icon={projectSections.risks.icon}
+        links={
+          <>
+            {linksTo('risks')}
+            <SettingsLink projectId={projectId} to="risks" />
+          </>
+        }
+      >
         {risks.state === 'loading' && <LoadingState label="Loading the risks…" />}
         {risks.state === 'failed' && <InlineError message="The risks could not be loaded." onRetry={risks.onRetry} retrying={risks.retrying} />}
         {risks.state === 'loaded' &&
@@ -111,16 +135,32 @@ function SummaryParts({ projectId, unit }: ProjectSummaryPageProps & { unit: Eff
               No risks yet. Ask yourself what could go wrong.
             </NothingYet>
           ) : (
-            <>
-              <RiskReserveSummary reserve={reserve} unit={unit} share={summary.reserve?.share ?? undefined} note={noteOf(projectId, unit, summary.reserve)} />
-              <RiskHeatMap projectId={projectId} unit={unit} risks={risks} />
-            </>
+            <div className={styles.Risks}>
+              <RiskHeatMap
+                projectId={projectId}
+                unit={unit}
+                risks={risks}
+                aside={<RiskFigures unit={unit} risks={risks} reserve={reserve} note={noteOf(projectId, unit, summary.reserve)} />}
+              />
+              <SummarySection
+                level={4}
+                title="Costliest on average"
+                guidance
+                note={
+                  <InfoNote label="About Costliest on average">
+                    <StandoutRisksNote projectId={projectId} unit={unit} standouts={summary.risksThatStandOut} />
+                  </InfoNote>
+                }
+              >
+                <CostliestRisks projectId={projectId} unit={unit} standouts={risksThatStandOut} />
+              </SummarySection>
+            </div>
           ))}
-      </Part>
+      </SummarySection>
 
-      <Part title="Boundaries" projectId={projectId} from={['boundaries']}>
+      <SummarySection title="Boundaries" icon={projectSections.boundaries.icon} links={linksTo('boundaries')}>
         <BoundarySummary projectId={projectId} boundaries={boundaries} />
-      </Part>
+      </SummarySection>
     </>
   );
 }
@@ -136,43 +176,8 @@ function noteOf(projectId: string, unit: EffortUnit, reserve: ReturnType<typeof 
   );
 }
 
-interface PartProps {
-  title: string;
-  /** Part of the address, for the to-dos that lead here */
-  id?: SummaryPart;
-  /** The (i) icon beside the heading */
-  note?: ReactNode;
-  children: ReactNode;
-}
-
-/** The sections the data comes from (FR-020) */
-type PartSources = { projectId: string; from: readonly SectionLinkProps['to'][]; settings?: ReactNode } | { projectId?: undefined; from?: undefined; settings?: undefined };
-
-function Part({ title, id, note, children, projectId, from, settings }: PartProps & PartSources) {
-  return (
-    <div className={styles.Part}>
-      <div className={styles.PartBar}>
-        <div className={styles.PartTitle}>
-          <h3 id={id} tabIndex={id && -1} className={styles.PartHeading}>
-            {title}
-          </h3>
-          {note}
-        </div>
-        {from && (
-          <div className={styles.Sources}>
-            {from.map((section) => (
-              <SectionLink key={section} projectId={projectId} to={section} />
-            ))}
-            {settings}
-          </div>
-        )}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-const parts: readonly string[] = ['estimation', 'blow-up'] satisfies SummaryPart[];
+const partIds = { todo: 'to-do', estimation: 'estimation', widestEstimates: 'widest-estimates' } as const satisfies Record<string, SummaryPart>;
+const parts: readonly string[] = Object.values(partIds);
 
 /** Gives the focus to the heading of the part that the address names */
 function useFocusOnPart() {

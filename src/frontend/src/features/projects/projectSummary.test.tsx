@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { routeTree } from '@/app/router/routes';
 import { boundariesServer } from '@/test/boundariesServer';
 import { currentUser, problem, projectList, server } from '@/test/msw';
+import { plainSpaces } from '@/test/plainSpaces';
 import { goToSection } from '@/test/projectMenu';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { risk, risksServer } from '@/test/risksServer';
@@ -85,22 +86,29 @@ async function start(options: StartOptions = {}) {
 
 /** A part of the page by its heading */
 function part(title: string) {
-  const root = screen.getByRole('heading', { level: 3, name: title }).parentElement?.parentElement?.parentElement;
+  const root = screen.getByRole('heading', { level: 3, name: title }).closest('section');
   if (!root) throw new Error(`No part ${title}`);
   return root;
 }
 
-const finalNumbers = () => within(part('Final numbers')).queryAllByRole('definition').map((element) => element.textContent);
+const finalNumbers = () => within(part('Final numbers')).queryAllByRole('definition').map((element) => plainSpaces(element.textContent));
 const rows = (table: HTMLElement) =>
   within(table)
     .getAllByRole('row')
-    .map((row) => Array.from(row.children, (cell) => cell.textContent).join(' | '));
-const riskRange = () => rows(within(part('Final numbers')).getByRole('table')).slice(1);
+    .map((row) => Array.from(row.children, (cell) => plainSpaces(cell.textContent)).join(' | '));
+const riskRange = () => rows(within(part('Final numbers')).getByRole('table', { name: 'If risks happen' }));
+/** The numbers beside the matrix */
+const riskFigures = () => plainSpaces(within(part('Risks')).getByText(/^Risk reserve/).parentElement?.parentElement?.textContent);
+const warning = () => within(part('Final numbers')).queryByText(/not estimated, see/)?.textContent;
 const areaCells = (name: string) =>
   Array.from(within(part('Estimation')).getByRole('rowheader', { name: new RegExp(`^${name}`) }).parentElement?.children ?? [], (cell) =>
     cell.textContent?.replace(/\s+/g, ' ').trim(),
   );
-const todos = () => within(part('To do before you send it')).queryAllByRole('listitem').map((entry) => entry.textContent);
+/** The to-dos as they are seen, without what their links add for screen readers */
+const todos = () =>
+  within(part('To do before you send it'))
+    .queryAllByRole('listitem')
+    .map((entry) => plainSpaces(entry.textContent.replace(/: [^:]*$/, '')));
 const todoLink = (name: RegExp) => within(part('To do before you send it')).getByRole('link', { name });
 const chooseUnit = (name: RegExp) => userEvent.click(screen.getByRole('radio', { name }));
 const heading = (name: string, level = 3) => screen.getByRole('heading', { level, name });
@@ -121,17 +129,23 @@ beforeEach(() => {
 });
 
 describe('User Story 1: the final numbers', () => {
-  it('shows them and the possible risk range', async () => {
+  it('shows them beside what they could be if risks happen', async () => {
     await start();
 
-    expect(finalNumbers()).toEqual(['2529.0 MH', '2179 to 2879 MH at 80 %', '3034.9 MH', '2614 to 3455 MH at 80 %']);
-    expect(riskRange()).toEqual(['No risk happens | 0.0 | 2529.0 | 3034.9', 'On average | 404.6 | 2933.6 | 3439.4', 'Every risk happens | 1460.4 | 3989.4 | 4495.2']);
-    expect(screen.getByText('14 of 100 work items are not estimated, so the numbers are too low.')).toBeInTheDocument();
+    expect(finalNumbers()).toEqual(['2,529.0 MH', '2,179 to 2,879 MH at 80 %', '3,034.9 MH', '2,614 to 3,455 MH at 80 %']);
+    expect(riskRange()).toEqual([
+      'If risks happen | Extra MH | Without warranty | With warranty',
+      'No risk | 0.0 | 2,529.0 | 3,034.9',
+      'On average | +404.6 | 2,933.6 | 3,439.4',
+      'Every risk | +1,460.4 | 3,989.4 | 4,495.2',
+    ]);
+    expect(warning()).toBe('14 of 100 work items are not estimated, see to-do');
+    expect(within(part('Final numbers')).getByText('Risks are not included.')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 3 }).map(({ textContent }) => textContent)).toEqual([
       'Final numbers',
       'To do before you send it',
       'Estimation',
-      'What could blow up',
+      'Widest estimates',
       'Risks',
       'Boundaries',
     ]);
@@ -143,16 +157,39 @@ describe('User Story 1: the final numbers', () => {
     await chooseUnit(/^MD/);
 
     expect(finalNumbers()).toEqual(['316.1 MD', '272 to 360 MD at 80 %', '379.4 MD', '327 to 432 MD at 80 %']);
-    expect(riskRange()[1]).toBe('On average | 50.6 | 366.7 | 429.9');
-    expect(within(part('Risks')).getByText('50.6 MD risk reserve, 16.0 % of the estimate')).toBeInTheDocument();
+    expect(riskRange()).toEqual([
+      'If risks happen | Extra MD | Without warranty | With warranty',
+      'No risk | 0.0 | 316.1 | 379.4',
+      'On average | +50.6 | 366.7 | 429.9',
+      'Every risk | +182.5 | 498.7 | 561.9',
+    ]);
+    expect(riskFigures()).toContain('50.6 MD16.0 % of the estimate');
     // Only the sentence about the conversion still says man-hours, and the switch itself
-    const mentions = screen.getAllByText(/\bMH\b/).map(({ textContent }) => textContent);
+    const mentions = screen.getAllByText(/\bMH\b/).map(({ textContent }) => plainSpaces(textContent));
     expect(mentions).toEqual(['1 MD = 8 MH', 'MH (man-hours)']);
 
     unmount();
     await start();
     expect(screen.getByRole('radio', { name: /^MD/ })).toBeChecked();
     expect(finalNumbers()[0]).toBe('316.1 MD');
+  });
+
+  it('leads from the warning to the to-dos, each time it is pressed', async () => {
+    await start();
+    for (let press = 0; press < 2; press++) {
+      await userEvent.click(within(part('Final numbers')).getByRole('link', { name: 'to-do' }));
+      await waitFor(() => expect(heading('To do before you send it')).toHaveFocus());
+      heading('To do before you send it').blur();
+    }
+  });
+
+  it('has no warning when everything is estimated, and says when no risk counts', async () => {
+    await start({ workItems: narrow(), risks: [risk('Bank is late')] });
+
+    expect(warning()).toBeUndefined();
+    const root = within(part('Final numbers'));
+    expect(root.getByText('No risk counts yet. Rate your risks to see the range.')).toBeInTheDocument();
+    expect(root.getByRole('link', { name: 'Go to Risks' })).toHaveAttribute('href', `${base}/risks`);
   });
 
   it('switches also when the choice cannot be remembered', async () => {
@@ -178,7 +215,7 @@ describe('User Story 1: the final numbers', () => {
     // An own impact alone gives no range
     expect(root.queryByRole('table')).not.toBeInTheDocument();
     // The other parts stay
-    expect(within(part('Risks')).getByRole('table')).toBeInTheDocument();
+    expect(within(part('Risks')).getByRole('table', { name: 'Risks by likelihood and impact' })).toBeInTheDocument();
     expect(within(part('Boundaries')).getByText('A native mobile app.')).toBeInTheDocument();
   });
 
@@ -186,8 +223,8 @@ describe('User Story 1: the final numbers', () => {
     await start({ workItems: [estimated('A', 0, 0, 0)] });
 
     expect(finalNumbers()).toEqual(['0.0 MH', '0.0 to 0.0 MH at 80 %', '0.0 MH', '0.0 to 0.0 MH at 80 %']);
-    expect(areaCells('Analysis')[6]).toBe('Share target 10 %');
-    expect(within(part('What could blow up')).getAllByText('Nothing stands out.')).toHaveLength(2);
+    expect(areaCells('Analysis')).toEqual(['Analysis', 'Expected 0.0', 'Share / target target 10 %', 'Min 0', 'Most likely 0', 'Max 0']);
+    expect(screen.getAllByText('Nothing stands out.')).toHaveLength(2);
     expect(within(part('Risks')).queryByText(/of the estimate/)).not.toBeInTheDocument();
   });
 
@@ -247,13 +284,13 @@ describe('a part that cannot be loaded', () => {
     checksMessage,
     'The areas and their work items could not be loaded.',
     'The work items could not be checked.',
-    'The risks could not be checked.',
     'The work items could not be loaded, so the risk reserve is not known.',
+    'The risks could not be checked.',
   ];
 
   it.each<[Read, string[]]>([
     ['work-items', workItemMessages],
-    ['risks', ['The risk range could not be calculated.', checksMessage, 'The risks could not be checked.', 'The risks could not be loaded.']],
+    ['risks', ['The risk range could not be calculated.', checksMessage, 'The risks could not be loaded.']],
     ['areas', [checksMessage, 'The areas and their work items could not be loaded.', 'The work items could not be checked.']],
     ['boundaries', [checksMessage, 'The boundaries could not be loaded.']],
   ])('says so without the %s, leaves the others alone and tries again', async (read, messages) => {
@@ -262,7 +299,7 @@ describe('a part that cannot be loaded', () => {
 
     await waitFor(() => expect(alerts()).toEqual(messages));
     if (read !== 'work-items') {
-      expect(finalNumbers()[0]).toBe('2529.0 MH');
+      expect(finalNumbers()[0]).toBe('2,529.0 MH');
     }
     if (read !== 'boundaries') {
       expect(within(part('Boundaries')).getByText('A native mobile app.')).toBeInTheDocument();
@@ -272,7 +309,7 @@ describe('a part that cannot be loaded', () => {
     failing.clear();
     await userEvent.click(screen.getAllByRole('button', { name: 'Try again' })[0]);
     await waitFor(() => expect(alerts()).toEqual([]));
-    expect(finalNumbers()[0]).toBe('2529.0 MH');
+    expect(finalNumbers()[0]).toBe('2,529.0 MH');
     expect(todos()).toHaveLength(6);
   });
 
@@ -285,7 +322,7 @@ describe('a part that cannot be loaded', () => {
     expect(screen.queryByText(nothingLeft)).not.toBeInTheDocument();
 
     release();
-    await waitFor(() => expect(finalNumbers()[0]).toBe('2529.0 MH'));
+    await waitFor(() => expect(finalNumbers()[0]).toBe('2,529.0 MH'));
   });
 
   it('marks no source as outdated without the documents, and says that a check is missing', async () => {
@@ -304,25 +341,87 @@ describe('a part that cannot be loaded', () => {
   });
 });
 
-describe('User Story 2: where the effort goes', () => {
-  it('has a row for each area and the way to the final numbers', async () => {
+describe('the sections of the page', () => {
+  it('have an icon each, except the final numbers and the to-dos', async () => {
     await start();
 
-    const headers = within(part('Estimation')).getAllByRole('rowheader').map(({ textContent }) => textContent);
-    expect(headers).toHaveLength(testProject.areas.items.length + 3);
-    expect(headers.slice(-3)).toEqual(['Total without warranty', 'Warranty 20 %', 'Total with warranty']);
-    expect(areaCells('Testing')).toEqual([
-      'Testing',
-      'Min 256',
-      'Most likely 464',
-      'Max 984',
-      'Average 568.0',
-      'Expected 516.0',
-      'Share 20.4 % target 8 %Far off, 12.4 points over',
+    const withIcon = screen.getAllByRole('heading', { level: 3 }).filter((title) => title.previousElementSibling?.querySelector('svg'));
+    expect(withIcon.map(({ textContent }) => textContent)).toEqual(['Estimation', 'Widest estimates', 'Risks', 'Boundaries']);
+  });
+});
+
+describe('User Story 2: where the effort goes', () => {
+  const headers = () => within(part('Estimation')).getAllByRole('rowheader').map(({ textContent }) => plainSpaces(textContent));
+
+  it('has a row for each area with effort and the way to the final numbers', async () => {
+    await start();
+
+    expect(headers()).toHaveLength(9 + 3);
+    expect(headers().slice(-3)).toEqual(['Total without warranty', 'Warranty 20 %', 'Total with warranty']);
+    expect(areaCells('Testing')).toEqual(['Testing', 'Expected 516.0', 'Share / target 20.4 / 8 %Far off', 'Min 256', 'Most likely 464', 'Max 984']);
+    expect(areaCells('Total without warranty')).toEqual([
+      'Total without warranty',
+      'Expected 2,529.0',
+      'Share / target 100 / 100 %',
+      'Min 1,346.25',
+      'Most likely 2,240',
+      'Max 4,868',
     ]);
 
     await chooseUnit(/^MD/);
-    expect(areaCells('Testing').slice(1, 6)).toEqual(['Min 32', 'Most likely 58', 'Max 123', 'Average 71.0', 'Expected 64.5']);
+    expect(areaCells('Testing')).toEqual(['Testing', 'Expected 64.5', 'Share / target 20.4 / 8 %Far off', 'Min 32', 'Most likely 58', 'Max 123']);
+    expect(areaCells('Total without warranty').filter((cell) => !cell?.startsWith('Share'))).toEqual([
+      'Total without warranty',
+      'Expected 316.1',
+      'Min 168.28',
+      'Most likely 280',
+      'Max 608.5',
+    ]);
+  });
+
+  it('has a badge only for the two areas that are off their target', async () => {
+    await start();
+
+    const root = within(part('Estimation'));
+    expect(root.getAllByText(/^(A bit off|Far off)$/).map((badge) => [badge.textContent, badge.closest('[role=row]')?.querySelector('a')?.textContent])).toEqual([
+      ['A bit off', 'Backend development'],
+      ['Far off', 'Testing'],
+    ]);
+  });
+
+  it('names the areas without effort below the table, with links to their places', async () => {
+    await start();
+
+    const root = within(part('Estimation'));
+    expect(plainSpaces(root.getByText('3 areas without effort:').parentElement?.textContent)).toBe(
+      '3 areas without effort: Data migration (target 4 %), Documentation, training and handover to customer care (target 3 %), Others (target 0 %)',
+    );
+    const others = testProject.areas.items.find(({ name }) => name === 'Others');
+    expect(root.getByRole('link', { name: 'Others' })).toHaveAttribute('href', `${base}/work-items#area-${others?.id}`);
+  });
+
+  it('shows the average until it is hidden or the page is left', async () => {
+    const { unmount } = await start();
+    const button = (name: string) => within(part('Estimation')).getByRole('button', { name });
+    await userEvent.click(button('Show average'));
+    expect(areaCells('Testing')[6]).toBe('Average 568.0');
+    await userEvent.click(button('Hide average'));
+    expect(areaCells('Testing')).toHaveLength(6);
+
+    await userEvent.click(button('Show average'));
+    unmount();
+    await start();
+    expect(button('Show average')).toBeInTheDocument();
+    expect(areaCells('Testing')).toHaveLength(6);
+  });
+
+  it('names all areas while nothing is estimated', async () => {
+    await start({ workItems: [workItem('A', analysis.id)] });
+
+    const root = within(part('Estimation'));
+    expect(root.getByText('12 areas without effort:')).toBeInTheDocument();
+    expect(root.queryByRole('table')).not.toBeInTheDocument();
+    expect(root.queryByRole('button', { name: 'Show average' })).not.toBeInTheDocument();
   });
 
   it('judges no area while the targets do not total 100 %', async () => {
@@ -330,8 +429,8 @@ describe('User Story 2: where the effort goes', () => {
 
     const root = within(part('Estimation'));
     expect(root.getByText(/because the targets total 90 %/)).toBeInTheDocument();
-    expect(root.queryByText('On target')).not.toBeInTheDocument();
-    expect(todos()).toContain('The targets of the areas total 90 %. Change them to total 100 %.');
+    expect(root.queryByText(/On target|A bit off|Far off/)).not.toBeInTheDocument();
+    expect(todos()).toContain('90 % is the total of the area targets. Change them to total 100 %. Open Areas');
   });
 
   it('leads to an area in Work items, which opens and gets the focus', async () => {
@@ -346,8 +445,9 @@ describe('User Story 2: where the effort goes', () => {
   });
 
   it.each([
+    ['to-do', 'To do before you send it'],
     ['estimation', 'Estimation'],
-    ['blow-up', 'What could blow up'],
+    ['widest-estimates', 'Widest estimates'],
   ])('gives the focus to the part the address names: #%s', async (hash, name) => {
     await start({ at: `${path}#${hash}` });
     await waitFor(() => expect(heading(name)).toHaveFocus());
@@ -359,20 +459,19 @@ describe('User Story 3: what is left to do', () => {
     await start();
 
     expect(todos()).toEqual([
-      '14 of 100 work items have no estimate. Estimate them, or the price is too low.',
-      '2 of 11 risks are not rated. Rate them, or the risk range is too low.',
-      '1 area is far off its target. Check its estimates or the target.',
-      '9 work items could blow up. Split them, or ask the client about them.',
-      '5 assumptions are not confirmed. Ask the client, then move the confirmed ones to Constraints.',
-      '1 boundary comes from an outdated document. Check whether it still holds.',
+      '14 of 100 work items have no estimate. The price is too low without them. Estimate them',
+      '2 of 11 risks are not rated. The risk range is too low without them. Rate them',
+      '1 area is far off its target. Check its estimates or the target. Show the area',
+      '9 work items could blow up. Split them, or ask the client. Show the work items',
+      '5 assumptions are not confirmed. Ask the client, then make them Constraints. Open Assumptions',
+      '1 boundary comes from an outdated document. Check whether it still holds. Open Boundaries',
     ]);
   });
 
   it.each([
-    [/^14 of 100/, 'Work items'],
-    [/^2 of 11/, 'Risks'],
-    [/^5 assumptions/, 'Boundaries'],
-    [/^1 boundary/, 'Boundaries'],
+    [/^Estimate them/, 'Work items'],
+    [/^Rate them/, 'Risks'],
+    [/^Open Boundaries/, 'Boundaries'],
   ])('leads to the section where %s can be done', async (name, section) => {
     await start();
     await userEvent.click(todoLink(name));
@@ -380,12 +479,22 @@ describe('User Story 3: what is left to do', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: section })).toHaveFocus());
   });
 
+  it('leads to the assumptions, also when they are folded', async () => {
+    window.localStorage.setItem(`drozdimate.collapsed-boundaries.${projectId}`, JSON.stringify(['assumption']));
+    await start();
+    await userEvent.click(todoLink(/^Open Assumptions/));
+
+    const assumptions = await screen.findByRole('button', { name: 'Assumptions' });
+    await waitFor(() => expect(assumptions).toHaveFocus());
+    expect(assumptions).toHaveAttribute('aria-expanded', 'true');
+  });
+
   it('leads to a part of this page, also when the same to-do is pressed again', async () => {
     await start();
     for (const [name, title] of [
-      [/^1 area/, 'Estimation'],
-      [/^9 work items/, 'What could blow up'],
-      [/^9 work items/, 'What could blow up'],
+      [/^Show the area/, 'Estimation'],
+      [/^Show the work items/, 'Widest estimates'],
+      [/^Show the work items/, 'Widest estimates'],
     ] as const) {
       await userEvent.click(todoLink(name));
       await waitFor(() => expect(heading(title)).toHaveFocus());
@@ -405,21 +514,32 @@ describe('User Story 3: what is left to do', () => {
   });
 });
 
-describe('User Story 4: what could blow up', () => {
+describe('User Story 4: what could move the total', () => {
   const list = (title: string) => {
-    const root = within(part('What could blow up')).getByRole('heading', { level: 4, name: title }).parentElement?.parentElement;
+    const root = screen.getByRole('heading', { name: title }).closest('section');
     if (!root) throw new Error(`No list ${title}`);
     return within(root);
   };
+  const cells = (row: HTMLElement) => within(row).getAllByRole('cell').map(({ textContent }) => plainSpaces(textContent));
 
-  it('lists the widest estimates and the most expensive risks', async () => {
+  it('lists the widest estimates, five first and then all', async () => {
     await start();
-    const names = (title: string) => list(title).getAllByRole('link').map(({ textContent }) => textContent);
+    const { getAllByRole, getByRole } = list('Widest estimates');
+    const names = () => getAllByRole('rowheader').map((header) => within(header).getByRole('link').textContent);
 
-    expect(names('Work items')).toEqual(['Bug fixing', 'Acceptance testing with the utility', 'Suspected leak', 'Receive invoices', 'Automated end-to-end tests']);
-    await userEvent.click(list('Work items').getByRole('button', { name: 'Show all 9' }));
-    expect(names('Work items').slice(5)).toEqual(['Moving house', 'Functional requirements', 'Design system', 'Send a reading']);
-    expect(names('Risks')).toEqual([3, 5, 1, 4].map((index) => testProject.risks[index].text));
+    expect(names()).toEqual(['Bug fixing', 'Acceptance testing with the utility', 'Suspected leak', 'Receive invoices', 'Automated end-to-end tests']);
+    expect(cells(getAllByRole('row')[0])).toEqual(['Min to max MH 80 to 360', 'Expected MH 180.0', 'Gap MH 280', 'Of the project 11.1 %']);
+    await userEvent.click(getByRole('button', { name: 'Show all 9' }));
+    expect(names().slice(5)).toEqual(['Moving house', 'Functional requirements', 'Design system', 'Send a reading']);
+  });
+
+  it('lists the costliest risks inside Risks', async () => {
+    await start();
+    const { getAllByRole } = list('Costliest on average');
+
+    expect(within(part('Risks')).getByRole('heading', { level: 4, name: 'Costliest on average' })).toBeInTheDocument();
+    expect(getAllByRole('link').map(({ textContent }) => textContent)).toEqual([3, 5, 1, 4].map((index) => testProject.risks[index].text));
+    expect(cells(getAllByRole('row')[0])).toEqual(['High risk', 'Extra effort MH 177.0', 'Of the project 7.0 %']);
   });
 
   it('leads to a work item inside something collapsed', async () => {
@@ -427,14 +547,14 @@ describe('User Story 4: what could blow up', () => {
     const leak = { ...estimated('Suspected leak', 10, 20, 90), parentWorkItemId: group.id };
     window.localStorage.setItem(`drozdimate.collapsed-work-items.${projectId}`, JSON.stringify([analysis.id, group.id]));
     await start({ workItems: [group, leak] });
-    await userEvent.click(list('Work items').getByRole('link', { name: 'Suspected leak' }));
+    await userEvent.click(list('Widest estimates').getByRole('link', { name: 'Suspected leak' }));
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Move Suspected leak' })).toHaveFocus());
   });
 
   it('leads to a risk', async () => {
     await start();
-    await userEvent.click(list('Risks').getAllByRole('link')[0]);
+    await userEvent.click(list('Costliest on average').getAllByRole('link')[0]);
 
     await waitFor(() => expect(screen.getByRole('button', { name: `Move ${shortText(testProject.risks[3].text)}` })).toHaveFocus());
   });
@@ -442,18 +562,16 @@ describe('User Story 4: what could blow up', () => {
   it('says that nothing stands out', async () => {
     await start({ workItems: narrow(), risks: [risk('Small', { rating: { likelihood: 'likely', impact: 'minor' } })] });
 
-    expect(list('Work items').getByText('Nothing stands out.')).toBeInTheDocument();
-    expect(list('Risks').getByText('Nothing stands out.')).toBeInTheDocument();
+    expect(list('Widest estimates').getByText('Nothing stands out.')).toBeInTheDocument();
+    expect(list('Costliest on average').getByText('Nothing stands out.')).toBeInTheDocument();
   });
 });
 
-describe('User Story 5: the risks at a glance', () => {
-  it('counts the levels, shows the reserve with its percentage and opens a cell', async () => {
+describe('the risks at a glance', () => {
+  it('shows the reserve with its percentage and the levels beside the matrix, and opens a cell', async () => {
     await start();
     const root = within(part('Risks'));
-    for (const text of ['404.6 MH risk reserve, 16.0 % of the estimate', '3 High', '2 Medium', '4 Low', '2 not rated']) {
-      expect(root.getByText(text)).toBeInTheDocument();
-    }
+    expect(riskFigures()).toBe('Risk reserve404.6 MH16.0 % of the estimate3 High2 Medium4 Low2 not rated');
     const expected = testProject.risks[3].text;
     await userEvent.click(root.getByRole('button', { name: 'Likely, Major, High: 1 risk' }));
     const cell = await screen.findByRole('dialog', { name: 'Likely, Major, High: 1 risk' });
@@ -461,6 +579,22 @@ describe('User Story 5: the risks at a glance', () => {
 
     await userEvent.click(within(cell).getByRole('link', { name: expected }));
     await waitFor(() => expect(screen.getByRole('button', { name: `Move ${shortText(expected)}` })).toHaveFocus());
+  });
+
+  it.each([
+    [5, 'Rare, Minor, Low: 5 risks', 'Low'],
+    [6, 'Rare, Minor, Low: 6 risks', '+Low'],
+  ])('marks a cell with more than five risks with a plus: %d', async (count, name, text) => {
+    await start({ risks: Array.from({ length: count }, (_, index) => risk(`Risk ${index}`, { rating: { likelihood: 'rare', impact: 'minor' } })) });
+
+    expect(within(part('Risks')).getByRole('button', { name })).toHaveTextContent(text);
+  });
+
+  it('shows the matrix and says what to do when no risk is rated', async () => {
+    await start({ risks: [risk('Bank is late')] });
+
+    expect(riskFigures()).toBe('Risk reserveNo risk reserve yet. Rate a risk to see it.0 High0 Medium0 Low1 not rated');
+    expect(within(part('Risks')).getByText('Nothing stands out.')).toBeInTheDocument();
   });
 
   it('leads to Risks and to the explanation of the scales', async () => {
@@ -476,6 +610,7 @@ describe('User Story 5: the risks at a glance', () => {
 
     expect(within(part('Risks')).getByText('No risks yet. Ask yourself what could go wrong.')).toBeInTheDocument();
     expect(within(part('Risks')).queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Costliest on average' })).not.toBeInTheDocument();
   });
 
   it('shows the matrix without numbers while the work items are missing', async () => {
@@ -494,7 +629,7 @@ describe('User Story 7: where it comes from', () => {
   const icons: [button: string, text: string][] = [
     ['About the number without warranty', 'Final numbers/Without warranty'],
     ['About the number with warranty of 20 %', 'Final numbers/With warranty'],
-    ['About the possible risk range', 'Final numbers/Possible risk range'],
+    ['About If risks happen', 'Final numbers/If risks happen'],
     ['About the to-dos', 'To do before you send it'],
     ['About Min', 'Estimation/Min'],
     ['About Most likely', 'Estimation/Most likely'],
@@ -503,8 +638,8 @@ describe('User Story 7: where it comes from', () => {
     ['About Expected', 'Estimation/Expected'],
     ['About Share', 'Estimation/Share'],
     ['About the warranty', 'Estimation/Warranty'],
-    ['About the work items that could blow up', 'What could blow up/Work items'],
-    ['About the risks that could blow up', 'What could blow up/Risks'],
+    ['About Widest estimates', 'Widest estimates'],
+    ['About Costliest on average', 'Costliest on average'],
     ['About the risk matrix', 'Risks/Matrix'],
   ];
 
@@ -515,6 +650,7 @@ describe('User Story 7: where it comes from', () => {
 
   it('explains every calculated number and every selection with the approved text', async () => {
     await start();
+    await userEvent.click(screen.getByRole('button', { name: 'Show average' }));
     for (const [button, text] of icons) {
       expect(shown(await open(button)), button).toEqual(summaryText(text));
       await userEvent.keyboard('{Escape}');
@@ -526,7 +662,7 @@ describe('User Story 7: where it comes from', () => {
     await start();
     await chooseUnit(/^MD/);
 
-    expect(await open('About the work items that could blow up')).toHaveTextContent('expected effort: 9.5 MD here.');
+    expect(await open('About Widest estimates')).toHaveTextContent('expected effort: 9.5 MD here.');
   });
 
   it('changes its notes with a setting, an estimate and a risk', async () => {
@@ -536,10 +672,10 @@ describe('User Story 7: where it comes from', () => {
     risks.byOther.edit(testProject.risks[0].text, { rating: { likelihood: 'likely', impact: 'minor' } });
     await queryClient.invalidateQueries();
 
-    await waitFor(() => expect(finalNumbers()[2]).toBe('3900.1 MH'));
-    expect(await open('About the number with warranty of 30 %')).toHaveTextContent('3000.0 × (1 + 30 %) = 3900.1 MH');
+    await waitFor(() => expect(finalNumbers()[2]).toBe('3,900.1 MH'));
+    expect(await open('About the number with warranty of 30 %')).toHaveTextContent('3,000.0 × (1 + 30 %) = 3,900.1 MH');
     await userEvent.keyboard('{Escape}');
-    expect(await open('About the possible risk range')).toHaveTextContent('1 of 11 risks is not rated and does not count.');
+    expect(await open('About If risks happen')).toHaveTextContent('1 of 11 risks is not rated and does not count.');
   });
 
   it('names every setting with its value and leads to its page', async () => {
@@ -553,17 +689,40 @@ describe('User Story 7: where it comes from', () => {
 });
 
 describe('User Story 6: what the price does not include', () => {
+  const groups = () =>
+    within(part('Boundaries'))
+      .getAllByRole('heading', { level: 4 })
+      .map((title) => within(title).getByRole('button'))
+      .map((button) => `${button.textContent} ${button.getAttribute('aria-expanded') === 'true' ? 'unfolded' : 'folded'}`);
+  const atFirst = ['Exclusions 4 unfolded', 'Assumptions 5 folded', 'Constraints 5 folded'];
+
   it('lists the exclusions in full, and folds the other boundaries', async () => {
     await start();
+    expect(groups()).toEqual(atFirst);
     const root = within(part('Boundaries'));
     const texts = (type: Boundary['type']) => testProject.boundaries.filter((entry) => entry.type === type).map(({ text }) => text);
     const links = () => root.getAllByRole('link').map(({ textContent }) => textContent).slice(1);
 
     expect(links()).toEqual(texts('exclusion'));
     expect(root.getAllByText('Outdated source')).toHaveLength(1);
-    await userEvent.click(root.getByRole('button', { name: 'Assumptions (5)' }));
-    await userEvent.click(root.getByRole('button', { name: 'Constraints (5)' }));
+    await userEvent.click(root.getByRole('button', { name: 'Assumptions 5' }));
+    await userEvent.click(root.getByRole('button', { name: 'Constraints 5' }));
     expect(links()).toEqual([...texts('exclusion'), ...texts('assumption'), ...texts('constraint')]);
+    for (const explanation of ['What we will not do.', 'What we believe but nobody has confirmed. The estimate relies on it.', 'What we must respect, because it is given or the client asks for it.']) {
+      expect(root.getByText(explanation)).toBeVisible();
+    }
+    // Nothing to read elsewhere or to edit: the page has only the texts, the badge and the buttons of the groups
+    expect(root.getAllByRole('button')).toHaveLength(3);
+  });
+
+  it('unfolds only the exclusions again on a new visit', async () => {
+    const { unmount } = await start();
+    await userEvent.click(screen.getByRole('button', { name: 'Exclusions 4' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Constraints 5' }));
+    unmount();
+
+    await start();
+    expect(groups()).toEqual(atFirst);
   });
 
   it('leads to a boundary', async () => {

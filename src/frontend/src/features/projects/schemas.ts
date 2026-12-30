@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { joinLines } from '@/lib/lines';
-import { parseDecimal } from './estimation/parseDecimal';
+import { formatNumber, parseDecimal, separatorsMessage } from '@/lib/numbers';
 import {
   areaDescriptionMaxLength,
   areaNameMaxLength,
@@ -42,16 +42,32 @@ export const projectNameSchema = z
   .string()
   .trim()
   .min(1, 'A project name cannot be empty.')
-  .refine(atMost(nameMaxLength), `A project name cannot be longer than ${nameMaxLength} characters.`);
+  .refine(atMost(nameMaxLength), `A project name cannot be longer than ${formatNumber(nameMaxLength)} characters.`);
 
 /** The name form (create and rename) */
 export const projectNameFormSchema = z.object({ name: projectNameSchema });
 
 /** The message for an empty share field; an empty field is not 0 */
-export const areaShareRequiredMessage = `Enter a share from ${areaShareMin} to ${areaShareMax}.`;
+export const areaShareRequiredMessage = `Enter a share from ${formatNumber(areaShareMin)} to ${formatNumber(areaShareMax)}.`;
 
 /** The message for a share that is not a whole number from 0 to 100, as the server words it */
-export const areaShareRangeMessage = `An area share must be a whole number from ${areaShareMin} to ${areaShareMax}.`;
+export const areaShareRangeMessage = `An area share must be a whole number from ${formatNumber(areaShareMin)} to ${formatNumber(areaShareMax)}.`;
+
+/**
+ * A number typed with a comma or a point: typed text in, number out. Nothing is rounded: whatever breaks a limit is refused.
+ * Thousands separators get a message of their own, but only on a number that would be accepted without them.
+ */
+const typedNumber = (min: number, max: number, maxDecimals: number, message: string, emptyMessage = message) =>
+  z.string().transform((text, context) => {
+    const parsed = parseDecimal(text, maxDecimals);
+    const isInside = 'value' in parsed && parsed.value >= min && parsed.value <= max;
+    if (isInside && !('problem' in parsed)) {
+      return parsed.value;
+    }
+    const isEmpty = 'problem' in parsed && parsed.problem === 'empty';
+    context.addIssue({ code: 'custom', message: isInside ? separatorsMessage(parsed.value) : isEmpty ? emptyMessage : message });
+    return z.NEVER;
+  });
 
 /** Tells names that differ from all others, ignoring letter case. The server also ignores character width and has the last word */
 const differsFrom = (otherNames: readonly string[]) => {
@@ -66,20 +82,16 @@ export const projectAreaFormSchema = (otherNames: readonly string[]) => {
       .string()
       .trim()
       .min(1, 'An area name cannot be empty.')
-      .refine(atMost(areaNameMaxLength), `An area name cannot be longer than ${areaNameMaxLength} characters.`)
+      .refine(atMost(areaNameMaxLength), `An area name cannot be longer than ${formatNumber(areaNameMaxLength)} characters.`)
       .refine(differsFrom(otherNames), 'Another area of this project already has this name.'),
     description: z
       .string()
-      .refine(atMost(areaDescriptionMaxLength), `An area description cannot be longer than ${areaDescriptionMaxLength} characters.`),
-    targetWorkloadShare: z
-      .number()
-      .nullable()
-      .refine((share) => share !== null, areaShareRequiredMessage)
-      .refine((share) => share === null || (Number.isInteger(share) && share >= areaShareMin && share <= areaShareMax), areaShareRangeMessage),
+      .refine(atMost(areaDescriptionMaxLength), `An area description cannot be longer than ${formatNumber(areaDescriptionMaxLength)} characters.`),
+    targetWorkloadShare: typedNumber(areaShareMin, areaShareMax, 0, areaShareRangeMessage, areaShareRequiredMessage),
   });
 };
 
-/** The values of one area row as the form holds them; the share is `null` while the field is empty */
+/** The values of one area row as the form holds them; the share is the text as typed */
 export type ProjectAreaFormValues = z.input<ReturnType<typeof projectAreaFormSchema>>;
 
 /** One document. `otherNames` are the names of the project's other documents: a name used by one of them is refused here, for quick feedback */
@@ -89,21 +101,21 @@ export const projectDocumentFormSchema = (otherNames: readonly string[]) =>
       .string()
       .trim()
       .min(1, 'A document name cannot be empty.')
-      .refine(atMost(documentNameMaxLength), `A document name cannot be longer than ${documentNameMaxLength} characters.`)
+      .refine(atMost(documentNameMaxLength), `A document name cannot be longer than ${formatNumber(documentNameMaxLength)} characters.`)
       .refine(differsFrom(otherNames), 'Another document of this project already has this name.'),
     shortDescription: z
       .string()
       .refine(
         atMost(documentShortDescriptionMaxLength),
-        `A short description cannot be longer than ${documentShortDescriptionMaxLength} characters.`,
+        `A short description cannot be longer than ${formatNumber(documentShortDescriptionMaxLength)} characters.`,
       ),
     origin: z
       .string()
       .trim()
-      .refine(atMost(documentOriginMaxLength), `An origin cannot be longer than ${documentOriginMaxLength} characters.`),
+      .refine(atMost(documentOriginMaxLength), `An origin cannot be longer than ${formatNumber(documentOriginMaxLength)} characters.`),
     content: z
       .string()
-      .refine(atMost(documentContentMaxLength), `The content of a document cannot be longer than ${documentContentMaxLength} characters.`),
+      .refine(atMost(documentContentMaxLength), `The content of a document cannot be longer than ${formatNumber(documentContentMaxLength)} characters.`),
   });
 
 /** The four texts of a document as the form holds them */
@@ -120,7 +132,7 @@ export const workItemNameSchema = z
   .refine(atMost(workItemNameMaxLength), {
     error: ({ input }) => {
       const over = String(input).length - workItemNameMaxLength;
-      return `A work item name cannot be longer than ${workItemNameMaxLength} characters. This one is ${over} too long.`;
+      return `A work item name cannot be longer than ${formatNumber(workItemNameMaxLength)} characters. This one is ${formatNumber(over)} too long.`;
     },
   });
 
@@ -128,7 +140,7 @@ export const workItemNameSchema = z
 export const workItemDescriptionFormSchema = z.object({
   description: z
     .string()
-    .refine(atMost(workItemDescriptionMaxLength), `A work item description cannot be longer than ${workItemDescriptionMaxLength} characters.`),
+    .refine(atMost(workItemDescriptionMaxLength), `A work item description cannot be longer than ${formatNumber(workItemDescriptionMaxLength)} characters.`),
 });
 
 /** The text of an entry of a list: checked on one line and after trimming, as the server stores it. Texts need not be unique */
@@ -140,7 +152,7 @@ const listTextSchema = (noun: string, maxLength: number) =>
     .refine(atMost(maxLength), {
       error: ({ input }) => {
         const over = String(input).length - maxLength;
-        return `${over} ${over === 1 ? 'character' : 'characters'} too long. A ${noun} can have at most ${maxLength}.`;
+        return `${formatNumber(over)} ${over === 1 ? 'character' : 'characters'} too long. A ${noun} can have at most ${formatNumber(maxLength)}.`;
       },
     });
 
@@ -151,7 +163,7 @@ export const boundaryTextSchema = listTextSchema('boundary', boundaryTextMaxLeng
 export const boundaryDescriptionFormSchema = z.object({
   description: z
     .string()
-    .refine(atMost(boundaryDescriptionMaxLength), `The description of a boundary cannot be longer than ${boundaryDescriptionMaxLength} characters.`),
+    .refine(atMost(boundaryDescriptionMaxLength), `The description of a boundary cannot be longer than ${formatNumber(boundaryDescriptionMaxLength)} characters.`),
 });
 
 /** The text of a risk */
@@ -159,52 +171,42 @@ export const riskTextSchema = listTextSchema('risk', riskTextMaxLength);
 
 /** The description form of a risk: any text up to the limit, empty allowed */
 export const riskDescriptionFormSchema = z.object({
-  description: z.string().refine(atMost(riskDescriptionMaxLength), `The description of a risk cannot be longer than ${riskDescriptionMaxLength} characters.`),
+  description: z.string().refine(atMost(riskDescriptionMaxLength), `The description of a risk cannot be longer than ${formatNumber(riskDescriptionMaxLength)} characters.`),
 });
 
 /** The form of the note about a response, in the field of `DescriptionEditor`: any text up to the limit, empty allowed */
 export const riskResponseNoteFormSchema = z.object({
   description: z
     .string()
-    .refine(atMost(riskResponseNoteMaxLength), `The note about a response cannot be longer than ${riskResponseNoteMaxLength} characters.`),
+    .refine(atMost(riskResponseNoteMaxLength), `The note about a response cannot be longer than ${formatNumber(riskResponseNoteMaxLength)} characters.`),
 });
 
 /** The message for a known impact outside its limits or no number, as the server words it */
-export const riskImpactMhRangeMessage = 'The impact of a risk must be from 0 to 10,000 man-hours.';
+export const riskImpactMhRangeMessage = `The impact of a risk must be from 0 to ${formatNumber(riskImpactMhMax)} man-hours.`;
 
 /** The message for a known impact that is too precise, as the server words it */
-export const riskImpactMhPrecisionMessage = `The impact of a risk can have at most ${riskImpactMhMaxDecimals} decimal places.`;
+export const riskImpactMhPrecisionMessage = `The impact of a risk can have at most ${formatNumber(riskImpactMhMaxDecimals)} decimal places.`;
 
 /** The known impact of a risk: typed text in, number out, `null` for an empty field. Nothing is rounded */
 export const riskImpactMhSchema = z.string().transform((text, context) => {
   const parsed = parseDecimal(text, riskImpactMhMaxDecimals);
-  if ('value' in parsed && parsed.value <= riskImpactMhMax) {
+  const isInside = 'value' in parsed && parsed.value <= riskImpactMhMax;
+  if (isInside && !('problem' in parsed)) {
     return parsed.value;
   }
   if ('problem' in parsed && parsed.problem === 'empty') {
     return null;
   }
   const isTooPrecise = 'problem' in parsed && parsed.problem === 'tooManyDecimals';
-  context.addIssue({ code: 'custom', message: isTooPrecise ? riskImpactMhPrecisionMessage : riskImpactMhRangeMessage });
+  context.addIssue({ code: 'custom', message: isInside ? separatorsMessage(parsed.value) : isTooPrecise ? riskImpactMhPrecisionMessage : riskImpactMhRangeMessage });
   return z.NEVER;
 });
 
 /** The message for a correlation outside its limits, too precise or no number, as the server words it */
-export const correlationMessage = `The correlation must be from ${correlationMin} to ${correlationMax}, with at most ${correlationMaxDecimals} decimal places.`;
+export const correlationMessage = `The correlation must be from ${formatNumber(correlationMin)} to ${formatNumber(correlationMax)}, with at most ${formatNumber(correlationMaxDecimals)} decimal places.`;
 
 /** The message for a spread divisor outside its limits, too precise or no number, as the server words it */
-export const spreadDivisorMessage = `The spread divisor must be from ${spreadDivisorMin} to ${spreadDivisorMax}, with at most ${spreadDivisorMaxDecimals} decimal place.`;
-
-/** A number typed with a comma or a point. Nothing is rounded: whatever breaks a limit is refused */
-const typedNumber = (min: number, max: number, maxDecimals: number, message: string) =>
-  z.string().transform((text, context) => {
-    const parsed = parseDecimal(text, maxDecimals);
-    if ('value' in parsed && parsed.value >= min && parsed.value <= max) {
-      return parsed.value;
-    }
-    context.addIssue({ code: 'custom', message });
-    return z.NEVER;
-  });
+export const spreadDivisorMessage = `The spread divisor must be from ${formatNumber(spreadDivisorMin)} to ${formatNumber(spreadDivisorMax)}, with at most ${formatNumber(spreadDivisorMaxDecimals)} decimal place.`;
 
 /** The estimation settings: typed texts in, numbers out */
 export const estimationSettingsFormSchema = z.object({
@@ -217,15 +219,10 @@ export const estimationSettingsFormSchema = z.object({
 export type EstimationSettingsFormValues = z.input<typeof estimationSettingsFormSchema>;
 
 /** The message for a warranty that is missing, outside its limits or not a whole number, as the server words it */
-export const warrantyMessage = `The warranty must be a whole number from ${warrantyMin} to ${warrantyMax}.`;
+export const warrantyMessage = `The warranty must be a whole number from ${formatNumber(warrantyMin)} to ${formatNumber(warrantyMax)}.`;
 
-/** The warranty; `null` while the field is empty, which is not 0 */
-export const warrantyFormSchema = z.object({
-  warranty: z
-    .number()
-    .nullable()
-    .refine((percent) => percent !== null && Number.isInteger(percent) && percent >= warrantyMin && percent <= warrantyMax, warrantyMessage),
-});
+/** The warranty: typed text in, number out */
+export const warrantyFormSchema = z.object({ warranty: typedNumber(warrantyMin, warrantyMax, 0, warrantyMessage) });
 
 /** The warranty as the form holds it */
 export type WarrantyFormValues = z.input<typeof warrantyFormSchema>;

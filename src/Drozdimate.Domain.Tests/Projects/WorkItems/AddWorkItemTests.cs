@@ -101,6 +101,7 @@ public class AddWorkItemTests
 
         // Assert
         Assert.Equal(WorkBreakdown.LimitReachedErrorCode, exception.Code?.Key);
+        Assert.Equal("A project can have at most 1,000 work items.", exception.Message);
         Assert.Equal(WorkBreakdown.MaxItems, tree.Breakdown.Items.Count);
         Assert.Equal(version, tree.Breakdown.ConcurrencyToken);
     }

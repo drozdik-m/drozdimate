@@ -2,7 +2,8 @@
 
 **Feature**: [spec.md](./spec.md) (FR-029 to FR-031)
 
-**Status**: approved by the developer on 2026-12-29, with the sentence about the bar; the notes "Without warranty" and "Possible risk range" were reworded in reviews C1b and C1c on the same day
+**Status**: approved by the developer on 2026-12-29, with the sentence about the bar; the notes "Without warranty" and "Possible risk range" were reworded in reviews C1b and C1c on the same day.
+[Feature 016](../016-readable-summary/spec.md) (FR-024) renames notes and rewords some, as approved on 2026-12-30
 
 These are the exact texts behind the (i) icons of the Summary. Text in {braces} is filled in from the open project; the values here are those of the Test Project.
 Efforts and their unit follow the switch between MH and MD. "→" marks a link. Where a number is 1, the words around it are in the singular, such as "1 of 100 work items has no
@@ -14,11 +15,11 @@ estimate. It is missing from this number".
 
 > The expected effort of the project: the average effort, if the estimates are right.
 >
-> `Sum of the expected efforts of all estimated work items = {2529.0} MH`
+> `Sum of the expected efforts of all estimated work items = {2,529.0} MH`
 >
 > - {14} of {100} work items have no estimate. They are missing from this number.
 > - Risks are not included.
-> - The range {2179 to 2879} MH should hold the real effort in {80} of 100 such projects.
+> - The range {2,179 to 2,879} MH should hold the real effort in {80} of 100 such projects.
 > - Settings in use: confidence {80} %, correlation {0.2}, spread divisor {6}
 >
 > → Estimation settings
@@ -31,20 +32,20 @@ The first point is left out when nothing is missing.
 
 > The effort without warranty, plus {20} % for fixing defects free of charge after delivery.
 >
-> `{2529.0} × (1 + {20} %) = {3034.9} MH`
+> `{2,529.0} × (1 + {20} %) = {3,034.9} MH`
 >
 > - Both ends of the range grow by the same percentage.
 > - Risks are not included.
 >
 > → Warranty settings
 
-**Possible risk range**
+**If risks happen**
 
 > How much more effort it could be because of risks. It is not added to the final numbers.
 >
-> - **No risk happens**: nothing is added.
+> - **No risk**: nothing is added.
 > - **On average**: the risk reserve, `sum of (likelihood × impact) = {404.6} MH`.
-> - **Every risk happens**: `sum of all impacts = {1460.4} MH`. All of them at once is very unlikely.
+> - **Every risk**: `sum of all impacts = {1,460.4} MH`. All of them at once is very unlikely.
 > - {2} of {11} risks are not rated and do not count.
 > - A response lowers these numbers only after you lower the rating of the risk.
 > - The warranty is a percentage of the estimate, so it does not grow with the risks.
@@ -129,9 +130,7 @@ The fourth point is left out when every risk counts.
 >
 > → Warranty settings
 
-## What could blow up
-
-**Work items**
+## Widest estimates
 
 > Work items whose estimate is so wide that it can move the whole project. The gap is the pessimistic minus the optimistic number. An item stands out when both are true:
 >
@@ -142,7 +141,41 @@ The fourth point is left out when every risk counts.
 >
 > These limits are our choice, not a standard. They are the same in every project.
 
-**Risks**
+## Risks
+
+**Matrix**
+
+> Each dot is one risk, and a + means more than five. Each risk stands in the cell picked for it in Risks.
+>
+> - The level and its color follow from the cell alone: likelihood × impact is less than 1 % for Low, 1 to 3 % for Medium, more than 3 % for High.
+> - An impact entered in MH changes the expected extra effort, but not the cell.
+> - {2} risks are not rated, so they have no dot.
+>
+> Likelihood, during this project:
+>
+> - **Likely, 70 %**: We would be surprised if it did not happen.
+> - **Possible, 40 %**: Almost as likely as not.
+> - **Unlikely, 20 %**: One in five projects like this one.
+> - **Rare, 5 %**: It has happened somewhere, but we do not expect it.
+>
+> Impact, as a share of the expected effort:
+>
+> - **Minor, 1 %**: Lost in the noise. Nobody would change the plan.
+> - **Moderate, 3 %**: Noticeable. Some work has to be moved.
+> - **Major, 10 %**: The plan or the budget has to be agreed again.
+> - **Severe, 25 %**: The project itself is in question.
+>
+> → How risks are rated
+
+The point about risks that are not rated is left out when every risk is rated.
+
+**Risk reserve**
+
+The text of feature 012, [Note beside the reserve](../012-project-risks/risk-texts.md#note-beside-the-reserve), with one point more at the end of its list:
+
+> - Here it is {404.6} ÷ {2,529.0} = {16.0} % of the expected effort.
+
+## Costliest on average
 
 > Risks that cost the most on average. A risk stands out when its expected extra effort is at least 1 % of the project's expected effort: **{25.3} MH** here.
 >
@@ -154,26 +187,6 @@ The fourth point is left out when every risk counts.
 >
 > → How risks are rated
 
-While the expected effort of the project is 0 or unknown, both notes leave out the limit in MH and the sentence with the number of entries, and say instead:
+While the expected effort of the project is 0 or unknown, the notes "Widest estimates" and "Costliest on average" leave out the limit in MH and the sentence with the number of entries, and say instead:
 
 > Nothing can stand out until the project has an expected effort.
-
-## Risks
-
-**Matrix**
-
-> Each dot is one risk. It stands in the cell picked for it in Risks.
->
-> - The level and its color follow from the cell alone: likelihood × impact is less than 1 % for Low, 1 to 3 % for Medium, more than 3 % for High.
-> - An impact entered in MH changes the expected extra effort, but not the cell.
-> - {2} risks are not rated, so they have no dot.
->
-> → How risks are rated
-
-The last point is left out when every risk is rated.
-
-**Risk reserve**
-
-The text of feature 012, [Note beside the reserve](../012-project-risks/risk-texts.md#note-beside-the-reserve), with one point more at the end of its list:
-
-> - Here it is {404.6} ÷ {2529.0} = {16.0} % of the expected effort.

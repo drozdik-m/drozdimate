@@ -171,6 +171,43 @@
   }
 }
 
+// The color of the level is weaker, and the text keeps its contrast
+@each $level in low, medium, high {
+  .Table .#{$level}.Pale {
+    color: var(--color-text-muted);
+    background-color: color-mix(in srgb, var(--color-risk-#{$level}) 35%, var(--color-surface));
+  }
+}
+
+.WithInfo {
+  // On the narrowest phone the longest name needs smaller letters to stay on one line
+  @container (width < 19rem) {
+    font-size: calc(0.88 * var(--font-size-xs));
+  }
+
+  .TitleInfo {
+    display: flex;
+    margin-block: calc(-1 * var(--space-2));
+  }
+
+  // What a column means here is the number to read
+  .Note {
+    inline-size: fit-content;
+    padding-inline: var(--space-1);
+    margin-block: var(--border-width);
+    margin-inline-start: calc(-1 * var(--space-1));
+    font-weight: var(--font-weight-bold);
+    background-color: var(--color-highlight-surface);
+  }
+
+  // Something may stand beside this matrix, so the explanations need less room
+  .Explanation {
+    @include container-up(sm) {
+      display: block;
+    }
+  }
+}
+
 .Label {
   font-weight: var(--font-weight-medium);
 }

@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/numbers';
 import type { BoundaryType } from '../api';
 import { textsOf } from '../boundaries/boundaryTypes';
 import styles from './BoundaryGroupHeading.module.scss';
@@ -15,7 +16,7 @@ export interface BoundaryGroupHeadingProps {
 /** The heading of a group of boundaries, with what belongs into it (FR-011) */
 export function BoundaryGroupHeading({ type, count, ...group }: BoundaryGroupHeadingProps) {
   const { heading, explanation, noun } = textsOf(type);
-  const countText = count === 0 ? `No ${noun}s yet` : count === 1 ? `1 ${noun}` : `${count} ${noun}s`;
+  const countText = count === 0 ? `No ${noun}s yet` : count === 1 ? `1 ${noun}` : `${formatNumber(count)} ${noun}s`;
 
   return (
     <div className={styles.Root}>

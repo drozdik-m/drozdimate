@@ -2,6 +2,7 @@ import { AlertDialog } from '@/components/ui/AlertDialog';
 import { Button } from '@/components/ui/Button';
 import { InlineError } from '@/components/ui/InlineError';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { formatNumber } from '@/lib/numbers';
 import styles from './DeleteProjectDocumentDialog.module.scss';
 
 export interface DeleteProjectDocumentDialogProps {
@@ -50,7 +51,7 @@ export function DeleteProjectDocumentDialog({
         <AlertDialog.Description>
           The document is deleted permanently for every member of the project. It cannot be undone.
           {boundaryCount === 1 && ' 1 boundary will lose its source.'}
-          {boundaryCount !== undefined && boundaryCount > 1 && ` ${boundaryCount} boundaries will lose their source.`}
+          {boundaryCount !== undefined && boundaryCount > 1 && ` ${formatNumber(boundaryCount)} boundaries will lose their source.`}
         </AlertDialog.Description>
         {boundaryCount === undefined &&
           (onRetryCount ? (

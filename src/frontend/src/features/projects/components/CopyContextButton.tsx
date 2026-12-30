@@ -3,6 +3,7 @@ import { useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError } from '@/lib/api/errors';
+import { formatNumber } from '@/lib/numbers';
 import { copyContext, type ProjectContext } from '../documents/copyContext';
 import styles from './CopyContextButton.module.scss';
 
@@ -15,7 +16,7 @@ export interface CopyContextButtonProps {
 
 const nothingToCopyReason = 'All documents are marked as outdated and there are no boundaries.';
 
-const count = (value: number, noun: string, plural = `${noun}s`) => `${value.toLocaleString('en')} ${value === 1 ? noun : plural}`;
+const count = (value: number, noun: string, plural = `${noun}s`) => `${formatNumber(value)} ${value === 1 ? noun : plural}`;
 
 function describeCopy({ text, documentCount, boundaryCount, outdatedCount }: ProjectContext): string {
   const parts = [

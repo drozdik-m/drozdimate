@@ -1,3 +1,4 @@
+using System.Globalization;
 using Drozdimate.Domain.Projects.Estimation;
 using MartinDrozdik.DDD.Errors;
 using MartinDrozdik.DDD.Exceptions;
@@ -455,7 +456,7 @@ public class WorkBreakdown : IDomainEntity<Guid>
         {
             throw new ErrorBuilder()
                 .WithCode(LimitReachedErrorCode)
-                .WithMessage($"A project can have at most {MaxItems} work items.")
+                .WithMessage(string.Create(CultureInfo.InvariantCulture, $"A project can have at most {MaxItems:N0} work items."))
                 .BuildValidationException();
         }
     }

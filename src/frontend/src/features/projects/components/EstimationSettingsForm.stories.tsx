@@ -51,7 +51,7 @@ export const Invalid: Story = {
 };
 
 const change: Story['play'] = async ({ canvas, userEvent }) => {
-  await userEvent.click(canvas.getByRole('radio', { name: '95 %' }));
+  await userEvent.click(canvas.getByRole('radio', { name: /^95\s%$/ }));
   await userEvent.click(canvas.getByRole('button', { name: 'Save estimation settings' }));
 };
 
@@ -65,7 +65,7 @@ export const ChangedBySomeoneElse: Story = {
   play: async (context) => {
     await change(context);
     await waitFor(() => expect(context.canvas.getByRole('button', { name: 'Load latest version' })).toBeVisible());
-    await expect(context.canvas.getByRole('radio', { name: '95 %' })).toBeChecked();
+    await expect(context.canvas.getByRole('radio', { name: /^95\s%$/ })).toBeChecked();
   },
 };
 

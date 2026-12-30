@@ -22,4 +22,10 @@
 .Text {
   min-inline-size: 0;
   overflow-wrap: anywhere;
+
+  // Its own color while it is not used, so the sentence stays in one color
+  a:not(:hover, :focus-visible) {
+    font-weight: var(--font-weight-bold);
+    color: inherit;
+  }
 }

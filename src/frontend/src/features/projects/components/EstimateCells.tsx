@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/Button';
 import { InlineInput } from '@/components/ui/InlineEdit';
 import { Popover } from '@/components/ui/Popover';
 import { cx } from '@/lib/cx';
+import { formatNumber } from '@/lib/numbers';
 import type { ThreePointEstimate, WorkItem } from '../api';
 import { effortText, expectedEffort, expectedText, type EffortSums } from '../estimation/effort';
 import {
@@ -307,7 +308,7 @@ const estimateText = (estimate: ThreePointEstimate) => estimateFields.map((field
 function BranchCells({ item: { name, estimate }, sums }: { item: WorkItem; sums: EffortSums }) {
   const { leafCount, missingCount, expected } = sums;
   const isNothingEstimated = missingCount === leafCount;
-  const missingText = isNothingEstimated ? 'Nothing estimated.' : missingCount > 0 ? `${missingCount} of ${leafCount} not estimated.` : undefined;
+  const missingText = isNothingEstimated ? 'Nothing estimated.' : missingCount > 0 ? `${formatNumber(missingCount)} of ${formatNumber(leafCount)} not estimated.` : undefined;
   const keptText =
     estimate &&
     `Own estimate ${estimateText(estimate)} (optimistic / most likely / pessimistic). It counts again once this item has no children.`;
@@ -352,7 +353,7 @@ function BranchCells({ item: { name, estimate }, sums }: { item: WorkItem; sums:
                 data-kept={Boolean(keptText) || undefined}
                 aria-label={[
                   `Expected of ${name}: ${isNothingEstimated ? 'nothing estimated' : `sum ${inManHours(shown)}`}`,
-                  !isNothingEstimated && missingCount > 0 && `${missingCount} of ${leafCount} not estimated`,
+                  !isNothingEstimated && missingCount > 0 && `${formatNumber(missingCount)} of ${formatNumber(leafCount)} not estimated`,
                   keptText && 'has an own estimate',
                 ]
                   .filter(Boolean)

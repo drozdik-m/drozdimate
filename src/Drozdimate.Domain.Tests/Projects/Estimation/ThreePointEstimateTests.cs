@@ -60,13 +60,13 @@ public class ThreePointEstimateTests
     }
 
     [Fact]
-    public void The_message_names_the_range_with_a_point_and_without_trailing_zeros()
+    public void The_message_names_the_range_with_separators_and_without_trailing_zeros()
     {
         // Act
         var exception = Assert.Throws<BusinessRuleValidationException>(() => Estimate(0.50m, 0, 1000.00m));
 
         // Assert
-        Assert.Equal(["The most likely effort must be between 0.5 and 1000."], exception.DetailsDictionary[nameof(ThreePointEstimate.MostLikely)]);
+        Assert.Equal(["The most likely effort must be between 0.5 and 1,000."], exception.DetailsDictionary[nameof(ThreePointEstimate.MostLikely)]);
     }
 
     [Fact]

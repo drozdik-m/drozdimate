@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { expect, waitFor, within } from 'storybook/test';
+import { InfoTrigger, Popover } from '../Popover';
 import { MatrixField, type MatrixFieldProps, type MatrixValue } from './MatrixField';
 import styles from './MatrixField.stories.module.scss';
 import { MatrixTable, type MatrixAxis, type MatrixCell } from './MatrixTable';
@@ -159,3 +160,24 @@ export const ForReading: Story = {
     await expect(canvas.getAllByRole('cell', { name: 'High' })).toHaveLength(5);
   },
 };
+
+/** One icon for a note about the whole matrix. Cells with nothing in them are paler */
+export const WithOneInfo: Story = {
+  render: ({ width = 'desktop', label, rows: rowAxis, columns: columnAxis, cellOf }) => (
+    <div className={styles[width]}>
+      <MatrixTable
+        label={label}
+        rows={rowAxis}
+        columns={columnAxis}
+        cellOf={(row, column) => ({ ...cellOf(row, column), isPale: column !== 'large' })}
+        info={
+          <Popover label="About the matrix" trigger={<InfoTrigger label="About the matrix" />}>
+            Explains everything.
+          </Popover>
+        }
+      />
+    </div>
+  ),
+};
+
+export const WithOneInfoOnAPhone: Story = { ...WithOneInfo, args: { width: 'phone' }, globals: { viewport: { value: 'mobile1', isRotated: false } } };

@@ -4,6 +4,7 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { SectionBoundary } from '@/components/ui/SectionBoundary';
 import { useToast } from '@/components/ui/Toast';
 import { isForbidden } from '@/lib/api/errors';
+import { formatNumber } from '@/lib/numbers';
 import { useAdminSummary } from '../api/useAdminSummary';
 import { useSeedTestProject } from '../api/useSeedTestProject';
 import { SeedCard } from '../components/SeedCard';
@@ -28,7 +29,7 @@ export function AdminPage() {
         {summary.isError && <InlineError onRetry={() => void summary.refetch()} retrying={summary.isFetching} reload />}
         {summary.data && (
           <p className={styles.Figure}>
-            <span className={styles.Count}>{summary.data.userCount}</span>{' '}
+            <span className={styles.Count}>{formatNumber(Number(summary.data.userCount))}</span>{' '}
             {summary.data.userCount === 1 ? 'person has' : 'people have'} signed in so far.
           </p>
         )}

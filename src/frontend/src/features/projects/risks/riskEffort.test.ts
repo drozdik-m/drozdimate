@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { plainSpaces } from '@/test/plainSpaces';
 import { risk } from '@/test/risksServer';
 import { expectedText } from '../estimation/effort';
-import { aboutText, effortOfRisk, reserveOf } from './riskEffort';
+import { aboutText, effortOfRisk, matrixImpactText, reserveOf } from './riskEffort';
 import { levelOf, type RiskRating } from './riskScales';
 
 describe('aboutText', () => {
@@ -13,18 +14,19 @@ describe('aboutText', () => {
     [9.96, 'about 10 MH'],
     [25.29, 'about 25 MH'],
     [252.9, 'about 253 MH'],
-    [10_632.4, 'about 10632 MH'],
+    [1_250, 'about 1,250 MH'],
+    [10_632.4, 'about 10,632 MH'],
   ])('shows %d as "%s"', (effort, text) => {
-    expect(aboutText(effort)).toBe(text);
+    expect(plainSpaces(aboutText(effort))).toBe(text);
   });
 
   it.each([
-    [7.59, 'about 0.9 MD'],
+    [7.59, '0.9 MD'],
     // 9.95 MD, which is shown without decimals
-    [79.6, 'about 10 MD'],
-    [252.9, 'about 32 MD'],
-  ])('shows %d as "%s" in man-days', (effort, text) => {
-    expect(aboutText(effort, 'md')).toBe(text);
+    [79.6, '10 MD'],
+    [252.9, '32 MD'],
+  ])('shows %d as "%s" in man-days, without "about"', (effort, text) => {
+    expect(plainSpaces(matrixImpactText(effort, 'md'))).toBe(text);
   });
 });
 

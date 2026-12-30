@@ -1,30 +1,31 @@
-@use 'mixins' as *;
+@use 'breakpoints' as *;
 
+// A line instead of a shadow, so it does not compete with the final numbers
 .Root {
-  display: grid;
-  gap: var(--space-2);
-  min-inline-size: 0;
-  container-type: inline-size;
-}
-
-.Title {
+  box-sizing: border-box;
   display: flex;
-  gap: var(--space-1);
-  align-items: center;
-
-  h4 {
-    font-size: var(--font-size-md);
-  }
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  background-color: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
 }
 
-// Lines instead of a raised box, so it does not compete with the final numbers
 .Table {
+  flex-grow: 1;
   inline-size: 100%;
-  font-size: var(--font-size-sm);
+  font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
   line-height: var(--line-height-snug);
   border-spacing: 0;
   border-collapse: collapse;
+
+  // Narrower than most phones, where numbers from a million on need the smallest text
+  @container (width >= 20rem) {
+    font-size: var(--font-size-sm);
+  }
 
   @include container-up(sm) {
     font-size: var(--font-size-md);
@@ -32,39 +33,82 @@
 
   th,
   td {
-    padding: var(--space-2) var(--space-1);
+    padding: var(--space-1);
     text-align: end;
-    vertical-align: baseline;
-    border-block-end: var(--border-width) solid var(--color-border-subtle);
+
+    @container (width >= 24rem) {
+      padding-inline: var(--space-2);
+    }
 
     @include container-up(sm) {
-      padding-inline: var(--space-3);
+      padding-inline: var(--space-4);
     }
   }
 
-  thead > tr > * {
-    font-size: var(--font-size-sm);
-    font-weight: var(--font-weight-medium);
-    color: var(--color-text-muted);
-    vertical-align: bottom;
-    border-block-end-color: var(--color-border);
-  }
-
-  tbody th {
-    font-weight: var(--font-weight-medium);
+  tr > :first-child {
+    inline-size: 40%;
     text-align: start;
   }
 
-  tr > :first-child {
-    padding-inline-start: 0;
+  tbody th {
+    font-weight: var(--font-weight-regular);
+  }
+
+  tbody tr + tr {
+    border-block-start: calc(var(--border-width) / 2) solid var(--color-border-subtle);
+  }
+
+  // The worst case, as the total rows of Estimation
+  tbody tr:last-child > * {
+    font-weight: var(--font-weight-bold);
+    background-color: var(--color-surface-sunken);
   }
 }
 
-.Unit {
-  white-space: nowrap;
+.Head {
+  // The ring of the (i) icon has to be seen on the dark ground
+  --color-focus: var(--color-text-inverse);
+
+  color: var(--color-text-inverse);
+  background-color: var(--color-text);
+
+  > th {
+    font-weight: var(--font-weight-medium);
+
+    @include container-up(sm) {
+      font-size: var(--font-size-sm);
+    }
+  }
+
+  > :not(th) {
+    padding: var(--space-1) var(--space-3);
+  }
 }
 
-.Details {
+.Name {
   font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
+  font-weight: var(--font-weight-bold);
+
+  @container (width >= 24rem) {
+    font-size: var(--font-size-md);
+  }
+}
+
+// Stands behind the last word and does not make its line higher
+.Head .Info {
+  margin-block: calc(-1 * var(--space-2));
+  color: inherit;
+  vertical-align: middle;
+
+  &:hover,
+  &[data-popup-open] {
+    color: var(--color-highlight);
+  }
+}
+
+.Message {
+  display: grid;
+  flex-grow: 1;
+  align-items: center;
+  padding: var(--space-3) var(--space-4);
 }

@@ -1,4 +1,5 @@
 import { Link } from '@/components/ui/Link';
+import { formatNumber, plainNumber } from '@/lib/numbers';
 import type { SourceReference } from '../estimation/sources';
 import styles from './SourceList.module.scss';
 
@@ -8,7 +9,7 @@ export interface SourceListProps {
 
 /** Browsers open a PDF at the page after `#page=`, counted from the start of the file */
 function copyAddress({ source: { copy }, page }: SourceReference): string | undefined {
-  return copy && (page === undefined ? copy.address : `${copy.address}#page=${page + (copy.pagesBefore ?? 0)}`);
+  return copy && (page === undefined ? copy.address : `${copy.address}#page=${plainNumber(page + (copy.pagesBefore ?? 0))}`);
 }
 
 /**
@@ -26,7 +27,7 @@ export function SourceList({ sources }: SourceListProps) {
             <Link href={copy ?? source.address} external>
               {source.title}
             </Link>
-            {page !== undefined && ` (page ${page})`}
+            {page !== undefined && ` (page ${formatNumber(page)})`}
             {copy && (
               <>
                 {' · '}

@@ -68,7 +68,7 @@ describe('WorkItemDescriptionPanel', () => {
     await userEvent.paste('d'.repeat(workItemDescriptionMaxLength));
     await userEvent.keyboard('{Escape}');
 
-    expect(await screen.findByText(/cannot be longer than 5000 characters/)).toBeInTheDocument();
+    expect(await screen.findByText(/cannot be longer than 5,000 characters/)).toBeInTheDocument();
     expect(onStore).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     expect(onDraftChange).toHaveBeenLastCalledWith(expect.any(String), 'v1');

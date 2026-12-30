@@ -52,7 +52,7 @@ const reserveNoteIn = (unit: EffortUnit) =>
 const notes: Record<string, ReactNode> = {
   'Final numbers/Without warranty': <WithoutWarrantyNote {...withoutWarranty} />,
   'Final numbers/With warranty': <WithWarrantyNote {...withWarranty} />,
-  'Final numbers/Possible risk range': <RiskRangeNote projectId="p1" unit="mh" range={summary.riskRange} />,
+  'Final numbers/If risks happen': <RiskRangeNote projectId="p1" unit="mh" range={summary.riskRange} />,
   'To do before you send it': <TodoNote />,
   'Estimation/Min': <TableNote of="min" projectId="p1" warranty={20} />,
   'Estimation/Most likely': <TableNote of="mostLikely" projectId="p1" warranty={20} />,
@@ -61,8 +61,8 @@ const notes: Record<string, ReactNode> = {
   'Estimation/Expected': <TableNote of="expected" projectId="p1" warranty={20} />,
   'Estimation/Share': <TableNote of="share" projectId="p1" warranty={20} />,
   'Estimation/Warranty': <TableNote of="warranty" projectId="p1" warranty={20} />,
-  'What could blow up/Work items': <StandoutWorkItemsNote unit="mh" standouts={summary.workItemsThatStandOut} />,
-  'What could blow up/Risks': <StandoutRisksNote projectId="p1" unit="mh" standouts={summary.risksThatStandOut} />,
+  'Widest estimates': <StandoutWorkItemsNote unit="mh" standouts={summary.workItemsThatStandOut} />,
+  'Costliest on average': <StandoutRisksNote projectId="p1" unit="mh" standouts={summary.risksThatStandOut} />,
   'Risks/Matrix': <MatrixNote projectId="p1" notRatedCount={2} />,
 };
 
@@ -125,18 +125,18 @@ describe('the notes of the Summary', () => {
 
   it('keep their explanation without numbers that are not known', () => {
     expect(textOf(<RiskRangeNote projectId="p1" unit="mh" />)).toEqual(
-      summaryText('Final numbers/Possible risk range')
+      summaryText('Final numbers/If risks happen')
         .filter((line) => !line.includes('not rated'))
-        .map((line) => line.replace(/ = [\d.]+ MH/, '')),
+        .map((line) => line.replace(/ = [\d.,]+ MH/, '')),
     );
 
     const unknown = 'Nothing can stand out until the project has an expected effort.';
     expect(summaryTexts).toContain(`> ${unknown}`);
     const withoutNumbers = (name: string) =>
-      summaryText(name).map((line) => line.replace(/: \*\*[\d.]+ MH\*\* here/, '').replace(/^\d+ of \d+ .+? stand out\./, unknown));
+      summaryText(name).map((line) => line.replace(/: \*\*[\d.,]+ MH\*\* here/, '').replace(/^\d+ of \d+ .+? stand out\./, unknown));
     for (const standouts of [undefined, { entries: [], checkedCount: 3, limit: null }]) {
-      expect(textOf(<StandoutWorkItemsNote unit="mh" standouts={standouts} />)).toEqual(withoutNumbers('What could blow up/Work items'));
-      expect(textOf(<StandoutRisksNote projectId="p1" unit="mh" standouts={standouts} />)).toEqual(withoutNumbers('What could blow up/Risks'));
+      expect(textOf(<StandoutWorkItemsNote unit="mh" standouts={standouts} />)).toEqual(withoutNumbers('Widest estimates'));
+      expect(textOf(<StandoutRisksNote projectId="p1" unit="mh" standouts={standouts} />)).toEqual(withoutNumbers('Costliest on average'));
     }
   });
 

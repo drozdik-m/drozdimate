@@ -36,6 +36,16 @@ describe('Collapsible', () => {
     expect(title()).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('says how many entries it holds', () => {
+    render(
+      <Collapsible title="Exclusions" count={1200} headingLevel={3}>
+        Details
+      </Collapsible>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Exclusions 1,200' })).toBeInTheDocument();
+  });
+
   it('can start open, with an address on its title', () => {
     render(
       <Collapsible title="How it is calculated" headingLevel={3} defaultOpen id="calculation">

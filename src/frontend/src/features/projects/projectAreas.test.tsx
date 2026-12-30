@@ -225,7 +225,7 @@ describe('the Areas section', () => {
 
     const nav = await screen.findByRole('navigation', { name: 'Project sections' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['Documents', 'Boundaries', 'Areas', 'Work items', 'Risks', 'Summary', 'Settings']);
+    expect(links.map((link) => link.textContent)).toEqual(['Summary', 'Documents', 'Boundaries', 'Areas', 'Work items', 'Risks', 'Settings']);
 
     await userEvent.click(within(nav).getByRole('link', { name: 'Areas' }));
 
@@ -409,6 +409,10 @@ describe('saving a row', () => {
 
   it.each([
     ['a decimal share', '12.5', 'An area share must be a whole number from 0 to 100.'],
+    // An English browser read it as 25
+    ['a share with a decimal comma', '2,5', 'An area share must be a whole number from 0 to 100.'],
+    // A Czech browser read it as 1
+    ['a share with a separator', '1,000', 'An area share must be a whole number from 0 to 100.'],
     ['an empty share', '', 'Enter a share from 0 to 100.'],
   ])('refuses %s without sending', async (_case, typed, message) => {
     const fake = areasServer([area('Design', 100)]);

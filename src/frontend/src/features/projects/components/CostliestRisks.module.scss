@@ -1,0 +1,52 @@
+@use 'mixins' as *;
+
+// A block first: the level beside the number that counts, then the risk
+.Row {
+  grid-template-areas:
+    'level effort'
+    'risk risk'
+    'share share';
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+
+  @include container-up(md) {
+    grid-template-areas: 'level risk effort share';
+    grid-template-columns: 6.5rem minmax(0, 1fr) 8.5rem 7rem;
+  }
+}
+
+.Level {
+  grid-area: level;
+}
+
+.Risk {
+  grid-area: risk;
+}
+
+.Effort {
+  grid-area: effort;
+}
+
+.Share {
+  grid-area: share;
+}
+
+// Whole sentences are easier to read in the color of text and without a line below them
+.Risk .Text:any-link {
+  color: inherit;
+
+  &:not(:hover, :focus-visible) {
+    text-decoration: none;
+  }
+}
+
+.Rating {
+  display: block;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-muted);
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

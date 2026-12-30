@@ -1,3 +1,4 @@
+using System.Globalization;
 using MartinDrozdik.DDD.Templates;
 using MartinDrozdik.DDD.Texts;
 
@@ -25,7 +26,7 @@ public sealed class ProjectAreaDescription(CheckedText<ProjectAreaDescription> t
 
     /// <inheritdoc />
     public static TextRules Rules { get; } = TextRules.For(nameof(ProjectArea.Description))
-        .MaxLength(ValueMaxLength).WithCode(TooLongErrorCode).WithMessage($"An area description cannot be longer than {ValueMaxLength} characters.");
+        .MaxLength(ValueMaxLength).WithCode(TooLongErrorCode).WithMessage(string.Create(CultureInfo.InvariantCulture, $"An area description cannot be longer than {ValueMaxLength:N0} characters."));
 
     /// <inheritdoc />
     static ProjectAreaDescription ITextValueObject<ProjectAreaDescription>.New(CheckedText<ProjectAreaDescription> text) => new(text);

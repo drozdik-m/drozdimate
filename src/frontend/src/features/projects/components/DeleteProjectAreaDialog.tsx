@@ -2,6 +2,7 @@ import { AlertDialog } from '@/components/ui/AlertDialog';
 import { Button } from '@/components/ui/Button';
 import { InlineError } from '@/components/ui/InlineError';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { formatNumber } from '@/lib/numbers';
 import styles from './DeleteProjectAreaDialog.module.scss';
 
 export interface DeleteProjectAreaDialogProps {
@@ -59,9 +60,9 @@ export function DeleteProjectAreaDialog({
         <AlertDialog.Description>
           The area is deleted for every member of the project.
           {workItemCount === 1 && ' The work item in it is deleted too.'}
-          {workItemCount !== undefined && workItemCount > 1 && ` The ${workItemCount.toLocaleString('en')} work items in it are deleted too.`}
+          {workItemCount !== undefined && workItemCount > 1 && ` The ${formatNumber(workItemCount)} work items in it are deleted too.`}
           {linkedRiskCount === 1 && ' 1 risk will lose its link to a work item.'}
-          {linkedRiskCount !== undefined && linkedRiskCount > 1 && ` ${linkedRiskCount} risks will lose their link to a work item.`} It cannot be
+          {linkedRiskCount !== undefined && linkedRiskCount > 1 && ` ${formatNumber(linkedRiskCount)} risks will lose their link to a work item.`} It cannot be
           undone.
           {hasUnsavedChanges && ' The unsaved changes in this row will be lost.'}
         </AlertDialog.Description>
@@ -79,7 +80,7 @@ export function DeleteProjectAreaDialog({
           ))}
         {hasGrown && workItemCount !== undefined && (
           <p className={styles.Error} role="alert">
-            Someone added work items to this area meanwhile. There are now {workItemCount.toLocaleString('en')}. Nothing was deleted.
+            Someone added work items to this area meanwhile. There are now {formatNumber(workItemCount)}. Nothing was deleted.
           </p>
         )}
         {error && (

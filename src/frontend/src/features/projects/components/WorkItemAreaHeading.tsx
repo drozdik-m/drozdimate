@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { formatNumber } from '@/lib/numbers';
 import { GroupHeading } from './GroupHeading';
 import styles from './WorkItemAreaHeading.module.scss';
 
@@ -13,7 +14,7 @@ export interface WorkItemAreaHeadingProps {
   summary?: ReactNode;
 }
 
-const countText = (count: number) => (count === 0 ? 'No items yet' : count === 1 ? '1 item' : `${count.toLocaleString('en')} items`);
+const countText = (count: number) => (count === 0 ? 'No items yet' : count === 1 ? '1 item' : `${formatNumber(count)} items`);
 
 /** The heading of an area: collapses its items, starts a new one and shows its total in the columns of the rows (research R-13) */
 export function WorkItemAreaHeading({ name, count, summary, ...group }: WorkItemAreaHeadingProps) {

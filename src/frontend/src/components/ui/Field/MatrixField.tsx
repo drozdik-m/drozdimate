@@ -2,6 +2,7 @@ import { Check } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { cx } from '@/lib/cx';
+import { plainNumber } from '@/lib/numbers';
 import styles from './MatrixField.module.scss';
 import { MatrixTable, type MatrixTableProps } from './MatrixTable';
 
@@ -42,7 +43,7 @@ export function MatrixField<Row extends string, Column extends string>({
   const [focused, setFocused] = useState<MatrixValue<Row, Column>>();
   const tabStop = focused ?? value ?? { row: rows.headings[0].value, column: columns.headings[0].value };
 
-  const focusCell = (row: number, column: number) => rootRef.current?.querySelector<HTMLElement>(`[data-cell="${row}-${column}"]`)?.focus();
+  const focusCell = (row: number, column: number) => rootRef.current?.querySelector<HTMLElement>(`[data-cell="${plainNumber(row)}-${plainNumber(column)}"]`)?.focus();
 
   const indexesOf = (cell: MatrixValue<Row, Column>) => ({
     row: rows.headings.findIndex((heading) => heading.value === cell.row),
@@ -89,8 +90,9 @@ export function MatrixField<Row extends string, Column extends string>({
             <button
               type="button"
               className={styles.Cell}
-              data-cell={`${rowIndex}-${columnIndex}`}
-              aria-label={`${[row.name, column.name, column.note].filter(Boolean).join(', ')}: ${cell.label}`}
+              data-cell={`${plainNumber(rowIndex)}-${plainNumber(columnIndex)}`}
+              // A name has normal spaces, so it can be searched for
+              aria-label={`${[row.name, column.name, column.note?.replace(/\u00a0/g, ' ')].filter(Boolean).join(', ')}: ${cell.label}`}
               aria-pressed={isPicked}
               disabled={disabled}
               tabIndex={tabStop.row === place.row && tabStop.column === place.column ? 0 : -1}

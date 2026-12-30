@@ -138,8 +138,8 @@ describe('RiskDetailsPanel', () => {
   });
 
   it.each([
-    [{ impactMh: 120 }, 1000, 'Used instead of about 100 MH from the matrix.'],
-    [{ impactMh: 0 }, 1000, 'Used instead of about 100 MH from the matrix.'],
+    [{ impactMh: 120 }, 1000, 'Used instead of about 100\u00a0MH from the matrix.'],
+    [{ impactMh: 0 }, 1000, 'Used instead of about 100\u00a0MH from the matrix.'],
     [{ impactMh: 120, rating: null }, 1000, 'Pick a cell to say how likely it is. Until then this number does not count.'],
     [{ impactMh: 120 }, null, 'Optional. Picking a cell is usually the better guess.'],
     [{}, 1000, 'Optional. Picking a cell is usually the better guess.'],

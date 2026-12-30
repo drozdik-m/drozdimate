@@ -2,8 +2,9 @@ import { Link as RouterLink } from '@tanstack/react-router';
 import { memo, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Link } from '@/components/ui/Link';
+import { withUnit } from '@/lib/numbers';
 import type { Risk } from '../api';
-import { expectedText } from '../estimation/effort';
+import { effortText, expectedText } from '../estimation/effort';
 import type { RiskField, RiskStatus } from '../risks/pendingRisks';
 import { levelOf, riskLevelNames, riskResponses } from '../risks/riskScales';
 import { riskTextSchema } from '../schemas';
@@ -77,7 +78,7 @@ export const RiskRow = memo(function RiskRow({ risk, projectId, effort, workItem
                   <span className={styles.SrOnly}>not known</span>
                 </>
               ) : (
-                `${expectedText(effort)} MH`
+                withUnit(expectedText(effort), 'MH')
               )}
             </span>
             {risk.response && (
@@ -98,7 +99,7 @@ export const RiskRow = memo(function RiskRow({ risk, projectId, effort, workItem
       goneMessage={(textFailure ?? descriptionFailure ?? impactMhFailure ?? responseNoteFailure)?.message}
       goneDetails={
         <>
-          {impactMhFailure && <p className={styles.GoneValue}>Impact: {risk.impactMh === null ? 'none' : `${risk.impactMh} MH`}</p>}
+          {impactMhFailure && <p className={styles.GoneValue}>Impact: {risk.impactMh === null ? 'none' : withUnit(effortText(risk.impactMh), 'MH')}</p>}
           {responseNoteFailure && <p className={styles.GoneValue}>{risk.responseNote}</p>}
         </>
       }

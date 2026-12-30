@@ -1,4 +1,6 @@
+import { formatNumber, formatPercent, roundHalfUp } from '@/lib/numbers';
 import type { EstimationSettings, ThreePointEstimate } from '../api';
+import { correlationMaxDecimals, spreadDivisorMaxDecimals } from '../limits';
 
 /** The ends of the range of an area or a project, in man-hours */
 export interface EffortRange {
@@ -61,26 +63,29 @@ export function rangeOf(efforts: readonly ItemEffort[], { correlation, rangeConf
   return { low: Math.max(0, expected - distance), high: expected + distance };
 }
 
-/** Rounds halves up. The small addition repairs sums such as 1.45, which the computer holds as 1.4499999999999997 */
-function round(value: number, decimals: number): number {
-  const factor = 10 ** decimals;
-  return Math.floor(value * factor + 0.5 + 1e-9) / factor;
-}
-
 /** An entered number or a sum of them: at most two decimals, without trailing zeros */
 export function effortText(value: number): string {
-  const rounded = round(value, 2);
-  return String(rounded < wholeNumberFrom ? rounded : round(value, 0));
+  const rounded = roundHalfUp(value, 2);
+  return rounded < wholeNumberFrom ? formatNumber(rounded, { max: 2 }) : formatNumber(roundHalfUp(value, 0));
 }
 
 /** An expected effort: always one decimal, so it cannot be mistaken for an entered number */
 export function expectedText(value: number): string {
-  const rounded = round(value, 1);
-  return rounded < wholeNumberFrom ? rounded.toFixed(1) : String(round(value, 0));
+  const rounded = roundHalfUp(value, 1);
+  return rounded < wholeNumberFrom ? formatNumber(rounded, 1) : formatNumber(roundHalfUp(value, 0));
 }
 
 /** A range, such as "19 to 31". The shown expected effort beside it decides about decimals */
 export function rangeText(expected: number, { low, high }: EffortRange): string {
-  const decimals = round(expected, 1) < wholeRangeFrom ? 1 : 0;
-  return `${round(low, decimals).toFixed(decimals)} to ${round(high, decimals).toFixed(decimals)}`;
+  const decimals = roundHalfUp(expected, 1) < wholeRangeFrom ? 1 : 0;
+  const end = (value: number) => formatNumber(roundHalfUp(value, decimals), decimals);
+  return `${end(low)} to ${end(high)}`;
 }
+
+/** The settings behind a range, as its note names them: "confidence 80 %, correlation 0.2, spread divisor 6" */
+export const settingsText = ({ rangeConfidence, correlation, spreadDivisor }: SettingsInUse): string =>
+  [
+    `confidence ${formatPercent(rangeConfidence)}`,
+    `correlation ${formatNumber(correlation, { max: correlationMaxDecimals })}`,
+    `spread divisor ${formatNumber(spreadDivisor, { max: spreadDivisorMaxDecimals })}`,
+  ].join(', ');

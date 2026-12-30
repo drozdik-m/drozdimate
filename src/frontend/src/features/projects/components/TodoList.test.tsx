@@ -29,10 +29,34 @@ describe('TodoList', () => {
 
     expect(screen.getAllByRole('heading', { level: 4 }).map((heading) => heading.textContent)).toEqual(['Numbers are incomplete', 'Worth a check']);
     const targets = (list: HTMLElement) => within(list).getAllByRole('link').map((link) => link.getAttribute('href')?.replace('/projects/p1/', ''));
-    // The table of FR-012
+    // The table of 015 FR-012, with the change of 016 FR-014
     expect(targets(incomplete)).toEqual(['work-items', 'work-items', 'risks']);
-    expect(targets(worthACheck)).toEqual(['areas', 'summary#estimation', 'summary#blow-up', 'risks', 'risks', 'boundaries', 'boundaries', 'boundaries']);
-    expect(within(incomplete).getAllByRole('listitem')[0]).toHaveTextContent('14 of 100 work items have no estimate. Estimate them, or the price is too low.');
+    expect(targets(worthACheck)).toEqual([
+      'areas',
+      'summary#estimation',
+      'summary#widest-estimates',
+      'risks',
+      'risks',
+      'boundaries#assumptions',
+      'boundaries',
+      'boundaries',
+    ]);
+  });
+
+  it('says in a row what is wrong, what to do and where', () => {
+    renderList();
+    const [first] = screen.getAllByRole('listitem');
+
+    expect(first).toHaveTextContent('14 of 100 work items have no estimate. The price is too low without them. Estimate them');
+    expect(within(first).getByRole('link', { name: /^Estimate them ?: 14 of 100 work items have no estimate\.$/ })).toBeInTheDocument();
+  });
+
+  it('has links that differ for screen readers, also those with the same words', () => {
+    renderList();
+    const names = screen.getAllByRole('link').map((link) => link.textContent);
+
+    expect(names.filter((name) => name.startsWith('Open Boundaries'))).toHaveLength(2);
+    expect(new Set(names).size).toBe(all.length);
   });
 
   it('leaves out a group without to-dos', () => {

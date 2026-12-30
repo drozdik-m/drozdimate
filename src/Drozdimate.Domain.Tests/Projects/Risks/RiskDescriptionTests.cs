@@ -53,7 +53,7 @@ public class RiskDescriptionTests
 
         // Assert
         Assert.Equal(RiskDescription.TooLongErrorCode, exception.Code?.Key);
-        Assert.Equal(["The description of a risk cannot be longer than 5000 characters."], exception.DetailsDictionary[nameof(ProjectRisk.Description)]);
+        Assert.Equal(["The description of a risk cannot be longer than 5,000 characters."], exception.DetailsDictionary[nameof(ProjectRisk.Description)]);
     }
 
     [Fact]

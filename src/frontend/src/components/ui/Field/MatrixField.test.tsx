@@ -164,4 +164,13 @@ describe('MatrixTable', () => {
     expect(screen.getByRole('cell', { name: 'High' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Low|High/ })).not.toBeInTheDocument();
   });
+
+  it('has one icon beside the title of the rows instead of one for each axis', () => {
+    render(<MatrixTable {...table} info={<button type="button">Explain</button>} />);
+
+    expect(screen.getAllByRole('columnheader').map(({ textContent }) => textContent)).toEqual(['Side: as you enter', 'Left, 10 % By the window.', 'Right, 20 % about 5 MH By the door.']);
+    expect(screen.getAllByRole('rowheader').map(({ textContent }) => textContent)).toEqual(['Top, 3 m Under the roof.', 'Middle, 2 m In between.', 'Bottom, 1 m On the ground.']);
+    expect(screen.getByRole('button', { name: 'Explain' }).closest('td')).toHaveTextContent('Height: above the groundExplain');
+    expect(screen.queryByRole('button', { name: /^Explain \w/ })).not.toBeInTheDocument();
+  });
 });

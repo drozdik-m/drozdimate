@@ -26,6 +26,13 @@ export function ProjectSectionMenu({ projectId }: ProjectSectionMenuProps) {
   return (
     <SectionLayout.Nav aria-label="Project sections">
       {/* The router links set aria-current="page" on the page in the address */}
+      <SectionLayout.NavItem
+        href={`/projects/${projectId}/summary`}
+        icon={<projectSections.summary.icon />}
+        render={<RouterLink to="/projects/$projectId/summary" params={{ projectId }} />}
+      >
+        {projectSections.summary.text}
+      </SectionLayout.NavItem>
       <SectionLayout.NavGroup
         label={projectSections.documents.text}
         href={documentsRoot}
@@ -76,13 +83,6 @@ export function ProjectSectionMenu({ projectId }: ProjectSectionMenuProps) {
         render={<RouterLink to="/projects/$projectId/risks" params={{ projectId }} />}
       >
         {projectSections.risks.text}
-      </SectionLayout.NavItem>
-      <SectionLayout.NavItem
-        href={`/projects/${projectId}/summary`}
-        icon={<projectSections.summary.icon />}
-        render={<RouterLink to="/projects/$projectId/summary" params={{ projectId }} />}
-      >
-        {projectSections.summary.text}
       </SectionLayout.NavItem>
       <SectionLayout.NavGroup
         label={projectSections.settings.text}

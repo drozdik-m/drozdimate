@@ -18,8 +18,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const SomeDoNotCount: Story = {};
-export const AllCount: Story = { args: { range: { ...testProject, riskCount: 9, notRatedCount: 0 } } };
+export const TestProject: Story = {};
 export const ManDays: Story = { args: { unit: 'md' } };
 export const NoneCounts: Story = { args: { range: loaded(undefined) } };
 export const Loading: Story = { args: { range: { state: 'loading' } } };

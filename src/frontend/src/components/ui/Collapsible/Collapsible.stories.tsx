@@ -79,6 +79,11 @@ export const TwoInARow: Story = {
   },
 };
 
+/** A group of entries with their number has no frame, because the entries bring their own */
+export const WithACount: Story = {
+  args: { title: 'Exclusions', count: 1200, defaultOpen: true, children: 'What we will not do.' },
+};
+
 /** Only the arrow turns, and with "reduce motion" in the system settings it turns at once */
 export const ReducedMotion: Story = {
   parameters: {

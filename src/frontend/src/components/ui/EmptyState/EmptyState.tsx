@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import { cx } from '@/lib/cx';
+import { plainNumber } from '@/lib/numbers';
 import styles from './EmptyState.module.scss';
 
 export interface EmptyStateProps {
@@ -16,7 +17,7 @@ export interface EmptyStateProps {
 
 /** Fills a place that has no content yet and says how to add some */
 export function EmptyState({ title, level = 2, children, action, className }: EmptyStateProps) {
-  const Heading: `h${typeof level}` = `h${level}`;
+  const Heading: `h${typeof level}` = `h${plainNumber(level)}`;
   const titleId = useId();
 
   return (

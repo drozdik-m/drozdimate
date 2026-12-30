@@ -52,7 +52,7 @@ public class ProjectAreaDescriptionTests
 
         // Assert
         Assert.Equal(ProjectAreaDescription.TooLongErrorCode, exception.Code?.Key);
-        Assert.Equal([$"An area description cannot be longer than {ProjectAreaDescription.ValueMaxLength} characters."], exception.DetailsDictionary[nameof(ProjectArea.Description)]);
+        Assert.Equal(["An area description cannot be longer than 1,000 characters."], exception.DetailsDictionary[nameof(ProjectArea.Description)]);
     }
 
     [Fact]

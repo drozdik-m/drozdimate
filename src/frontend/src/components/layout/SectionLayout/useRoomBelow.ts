@@ -1,4 +1,5 @@
 import { useLayoutEffect, type RefObject } from 'react';
+import { plainNumber } from '@/lib/numbers';
 
 /**
  * Keeps the custom property `--top-edge` of an element at its distance from the top of the window, so its styles can limit it to the
@@ -14,7 +15,7 @@ export function useRoomBelow(ref: RefObject<HTMLElement | null>) {
     let frame: number | undefined;
     const measure = () => {
       frame = undefined;
-      element.style.setProperty('--top-edge', `${Math.round(element.getBoundingClientRect().top)}px`);
+      element.style.setProperty('--top-edge', `${plainNumber(Math.round(element.getBoundingClientRect().top))}px`);
     };
     const measureOnce = () => {
       frame ??= requestAnimationFrame(measure);

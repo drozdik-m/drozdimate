@@ -120,7 +120,7 @@ describe('ProjectDocumentForm', () => {
 
     await user.click(save());
 
-    expect(await screen.findByText('A short description cannot be longer than 1000 characters.')).toBeInTheDocument();
+    expect(await screen.findByText('A short description cannot be longer than 1,000 characters.')).toBeInTheDocument();
     expect(field('Short description')).toHaveValue(text);
     expect(field('Short description')).toHaveFocus();
     expect(onSave).not.toHaveBeenCalled();

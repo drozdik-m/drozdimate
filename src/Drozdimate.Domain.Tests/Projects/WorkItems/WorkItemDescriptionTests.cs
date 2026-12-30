@@ -50,7 +50,7 @@ public class WorkItemDescriptionTests
 
         // Assert
         Assert.Equal(WorkItemDescription.TooLongErrorCode, exception.Code?.Key);
-        Assert.True(exception.DetailsDictionary.ContainsKey(nameof(ProjectWorkItem.Description)));
+        Assert.Equal(["A work item description cannot be longer than 5,000 characters."], exception.DetailsDictionary[nameof(ProjectWorkItem.Description)]);
     }
 
     [Fact]

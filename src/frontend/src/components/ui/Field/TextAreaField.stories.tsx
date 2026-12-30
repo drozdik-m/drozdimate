@@ -65,7 +65,7 @@ export const NearLimit: Story = {
 export const OverLimit: Story = {
   args: {
     value: 'd'.repeat(50_250),
-    error: 'This text cannot be longer than 50000 characters.',
+    error: 'This text cannot be longer than 50,000 characters.',
   },
 };
 

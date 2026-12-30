@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { MarkdownView } from '@/components/ui/MarkdownView';
 import { ApiError } from '@/lib/api/errors';
 import { setServerFieldErrors, toFieldErrors, useAppForm } from '@/lib/forms';
+import { plainNumber } from '@/lib/numbers';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { documentContentMaxLength, documentShortDescriptionMaxLength } from '../limits';
 import { projectDocumentFormSchema, type ProjectDocumentFormValues } from '../schemas';
@@ -137,7 +138,7 @@ export function ProjectDocumentForm({
     }
     const page = window.document.documentElement;
     const observer = new ResizeObserver(() => {
-      page.style.setProperty('--bottom-bar-size', `${bar.offsetHeight}px`);
+      page.style.setProperty('--bottom-bar-size', `${plainNumber(bar.offsetHeight)}px`);
     });
     observer.observe(bar);
     return () => {

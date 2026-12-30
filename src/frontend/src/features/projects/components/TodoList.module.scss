@@ -1,20 +1,103 @@
+@use 'mixins' as *;
+@use 'breakpoints' as *;
+
 .Root {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-5);
   min-inline-size: 0;
+  container-type: inline-size;
+}
+
+.Group {
+  display: grid;
+  gap: var(--space-3);
+
+  @include container-up(md) {
+    grid-template-columns: 12rem minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+
+  & + & {
+    padding-block-start: var(--space-5);
+    border-block-start: calc(var(--border-width) / 2) solid var(--color-border-subtle);
+  }
 }
 
 .Title {
-  margin-block-end: var(--space-1);
+  margin: 0;
   font-size: var(--font-size-md);
+  line-height: var(--line-height-normal);
 }
 
 .List {
   display: grid;
-  gap: var(--space-2);
-  padding-inline-start: var(--space-4);
+  gap: var(--space-4);
+  padding: 0;
   margin: 0;
   overflow-wrap: anywhere;
+  list-style: none;
+}
+
+// The number, the sentence and the link stand below each other from row to row
+.Todo {
+  display: grid;
+  grid-template-columns: minmax(var(--space-7), auto) minmax(0, 1fr);
+  gap: var(--space-1) var(--space-3);
+  align-items: start;
+
+  @include container-up(md) {
+    grid-template-columns: minmax(var(--space-7), auto) minmax(0, 1fr) auto;
+    gap: var(--space-4);
+  }
+}
+
+.Number {
+  box-sizing: border-box;
+  padding-inline: var(--space-1);
+  margin-block: calc(-1 * var(--border-width));
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+  background-color: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.Warning .Number {
+  color: var(--color-warning-on-surface);
+  background-color: var(--color-warning-surface);
+  border-color: var(--color-warning);
+}
+
+.Text {
+  color: var(--color-text-muted);
+
+  strong {
+    color: var(--color-text);
+  }
+}
+
+.Link {
+  grid-column: 2;
+  font-weight: var(--font-weight-medium);
+  white-space: nowrap;
+
+  @include container-up(md) {
+    grid-column: 3;
+  }
+}
+
+.Arrow {
+  display: inline-block;
+  inline-size: var(--icon-size-sm);
+  block-size: var(--icon-size-sm);
+  margin-inline-start: var(--space-1);
+  vertical-align: middle;
+}
+
+.SrOnly {
+  @include visually-hidden;
 }
 
 .Done {

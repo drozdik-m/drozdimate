@@ -7,6 +7,7 @@ import { Prose } from '@/components/ui/Prose';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError } from '@/lib/api/errors';
 import { setServerFieldErrors, toFieldErrors, useAppForm } from '@/lib/forms';
+import { formatPercent, plainNumber, wholeNumberOf } from '@/lib/numbers';
 import { isWarrantyChanged, type Warranty } from '../api';
 import { defaultWarranty, warrantyMax, warrantyMin } from '../limits';
 import { warrantyFormSchema, type WarrantyFormValues } from '../schemas';
@@ -27,7 +28,7 @@ export interface WarrantyFormProps {
   onDirtyChange: (dirty: boolean) => void;
 }
 
-const valuesOf = ({ percent }: Warranty): WarrantyFormValues => ({ warranty: percent });
+const valuesOf = ({ percent }: Warranty): WarrantyFormValues => ({ warranty: plainNumber(percent) });
 
 function toProblem(error: unknown, fallback: string): SaveProblem {
   return isWarrantyChanged(error) ? { kind: 'changed' } : toSaveProblem(error, fieldNames, fallback);
@@ -47,13 +48,9 @@ export function WarrantyForm({ projectId, warranty, onSave, onLoadLatest, onDirt
     defaultValues: valuesOf(saved),
     validators: { onChange: warrantyFormSchema },
     onSubmit: async ({ value, formApi }) => {
-      // The schema refuses an empty field before this runs
-      if (value.warranty === null) {
-        return;
-      }
       setProblem(undefined);
       try {
-        const stored = await onSave({ percent: value.warranty, version: saved.version });
+        const stored = await onSave({ percent: warrantyFormSchema.parse(value).warranty, version: saved.version });
         setSaved(stored);
         formApi.reset(valuesOf(stored));
         toast.success({ title: 'Warranty saved' });
@@ -66,8 +63,8 @@ export function WarrantyForm({ projectId, warranty, onSave, onLoadLatest, onDirt
     },
   });
 
-  const isUnchanged = useStore(form.store, (state) => state.isDefaultValue);
-  const isDefault = useStore(form.store, ({ values }) => values.warranty === defaultWarranty);
+  const isUnchanged = useStore(form.store, ({ values }) => wholeNumberOf(values.warranty) === saved.percent);
+  const isDefault = useStore(form.store, ({ values }) => wholeNumberOf(values.warranty) === defaultWarranty);
 
   useEffect(() => onDirtyChange(!isUnchanged), [isUnchanged, onDirtyChange]);
 
@@ -94,7 +91,7 @@ export function WarrantyForm({ projectId, warranty, onSave, onLoadLatest, onDirt
     >
       <Prose>
         <p>
-          Extra effort for fixing defects free of charge after delivery, as a percentage on top of the estimate. The default is {defaultWarranty}&nbsp;%.
+          Extra effort for fixing defects free of charge after delivery, as a percentage on top of the estimate. The default is {formatPercent(defaultWarranty)}.
         </p>
         <p>
           What may go wrong during the project belongs in the project&apos;s{' '}
@@ -113,8 +110,6 @@ export function WarrantyForm({ projectId, warranty, onSave, onLoadLatest, onDirt
             min={warrantyMin}
             max={warrantyMax}
             required
-            // In an English browser "2,5" would silently become 25. In Czech, a comma and a point both start decimals, which are refused
-            locale="cs"
             className={styles.Percent}
           />
         )}
@@ -123,11 +118,11 @@ export function WarrantyForm({ projectId, warranty, onSave, onLoadLatest, onDirt
       {problem && <SaveProblemMessage problem={problem} subject="warranty" onLoadLatest={() => setConfirmingReload(true)} />}
 
       <div className={styles.Actions}>
-        <Button variant="secondary" disabled={isDefault} focusableWhenDisabled onClick={() => form.setFieldValue('warranty', defaultWarranty)}>
+        <Button variant="secondary" disabled={isDefault} focusableWhenDisabled onClick={() => form.setFieldValue('warranty', plainNumber(defaultWarranty))}>
           Use default
         </Button>
         <form.AppForm>
-          <form.SubmitButton disableWhenUnchanged disabled={problem?.kind === 'gone'} focusableWhenDisabled>
+          <form.SubmitButton disabled={isUnchanged || problem?.kind === 'gone'} focusableWhenDisabled>
             Save<span className={styles.SrOnly}> warranty</span>
           </form.SubmitButton>
         </form.AppForm>

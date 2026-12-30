@@ -1,5 +1,6 @@
 import { ApiError } from '@/lib/api/errors';
 import { toFieldErrors } from '@/lib/forms';
+import { formatNumber } from '@/lib/numbers';
 import {
   isProjectBusy,
   isProjectChanged,
@@ -28,7 +29,7 @@ export function toSaveProblem(error: unknown, fieldNames: readonly string[], fal
     return { kind: 'failed', message: projectBusyMessage };
   }
   if (isProjectDocumentLimitReached(error)) {
-    return { kind: 'failed', message: `A project can have at most ${maxDocuments} documents.` };
+    return { kind: 'failed', message: `A project can have at most ${formatNumber(maxDocuments)} documents.` };
   }
   if (error instanceof ApiError) {
     return { kind: 'failed', message: toFieldErrors(error, fieldNames, { fallback }).form ?? fallback };

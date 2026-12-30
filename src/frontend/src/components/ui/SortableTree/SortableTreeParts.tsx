@@ -18,6 +18,7 @@ import {
 } from 'react';
 import { SortableHandleButton, SortableOverlayCard } from '@/components/ui/sortable/SortableParts';
 import { cx } from '@/lib/cx';
+import { formatNumber } from '@/lib/numbers';
 import type { SortableTreeGroup } from './projectDrop';
 import styles from './SortableTree.module.scss';
 import { TreeDrag, type SortableTreeMove, type TreeDragState } from './treeDrag';
@@ -225,7 +226,7 @@ function DropArea() {
       data-keyboard={keyboard || undefined}
       style={{ '--sortable-tree-depth': depth } as CSSProperties}
     >
-      {hasLevels && <span className={styles.DropLevel}>Level {depth}</span>}
+      {hasLevels && <span className={styles.DropLevel}>Level {formatNumber(depth)}</span>}
       <span className={styles.DropLabel}>{label}</span>
     </Row>
   );
@@ -243,7 +244,7 @@ function Overlay({ drag, groups }: { drag: TreeDrag; groups: readonly SortableTr
         if (!row || keyboard) return null;
         return (
           <div className={styles.OverlayOffset} style={{ '--sortable-tree-depth': row.depth } as CSSProperties}>
-            <SortableOverlayCard label={row.label} note={hiddenCount > 0 ? `+${hiddenCount}` : undefined} />
+            <SortableOverlayCard label={row.label} note={hiddenCount > 0 ? `+${formatNumber(hiddenCount)}` : undefined} />
           </div>
         );
       }}

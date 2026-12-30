@@ -72,7 +72,7 @@ public sealed class ThreePointEstimate : ValueObject
 
         if (mostLikely < optimistic || mostLikely > pessimistic)
         {
-            var message = string.Create(CultureInfo.InvariantCulture, $"The most likely effort must be between {optimistic.Value:0.##} and {pessimistic.Value:0.##}.");
+            var message = string.Create(CultureInfo.InvariantCulture, $"The most likely effort must be between {optimistic.Value:#,0.##} and {pessimistic.Value:#,0.##}.");
             throw RuleException(MostLikelyOutsideRangeErrorCode, nameof(MostLikely), message);
         }
 

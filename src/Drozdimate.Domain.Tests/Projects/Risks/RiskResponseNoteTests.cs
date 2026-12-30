@@ -53,7 +53,7 @@ public class RiskResponseNoteTests
 
         // Assert
         Assert.Equal(RiskResponseNote.TooLongErrorCode, exception.Code?.Key);
-        Assert.Equal(["The note about a response cannot be longer than 5000 characters."], exception.DetailsDictionary[nameof(ProjectRisk.ResponseNote)]);
+        Assert.Equal(["The note about a response cannot be longer than 5,000 characters."], exception.DetailsDictionary[nameof(ProjectRisk.ResponseNote)]);
     }
 
     [Fact]

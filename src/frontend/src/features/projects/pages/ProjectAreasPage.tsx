@@ -6,6 +6,7 @@ import { SectionBoundary } from '@/components/ui/SectionBoundary';
 import { SortableList, type SortableMove } from '@/components/ui/SortableList';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError } from '@/lib/api/errors';
+import { formatNumber, plainNumber } from '@/lib/numbers';
 import {
   hasMoreWorkItems,
   isProjectGone,
@@ -207,7 +208,7 @@ function ProjectAreasEditor({ projectId, headingRef }: EditorProps) {
   const addDraft = () => {
     const key = `draft-${crypto.randomUUID()}`;
     // The first area of a project gets the whole share; later ones start at none
-    const share = areas.items.length === 0 && drafts.length === 0 ? 100 : 0;
+    const share = areas.items.length === 0 && drafts.length === 0 ? '100' : '0';
     setDrafts((current) => [...current, { id: key, values: { ...emptyValues, targetWorkloadShare: share } }]);
     setFocusDraftKey(key);
   };
@@ -371,7 +372,7 @@ function ProjectAreasEditor({ projectId, headingRef }: EditorProps) {
         </Button>
         {atLimit && (
           <p id="areas-limit" className={styles.Limit}>
-            A project can have at most {maxAreas} areas.
+            A project can have at most {formatNumber(maxAreas)} areas.
           </p>
         )}
       </div>
@@ -422,7 +423,7 @@ function reconcile({ previous, next, drafts, aliases, pendingAdds, removing, dir
       continue;
     }
     if (dirtyKeys.has(key)) {
-      const values = { name: area.name, description: area.description, targetWorkloadShare: area.targetWorkloadShare };
+      const values = { name: area.name, description: area.description, targetWorkloadShare: plainNumber(area.targetWorkloadShare) };
       nextDrafts.push({ id: key, values, deletedElsewhere: true });
     }
   }

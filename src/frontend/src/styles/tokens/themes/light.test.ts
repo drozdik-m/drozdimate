@@ -27,6 +27,8 @@ const SEMANTIC_TOKENS = [
   'bg',
   'surface',
   'surface-sunken',
+  'guidance-surface',
+  'highlight-surface',
   'text',
   'text-muted',
   'text-placeholder',

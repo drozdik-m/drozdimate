@@ -42,7 +42,7 @@ describe('EstimationSettingsForm', () => {
 
     expect(correlation()).toHaveValue('0.2');
     expect(divisor()).toHaveValue('6');
-    expect(screen.getByRole('radio', { name: '80 %' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /^80\s%$/ })).toBeChecked();
     expect(save()).toHaveAttribute('aria-disabled', 'true');
     expect(useDefaults()).toHaveAttribute('aria-disabled', 'true');
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
@@ -65,7 +65,7 @@ describe('EstimationSettingsForm', () => {
 
     await retype(correlation(), '0,4');
     await retype(divisor(), '2.6');
-    await userEvent.click(screen.getByRole('radio', { name: '95 %' }));
+    await userEvent.click(screen.getByRole('radio', { name: /^95\s%$/ }));
     expect(onDirtyChange).toHaveBeenLastCalledWith(true);
     await userEvent.click(save());
 
@@ -75,7 +75,7 @@ describe('EstimationSettingsForm', () => {
     expect(onDirtyChange).toHaveBeenLastCalledWith(false);
 
     // The next save sends the version of the first
-    await userEvent.click(screen.getByRole('radio', { name: '50 %' }));
+    await userEvent.click(screen.getByRole('radio', { name: /^50\s%$/ }));
     await userEvent.click(save());
     await waitFor(() => expect(onSave).toHaveBeenLastCalledWith(expect.objectContaining({ rangeConfidence: 50, version: 'v2' })));
   });
@@ -108,7 +108,7 @@ describe('EstimationSettingsForm', () => {
 
     expect(correlation()).toHaveValue('0.2');
     expect(divisor()).toHaveValue('6');
-    expect(screen.getByRole('radio', { name: '80 %' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /^80\s%$/ })).toBeChecked();
     expect(onSave).not.toHaveBeenCalled();
     expect(save()).not.toHaveAttribute('aria-disabled', 'true');
   });
@@ -128,7 +128,7 @@ describe('EstimationSettingsForm', () => {
 
     await waitFor(() => expect(correlation()).toHaveValue('0.3'));
     expect(screen.queryByText(/Someone changed these settings/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('radio', { name: '90 %' }));
+    await userEvent.click(screen.getByRole('radio', { name: /^90\s%$/ }));
     await userEvent.click(save());
     await waitFor(() => expect(onSave).toHaveBeenLastCalledWith({ correlation: 0.3, spreadDivisor: 3.3, rangeConfidence: 90, version: 'v9' }));
   });

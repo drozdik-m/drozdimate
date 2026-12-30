@@ -10,14 +10,13 @@ const boundary = (type: SummaryBoundary['type'], text: string, values: Partial<S
   id: text,
   type,
   text,
-  description: '',
   hasOutdatedSource: false,
   ...values,
 });
 
 const items = [
   boundary('constraint', 'EU hosting'),
-  boundary('exclusion', 'No app', { id: 'e1', description: 'Phones use the website.', hasOutdatedSource: true }),
+  boundary('exclusion', 'No app', { id: 'e1', hasOutdatedSource: true }),
   boundary('exclusion', 'No old data', { id: undefined }),
   boundary('assumption', 'One currency'),
 ];
@@ -26,37 +25,41 @@ const renderBoundaries = (boundaries: BoundarySummaryProps['boundaries'] = { sta
   render(<BoundarySummary projectId="p1" boundaries={boundaries} />, { wrapper: MemoryRouter });
 
 describe('BoundarySummary', () => {
-  it('shows all exclusions, whose text is the link', () => {
+  it('unfolds only the exclusions at first, whose text is the link', () => {
     renderBoundaries();
 
-    expect(screen.getByRole('heading', { name: 'Exclusions (2)' })).toBeInTheDocument();
-    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['No app Outdated source', 'No old data']);
+    const groups = screen.getAllByRole('heading', { level: 4 }).map((heading) => within(heading).getByRole('button'));
+    expect(groups.map((group) => [group.textContent, group.getAttribute('aria-expanded')])).toEqual([
+      ['Exclusions 2', 'true'],
+      ['Assumptions 1', 'false'],
+      ['Constraints 1', 'false'],
+    ]);
+    expect(screen.getByText('What we will not do.')).toBeVisible();
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['No appOutdated source', 'No old data']);
     expect(screen.getByRole('link', { name: 'No app' })).toHaveAttribute('href', '/projects/p1/boundaries#boundary-e1');
     expect(screen.queryByRole('link', { name: 'No old data' })).not.toBeInTheDocument();
   });
 
-  it('opens a description', async () => {
+  it('unfolds and folds each group on its own', async () => {
     renderBoundaries();
-    await userEvent.click(screen.getByRole('button', { name: 'Description of No app' }));
-
-    expect(await screen.findByRole('dialog', { name: 'Description of No app' })).toHaveTextContent('Phones use the website.');
-  });
-
-  it('unfolds assumptions and constraints', async () => {
-    renderBoundaries();
-    const toggle = screen.getByRole('button', { name: 'Assumptions (1)' });
+    const toggle = screen.getByRole('button', { name: 'Assumptions 1' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
 
     await userEvent.click(toggle);
     expect(screen.getByRole('link', { name: 'One currency' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Constraints (1)' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: 'Constraints 1' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('What we believe but nobody has confirmed. The estimate relies on it.')).toBeVisible();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Exclusions 2' }));
+    expect(screen.getByText('No app')).not.toBeVisible();
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('says that a group is empty', async () => {
     const { container } = renderBoundaries({ state: 'loaded', items: [] });
     expect(screen.getByText('No exclusions yet. Write down what the price does not include.')).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Assumptions (0)' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Assumptions 0' }));
     expect(within(container).getByText('No assumptions yet.')).toBeVisible();
   });
 

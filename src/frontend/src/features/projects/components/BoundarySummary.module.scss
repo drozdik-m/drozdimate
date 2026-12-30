@@ -1,27 +1,38 @@
+@use 'mixins' as *;
+
 .Root {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-inline-size: 0;
 }
 
-.Title {
-  font-size: var(--font-size-md);
+.Explanation {
+  margin-block-end: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
 }
 
-.List {
+// One box in the shape of the rows in Boundaries. White would stand out too much on this page
+.Rows {
+  @include brutal-surface(sm, $radius: none);
+
   padding: 0;
   margin: 0;
+  margin-inline-end: var(--shadow-offset-sm);
+  background-color: var(--color-bg);
   list-style: none;
 }
 
-.Entry {
+.Row {
   display: flex;
-  gap: var(--space-2);
-  align-items: flex-start;
-  padding-block: var(--space-2);
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
 
   & + & {
-    border-block-start: var(--border-width) solid var(--color-border-subtle);
+    border-block-start: var(--border-width) solid var(--color-border);
   }
 }
 
@@ -30,7 +41,11 @@
   overflow-wrap: anywhere;
 }
 
-// Its icon stands on the first line of the text
-.Info {
-  margin-block: calc((var(--space-5) - var(--info-trigger-size)) / 2);
+// Every text is a link, so an underline appears only where someone points at it
+.Row .Link:any-link {
+  color: inherit;
+
+  &:not(:hover, :focus-visible) {
+    text-decoration: none;
+  }
 }

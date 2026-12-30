@@ -5,6 +5,7 @@ import { Prose } from '@/components/ui/Prose';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError } from '@/lib/api/errors';
 import { setServerFieldErrors, toFieldErrors, useAppForm } from '@/lib/forms';
+import { formatPercent, plainNumber } from '@/lib/numbers';
 import { isEstimationSettingsChanged, type EstimationSettings } from '../api';
 import { settingTexts, type EstimationSettingName } from '../estimation/settingsTexts';
 import { defaultEstimation, rangeConfidences } from '../limits';
@@ -16,7 +17,7 @@ import { toSaveProblem, type SaveProblem } from './toSaveProblem';
 
 const fieldNames = ['correlation', 'spreadDivisor', 'rangeConfidence'] as const satisfies readonly EstimationSettingName[];
 
-const confidenceOptions = rangeConfidences.map((value) => ({ value, label: `${value} %` }));
+const confidenceOptions = rangeConfidences.map((value) => ({ value, label: formatPercent(value) }));
 
 export interface EstimationSettingsFormProps {
   settings: EstimationSettings;
@@ -29,8 +30,8 @@ export interface EstimationSettingsFormProps {
 }
 
 const valuesOf = ({ correlation, spreadDivisor, rangeConfidence }: Omit<EstimationSettings, 'version'>): EstimationSettingsFormValues => ({
-  correlation: String(correlation),
-  spreadDivisor: String(spreadDivisor),
+  correlation: plainNumber(correlation),
+  spreadDivisor: plainNumber(spreadDivisor),
   rangeConfidence,
 });
 

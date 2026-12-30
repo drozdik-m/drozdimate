@@ -1,14 +1,18 @@
+import { formatNumber, roundHalfUp, withUnit } from '@/lib/numbers';
 import type { Risk } from '../api';
 import { inUnit, unitNames, type EffortUnit } from '../summary/effortUnit';
 import { impactOf, likelihoodOf } from './riskScales';
 
-/** An impact from the matrix, given in man-hours, such as "about 253 MH": a share of an estimate is not worth more digits */
-export function aboutText(effort: number, unit: EffortUnit = 'mh'): string {
+/** An impact from the matrix, given in man-hours, such as "253 MH": a share of an estimate is not worth more digits */
+export function matrixImpactText(effort: number, unit: EffortUnit): string {
   const value = inUnit(effort, unit);
-  // The small addition repairs numbers such as 1.45, which the computer holds as 1.4499999999999997
-  const oneDecimal = Math.floor(value * 10 + 0.5 + 1e-9) / 10;
-  return `about ${oneDecimal < 10 ? oneDecimal.toFixed(1) : Math.floor(value + 0.5 + 1e-9)} ${unitNames[unit]}`;
+  const oneDecimal = roundHalfUp(value, 1);
+  const text = oneDecimal < 10 ? formatNumber(oneDecimal, 1) : formatNumber(roundHalfUp(value, 0));
+  return withUnit(text, unitNames[unit]);
 }
+
+/** The same in a sentence or where nothing else says that it is rounded, such as "about 253 MH" */
+export const aboutText = (effort: number): string => `about ${matrixImpactText(effort, 'mh')}`;
 
 /** The effort to keep aside for risks, and how many of them do not count (FR-014) */
 export interface RiskReserve {

@@ -56,7 +56,7 @@ public class ProjectDocumentTextTests
 
         // Assert
         Assert.Equal(ProjectDocumentText.TooLongErrorCode, exception.Code?.Key);
-        Assert.Equal([$"The content of a document cannot be longer than {ProjectDocumentText.ValueMaxLength} characters."], exception.DetailsDictionary[nameof(ProjectDocument.Content)]);
+        Assert.Equal(["The content of a document cannot be longer than 200,000 characters."], exception.DetailsDictionary[nameof(ProjectDocument.Content)]);
     }
 
     [Fact]

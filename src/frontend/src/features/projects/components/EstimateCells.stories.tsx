@@ -149,7 +149,7 @@ const large = branch(...Array.from({ length: 12 }, (_, index) => demoItem(`Part 
 export const BranchTenThousandAndMore: Story = {
   args: { items: large, collapsed: ['Login'] },
   play: async ({ canvas }) => {
-    await expect(canvas.getAllByText('11997')).not.toHaveLength(0);
+    await expect(canvas.getAllByText('11,997')).not.toHaveLength(0);
   },
 };
 export const BranchTenThousandAndMorePhone: Story = { args: { items: large, collapsed: ['Login'], ...phone } };

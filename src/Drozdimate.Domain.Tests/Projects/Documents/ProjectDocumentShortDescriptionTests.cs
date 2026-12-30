@@ -56,7 +56,7 @@ public class ProjectDocumentShortDescriptionTests
 
         // Assert
         Assert.Equal(ProjectDocumentShortDescription.TooLongErrorCode, exception.Code?.Key);
-        Assert.Equal([$"A short description cannot be longer than {ProjectDocumentShortDescription.ValueMaxLength} characters."], exception.DetailsDictionary[nameof(ProjectDocument.ShortDescription)]);
+        Assert.Equal(["A short description cannot be longer than 1,000 characters."], exception.DetailsDictionary[nameof(ProjectDocument.ShortDescription)]);
     }
 
     [Fact]

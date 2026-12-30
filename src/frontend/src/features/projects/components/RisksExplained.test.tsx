@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { MemoryRouter } from '@/test/MemoryRouter';
+import { plainSpaces } from '@/test/plainSpaces';
 import { RisksExplained } from './RisksExplained';
 
 const renderExplained = (expectedEffort: number | null | undefined) =>
@@ -9,7 +10,7 @@ const renderExplained = (expectedEffort: number | null | undefined) =>
 const rowsOf = (region: string) =>
   within(screen.getByRole('region', { name: region }))
     .getAllByRole('row')
-    .map((row) => Array.from(row.children, (cell) => cell.textContent).join(' | '));
+    .map((row) => Array.from(row.children, (cell) => plainSpaces(cell.textContent)).join(' | '));
 
 describe('RisksExplained', () => {
   it('shows both scales with their percentages and explanations', () => {

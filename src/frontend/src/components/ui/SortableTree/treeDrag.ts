@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/numbers';
 import {
   dropPlaces,
   dropTarget,
@@ -286,8 +287,8 @@ export class TreeDrag {
   private describe({ groupId, parentId, depth, position }: DropTarget): string {
     const group = this.groupOf(groupId)?.label ?? '';
     const parent = parentId === null ? undefined : this.rowOf(parentId)?.label;
-    const where = position === undefined ? 'At the end' : `Position ${position}`;
-    const level = this.readInput().maxDepth > 1 ? `, level ${depth}` : '';
+    const where = position === undefined ? 'At the end' : `Position ${formatNumber(position)}`;
+    const level = this.readInput().maxDepth > 1 ? `, level ${formatNumber(depth)}` : '';
     return `${where}${level}${parent === undefined ? '' : `, under ${parent}`}, in ${group}.`;
   }
 

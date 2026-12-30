@@ -51,7 +51,11 @@ describe('readEstimate', () => {
     [texts('0.5', '8.01', '8'), 'mostLikely', 'The most likely effort must be between 0.5 and 8.'],
     [texts('1', '2', '1000.01'), 'pessimistic', 'An effort must be from 0 to 1,000 man-hours.'],
     [texts('1.234', '2', '6'), 'optimistic', 'An effort can have at most 2 decimal places.'],
-    [texts('1', '2', '1,000'), 'pessimistic', 'An effort can have at most 2 decimal places.'],
+    [texts('1', '2', '1,000'), 'pessimistic', 'Type the number without separators: 1000.'],
+    [texts('1', '2', '1 000'), 'pessimistic', 'Type the number without separators: 1000.'],
+    // 1346.25 would be refused too
+    [texts('1', '2', '1,346.25'), 'pessimistic', 'An effort must be from 0 to 1,000 man-hours.'],
+    [texts('0,125', '2', '6'), 'optimistic', 'An effort can have at most 2 decimal places.'],
     [texts('1', '2 MH', '6'), 'mostLikely', 'Enter the most likely effort as a plain number, such as 2 or 0.5.'],
     [texts('-1', '', '6'), 'optimistic', 'Enter the optimistic effort as a plain number, such as 2 or 0.5.'],
   ])('names the broken rule in %o', (typed, field, message) => {

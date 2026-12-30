@@ -1,5 +1,5 @@
 import type { MatrixAxis, MatrixCell } from '@/components/ui/Field';
-import type { EffortUnit } from '../summary/effortUnit';
+import { formatPercent } from '@/lib/numbers';
 import { aboutText } from './riskEffort';
 import { levelOf, riskImpacts, riskLevelNames, riskLikelihoods, type RiskImpact, type RiskLikelihood } from './riskScales';
 
@@ -7,17 +7,20 @@ import { levelOf, riskImpacts, riskLevelNames, riskLikelihoods, type RiskImpact,
 export const likelihoodAxis: MatrixAxis<RiskLikelihood> = {
   title: 'Likelihood',
   description: 'during this project',
-  headings: riskLikelihoods.map(({ percent, ...step }) => ({ ...step, detail: `${percent} %` })),
+  headings: riskLikelihoods.map(({ percent, ...step }) => ({ ...step, detail: formatPercent(percent) })),
 };
 
-/** The impacts as the columns of the matrix, with what each means here. `null` when nothing is estimated, `undefined` while it is not known */
-export const impactAxis = (expectedEffort: number | null | undefined, unit: EffortUnit = 'mh'): MatrixAxis<RiskImpact> => ({
+/**
+ * The impacts as the columns of the matrix, with what each means here, as `noteOf` writes it.
+ * The expected effort is `null` when nothing is estimated and `undefined` while it is not known.
+ */
+export const impactAxis = (expectedEffort: number | null | undefined, noteOf: (effort: number) => string = aboutText): MatrixAxis<RiskImpact> => ({
   title: 'Impact',
   description: 'extra effort if it happens',
   headings: riskImpacts.map(({ percent, ...step }) => ({
     ...step,
-    detail: `${percent} %`,
-    note: typeof expectedEffort === 'number' ? aboutText((expectedEffort * percent) / 100, unit) : undefined,
+    detail: formatPercent(percent),
+    note: typeof expectedEffort === 'number' ? noteOf((expectedEffort * percent) / 100) : undefined,
   })),
 });
 

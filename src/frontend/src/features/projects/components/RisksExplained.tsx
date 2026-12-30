@@ -2,6 +2,7 @@ import { Link as RouterLink } from '@tanstack/react-router';
 import { MatrixTable } from '@/components/ui/Field';
 import { Link } from '@/components/ui/Link';
 import { Prose, ProseTable } from '@/components/ui/Prose';
+import { formatPercent } from '@/lib/numbers';
 import { aboutText } from '../risks/riskEffort';
 import { impactAxis, likelihoodAxis, riskCellOf } from '../risks/riskMatrix';
 import { riskImpacts, riskLikelihoods } from '../risks/riskScales';
@@ -51,7 +52,7 @@ export function RisksExplained({ projectId, expectedEffort }: RisksExplainedProp
             {fromRareToLikely.map(({ value, name, percent, explanation }) => (
               <tr key={value}>
                 <th scope="row">{name}</th>
-                <td>{percent} %</td>
+                <td>{formatPercent(percent)}</td>
                 <td>{explanation}</td>
               </tr>
             ))}
@@ -74,7 +75,7 @@ export function RisksExplained({ projectId, expectedEffort }: RisksExplainedProp
             {riskImpacts.map(({ value, name, percent, explanation }) => (
               <tr key={value}>
                 <th scope="row">{name}</th>
-                <td>{percent} %</td>
+                <td>{formatPercent(percent)}</td>
                 {typeof expectedEffort === 'number' && <td>{aboutText((expectedEffort * percent) / 100)}</td>}
                 <td>{explanation}</td>
               </tr>

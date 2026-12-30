@@ -2,10 +2,11 @@ import type { ReactNode } from 'react';
 import { InlineError } from '@/components/ui/InlineError';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { InfoTrigger, Popover } from '@/components/ui/Popover';
+import { formatNumber } from '@/lib/numbers';
 import type { Loadable } from '../api/loadable';
-import { expectedText } from '../estimation/effort';
 import type { RiskReserve } from '../risks/riskEffort';
-import { effortWithUnit, type EffortUnit } from '../summary/effortUnit';
+import { noReserveText } from '../risks/riskTexts';
+import { effortWithUnit } from '../summary/effortUnit';
 import styles from './RiskReserveSummary.module.scss';
 
 export interface RiskReserveSummaryProps {
@@ -13,14 +14,10 @@ export interface RiskReserveSummaryProps {
   reserve: Loadable<RiskReserve>;
   /** Explains the reserve behind an (i) icon */
   note: ReactNode;
-  /** Man-hours by default */
-  unit?: EffortUnit;
-  /** The reserve in percent of the expected effort. Left out where the page does not show it or it cannot be calculated */
-  share?: number;
 }
 
 /** The effort to keep aside for risks, in a box of its own, because it is not part of the expected effort beside it (FR-014, FR-016) */
-export function RiskReserveSummary({ reserve, note, unit = 'mh', share }: RiskReserveSummaryProps) {
+export function RiskReserveSummary({ reserve, note }: RiskReserveSummaryProps) {
   if (reserve.state === 'loading') {
     return <LoadingState label="Calculating the risk reserve…" />;
   }
@@ -44,9 +41,7 @@ export function RiskReserveSummary({ reserve, note, unit = 'mh', share }: RiskRe
   if (effort === null) {
     return (
       <div className={styles.Root}>
-        <span>
-          No risk reserve yet. {withoutImpactCount > 0 ? 'Estimate some work items, or enter an impact in MH.' : 'Rate a risk to see it.'}
-        </span>
+        <span>{noReserveText(withoutImpactCount)}</span>
         {info}
       </div>
     );
@@ -55,17 +50,17 @@ export function RiskReserveSummary({ reserve, note, unit = 'mh', share }: RiskRe
   return (
     <div className={styles.Root}>
       <span className={styles.Effort}>
-        {effortWithUnit(unit, effort)} risk reserve{share !== undefined && `, ${expectedText(share)} % of the estimate`}
+        {effortWithUnit('mh', effort)} risk reserve
       </span>
       {info}
       {(notRatedCount > 0 || withoutImpactCount > 0) && (
         <span className={styles.Details}>
           {notRatedCount > 0 && (
             <span>
-              {notRatedCount} of {riskCount} not rated
+              {formatNumber(notRatedCount)} of {formatNumber(riskCount)} not rated
             </span>
           )}
-          {withoutImpactCount > 0 && <span>{withoutImpactCount} without an impact in MH, because nothing is estimated</span>}
+          {withoutImpactCount > 0 && <span>{formatNumber(withoutImpactCount)} without an impact in MH, because nothing is estimated</span>}
         </span>
       )}
     </div>

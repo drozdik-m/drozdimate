@@ -338,6 +338,6 @@ describe('EstimateCells of a branch', () => {
   it('shows large sums without decimals', () => {
     renderCells({ sums: { ...sums, optimistic: 9999.75, mostLikely: 1_000_000, pessimistic: 10_000.4, expected: 10_000.4 } });
 
-    expect(cellTexts()).toEqual(['Sum 9999.75', 'Sum 1000000', 'Sum 10000', 'Sum 10000']);
+    expect(cellTexts()).toEqual(['Sum 9,999.75', 'Sum 1,000,000', 'Sum 10,000', 'Sum 10,000']);
   });
 });

@@ -96,7 +96,7 @@ describe('creating a project', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Create project' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Garden' })).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/projects/${gardenId}/documents`);
+    expect(router.state.location.pathname).toBe(`/projects/${gardenId}/summary`);
     expect(sent).toEqual({ name: 'Garden' });
     expect(csrf).toBe('1');
   });
@@ -450,6 +450,7 @@ describe('project sections', () => {
   async function sections() {
     const nav = await screen.findByRole('navigation', { name: 'Project sections' });
     return {
+      summary: within(nav).getByRole('link', { name: 'Summary' }),
       documents: within(nav).getByRole('link', { name: 'Documents' }),
       settings: within(nav).getByRole('link', { name: 'Settings' }),
     };
@@ -483,13 +484,13 @@ describe('project sections', () => {
     expect((await sections()).settings).toHaveAttribute('aria-current', 'page');
   });
 
-  it('falls back to Documents for an unknown section', async () => {
+  it('falls back to Summary for an unknown section', async () => {
     const { router } = renderProject(`/projects/${gardenId}/members`);
 
-    await screen.findByRole('heading', { level: 2, name: 'Documents' });
+    await screen.findByRole('heading', { level: 2, name: 'Summary' });
 
-    expect(router.state.location.pathname).toBe(`/projects/${gardenId}/documents`);
-    expect((await sections()).documents).toHaveAttribute('aria-current', 'page');
+    expect(router.state.location.pathname).toBe(`/projects/${gardenId}/summary`);
+    expect((await sections()).summary).toHaveAttribute('aria-current', 'page');
   });
 
   it('asks before switching sections with unsaved text', async () => {

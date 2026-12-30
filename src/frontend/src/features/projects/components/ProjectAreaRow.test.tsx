@@ -164,7 +164,7 @@ describe('ProjectAreaRow', () => {
     render(
       <Row
         area={undefined}
-        draft={{ id: 'draft-1', values: { name: '', description: '', targetWorkloadShare: 100 } }}
+        draft={{ id: 'draft-1', values: { name: '', description: '', targetWorkloadShare: '100' } }}
         onDiscard={onDiscard}
         onDirtyChange={onDirtyChange}
       />,
@@ -181,11 +181,41 @@ describe('ProjectAreaRow', () => {
   it('saves a draft without a version', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn(async () => ({ ...design, id: 'new', name: 'Testing', version: 'v1' }));
-    render(<Row area={undefined} draft={{ id: 'draft-1', values: { name: '', description: '', targetWorkloadShare: 0 } }} onSave={onSave} />);
+    render(<Row area={undefined} draft={{ id: 'draft-1', values: { name: '', description: '', targetWorkloadShare: '0' } }} onSave={onSave} />);
 
     await user.type(nameBox(), 'Testing{Enter}');
 
     await waitFor(() => expect(onSave).toHaveBeenCalledExactlyOnceWith({ name: 'Testing', description: '', targetWorkloadShare: 0 }, undefined));
+  });
+
+  it.each(['2,5', '1,000', '20.0'])('refuses the share "%s" and keeps it in the field', async (text) => {
+    const user = userEvent.setup();
+    const onSave = vi.fn(async () => design);
+    const onShareChange = vi.fn();
+    render(<Row onSave={onSave} onShareChange={onShareChange} />);
+
+    await user.clear(shareBox());
+    await user.type(shareBox(), text);
+    await user.click(screen.getByRole('button', { name: 'Save Design' }));
+
+    expect(await screen.findByText('An area share must be a whole number from 0 to 100.')).toBeInTheDocument();
+    expect(shareBox()).toHaveValue(text);
+    expect(onSave).not.toHaveBeenCalled();
+    expect(onShareChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('takes "10 " for the stored 10', async () => {
+    const user = userEvent.setup();
+    const onDirtyChange = vi.fn();
+    const onShareChange = vi.fn();
+    render(<Row onDirtyChange={onDirtyChange} onShareChange={onShareChange} />);
+
+    await user.type(shareBox(), ' ');
+
+    expect(screen.getByRole('button', { name: 'Save Design' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.queryByText('Unsaved changes')).not.toBeInTheDocument();
+    expect(onDirtyChange).toHaveBeenLastCalledWith(false);
+    expect(onShareChange).toHaveBeenLastCalledWith(10);
   });
 
   it('refuses an empty share instead of saving 0', async () => {
@@ -204,7 +234,7 @@ describe('ProjectAreaRow', () => {
     render(
       <Row
         area={undefined}
-        draft={{ id: 'design', values: { name: 'Design', description: '', targetWorkloadShare: 10 }, deletedElsewhere: true }}
+        draft={{ id: 'design', values: { name: 'Design', description: '', targetWorkloadShare: '10' }, deletedElsewhere: true }}
       />,
     );
 

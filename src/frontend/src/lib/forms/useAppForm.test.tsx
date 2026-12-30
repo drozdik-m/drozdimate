@@ -108,11 +108,11 @@ describe('useAppForm', () => {
   });
 });
 
-function ShareForm({ onSave }: { onSave: (share: number | null) => void }) {
+function ShareForm({ onSave }: { onSave: (share: string) => void }) {
   const form = useAppForm({
-    defaultValues: { share: null as number | null },
+    defaultValues: { share: '' },
     validators: {
-      onChange: z.object({ share: z.number().nullable().refine((share) => share !== null, 'Enter a share from 0 to 100.') }),
+      onChange: z.object({ share: z.string().min(1, 'Enter a share from 0 to 100.') }),
     },
     onSubmit: ({ value }) => onSave(value.share),
   });
@@ -134,7 +134,7 @@ function ShareForm({ onSave }: { onSave: (share: number | null) => void }) {
 }
 
 describe('useAppForm with a number field', () => {
-  it('submits the typed number', async () => {
+  it('submits the number as typed', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
     render(<ShareForm onSave={onSave} />);
@@ -142,7 +142,7 @@ describe('useAppForm with a number field', () => {
     await user.type(screen.getByRole('textbox', { name: 'Share (%)' }), '15');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(onSave).toHaveBeenCalledExactlyOnceWith(15);
+    expect(onSave).toHaveBeenCalledExactlyOnceWith('15');
   });
 
   it('shows the schema message for an empty field on submit', async () => {

@@ -1,5 +1,6 @@
 import { CircleAlert, CircleCheck } from 'lucide-react';
 import { cx } from '@/lib/cx';
+import { formatPercent } from '@/lib/numbers';
 import styles from './AreaShareTotal.module.scss';
 
 export interface AreaShareTotalProps {
@@ -16,7 +17,7 @@ function shareTotalText(total: number): string {
   if (total === 100) {
     return 'Shares total 100 %';
   }
-  return total < 100 ? `Shares total ${total} %, ${100 - total} % missing` : `Shares total ${total} %, ${total - 100} % over`;
+  return total < 100 ? `Shares total ${formatPercent(total)}, ${formatPercent(100 - total)} missing` : `Shares total ${formatPercent(total)}, ${formatPercent(total - 100)} over`;
 }
 
 /**
@@ -31,7 +32,7 @@ export function AreaShareTotal({ shareTotal, sharesComplete, previewTotal }: Are
       <Icon className={styles.Icon} aria-hidden="true" />
       <p className={styles.Text}>
         <span className={styles.Total}>{shareTotalText(shareTotal)}</span>
-        {previewTotal !== undefined && <span className={styles.Preview}>With unsaved changes: {previewTotal} %</span>}
+        {previewTotal !== undefined && <span className={styles.Preview}>With unsaved changes: {formatPercent(previewTotal)}</span>}
       </p>
     </div>
   );

@@ -100,7 +100,7 @@ const guidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export const projectRoute = createRoute({
   getParentRoute: () => authenticatedRoute,
   path: '/projects/$projectId',
-  staticData: { breadcrumb: { icon: Folder, text: ProjectName, opens: 'documents' } },
+  staticData: { breadcrumb: { icon: Folder, text: ProjectName, opens: 'summary' } },
   params: {
     parse: ({ projectId }) => {
       if (!guidPattern.test(projectId)) {
@@ -129,13 +129,13 @@ export const projectRoute = createRoute({
   },
 });
 
-/** A project's address without a section opens Documents */
+/** A project's address without a section opens Summary */
 const projectIndexRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: '/',
   staticData: { breadcrumb: 'inherited' },
   beforeLoad: ({ params }) => {
-    throw redirect({ to: '/projects/$projectId/documents', params, replace: true });
+    throw redirect({ to: '/projects/$projectId/summary', params, replace: true });
   },
 });
 
@@ -357,13 +357,13 @@ const unknownSettingsRoute = createRoute({
   },
 });
 
-/** An unknown section falls back to Documents */
+/** An unknown section falls back to Summary */
 const projectUnknownSectionRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: '$',
   staticData: { breadcrumb: 'inherited' },
   beforeLoad: ({ params }) => {
-    throw redirect({ to: '/projects/$projectId/documents', params: { projectId: params.projectId }, replace: true });
+    throw redirect({ to: '/projects/$projectId/summary', params: { projectId: params.projectId }, replace: true });
   },
 });
 

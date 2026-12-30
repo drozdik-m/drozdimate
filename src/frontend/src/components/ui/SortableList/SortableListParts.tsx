@@ -5,6 +5,7 @@ import { useSortable } from '@dnd-kit/react/sortable';
 import { createContext, use, useId, useMemo, useRef, useState, type Context, type ReactNode } from 'react';
 import { SortableHandleButton, SortableOverlayCard } from '@/components/ui/sortable/SortableParts';
 import { cx } from '@/lib/cx';
+import { formatNumber } from '@/lib/numbers';
 import styles from './SortableList.module.scss';
 
 // dnd-kit is imported only here and in SortableTree, so the library can be replaced in one place.
@@ -60,20 +61,20 @@ function announcementsFrom(getOrder: () => Id[], getStartOrder: () => Id[], labe
     dragstart: ({ operation: { source } }) => {
       if (!source) return undefined;
       const id = String(source.id);
-      return `Picked up ${labelOf(id)}, position ${positionOf(getOrder(), id)} of ${getOrder().length}.`;
+      return `Picked up ${labelOf(id)}, position ${formatNumber(positionOf(getOrder(), id))} of ${formatNumber(getOrder().length)}.`;
     },
     dragover: ({ operation: { source, target } }) => {
       if (!source || !target || source.id === target.id) return undefined;
       // The item takes the place of the one it is over
-      return `${labelOf(String(source.id))} moved to position ${positionOf(getOrder(), String(target.id))} of ${getOrder().length}.`;
+      return `${labelOf(String(source.id))} moved to position ${formatNumber(positionOf(getOrder(), String(target.id)))} of ${formatNumber(getOrder().length)}.`;
     },
     dragend: ({ operation: { source, target }, canceled }) => {
       if (!source) return undefined;
       const id = String(source.id);
       if (canceled || !target) {
-        return `Move cancelled, ${labelOf(id)} stays at position ${positionOf(getStartOrder(), id)}.`;
+        return `Move cancelled, ${labelOf(id)} stays at position ${formatNumber(positionOf(getStartOrder(), id))}.`;
       }
-      return `${labelOf(id)} dropped at position ${positionOf(getOrder(), id)} of ${getOrder().length}.`;
+      return `${labelOf(id)} dropped at position ${formatNumber(positionOf(getOrder(), id))} of ${formatNumber(getOrder().length)}.`;
     },
   };
 }

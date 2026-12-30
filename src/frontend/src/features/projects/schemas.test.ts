@@ -18,6 +18,9 @@ import {
 import {
   areaShareRangeMessage,
   areaShareRequiredMessage,
+  correlationMessage,
+  estimationSettingsFormSchema,
+  spreadDivisorMessage,
   boundaryDescriptionFormSchema,
   boundaryTextSchema,
   projectAreaFormSchema,
@@ -86,9 +89,9 @@ describe('projectDocumentFormSchema', () => {
 
   it.each([
     ['name', documentNameMaxLength, 'A document name cannot be longer than 100 characters.'],
-    ['shortDescription', documentShortDescriptionMaxLength, 'A short description cannot be longer than 1000 characters.'],
-    ['origin', documentOriginMaxLength, 'An origin cannot be longer than 1000 characters.'],
-    ['content', documentContentMaxLength, 'The content of a document cannot be longer than 200000 characters.'],
+    ['shortDescription', documentShortDescriptionMaxLength, 'A short description cannot be longer than 1,000 characters.'],
+    ['origin', documentOriginMaxLength, 'An origin cannot be longer than 1,000 characters.'],
+    ['content', documentContentMaxLength, 'The content of a document cannot be longer than 200,000 characters.'],
   ])('accepts the longest %s and rejects one character more', (field, longest, message) => {
     expect(messagesOf({ ...valid, [field]: 'd'.repeat(longest) })).toEqual([]);
     expect(messagesOf({ ...valid, [field]: 'd'.repeat(longest + 1) })).toEqual([message]);
@@ -103,7 +106,7 @@ describe('projectDocumentFormSchema', () => {
 });
 
 describe('projectAreaFormSchema', () => {
-  const valid = { name: 'Analysis', description: '', targetWorkloadShare: 15 };
+  const valid = { name: 'Analysis', description: '', targetWorkloadShare: '15' };
   const messagesOf = (values: object, otherNames: string[] = []) =>
     projectAreaFormSchema(otherNames).safeParse(values).error?.issues.map((issue) => issue.message) ?? [];
 
@@ -132,20 +135,26 @@ describe('projectAreaFormSchema', () => {
     const text = 'First line\n\nSecond line ';
     expect(projectAreaFormSchema([]).parse({ ...valid, description: text }).description).toBe(text);
     expect(messagesOf({ ...valid, description: 'd'.repeat(areaDescriptionMaxLength + 1) })).toEqual([
-      'An area description cannot be longer than 1000 characters.',
+      'An area description cannot be longer than 1,000 characters.',
     ]);
   });
 
-  it.each([0, 100])('accepts the share %d', (share) => {
-    expect(messagesOf({ ...valid, targetWorkloadShare: share })).toEqual([]);
+  it.each([
+    ['0', 0],
+    ['100', 100],
+    [' 20 ', 20],
+  ])('reads the share "%s"', (text, share) => {
+    expect(projectAreaFormSchema([]).parse({ ...valid, targetWorkloadShare: text }).targetWorkloadShare).toBe(share);
   });
 
-  it.each([-1, 101, 12.5])('rejects the share %d', (share) => {
+  // 1000 is too much as well, so "1,000" gets no message about separators
+  it.each(['-1', '101', '12.5', '2,5', '20.0', '1,000', '1 000', 'some'])('rejects the share "%s"', (share) => {
     expect(messagesOf({ ...valid, targetWorkloadShare: share })).toEqual([areaShareRangeMessage]);
   });
 
   it('rejects an empty share instead of reading it as 0', () => {
-    expect(messagesOf({ ...valid, targetWorkloadShare: null })).toEqual([areaShareRequiredMessage]);
+    expect(messagesOf({ ...valid, targetWorkloadShare: '' })).toEqual([areaShareRequiredMessage]);
+    expect(messagesOf({ ...valid, targetWorkloadShare: ' ' })).toEqual([areaShareRequiredMessage]);
   });
 });
 
@@ -232,8 +241,8 @@ describe('riskTextSchema', () => {
 
 describe('the description of a risk and the note about its response', () => {
   it.each([
-    [riskDescriptionFormSchema, riskDescriptionMaxLength, 'The description of a risk cannot be longer than 5000 characters.'],
-    [riskResponseNoteFormSchema, riskResponseNoteMaxLength, 'The note about a response cannot be longer than 5000 characters.'],
+    [riskDescriptionFormSchema, riskDescriptionMaxLength, 'The description of a risk cannot be longer than 5,000 characters.'],
+    [riskResponseNoteFormSchema, riskResponseNoteMaxLength, 'The note about a response cannot be longer than 5,000 characters.'],
   ])('are any text up to the limit', (schema, maxLength, message) => {
     expect(schema.safeParse({ description: '' }).success).toBe(true);
     expect(schema.safeParse({ description: 'n'.repeat(maxLength) }).success).toBe(true);
@@ -260,18 +269,39 @@ describe('riskImpactMhSchema', () => {
     ['many', riskImpactMhRangeMessage],
     ['1.005', riskImpactMhPrecisionMessage],
     // Not 1: a comma is a decimal separator here
-    ['1,000', riskImpactMhPrecisionMessage],
+    ['1,000', 'Type the number without separators: 1000.'],
+    ['1 000', 'Type the number without separators: 1000.'],
+    ['1,346.25', 'Type the number without separators: 1346.25.'],
+    ['0,125', riskImpactMhPrecisionMessage],
+    ['1.125', riskImpactMhPrecisionMessage],
+    // 12000 would be refused too
+    ['12,000', riskImpactMhRangeMessage],
   ])('refuses %j', (text, message) => {
     expect(riskImpactMhSchema.safeParse(text).error?.issues[0]?.message).toBe(message);
   });
 });
 
 describe('warrantyFormSchema', () => {
-  it.each([0, 20, 100])('accepts %s', (warranty) => {
-    expect(warrantyFormSchema.parse({ warranty })).toEqual({ warranty });
+  it.each([
+    ['0', 0],
+    ['20', 20],
+    [' 100 ', 100],
+  ])('reads "%s"', (text, warranty) => {
+    expect(warrantyFormSchema.parse({ warranty: text })).toEqual({ warranty });
   });
 
-  it.each([null, -1, 101, 2.5])('rejects %s', (warranty) => {
+  it.each(['', '-1', '101', '2.5', '2,5', '20.0', '1,000'])('rejects "%s"', (warranty) => {
     expect(warrantyFormSchema.safeParse({ warranty }).error?.issues.map((issue) => issue.message)).toEqual([warrantyMessage]);
+  });
+});
+
+describe('estimationSettingsFormSchema', () => {
+  const valid = { correlation: '0.2', spreadDivisor: '6', rangeConfidence: 80 };
+  const messagesOf = (values: object) => estimationSettingsFormSchema.safeParse({ ...valid, ...values }).error?.issues.map((issue) => issue.message);
+
+  // Both limits are far below 1000
+  it.each(['1,000', '1 000'])('gives "%s" the usual message', (text) => {
+    expect(messagesOf({ correlation: text })).toEqual([correlationMessage]);
+    expect(messagesOf({ spreadDivisor: text })).toEqual([spreadDivisorMessage]);
   });
 });

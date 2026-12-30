@@ -7,7 +7,7 @@ import { projectBoundariesQuery, projectDocumentsQuery, projectKeys, type Bounda
 import { useBoundaryQueue } from '../boundaries/boundariesContext';
 import { rowsForDragging } from '../boundaries/boundaryRows';
 import { hasUnknownSource, sourcesIn } from '../boundaries/boundarySources';
-import { boundaryTypes } from '../boundaries/boundaryTypes';
+import { assumptionsHash, boundaryTypes } from '../boundaries/boundaryTypes';
 import { boundaryRules } from '../boundaries/pendingBoundaries';
 import { useCollapsedIds } from '../changes/useCollapsedIds';
 import { useQueueState } from '../changes/useQueueState';
@@ -19,7 +19,7 @@ import { NewBoundaryRow } from '../components/NewBoundaryRow';
 import { ProjectGoneNotice } from '../components/ProjectGoneNotice';
 import { UndoDeleteMenu } from '../components/UndoDeleteMenu';
 import { useFocusHeading } from '../hooks/useFocusHeading';
-import { useRevealFromHash } from '../hooks/useRevealFromHash';
+import { useIdFromHash, useRevealFromHash } from '../hooks/useRevealFromHash';
 import { useStableActions } from '../hooks/useStableActions';
 import { projectSections } from '../sections';
 import { statusOf } from '../textList/pendingTexts';
@@ -78,8 +78,17 @@ function BoundariesEditor({ projectId }: ProjectBoundariesPageProps) {
   const { collapsedIds, toggle, expand } = useCollapsedIds('boundaries', projectId);
   const showGroup = useCallback((type: BoundaryType) => expand([type]), [expand]);
   const list = useTextListPage({ queue, rules: boundaryRules, storedItems, detailFields, showGroup });
-  const { items, statuses, isProjectGone, adding } = list;
+  const { items, statuses, isProjectGone, adding, listRef } = list;
   useRevealFromHash('boundary-', queue);
+
+  // The address can name the assumptions, as a to-do of the Summary does. A group is no entry of the queue, so the page opens it itself
+  const namesAssumptions = useIdFromHash(assumptionsHash) === '';
+  useEffect(() => {
+    if (namesAssumptions) {
+      showGroup('assumption');
+      listRef.current?.querySelector<HTMLElement>('[data-group="assumption"] [data-part="toggle"]')?.focus();
+    }
+  }, [namesAssumptions, showGroup, listRef]);
 
   // The heading of a group answers at once; its rows, which may be hundreds, follow in a render that does not block (SC-003)
   const shownCollapsedIds = useDeferredValue(collapsedIds);
@@ -157,7 +166,7 @@ function BoundariesEditor({ projectId }: ProjectBoundariesPageProps) {
   return (
     <>
       {isProjectGone && <ProjectGoneNotice />}
-      <div ref={list.listRef}>
+      <div ref={listRef}>
         <BoundaryGroups
           groups={groups}
           disabled={isProjectGone}

@@ -40,12 +40,12 @@ const entries = async () => {
   const names = within(await menu())
     .getAllByRole('link')
     .map((entry) => entry.textContent);
-  return names.slice(1, names.indexOf('Boundaries'));
+  return names.slice(names.indexOf('Documents') + 1, names.indexOf('Boundaries'));
 };
 const all = ['Brief', 'Glossary', 'Old outdated'];
 
 describe('the sections', () => {
-  it('has Boundaries between Documents and Areas', async () => {
+  it('starts with Summary and has Boundaries between Documents and Areas', async () => {
     start('boundaries');
 
     await waitFor(
@@ -54,7 +54,7 @@ describe('the sections', () => {
           within(await menu())
             .getAllByRole('link')
             .map((entry) => entry.textContent),
-        ).toEqual(['Documents', 'Boundaries', 'Areas', 'Work items', 'Risks', 'Summary', 'Settings']),
+        ).toEqual(['Summary', 'Documents', 'Boundaries', 'Areas', 'Work items', 'Risks', 'Settings']),
       // The first page of this file also loads the app, which takes longer on a busy computer
       { timeout: 4000 },
     );

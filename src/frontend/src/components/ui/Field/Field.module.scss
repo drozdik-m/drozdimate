@@ -188,14 +188,11 @@
 }
 
 // Number field: step-down button, the input with an optional unit, step-up button
-.NumberRoot {
-  min-inline-size: 0;
-}
-
 .NumberGroup {
   display: flex;
   gap: var(--space-1);
   align-items: stretch;
+  min-inline-size: 0;
 }
 
 .NumberBox {

@@ -443,7 +443,7 @@ describe('User Story 1: listing risks', () => {
 
 const rowOf = (name: string) => handleOf(name).closest<HTMLElement>('[data-text-row]') as HTMLElement;
 /** What a row shows in one of its columns, without the words for screen readers only */
-const partOfRow = (name: string, part: string) => rowOf(name).querySelector(`[data-part="${part}"]`)?.textContent.replace(/^(Level|Expected extra effort|Response): /, '');
+const partOfRow = (name: string, part: string) => rowOf(name).querySelector(`[data-part="${part}"]`)?.textContent.replace(/\u00a0/g, ' ').replace(/^(Level|Expected extra effort|Response): /, '');
 const cell = (name: RegExp) => screen.getByRole('button', { name });
 const possibleMajor = { likelihood: 'possible', impact: 'major' } as const;
 const thousand = () => [estimated('Gateway', 1000)];
@@ -554,7 +554,7 @@ describe('User Story 3: a known impact', () => {
     expect(partOfRow('Bank is late', 'effort')).toBe('48.0 MH');
     expect(partOfRow('Bank is late', 'level')).toBe('High');
     expect(impact()).toHaveFocus();
-    expect(impact()).toHaveAccessibleDescription('Used instead of about 100 MH from the matrix.');
+    expect(impact()).toHaveAccessibleDescription('Used instead of about 100\u00a0MH from the matrix.');
     await waitFor(() => expect(fake.byText('Bank is late').impactMh).toBe(120));
 
     await userEvent.clear(impact());
@@ -588,10 +588,10 @@ describe('User Story 3: a known impact', () => {
     const { fake } = await start([risk('Bank is late', { impactMh: 8 })]);
     await click('Details of Bank is late');
     await userEvent.clear(impact());
-    await userEvent.type(impact(), '12,345');
+    await userEvent.type(impact(), '1,000');
     await userEvent.click(await box('Bank is late'));
-    expect(await screen.findByText('The impact of a risk can have at most 2 decimal places.')).toBeInTheDocument();
-    expect(impact()).toHaveValue('12,345');
+    expect(await screen.findByText('Type the number without separators: 1000.')).toBeInTheDocument();
+    expect(impact()).toHaveValue('1,000');
 
     await userEvent.click(impact());
     await userEvent.keyboard('{Escape}');
@@ -637,7 +637,7 @@ describe('User Story 4: the risk reserve', () => {
     await start(table(), { workItems: thousand() });
     expect(await screen.findByText('107.5 MH risk reserve')).toBeInTheDocument();
     expect(reserve()).toHaveTextContent('1 of 6 not rated');
-    expect(screen.getByText(/^1000\.0 MH/)).toHaveTextContent('1000.0 MH expected');
+    expect(screen.getByText(/^1,000\.0 MH/)).toHaveTextContent('1,000.0 MH expected');
     expect(screen.getByRole('list', { name: 'Risks' }).compareDocumentPosition(reserve())).toBe(Node.DOCUMENT_POSITION_PRECEDING);
     expect(['R1', 'R2', 'R3', 'R4', 'R5', 'R6'].map((name) => partOfRow(name, 'effort'))).toEqual(['40.0 MH', '48.0 MH', '12.5 MH', '7.0 MH', '0.0 MH', '–not known']);
   });

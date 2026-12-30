@@ -6,6 +6,7 @@ import { Menu, MenuItem } from '@/components/ui/Menu';
 import { InfoTrigger, Popover } from '@/components/ui/Popover';
 import { SortableTree } from '@/components/ui/SortableTree';
 import { Tooltip } from '@/components/ui/Tooltip';
+import { formatNumber } from '@/lib/numbers';
 import type { WorkItem } from '../api';
 import type { EffortSums } from '../estimation/effort';
 import { estimateTextsLine, type EstimateField } from '../estimation/estimate';
@@ -68,7 +69,7 @@ export interface WorkItemRowProps {
 const normalizeName = (text: string) => toSingleLine(text).trim();
 const validateName = (name: string) => workItemNameSchema.safeParse(name).error?.issues[0]?.message;
 
-const tooDeep = `Work items can have at most ${maxWorkItemLevels} levels.`;
+const tooDeep = `Work items can have at most ${formatNumber(maxWorkItemLevels)} levels.`;
 
 /**
  * One slim row of the tree: handle, name, optional numbers of the estimate, and actions (FR-012, FR-013).
@@ -139,7 +140,7 @@ export const WorkItemRow = memo(function WorkItemRow({
           </div>
           <span className={styles.Guides} aria-hidden="true" />
           <span className={styles.SrOnly}>
-            Level {level}, {isBranch ? 'branch' : 'item'}
+            Level {formatNumber(level)}, {isBranch ? 'branch' : 'item'}
           </span>
           <span className={styles.Expand}>
             {isBranch && (
@@ -175,8 +176,8 @@ export const WorkItemRow = memo(function WorkItemRow({
           </div>
           {hiddenCount > 0 && (
             <span className={styles.HiddenCount}>
-              <span aria-hidden="true">+{hiddenCount}</span>
-              <span className={styles.SrOnly}>{hiddenCount === 1 ? '1 item hidden' : `${hiddenCount} items hidden`}</span>
+              <span aria-hidden="true">+{formatNumber(hiddenCount)}</span>
+              <span className={styles.SrOnly}>{hiddenCount === 1 ? '1 item hidden' : `${formatNumber(hiddenCount)} items hidden`}</span>
             </span>
           )}
           {status.isSaving && <RowSaving />}

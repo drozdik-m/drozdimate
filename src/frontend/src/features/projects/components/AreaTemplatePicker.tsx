@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { InlineError } from '@/components/ui/InlineError';
+import { formatPercent } from '@/lib/numbers';
 import { areaTemplates, type AreaTemplate } from '../areaTemplates';
 import styles from './AreaTemplatePicker.module.scss';
 
@@ -46,7 +47,7 @@ export function AreaTemplatePicker({ onApply, onAddArea, pending, error }: AreaT
                       {template.areas.map((area) => (
                         <li key={area.name} className={styles.Area}>
                           <span>{area.name}</span>
-                          <span className={styles.Share}>{area.targetWorkloadShare} %</span>
+                          <span className={styles.Share}>{formatPercent(area.targetWorkloadShare)}</span>
                         </li>
                       ))}
                     </ul>

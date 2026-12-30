@@ -60,8 +60,8 @@ export const WithSummaryLargeNumbers: Story = {
     ),
   ],
   play: async ({ canvas }) => {
-    const range = canvas.getByText('912345 to 1087655 MH').getBoundingClientRect();
-    await expect(range.right).toBeLessThan(canvas.getByText(/^1000000 MH/).getBoundingClientRect().left);
+    const range = canvas.getByText('912,345 to 1,087,655 MH').getBoundingClientRect();
+    await expect(range.right).toBeLessThan(canvas.getByText(/^1,000,000 MH/).getBoundingClientRect().left);
   },
 };
 export const WithSummaryNothingEstimated: Story = {

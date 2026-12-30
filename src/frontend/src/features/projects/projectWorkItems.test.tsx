@@ -7,6 +7,7 @@ import type { SortableTreeRootProps } from '@/components/ui/SortableTree';
 import type { components } from '@/lib/api/schema';
 import { setSignInNavigator } from '@/lib/api/signIn';
 import { anonymousUser, currentUser, defaultEstimationModel, defaultWarrantyModel, noDocuments, problem, projectList, server } from '@/test/msw';
+import { plainSpaces } from '@/test/plainSpaces';
 import { goToSection } from '@/test/projectMenu';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { risk, risksServer, type LinkedRisks } from '@/test/risksServer';
@@ -1199,13 +1200,13 @@ describe('estimating leaves', () => {
   });
 
   describe('User Story 2: totals', () => {
-    const areaTotal = (areaId: string) => document.querySelector(`[data-area="${areaId}"]`)?.textContent ?? '';
+    const areaTotal = (areaId: string) => plainSpaces(document.querySelector(`[data-area="${areaId}"]`)?.textContent);
     /** The line above the areas */
     const projectTotal = () =>
       Array.from(screen.getByRole('region', { name: 'Work items' }).querySelectorAll('span'))
         .filter((element) => /MH expected$|^Nothing estimated$|not estimated$/.test(element.textContent) && !element.closest('[data-area], [role="table"]'))
         .filter((element, _, all) => !all.some((other) => other !== element && element.contains(other)))
-        .map((element) => element.textContent);
+        .map((element) => plainSpaces(element.textContent));
     const sums = (name: string) =>
       Array.from(rowElement(name).querySelectorAll('[data-estimate]')).map((cell) => cell.textContent.replace(/^Sum /, ''));
 
@@ -1378,7 +1379,7 @@ describe('User Story 4: ranges', () => {
     workItem('Sketches', design),
   ];
   const estimationPath = `/projects/${projectId}/settings/estimation`;
-  const areaTotal = (areaId: string) => document.querySelector(`[data-area="${areaId}"]`)?.textContent ?? '';
+  const areaTotal = (areaId: string) => plainSpaces(document.querySelector(`[data-area="${areaId}"]`)?.textContent);
   const openNote = async (name: string) => {
     await userEvent.click(screen.getByRole('button', { name: `About the total of ${name}` }));
     return screen.findByRole('dialog', { name: `About the total of ${name}` });

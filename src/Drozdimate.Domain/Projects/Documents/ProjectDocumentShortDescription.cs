@@ -1,3 +1,4 @@
+using System.Globalization;
 using MartinDrozdik.DDD.Templates;
 using MartinDrozdik.DDD.Texts;
 
@@ -25,7 +26,7 @@ public sealed class ProjectDocumentShortDescription(CheckedText<ProjectDocumentS
 
     /// <inheritdoc />
     public static TextRules Rules { get; } = TextRules.For(nameof(ProjectDocument.ShortDescription))
-        .MaxLength(ValueMaxLength).WithCode(TooLongErrorCode).WithMessage($"A short description cannot be longer than {ValueMaxLength} characters.");
+        .MaxLength(ValueMaxLength).WithCode(TooLongErrorCode).WithMessage(string.Create(CultureInfo.InvariantCulture, $"A short description cannot be longer than {ValueMaxLength:N0} characters."));
 
     /// <inheritdoc />
     static ProjectDocumentShortDescription ITextValueObject<ProjectDocumentShortDescription>.New(CheckedText<ProjectDocumentShortDescription> text) => new(text);

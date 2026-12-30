@@ -10,6 +10,9 @@ interface BoundaryTypeTexts {
   noun: string;
 }
 
+/** The address of the assumptions in Boundaries, for the to-dos of the Summary */
+export const assumptionsHash = 'assumptions';
+
 /** All types in the order of their groups */
 export const boundaryTypes: readonly BoundaryTypeTexts[] = [
   {

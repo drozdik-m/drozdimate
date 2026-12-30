@@ -597,7 +597,7 @@ public class Project : IAggregateRoot<Guid>
         {
             throw new ErrorBuilder()
                 .WithCode(AreaWorkItemsChangedErrorCode)
-                .WithMessage($"The area now has {workItemCount} work items.")
+                .WithMessage(string.Create(CultureInfo.InvariantCulture, $"The area now has {workItemCount:N0} work items."))
                 .BuildConflictException();
         }
 

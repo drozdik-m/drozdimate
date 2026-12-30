@@ -12,7 +12,6 @@ const exclusion = (index: number, text: string): SummaryBoundary => ({
   id: `e${index}`,
   type: 'exclusion',
   text,
-  description: '',
   hasOutdatedSource: false,
 });
 
@@ -38,7 +37,7 @@ export const OutdatedSource: Story = { args: { boundaries: loaded(items.map((ite
 export const NoExclusions: Story = { args: { boundaries: loaded(items.filter(({ type }) => type !== 'exclusion')) } };
 export const NoBoundaries: Story = { args: { boundaries: loaded([]) } };
 export const LongText: Story = {
-  args: { boundaries: loaded([exclusion(1, 'We do not migrate old invoices. '.repeat(16).slice(0, 500)), exclusion(2, 'x'.repeat(500))]) },
+  args: { boundaries: loaded([exclusion(1, 'We do not migrate old invoices. '.repeat(16).slice(0, 500)), { ...exclusion(2, 'x'.repeat(500)), hasOutdatedSource: true }]) },
 };
 export const FiveHundred: Story = {
   args: { boundaries: loaded(Array.from({ length: 500 }, (_, index) => exclusion(index, `Exclusion ${index + 1}: something the price does not include`))) },
@@ -49,3 +48,5 @@ export const Failed: Story = { args: { boundaries: { state: 'failed', onRetry: f
 export const PhoneWidth: Story = {
   globals: { viewport: { value: 'mobile1', isRotated: false } },
 };
+
+export const LongTextOnAPhone: Story = { args: LongText.args, globals: { viewport: { value: 'mobile1', isRotated: false } } };

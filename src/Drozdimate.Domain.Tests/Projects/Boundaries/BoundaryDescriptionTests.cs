@@ -53,7 +53,7 @@ public class BoundaryDescriptionTests
 
         // Assert
         Assert.Equal(BoundaryDescription.TooLongErrorCode, exception.Code?.Key);
-        Assert.Equal(["The description of a boundary cannot be longer than 5000 characters."], exception.DetailsDictionary[nameof(ProjectBoundary.Description)]);
+        Assert.Equal(["The description of a boundary cannot be longer than 5,000 characters."], exception.DetailsDictionary[nameof(ProjectBoundary.Description)]);
     }
 
     [Fact]

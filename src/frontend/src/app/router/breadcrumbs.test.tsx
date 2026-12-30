@@ -44,7 +44,7 @@ async function expectNoBreadcrumbsOn(heading: string) {
 
 describe('breadcrumbs of each page', () => {
   const home = ['Projects', '/'];
-  const garden = ['Garden', `${base}/documents`];
+  const garden = ['Garden', `${base}/summary`];
   const documents = ['Documents', `${base}/documents`];
   const settings = ['Settings', `${base}/settings`];
 
@@ -69,10 +69,10 @@ describe('breadcrumbs of each page', () => {
     [`${base}/settings/warranty`, [home, garden, settings], 'Warranty'],
     // An unknown page of Settings redirects to the overview
     [`${base}/settings/no-such-page`, [home, garden], 'Settings'],
-    // These only redirect to Documents, also the address the description had
-    [base, [home, garden], 'Documents'],
-    [`${base}/no-such-section`, [home, garden], 'Documents'],
-    [`${base}/description`, [home, garden], 'Documents'],
+    // These only redirect to Summary, also the address the description had
+    [base, [home, garden], 'Summary'],
+    [`${base}/no-such-section`, [home, garden], 'Summary'],
+    [`${base}/description`, [home, garden], 'Summary'],
   ])('%s', async (path, parents, current) => {
     application();
 
@@ -94,15 +94,15 @@ describe('going back', () => {
     const { router } = renderWithRouter(routeTree, { initialPath: `${base}/areas` });
 
     await userEvent.click(within(await breadcrumbs()).getByRole('link', { name: 'Garden' }));
-    await waitFor(async () => expect(texts(await breadcrumbs())).toEqual(['Projects', 'Garden', 'Documents']));
-    expect(router.state.location.pathname).toBe(`${base}/documents`);
+    await waitFor(async () => expect(texts(await breadcrumbs())).toEqual(['Projects', 'Garden', 'Summary']));
+    expect(router.state.location.pathname).toBe(`${base}/summary`);
 
     await userEvent.click(within(await breadcrumbs()).getByRole('link', { name: 'Projects' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Projects' })).toBeInTheDocument();
     expect(texts(await breadcrumbs())).toEqual(['Projects']);
 
     await userEvent.click(await screen.findByRole('link', { name: 'Garden' }));
-    await waitFor(async () => expect(texts(await breadcrumbs())).toEqual(['Projects', 'Garden', 'Documents']));
+    await waitFor(async () => expect(texts(await breadcrumbs())).toEqual(['Projects', 'Garden', 'Summary']));
   });
 
   it('asks about unsaved text before it would be lost', async () => {

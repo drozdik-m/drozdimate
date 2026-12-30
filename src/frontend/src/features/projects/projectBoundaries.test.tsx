@@ -54,9 +54,11 @@ interface StartOptions {
   ready?: boolean;
   hash?: string;
   risks?: LinkedRisks;
+  /** The boundaries are not answered before it */
+  gate?: Promise<void>;
 }
 
-async function start(items: readonly Boundary[] = [], { documents = [brief, oldNotes], ready = true, hash = '', risks }: StartOptions = {}) {
+async function start(items: readonly Boundary[] = [], { documents = [brief, oldNotes], ready = true, hash = '', risks, gate }: StartOptions = {}) {
   const docs = documentsServer(documents);
   const fake = boundariesServer(items, () => docs.state.documents.map(({ id }) => id), risks);
   const api = { projectStatus: 200 };
@@ -64,11 +66,14 @@ async function start(items: readonly Boundary[] = [], { documents = [brief, oldN
     currentUser(),
     projectList(),
     http.get('*/api/projects/:id', () => (api.projectStatus === 200 ? HttpResponse.json(project) : problem(api.projectStatus))),
+    // Without an answer, the next handler gives it
+    http.get('*/api/projects/:id/boundaries', async () => void (await gate)),
     ...docs.handlers,
     ...fake.handlers,
   );
   const app = renderWithRouter(routeTree, { initialPath: path + hash });
-  await screen.findByRole('heading', { level: 1, name: 'Shop' });
+  // With a gate, the page appears only when the router stops waiting for the loader, after one second
+  await screen.findByRole('heading', { level: 1, name: 'Shop' }, { timeout: 3000 });
   if (ready) {
     await screen.findByRole('button', { name: 'Constraints' });
   }
@@ -797,6 +802,45 @@ describe('Duplicating', () => {
     await click('Duplicate EU hosting');
     expect(fake.actions()).not.toContain('duplicate');
     expect(screen.queryByText('Duplicated "EU hosting"')).not.toBeInTheDocument();
+  });
+});
+
+describe('the address of the assumptions (feature 016)', () => {
+  const collapse = () => window.localStorage.setItem(`drozdimate.collapsed-boundaries.${projectId}`, JSON.stringify(['assumption', 'constraint']));
+
+  it.each([
+    ['folded', collapse],
+    ['unfolded', () => undefined],
+  ])('shows the group and focuses its heading while it is %s', async (_state, prepare) => {
+    prepare();
+    await start(sample(), { hash: '#assumptions' });
+
+    await waitFor(() => expect(groupToggle('Assumptions')).toHaveFocus());
+    expect(groupToggle('Assumptions')).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(shown('Assumptions')).toHaveLength(3));
+  });
+
+  it('waits for the boundaries, and leaves the other groups as they are', async () => {
+    collapse();
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await start(sample(), { hash: '#assumptions', ready: false, gate });
+    expect(screen.queryByRole('button', { name: 'Assumptions' })).not.toBeInTheDocument();
+
+    release();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Assumptions' })).toHaveFocus());
+    expect(groupToggle('Constraints')).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('can be folded again', async () => {
+    await start(sample(), { hash: '#assumptions' });
+    await waitFor(() => expect(groupToggle('Assumptions')).toHaveFocus());
+    await userEvent.click(groupToggle('Assumptions'));
+
+    await waitFor(() => expect(shown('Assumptions')).toEqual([]));
+    expect(groupToggle('Assumptions')).toHaveAttribute('aria-expanded', 'false');
   });
 });
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using MartinDrozdik.DDD.Templates;
 using MartinDrozdik.DDD.Texts;
 
@@ -26,7 +27,7 @@ public sealed class ProjectDocumentText(CheckedText<ProjectDocumentText> text)
 
     /// <inheritdoc />
     public static TextRules Rules { get; } = TextRules.For(nameof(ProjectDocument.Content))
-        .MaxLength(ValueMaxLength).WithCode(TooLongErrorCode).WithMessage($"The content of a document cannot be longer than {ValueMaxLength} characters.");
+        .MaxLength(ValueMaxLength).WithCode(TooLongErrorCode).WithMessage(string.Create(CultureInfo.InvariantCulture, $"The content of a document cannot be longer than {ValueMaxLength:N0} characters."));
 
     /// <inheritdoc />
     static ProjectDocumentText ITextValueObject<ProjectDocumentText>.New(CheckedText<ProjectDocumentText> text) => new(text);

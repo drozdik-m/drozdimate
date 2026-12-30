@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import contract from '../../../../../../specs/015-project-summary/contracts/frontend.md?raw';
+import contract from '../../../../../../specs/016-readable-summary/contracts/frontend.md?raw';
+import specification from '../../../../../../specs/016-readable-summary/spec.md?raw';
+import { plainSpaces } from '@/test/plainSpaces';
 import type { Boundary } from '../api';
 import { summarize, type SummarySources } from './projectSummary';
 import { areasWith, exactly, idOf, riskOf, sourcesOf, testProjectSources, workItem, type SampleLists } from './summarySamples';
-import { textsOfTodo, todoGroups, todosOf, type SummaryTodo, type SummaryTodoKind } from './todos';
+import { textsOfTodo, todoGroups, todosOf, type SummaryTodo } from './todos';
 
 const boundaryOf = (type: Boundary['type'], sourceDocumentId: string | null = null): Boundary => ({
   id: `${type}-${sourceDocumentId}`,
@@ -37,8 +39,8 @@ const todosWith = ({ boundaries = [boundaryOf('exclusion')], ...lists }: SampleL
   });
 
 const sentence = (todo: SummaryTodo) => {
-  const { finding, advice } = textsOfTodo(todo);
-  return `${finding} ${advice}`;
+  const { number, finding, advice } = textsOfTodo(todo);
+  return plainSpaces(`${number} ${finding} ${advice}`);
 };
 
 describe('the to-dos', () => {
@@ -88,7 +90,7 @@ describe('the to-dos', () => {
     const todos = todosWith({ areas: areasWith(), workItems: [] });
 
     expect(todos).toEqual([{ kind: 'completeShares', count: 0, outOf: 0 }]);
-    expect(sentence(todos[0])).toBe('There are no areas yet. Set them up first.');
+    expect(sentence(todos[0])).toBe('0 areas are set up. Set them up first.');
   });
 
   it('leave out checks whose data is missing', () => {
@@ -102,41 +104,56 @@ describe('the to-dos', () => {
   });
 });
 
-describe('the sentences of the to-dos', () => {
+describe('the texts of the to-dos', () => {
   const kinds = todoGroups.flatMap((group) => group.kinds);
 
-  it('are those of the contract, in its order', () => {
-    const counts: Record<SummaryTodoKind, Omit<SummaryTodo, 'kind'>> = {
-      estimateWorkItems: { count: 14, outOf: 100 },
-      fillAreas: { count: 2 },
-      rateRisks: { count: 2, outOf: 11 },
-      completeShares: { count: 90, outOf: 12 },
-      checkAreasFarOff: { count: 1 },
-      checkWorkItems: { count: 9 },
-      respondToRisks: { count: 3 },
-      addRisks: { count: 0 },
-      confirmAssumptions: { count: 5 },
-      checkOutdatedSources: { count: 1 },
-      addExclusions: { count: 0 },
-    };
-    const rows = [...contract.matchAll(/^\| (\d+) \| (.+?) \|\r?$/gm)].map(([, , text]) => text.replace(/ Without areas: .*/, ''));
+  /** Rows such as "| 4, without areas | **0** areas are set up. Set them up first. | Open Areas |", by what stands in their first column */
+  const rowsOf = (document: string) =>
+    [...document.matchAll(/^\s*\| (\d+(?:, [^|]+)?) \| (\*\*[\d%, ]+\*\* [^|]+) \| ([^|]+) \|\r?$/gm)].map(([, name, text, link]) => [name, text, link]);
 
-    expect(rows).toHaveLength(11);
-    expect(kinds.map((kind) => sentence({ kind, ...counts[kind] }))).toEqual(rows);
+  /** Written as in the documents, with the number apart from the sentence */
+  const rowOf = (name: string, todo: SummaryTodo) => {
+    const { number, finding, advice, link } = textsOfTodo(todo);
+    return [name, plainSpaces(`**${number}** ${finding} ${advice}`), link];
+  };
+
+  it('are those of the specification', () => {
+    const todos: [string, Omit<SummaryTodo, 'kind'>][] = [
+      ['1', { count: 14, outOf: 100 }],
+      ['2', { count: 2 }],
+      ['3', { count: 2, outOf: 12 }],
+      ['4', { count: 95, outOf: 12 }],
+      ['4, without areas', { count: 0, outOf: 0 }],
+      ['5', { count: 1 }],
+      ['6', { count: 9 }],
+      ['7', { count: 3 }],
+      ['8', { count: 0 }],
+      ['9', { count: 5 }],
+      ['10', { count: 3 }],
+      ['11', { count: 0 }],
+    ];
+
+    expect(kinds).toHaveLength(11);
+    expect(todos.map(([name, todo]) => rowOf(name, { kind: kinds[Number.parseInt(name) - 1], ...todo }))).toEqual(rowsOf(specification));
   });
 
-  it('are in the singular beside a 1 and in the plural beside other numbers', () => {
-    expect(kinds.map((kind) => sentence({ kind, count: 1, outOf: 2 }))).toEqual(
-      expect.arrayContaining([
-        '1 of 2 work items has no estimate. Estimate it, or the price is too low.',
-        '1 area has a target but no work items. Add its work, or set the target to 0 %.',
-        '1 of 2 risks is not rated. Rate it, or the risk range is too low.',
-        '1 work item could blow up. Split it, or ask the client about it.',
-        '1 Medium or High risk has no response. Decide what to do about it.',
-        '1 assumption is not confirmed. Ask the client, then move it to Constraints if it is confirmed.',
-      ]),
-    );
-    expect(sentence({ kind: 'checkAreasFarOff', count: 2 })).toBe('2 areas are far off their targets. Check their estimates or the targets.');
-    expect(sentence({ kind: 'checkOutdatedSources', count: 2 })).toBe('2 boundaries come from an outdated document. Check whether they still hold.');
+  it('have the other forms of the contract beside a 1, or beside more', () => {
+    const rows = rowsOf(contract);
+
+    expect(rows.map(([name]) => Number.parseInt(name))).toEqual([1, 2, 3, 5, 6, 7, 9, 10]);
+    for (const [name, text] of rows) {
+      const [count, outOf] = [...text.matchAll(/\d+/g)].map(([digits]) => Number(digits));
+      const todo = { kind: kinds[Number.parseInt(name) - 1], count, outOf };
+      expect(rowOf(name, todo)).toEqual(rows.find((row) => row[0] === name));
+    }
+  });
+
+  it('say "of 1" where there is only one in all', () => {
+    expect(sentence({ kind: 'estimateWorkItems', count: 1, outOf: 1 })).toBe('1 of 1 work item has no estimate. The price is too low without it.');
+    expect(sentence({ kind: 'rateRisks', count: 1, outOf: 1 })).toBe('1 of 1 risk is not rated. The risk range is too low without it.');
+  });
+
+  it('separate thousands', () => {
+    expect(sentence({ kind: 'estimateWorkItems', count: 1000, outOf: 12_000 })).toMatch(/^1,000 of 12,000 work items/);
   });
 });

@@ -1,8 +1,9 @@
 import { ApiError } from '@/lib/api/errors';
+import { formatNumber } from '@/lib/numbers';
 import { projectBusyMessage } from '../api';
 import { maxBoundaries } from '../limits';
 
-const limitMessage = `A project can have at most ${maxBoundaries} boundaries.`;
+const limitMessage = `A project can have at most ${formatNumber(maxBoundaries)} boundaries.`;
 
 const messages: Readonly<Partial<Record<string, string>>> = {
   BoundaryLimitReached: limitMessage,

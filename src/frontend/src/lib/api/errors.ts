@@ -1,3 +1,4 @@
+import { plainNumber } from '@/lib/numbers/plainNumber';
 /** What an `ApiError` carries besides the status */
 export interface ApiErrorDetails {
   code?: string;
@@ -24,7 +25,7 @@ export class ApiError extends Error {
   readonly errors: Readonly<Record<string, readonly string[]>>;
 
   constructor(status: number, details: ApiErrorDetails = {}) {
-    super(`The API answered ${status}`);
+    super(`The API answered ${plainNumber(status)}`);
     this.name = 'ApiError';
     this.status = status;
     this.code = details.code;

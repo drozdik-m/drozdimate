@@ -6,6 +6,7 @@ import { ComboboxField, MatrixField, SelectField, type ComboboxOption, type Sele
 import { InlineError } from '@/components/ui/InlineError';
 import { Link } from '@/components/ui/Link';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { plainNumber } from '@/lib/numbers';
 import type { Risk } from '../api';
 import type { Loadable } from '../api/loadable';
 import type { ChangeFailure } from '../changes/pendingChange';
@@ -265,7 +266,7 @@ interface ImpactMhFieldProps {
 /** The impact in man-hours for a person who knows it. Enter stores it and stays, Escape brings the stored number back */
 function ImpactMhField({ name, impactMh, version, rating, expectedEffort, onStore, onDraftChange, ref }: ImpactMhFieldProps) {
   const { form, listeners, store, restore } = useTypedText({
-    text: impactMh === null ? '' : String(impactMh),
+    text: impactMh === null ? '' : plainNumber(impactMh),
     version,
     schema: riskImpactMhSchema,
     onStore: (text, seenVersion) => {

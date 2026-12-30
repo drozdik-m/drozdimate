@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import { InlineInput } from '@/components/ui/InlineEdit';
+import { formatNumber } from '@/lib/numbers';
 import { useNewRowInput } from '../hooks/useNewRowInput';
 import { checkPasted, textsOfLines, type TextListLimits } from '../textList/pastedLines';
 import styles from './NewTextRow.module.scss';
@@ -45,7 +46,7 @@ export function NewTextRow({ label, placeholder, plural, schema, limits, count, 
       setError(undefined);
       onAdd(checked.texts, checked.tooLong);
     } else {
-      setError(`A project can have at most ${limits.maxCount} ${plural}.${checked.left > 0 ? ` You can still add ${checked.left}.` : ''}`);
+      setError(`A project can have at most ${formatNumber(limits.maxCount)} ${plural}.${checked.left > 0 ? ` You can still add ${formatNumber(checked.left)}.` : ''}`);
     }
   };
 

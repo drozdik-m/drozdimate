@@ -3,6 +3,7 @@ import { Check, ChevronDown } from 'lucide-react';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/Button';
 import { cx } from '@/lib/cx';
+import { formatNumber } from '@/lib/numbers';
 import styles from './ComboboxField.module.scss';
 import { Field } from './Field';
 import fieldStyles from './Field.module.scss';
@@ -161,9 +162,9 @@ export function ComboboxField({
               </Combobox.List>
               <Combobox.Status className={styles.Status}>
                 {matches.length > maxShown ? (
-                  `${maxShown} of ${matches.length} shown. Type more to narrow the list.`
+                  `${formatNumber(maxShown)} of ${formatNumber(matches.length)} shown. Type more to narrow the list.`
                 ) : (
-                  matches.length > 0 && <span className={fieldStyles.SrOnly}>{matches.length === 1 ? '1 result' : `${matches.length} results`}</span>
+                  matches.length > 0 && <span className={fieldStyles.SrOnly}>{matches.length === 1 ? '1 result' : `${formatNumber(matches.length)} results`}</span>
                 )}
               </Combobox.Status>
             </Combobox.Popup>

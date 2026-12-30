@@ -103,6 +103,10 @@ export interface StandoutWorkItem extends Standout {
   name: string;
   /** Such as "Integrations › Billing system" */
   place: string;
+  /** The optimistic and the pessimistic number, for the bar */
+  min: number;
+  max: number;
+  /** Between them */
   gap: number;
 }
 
@@ -153,7 +157,6 @@ export interface SummaryBoundary {
   id: string | undefined;
   type: BoundaryType;
   text: string;
-  description: string;
   hasOutdatedSource: boolean;
 }
 
@@ -276,6 +279,8 @@ export function workItemsThatStandOut(
           id: idOf(item.id),
           name: item.name,
           place,
+          min: estimate.optimistic,
+          max: estimate.pessimistic,
           gap,
           expected: expectedEffort(estimate),
           shareOfProject: (gap / projectEffort) * 100,
@@ -341,12 +346,11 @@ export function reserveSummaryOf(risks: readonly Risk[], projectEffort: number |
 /** The boundaries as the page lists them. Without the documents, no source is marked as outdated */
 export function boundariesOf(boundaries: readonly Boundary[], documents: readonly ProjectDocumentListItem[] | undefined, idOf: IdOf): SummaryBoundary[] {
   const sourceOf = sourcesIn(documents);
-  return boundaries.map(({ id, type, text, description, sourceDocumentId }) => ({
+  return boundaries.map(({ id, type, text, sourceDocumentId }) => ({
     key: id,
     id: idOf(id),
     type,
     text,
-    description,
     hasOutdatedSource: sourceOf(sourceDocumentId)?.outdated ?? false,
   }));
 }

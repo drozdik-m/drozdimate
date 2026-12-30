@@ -172,14 +172,16 @@ describe('totalWorkItems with the estimates of the Test Project', () => {
     return [...list.values()];
   });
   const result = totalWorkItems(items);
-  const shown = (expected: number, isEstimated: boolean) => (isEstimated ? expectedText(expected) : 'nothing estimated');
+  // The document is older than the separators of feature 016
+  const withoutSeparators = (text: string) => text.replace(/,/g, '');
+  const shown = (expected: number, isEstimated: boolean) => (isEstimated ? withoutSeparators(expectedText(expected)) : 'nothing estimated');
 
   it.each(totals)('%s: %s leaves, %s not estimated, %s expected, %s', (name, leaves, missing, expected, range) => {
     const total = name === 'Project' ? result.project : result.areas.get(name);
 
     expect(total).toMatchObject({ leafCount: Number(leaves), missingCount: Number(missing) });
     expect(shown(total?.expected ?? 0, leaves !== missing)).toBe(expected);
-    expect(total?.range ? rangeText(total.expected, total.range) : '').toBe(range);
+    expect(total?.range ? withoutSeparators(rangeText(total.expected, total.range)) : '').toBe(range);
   });
 
   it.each([

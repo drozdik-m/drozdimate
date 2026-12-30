@@ -1,3 +1,4 @@
+import { formatNumber } from '@/lib/numbers';
 import type { WorkItem } from '../api';
 import { withDeletedNeighbors } from '../changes/pendingChange';
 
@@ -27,5 +28,5 @@ export function describeDeleted(subtree: readonly WorkItem[]): string {
   if (below <= 0) {
     return name;
   }
-  return `${name} and ${below} ${below === 1 ? 'item' : 'items'} under it`;
+  return `${name} and ${formatNumber(below)} ${below === 1 ? 'item' : 'items'} under it`;
 }

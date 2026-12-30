@@ -1,6 +1,7 @@
 import { Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Menu, MenuItem } from '@/components/ui/Menu';
+import { formatNumber } from '@/lib/numbers';
 
 export interface UndoEntry {
   id: string;
@@ -25,7 +26,7 @@ export function UndoDeleteMenu({ entries, onUndo }: UndoDeleteMenuProps) {
       actionsMoveFocus
       trigger={
         <Button variant="secondary" size="sm" iconStart={<Undo2 />} disabled={entries.length === 0} focusableWhenDisabled>
-          Undo delete{entries.length > 0 && ` (${entries.length})`}
+          Undo delete{entries.length > 0 && ` (${formatNumber(entries.length)})`}
         </Button>
       }
     >

@@ -1,6 +1,6 @@
 import { Prose } from '@/components/ui/Prose';
 import { SettingsLink } from '../components/SettingsLink';
-import type { SettingsInUse } from './effort';
+import { settingsText, type SettingsInUse } from './effort';
 import type { EstimateField } from './estimate';
 
 // The exact notes of specs/008-pert-estimates/settings-texts.md, opened from the (i) icons in Work items (FR-038).
@@ -64,7 +64,7 @@ export interface TotalNoteProps {
 }
 
 /** What a total and its range mean, and which settings are in use */
-export function TotalNote({ of, projectId, settings: { correlation, spreadDivisor, rangeConfidence } }: TotalNoteProps) {
+export function TotalNote({ of, projectId, settings }: TotalNoteProps) {
   return (
     <Prose size="sm">
       <p>The expected effort of {of === 'area' ? 'this area' : 'the project'}, and the target range.</p>
@@ -73,7 +73,7 @@ export function TotalNote({ of, projectId, settings: { correlation, spreadDiviso
         <li>Items without an estimate are not included.</li>
         {of === 'project' && <li>Do not add up the ranges of areas. Surprises in different areas partly cancel out.</li>}
         <li>
-          In use: confidence {rangeConfidence} %, correlation {correlation}, spread divisor {spreadDivisor}
+          In use: {settingsText(settings)}
         </li>
       </ul>
       <p>

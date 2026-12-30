@@ -254,7 +254,7 @@ describe('User Story 5: tuning the calculation', () => {
 
     expect(correlation()).toHaveValue('0.2');
     expect(divisor()).toHaveValue('6');
-    expect(screen.getByRole('radio', { name: '80 %' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: /^80\s%$/ })).toBeChecked();
     expect(save()).toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -262,7 +262,7 @@ describe('User Story 5: tuning the calculation', () => {
     const { fake } = await openPage('Estimation');
     await retype(correlation(), '0,4');
     await retype(divisor(), '2.6');
-    await userEvent.click(screen.getByRole('radio', { name: '95 %' }));
+    await userEvent.click(screen.getByRole('radio', { name: /^95\s%$/ }));
     await userEvent.click(save());
 
     expect(await screen.findByText('Estimation settings saved')).toBeInTheDocument();
@@ -347,7 +347,7 @@ describe('User Story 5: tuning the calculation', () => {
     expect(screen.getAllByText(/^25\.0 MH/)).toHaveLength(2);
 
     goTo(addressOf('Estimation'));
-    await userEvent.click(await screen.findByRole('radio', { name: '95 %' }));
+    await userEvent.click(await screen.findByRole('radio', { name: /^95\s%$/ }));
     await userEvent.click(save());
     await screen.findByText('Estimation settings saved');
     await goToSection('Work items');
@@ -384,6 +384,16 @@ describe('Feature 013: the warranty', () => {
     goTo(addressOf('Warranty'));
     await pageHeading('Warranty');
     expect(warranty()).toHaveValue('30');
+  });
+
+  it.each(['2,5', '1,000', '20.0'])('does not store "%s", and says what is allowed', async (text) => {
+    const { fake } = await openPage('Warranty');
+    await retype(warranty(), text);
+    await userEvent.click(save());
+
+    expect(await screen.findByText('The warranty must be a whole number from 0 to 100.')).toBeInTheDocument();
+    expect(warranty()).toHaveValue(text);
+    expect(fake.state.warranties).toEqual([]);
   });
 
   it('asks before leaving when only the warranty is changed', async () => {

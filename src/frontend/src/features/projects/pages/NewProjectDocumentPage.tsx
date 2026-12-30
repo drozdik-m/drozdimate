@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { ApiError } from '@/lib/api/errors';
+import { formatNumber } from '@/lib/numbers';
 import { projectDocumentsQuery } from '../api';
 import { ProjectDocumentForm } from '../components/ProjectDocumentForm';
 import { useHoldSession } from '../hooks/useHoldSession';
@@ -48,7 +49,7 @@ export function NewProjectDocumentPage({ projectId }: NewProjectDocumentPageProp
           </ButtonLink>
         }
       >
-        <p>A project can have at most {maxDocuments} documents.</p>
+        <p>A project can have at most {formatNumber(maxDocuments)} documents.</p>
       </EmptyState>
     );
   }

@@ -8,6 +8,7 @@ import { Link } from '@/components/ui/Link';
 import { SortableList, type SortableMove } from '@/components/ui/SortableList';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError } from '@/lib/api/errors';
+import { formatNumber } from '@/lib/numbers';
 import { fetchProjectContext, projectBoundariesQuery, projectDocumentsQuery, useMoveProjectDocument } from '../api';
 import { CopyContextButton } from '../components/CopyContextButton';
 import { ProjectDocumentRow } from '../components/ProjectDocumentRow';
@@ -97,7 +98,7 @@ export function ProjectDocumentsPage({ projectId }: ProjectDocumentsPageProps) {
                   Add document
                 </Button>
                 <p id="documents-limit" className={styles.Limit}>
-                  A project can have at most {maxDocuments} documents.
+                  A project can have at most {formatNumber(maxDocuments)} documents.
                 </p>
               </div>
             )}

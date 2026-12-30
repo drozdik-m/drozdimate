@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
 import { Prose } from '@/components/ui/Prose';
+import { formatNumber, formatPercent, withUnit } from '@/lib/numbers';
 import { SectionLink } from '../components/SectionLink';
 import { SettingsLink, type SettingsLinkProps } from '../components/SettingsLink';
-import { expectedText, type SettingsInUse } from '../estimation/effort';
+import { expectedText, settingsText, type SettingsInUse } from '../estimation/effort';
 import { bitOffPoints, onTargetPoints, riskEffortPercent, workItemGapPercent } from '../limits';
+import { riskImpacts, riskLikelihoods, type RiskScaleStep } from '../risks/riskScales';
 import { effortIn, effortWithUnit, rangeWithUnit, type EffortUnit } from './effortUnit';
 import type { FinalNumber, RiskCase, RiskRangeSummary, StandoutRisk, Standouts, StandoutWorkItem } from './projectSummary';
 import { wordFor } from './words';
@@ -34,7 +36,7 @@ export interface WithoutWarrantyNoteProps extends NumberNoteProps {
 }
 
 export function WithoutWarrantyNote({ projectId, unit, final, leafCount, missingCount, settings }: WithoutWarrantyNoteProps) {
-  const { rangeConfidence, correlation, spreadDivisor } = settings;
+  const { rangeConfidence } = settings;
   return (
     <Prose size="sm">
       <p>The expected effort of the project: the average effort, if the estimates are right.</p>
@@ -44,16 +46,16 @@ export function WithoutWarrantyNote({ projectId, unit, final, leafCount, missing
       <ul>
         {missingCount > 0 && (
           <li>
-            {missingCount} of {leafCount} work {wordFor(leafCount, 'item', 'items')} {wordFor(missingCount, 'has', 'have')} no estimate.{' '}
+            {formatNumber(missingCount)} of {formatNumber(leafCount)} work {wordFor(leafCount, 'item', 'items')} {wordFor(missingCount, 'has', 'have')} no estimate.{' '}
             {wordFor(missingCount, 'It is', 'They are')} missing from this number.
           </li>
         )}
         <li>Risks are not included.</li>
         <li>
-          The range {rangeWithUnit(unit, final.expected, final)} should hold the real effort in {rangeConfidence} of 100 such projects.
+          The range {rangeWithUnit(unit, final.expected, final)} should hold the real effort in {formatNumber(rangeConfidence)} of 100 such projects.
         </li>
         <li>
-          Settings in use: confidence {rangeConfidence} %, correlation {correlation}, spread divisor {spreadDivisor}
+          Settings in use: {settingsText(settings)}
         </li>
       </ul>
       {settingsLink(projectId, 'estimation')}
@@ -72,10 +74,10 @@ export interface WithWarrantyNoteProps extends NumberNoteProps {
 export function WithWarrantyNote({ projectId, unit, withoutWarranty, withWarranty, warranty }: WithWarrantyNoteProps) {
   return (
     <Prose size="sm">
-      <p>The effort without warranty, plus {warranty} % for fixing defects free of charge after delivery.</p>
+      <p>The effort without warranty, plus {formatPercent(warranty)} for fixing defects free of charge after delivery.</p>
       <p>
         <code>
-          {effortIn(unit, withoutWarranty.expected)} × (1 + {warranty} %) = {effortWithUnit(unit, withWarranty.expected)}
+          {effortIn(unit, withoutWarranty.expected)} × (1 + {formatPercent(warranty)}) = {effortWithUnit(unit, withWarranty.expected)}
         </code>
       </p>
       <ul>
@@ -103,17 +105,17 @@ export function RiskRangeNote({ projectId, unit, range }: RiskRangeNoteProps) {
       <p>How much more effort it could be because of risks. It is not added to the final numbers.</p>
       <ul>
         <li>
-          <strong>No risk happens</strong>: nothing is added.
+          <strong>No risk</strong>: nothing is added.
         </li>
         <li>
           <strong>On average</strong>: the risk reserve, <code>sum of (likelihood × impact){resultOf('onAverage')}</code>.
         </li>
         <li>
-          <strong>Every risk happens</strong>: <code>sum of all impacts{resultOf('allHappen')}</code>. All of them at once is very unlikely.
+          <strong>Every risk</strong>: <code>sum of all impacts{resultOf('allHappen')}</code>. All of them at once is very unlikely.
         </li>
         {range && range.notRatedCount > 0 && (
           <li>
-            {range.notRatedCount} of {range.riskCount} {wordFor(range.riskCount, 'risk', 'risks')}{' '}
+            {formatNumber(range.notRatedCount)} of {formatNumber(range.riskCount)} {wordFor(range.riskCount, 'risk', 'risks')}{' '}
             {wordFor(range.notRatedCount, 'is not rated and does', 'are not rated and do')} not count.
           </li>
         )}
@@ -142,7 +144,7 @@ export const TodoNote = () => (
     </p>
     <ul>
       <li>Targets of the areas that do not total 100 %</li>
-      <li>Areas more than {bitOffPoints} points off their target</li>
+      <li>Areas more than {formatNumber(bitOffPoints)} points off their target</li>
       <li>Work items that could blow up</li>
       <li>Medium and High risks without a response</li>
       <li>No risks at all</li>
@@ -212,13 +214,13 @@ export function TableText({ of, projectId, warranty }: TableNoteProps): ReactNod
           <p>The bar shows the share of the area, and the mark on it the target.</p>
           <ul>
             <li>
-              <strong>On target</strong>: up to {onTargetPoints} points off
+              <strong>On target</strong>: up to {formatNumber(onTargetPoints)} points off
             </li>
             <li>
-              <strong>A bit off</strong>: more than {onTargetPoints}, up to {bitOffPoints} points
+              <strong>A bit off</strong>: more than {formatNumber(onTargetPoints)}, up to {formatNumber(bitOffPoints)} points
             </li>
             <li>
-              <strong>Far off</strong>: more than {bitOffPoints} points
+              <strong>Far off</strong>: more than {formatNumber(bitOffPoints)} points
             </li>
             <li>Points are the plain difference: 20.4 % with a target of 8 % is 12.4 points over.</li>
             <li>An area is not judged when nothing in it is estimated, or when the targets do not total 100 %.</li>
@@ -233,7 +235,7 @@ export function TableText({ of, projectId, warranty }: TableNoteProps): ReactNod
     case 'warranty':
       return (
         <>
-          <p>{warranty} % of the total without warranty, in every column.</p>
+          <p>{formatPercent(warranty)} of the total without warranty, in every column.</p>
           {settingsLink(projectId, 'warranty')}
         </>
       );
@@ -264,7 +266,7 @@ export function StandoutWorkItemsNote({ unit, standouts }: StandoutWorkItemsNote
       </p>
       <ul>
         <li>
-          The gap is at least {workItemGapPercent} % of the project&apos;s expected effort
+          The gap is at least {formatPercent(workItemGapPercent)} of the project&apos;s expected effort
           {limit !== null && (
             <>
               : <strong>{effortWithUnit(unit, limit)}</strong> here
@@ -277,7 +279,7 @@ export function StandoutWorkItemsNote({ unit, standouts }: StandoutWorkItemsNote
       <p>
         {limit === null
           ? nothingCan
-          : `${entries.length} of ${checkedCount} estimated work ${wordFor(checkedCount, 'item', 'items')} ${wordFor(entries.length, 'stands', 'stand')} out.`}{' '}
+          : `${formatNumber(entries.length)} of ${formatNumber(checkedCount)} estimated work ${wordFor(checkedCount, 'item', 'items')} ${wordFor(entries.length, 'stands', 'stand')} out.`}{' '}
         The list starts with the five widest gaps. Items without an estimate cannot be checked.
       </p>
       {ownChoice}
@@ -295,7 +297,7 @@ export function StandoutRisksNote({ projectId, unit, standouts }: StandoutRisksN
   return (
     <Prose size="sm">
       <p>
-        Risks that cost the most on average. A risk stands out when its expected extra effort is at least {riskEffortPercent} % of the project&apos;s expected effort
+        Risks that cost the most on average. A risk stands out when its expected extra effort is at least {formatPercent(riskEffortPercent)} of the project&apos;s expected effort
         {limit !== null && (
           <>
             : <strong>{effortWithUnit(unit, limit)}</strong> here
@@ -309,7 +311,7 @@ export function StandoutRisksNote({ projectId, unit, standouts }: StandoutRisksN
       <p>
         {limit === null
           ? nothingCan
-          : `${entries.length} of ${checkedCount} rated ${wordFor(checkedCount, 'risk', 'risks')} ${wordFor(entries.length, 'stands', 'stand')} out.`}{' '}
+          : `${formatNumber(entries.length)} of ${formatNumber(checkedCount)} rated ${wordFor(checkedCount, 'risk', 'risks')} ${wordFor(entries.length, 'stands', 'stand')} out.`}{' '}
         The list starts with the five highest. Risks that are not rated cannot be checked.
       </p>
       <p>The limit is our choice, not a standard. It is the same in every project.</p>
@@ -325,7 +327,7 @@ export interface MatrixNoteProps extends NoteProps {
 export function MatrixNote({ projectId, notRatedCount }: MatrixNoteProps) {
   return (
     <Prose size="sm">
-      <p>Each dot is one risk. It stands in the cell picked for it in Risks.</p>
+      <p>Each dot is one risk, and a + means more than five. Each risk stands in the cell picked for it in Risks.</p>
       <ul>
         <li>
           The level and its color follow from the cell alone: likelihood × impact is less than 1 % for Low, 1 to 3 % for Medium, more than 3 % for High.
@@ -333,14 +335,31 @@ export function MatrixNote({ projectId, notRatedCount }: MatrixNoteProps) {
         <li>An impact entered in MH changes the expected extra effort, but not the cell.</li>
         {notRatedCount > 0 && (
           <li>
-            {notRatedCount} {wordFor(notRatedCount, 'risk is not rated, so it has', 'risks are not rated, so they have')} no dot.
+            {formatNumber(notRatedCount)} {wordFor(notRatedCount, 'risk is not rated, so it has', 'risks are not rated, so they have')} no dot.
           </li>
         )}
       </ul>
+      <p>Likelihood, during this project:</p>
+      <Steps steps={riskLikelihoods} />
+      <p>Impact, as a share of the expected effort:</p>
+      <Steps steps={riskImpacts} />
       {settingsLink(projectId, 'risks')}
     </Prose>
   );
 }
+
+const Steps = ({ steps }: { steps: readonly RiskScaleStep<string>[] }) => (
+  <ul>
+    {steps.map(({ value, name, percent, explanation }) => (
+      <li key={value}>
+        <strong>
+          {name}, {formatPercent(percent)}
+        </strong>
+        : {explanation}
+      </li>
+    ))}
+  </ul>
+);
 
 export interface ReservePointProps {
   unit: EffortUnit;
@@ -353,6 +372,6 @@ export interface ReservePointProps {
 /** The point that the note about the risk reserve gets on this page */
 export const ReservePoint = ({ unit, reserve, projectEffort, share }: ReservePointProps) => (
   <>
-    Here it is {effortIn(unit, reserve)} ÷ {effortIn(unit, projectEffort)} = {expectedText(share)} % of the expected effort.
+    Here it is {effortIn(unit, reserve)} ÷ {effortIn(unit, projectEffort)} = {withUnit(expectedText(share), '%')} of the expected effort.
   </>
 );

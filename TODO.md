@@ -13,13 +13,13 @@
 
 ## New features
 
-- [ ] Risks
-	- [ ] Risk list, ratings, reserve and matrix
+- [x] Risks
+	- [x] Risk list, ratings, reserve and matrix
 	- [ ] Creating risks from assumptions
 	- [ ] Work item hints
 	- [ ] Pre-mortem prompts: people, client, technology, integrations, data, legal
 - [ ] Estimate variants
-- [ ] Project summary with all the numbers and charts
+- [x] Project summary with all the numbers and charts
 - [ ] AI section with comprehensive "Copy for AI" button
 - [ ] Export to PDF or Markdown
 - [ ] Garance 20 % projektu etc.

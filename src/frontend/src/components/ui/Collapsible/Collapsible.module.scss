@@ -1,7 +1,11 @@
 @use 'mixins' as *;
 
-.Root {
+.Framed,
+.Group {
   min-inline-size: 0;
+}
+
+.Framed {
   border: var(--border-width) solid var(--color-border);
   border-radius: var(--radius-sm);
 }
@@ -52,10 +56,32 @@
   overflow-wrap: anywhere;
 }
 
+.Count {
+  margin-inline-start: var(--space-1);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-muted);
+}
+
 .Content {
   padding: var(--space-2) var(--space-2) var(--space-4);
 
   @include up(sm) {
     padding-inline: var(--space-3);
+  }
+}
+
+// The entries stand below the title, not below the arrow
+.Group {
+  .Heading {
+    font-size: var(--font-size-lg);
+  }
+
+  .Trigger {
+    padding-inline: var(--space-1);
+  }
+
+  .Content {
+    padding-block: var(--space-1) var(--space-3);
+    padding-inline: calc(var(--space-1) + var(--icon-size-md) + var(--space-2)) 0;
   }
 }

@@ -126,7 +126,7 @@ export const ConflictWithLoadLatest: Story = {
 };
 
 export const Draft: Story = {
-  args: { area: undefined, draft: { id: 'draft-1', values: { name: '', description: '', targetWorkloadShare: 0 } }, autoFocusName: true },
+  args: { area: undefined, draft: { id: 'draft-1', values: { name: '', description: '', targetWorkloadShare: '0' } }, autoFocusName: true },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('textbox', { name: 'Name of new area' })).toHaveFocus();
     await expect(canvas.getByRole('button', { name: 'Discard new area' })).toBeVisible();
@@ -138,7 +138,7 @@ export const Draft: Story = {
 export const DeletedBySomeoneElse: Story = {
   args: {
     area: undefined,
-    draft: { id: 'design', values: { name: 'Design and UX', description: design.description, targetWorkloadShare: 15 }, deletedElsewhere: true },
+    draft: { id: 'design', values: { name: 'Design and UX', description: design.description, targetWorkloadShare: '15' }, deletedElsewhere: true },
   },
 };
 

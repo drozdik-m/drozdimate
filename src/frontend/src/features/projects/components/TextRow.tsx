@@ -7,6 +7,7 @@ import { Menu, MenuItem } from '@/components/ui/Menu';
 import { InfoTrigger, Popover } from '@/components/ui/Popover';
 import { SortableTree } from '@/components/ui/SortableTree';
 import { cx } from '@/lib/cx';
+import { formatNumber } from '@/lib/numbers';
 import { toSingleLine } from '../schemas';
 import type { TextField, TextStatus } from '../textList/pendingTexts';
 import { partOf, shortText } from '../textList/shortText';
@@ -218,15 +219,15 @@ export function TextRow<Item extends TextItem, Field extends string>({
         <RowProblem>
           <p>
             <strong>
-              These {status.uncertain.count} {kind.plural} may not be saved.
+              These {formatNumber(status.uncertain.count)} {kind.plural} may not be saved.
             </strong>{' '}
             {status.textFailure?.message}
           </p>
           <Button size="sm" variant="secondary" onClick={() => actions.onRetry(id, 'text')}>
-            Retry all {status.uncertain.count}
+            Retry all {formatNumber(status.uncertain.count)}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => actions.onDiscard(id, 'text')}>
-            Discard all {status.uncertain.count}
+            Discard all {formatNumber(status.uncertain.count)}
           </Button>
         </RowProblem>
       )}

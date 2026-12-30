@@ -1,3 +1,4 @@
+import { plainNumber } from '@/lib/numbers';
 import { testProject } from '@/test/testProject';
 import type { ProjectAreas, Risk, ThreePointEstimate, WorkItem } from '../api';
 import { defaultEstimation } from '../limits';
@@ -16,8 +17,8 @@ export function areasWith(...targets: number[]): ProjectAreas {
     shareTotal,
     sharesComplete: shareTotal === 100,
     items: targets.map((targetWorkloadShare, index) => ({
-      id: `area-${index + 1}`,
-      name: `Area ${index + 1}`,
+      id: `area-${plainNumber(index + 1)}`,
+      name: `Area ${plainNumber(index + 1)}`,
       description: '',
       targetWorkloadShare,
       position: index + 1,
@@ -44,7 +45,7 @@ export const workItem = (name: string, numbers: Numbers | null, values: Partial<
 });
 
 /** An item without a gap */
-export const exactly = (effort: number, values?: Partial<WorkItem>): WorkItem => workItem(`Exactly ${effort}`, [effort, effort, effort], values);
+export const exactly = (effort: number, values?: Partial<WorkItem>): WorkItem => workItem(`Exactly ${plainNumber(effort)}`, [effort, effort, effort], values);
 
 /** A risk whose id is its text */
 export const riskOf = (text: string, cell: readonly [RiskLikelihood, RiskImpact] | null, values: Partial<Risk> = {}): Risk => ({

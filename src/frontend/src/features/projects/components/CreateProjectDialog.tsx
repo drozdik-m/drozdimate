@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { AlertDialog } from '@/components/ui/AlertDialog';
 import { ApiError } from '@/lib/api/errors';
 import { setServerFieldErrors, toFieldErrors, useAppForm } from '@/lib/forms';
+import { formatNumber } from '@/lib/numbers';
 import { useCreateProject } from '../api';
 import { nameMaxLength } from '../limits';
 import { projectNameFormSchema } from '../schemas';
@@ -68,7 +69,7 @@ export function CreateProjectDialog({ open, onOpenChange }: CreateProjectDialogP
                 label="Name"
                 required
                 autoComplete="off"
-                description={`Up to ${nameMaxLength} characters. You can change it later.`}
+                description={`Up to ${formatNumber(nameMaxLength)} characters. You can change it later.`}
               />
             )}
           </form.AppField>

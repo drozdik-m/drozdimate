@@ -1,3 +1,4 @@
+using System.Globalization;
 using MartinDrozdik.DDD.Templates;
 using MartinDrozdik.DDD.Texts;
 
@@ -25,7 +26,7 @@ public sealed class WorkItemDescription(CheckedText<WorkItemDescription> text)
 
     /// <inheritdoc />
     public static TextRules Rules { get; } = TextRules.For(nameof(ProjectWorkItem.Description))
-        .MaxLength(ValueMaxLength).WithCode(TooLongErrorCode).WithMessage($"A work item description cannot be longer than {ValueMaxLength} characters.");
+        .MaxLength(ValueMaxLength).WithCode(TooLongErrorCode).WithMessage(string.Create(CultureInfo.InvariantCulture, $"A work item description cannot be longer than {ValueMaxLength:N0} characters."));
 
     /// <inheritdoc />
     static WorkItemDescription ITextValueObject<WorkItemDescription>.New(CheckedText<WorkItemDescription> text) => new(text);

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { InfoTrigger, Popover } from '@/components/ui/Popover';
 import { cx } from '@/lib/cx';
+import { formatNumber, formatPercent, withUnit } from '@/lib/numbers';
 import { expectedText, rangeText, type EffortRange } from '../estimation/effort';
 import styles from './EffortSummary.module.scss';
 
@@ -38,13 +39,14 @@ export function EffortSummary({ kind, name, leafCount, missingCount, expected, r
     );
   }
 
-  const rangeAt = range && `${rangeText(expected, range)} MH${confidence === undefined ? '' : ` at ${confidence} %`}`;
-  const missing = missingCount > 0 && `${missingCount} of ${leafCount} not estimated`;
+  const rangeAt = range && `${withUnit(rangeText(expected, range), 'MH')}${confidence === undefined ? '' : ` at ${formatPercent(confidence)}`}`;
+  const missing = missingCount > 0 && `${formatNumber(missingCount)} of ${formatNumber(leafCount)} not estimated`;
 
   return (
     <div className={cx(styles.Root, kind === 'area' && styles.area)}>
       <span className={styles.Expected}>
-        {expectedText(expected)} MH<span className={cx(kind === 'area' && styles.SrOnly)}> expected</span>
+        {withUnit(expectedText(expected), 'MH')}
+        <span className={cx(kind === 'area' && styles.SrOnly)}> expected</span>
       </span>
       {info}
       {(rangeAt || missing) && (

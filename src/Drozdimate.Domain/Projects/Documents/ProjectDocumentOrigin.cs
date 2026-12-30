@@ -1,3 +1,4 @@
+using System.Globalization;
 using MartinDrozdik.DDD.Templates;
 using MartinDrozdik.DDD.Texts;
 
@@ -32,7 +33,7 @@ public sealed class ProjectDocumentOrigin(CheckedText<ProjectDocumentOrigin> tex
     public static TextRules Rules { get; } = TextRules.For(nameof(ProjectDocument.Origin))
         .Trim()
         .Must(LineBreaks.AreMissingIn, "An origin must be on one line.").WithCode(NotOneLineErrorCode)
-        .MaxLength(ValueMaxLength).WithCode(TooLongErrorCode).WithMessage($"An origin cannot be longer than {ValueMaxLength} characters.");
+        .MaxLength(ValueMaxLength).WithCode(TooLongErrorCode).WithMessage(string.Create(CultureInfo.InvariantCulture, $"An origin cannot be longer than {ValueMaxLength:N0} characters."));
 
     /// <inheritdoc />
     static ProjectDocumentOrigin ITextValueObject<ProjectDocumentOrigin>.New(CheckedText<ProjectDocumentOrigin> text) => new(text);

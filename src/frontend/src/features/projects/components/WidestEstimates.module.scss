@@ -1,0 +1,109 @@
+@use 'mixins' as *;
+
+// A block first: the work item, then the number that counts, the bar and the expected effort
+.Row {
+  grid-template-areas:
+    'item item'
+    'gap share'
+    'range range'
+    'expected expected';
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+
+  @include container-up(md) {
+    grid-template-areas: 'item range expected gap share';
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 6.5rem 5.5rem 7rem;
+  }
+}
+
+.Item {
+  grid-area: item;
+}
+
+.Range {
+  grid-area: range;
+}
+
+.Expected {
+  grid-area: expected;
+}
+
+.Gap {
+  grid-area: gap;
+}
+
+.Share {
+  grid-area: share;
+}
+
+.Name {
+  font-weight: var(--font-weight-medium);
+}
+
+.Place {
+  display: block;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-muted);
+}
+
+// Starts at 0 and ends at the largest number of the table.
+// In a block the numbers stand above it, because large ones would leave no room for it on a phone
+.Bar {
+  position: relative;
+  display: block;
+  padding-block-end: calc(var(--space-5) + var(--space-1));
+
+  @include container-up(md) {
+    block-size: var(--space-5);
+    padding: 0;
+
+    // Room for a number on each side
+    margin-inline: calc(var(--room) + var(--space-2));
+    font-size: var(--font-size-sm);
+    line-height: var(--space-5);
+    color: var(--color-text-muted);
+  }
+
+  &::before {
+    position: absolute;
+    inset-block-end: var(--space-1);
+    inset-inline: var(--min) calc(100% - var(--max));
+    box-sizing: border-box;
+    block-size: calc(var(--space-5) - 2 * var(--space-1));
+    content: '';
+    background-color: var(--color-risk-medium);
+    border: var(--border-width) solid var(--color-border);
+  }
+
+  &::after {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: calc(var(--expected) - var(--border-width));
+    inline-size: calc(2 * var(--border-width));
+    block-size: var(--space-5);
+    content: '';
+    background-color: var(--color-text);
+  }
+}
+
+.Min,
+.Max {
+  @include container-up(md) {
+    position: absolute;
+    white-space: nowrap;
+  }
+}
+
+.Min {
+  inset-inline-end: calc(100% - var(--min) + var(--space-2));
+}
+
+.Max {
+  inset-inline-start: calc(var(--max) + var(--space-2));
+}
+
+.To {
+  @include container-up(md) {
+    @include visually-hidden;
+  }
+}

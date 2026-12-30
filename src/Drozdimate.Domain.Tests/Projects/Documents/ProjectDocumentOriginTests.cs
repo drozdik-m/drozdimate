@@ -60,7 +60,7 @@ public class ProjectDocumentOriginTests
 
         // Assert
         Assert.Equal(ProjectDocumentOrigin.TooLongErrorCode, exception.Code?.Key);
-        Assert.True(exception.DetailsDictionary.ContainsKey(nameof(ProjectDocument.Origin)));
+        Assert.Equal(["An origin cannot be longer than 1,000 characters."], exception.DetailsDictionary[nameof(ProjectDocument.Origin)]);
     }
 
     [Fact]

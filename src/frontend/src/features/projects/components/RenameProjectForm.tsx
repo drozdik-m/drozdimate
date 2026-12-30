@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError } from '@/lib/api/errors';
 import { setServerFieldErrors, toFieldErrors, useAppForm } from '@/lib/forms';
+import { formatNumber } from '@/lib/numbers';
 import { isProjectGone, projectKeys, projectQuery, useRenameProject, type Project } from '../api';
 import { nameMaxLength } from '../limits';
 import { projectNameFormSchema } from '../schemas';
@@ -78,7 +79,7 @@ export function RenameProjectForm({ project, onDirtyChange }: RenameProjectFormP
     >
       <form.AppField name="name">
         {(field) => (
-          <field.TextField label="Project name" required autoComplete="off" description={`Up to ${nameMaxLength} characters.`} />
+          <field.TextField label="Project name" required autoComplete="off" description={`Up to ${formatNumber(nameMaxLength)} characters.`} />
         )}
       </form.AppField>
 

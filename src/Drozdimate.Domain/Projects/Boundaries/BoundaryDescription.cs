@@ -1,3 +1,4 @@
+using System.Globalization;
 using MartinDrozdik.DDD.Templates;
 using MartinDrozdik.DDD.Texts;
 
@@ -25,7 +26,7 @@ public sealed class BoundaryDescription(CheckedText<BoundaryDescription> text)
 
     /// <inheritdoc />
     public static TextRules Rules { get; } = TextRules.For(nameof(ProjectBoundary.Description))
-        .MaxLength(ValueMaxLength).WithCode(TooLongErrorCode).WithMessage($"The description of a boundary cannot be longer than {ValueMaxLength} characters.");
+        .MaxLength(ValueMaxLength).WithCode(TooLongErrorCode).WithMessage(string.Create(CultureInfo.InvariantCulture, $"The description of a boundary cannot be longer than {ValueMaxLength:N0} characters."));
 
     /// <inheritdoc />
     static BoundaryDescription ITextValueObject<BoundaryDescription>.New(CheckedText<BoundaryDescription> text) => new(text);

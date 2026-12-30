@@ -1,10 +1,34 @@
 @use 'mixins' as *;
+@use 'breakpoints' as *;
 
 .Root {
   display: grid;
-  gap: var(--space-3);
-  justify-items: start;
+  gap: var(--space-4);
   min-inline-size: 0;
+  container-type: inline-size;
+}
+
+.Columns {
+  display: grid;
+  gap: var(--space-5);
+
+  // Both sides are as high as the higher one
+  > * {
+    min-inline-size: 0;
+  }
+}
+
+.WithAside {
+  @include container-up(md) {
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+  }
+}
+
+.Below {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
 }
 
 // The only raised box among the parts, so the answer stands out from its reasons.
@@ -14,7 +38,7 @@
 
   box-sizing: border-box;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
   gap: var(--border-width);
   inline-size: 100%;
   margin: 0;
@@ -54,8 +78,4 @@
   margin-block-start: var(--space-1);
   font-variant-numeric: tabular-nums;
   color: var(--color-text-muted);
-}
-
-.Risks {
-  font-weight: var(--font-weight-medium);
 }

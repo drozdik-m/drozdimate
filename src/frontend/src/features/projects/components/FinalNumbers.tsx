@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { InlineError } from '@/components/ui/InlineError';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { cx } from '@/lib/cx';
+import { formatNumber, formatPercent } from '@/lib/numbers';
 import type { Loadable } from '../api/loadable';
 import type { SettingsInUse } from '../estimation/effort';
 import { effortIn, rangeWithUnit, unitNames, type EffortUnit } from '../summary/effortUnit';
@@ -9,6 +11,7 @@ import type { EstimateSummary, FinalNumber } from '../summary/projectSummary';
 import { wordFor } from '../summary/words';
 import { InfoNote } from './InfoNote';
 import { NothingYet } from './NothingYet';
+import { PartLink } from './PartLink';
 import { Remark } from './Remark';
 import styles from './FinalNumbers.module.scss';
 
@@ -21,20 +24,28 @@ export interface FinalNumbersProps {
   warranty: number;
   /** Decides where the next step leads while there are no work items. Left out while it is not known */
   hasAreas?: boolean;
+  /** What stands beside the numbers on a wide screen, else below them. Left out while there is nothing to add up */
+  aside?: ReactNode;
 }
 
-/** The two numbers for the client: the expected effort without and with warranty, each with its range (015 FR-010) */
-export function FinalNumbers({ projectId, unit, estimate, settings, warranty, hasAreas }: FinalNumbersProps) {
+/** The two numbers for the client: the expected effort without and with warranty, each with its range (015 FR-010, 016 FR-013) */
+export function FinalNumbers({ projectId, unit, estimate, settings, warranty, hasAreas, aside }: FinalNumbersProps) {
   if (estimate.state === 'loading') {
-    return <LoadingState label="Calculating the final numbers…" />;
+    return (
+      <Layout aside={aside}>
+        <LoadingState label="Calculating the final numbers…" />
+      </Layout>
+    );
   }
   if (estimate.state === 'failed') {
     return (
-      <InlineError
-        message="The work items could not be loaded, so the final numbers are not known."
-        onRetry={estimate.onRetry}
-        retrying={estimate.retrying}
-      />
+      <Layout aside={aside}>
+        <InlineError
+          message="The work items could not be loaded, so the final numbers are not known."
+          onRetry={estimate.onRetry}
+          retrying={estimate.retrying}
+        />
+      </Layout>
     );
   }
 
@@ -61,7 +72,22 @@ export function FinalNumbers({ projectId, unit, estimate, settings, warranty, ha
   const { withoutWarranty, withWarranty } = final;
   const confidence = settings.rangeConfidence;
   return (
-    <div className={styles.Root}>
+    <Layout
+      aside={aside}
+      below={
+        <>
+          {missingCount > 0 && (
+            <Remark>
+              {formatNumber(missingCount)} of {formatNumber(leafCount)} work {wordFor(leafCount, 'item', 'items')} {wordFor(missingCount, 'is', 'are')} not estimated, see{' '}
+              <PartLink projectId={projectId} part="to-do">
+                to-do
+              </PartLink>
+            </Remark>
+          )}
+          <p>Risks are not included.</p>
+        </>
+      }
+    >
       <dl className={styles.Numbers}>
         <Final name="Without warranty" unit={unit} number={withoutWarranty} confidence={confidence}>
           <WithoutWarrantyNote
@@ -73,16 +99,22 @@ export function FinalNumbers({ projectId, unit, estimate, settings, warranty, ha
             settings={settings}
           />
         </Final>
-        <Final name={`With warranty of ${warranty} %`} unit={unit} number={withWarranty} confidence={confidence}>
+        <Final name={`With warranty of ${formatPercent(warranty)}`} unit={unit} number={withWarranty} confidence={confidence}>
           <WithWarrantyNote projectId={projectId} unit={unit} withoutWarranty={withoutWarranty} withWarranty={withWarranty} warranty={warranty} />
         </Final>
       </dl>
-      <p className={styles.Risks}>Risks are not included.</p>
-      {missingCount > 0 && (
-        <Remark>
-          {missingCount} of {leafCount} work {wordFor(leafCount, 'item', 'items')} {wordFor(missingCount, 'is', 'are')} not estimated, so the numbers are too low.
-        </Remark>
-      )}
+    </Layout>
+  );
+}
+
+function Layout({ aside, below, children }: { aside: ReactNode; below?: ReactNode; children: ReactNode }) {
+  return (
+    <div className={styles.Root}>
+      <div className={cx(styles.Columns, Boolean(aside) && styles.WithAside)}>
+        {children}
+        {aside}
+      </div>
+      {below && <div className={styles.Below}>{below}</div>}
     </div>
   );
 }
@@ -101,13 +133,14 @@ function Final({ name, unit, number, confidence, children }: FinalProps) {
     <div className={styles.Final}>
       <dt className={styles.Name}>
         {name}
-        <InfoNote label={`About the number ${name.charAt(0).toLowerCase()}${name.slice(1)}`}>{children}</InfoNote>
+        {/* A name has normal spaces, so it can be searched for */}
+        <InfoNote label={`About the number ${name.charAt(0).toLowerCase()}${name.slice(1).replace(/\u00a0/g, ' ')}`}>{children}</InfoNote>
       </dt>
       <dd className={styles.Number}>
         {effortIn(unit, number.expected)} <span className={styles.Unit}>{unitNames[unit]}</span>
       </dd>
       <dd className={styles.Range}>
-        {rangeWithUnit(unit, number.expected, number)} at {confidence} %
+        {rangeWithUnit(unit, number.expected, number)} at {formatPercent(confidence)}
       </dd>
     </div>
   );

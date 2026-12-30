@@ -432,7 +432,7 @@ describe('editing a document', () => {
 
     await click('Save');
 
-    expect(await screen.findByText('The content of a document cannot be longer than 200000 characters.')).toBeInTheDocument();
+    expect(await screen.findByText('The content of a document cannot be longer than 200,000 characters.')).toBeInTheDocument();
     expect((await contentField()).value).toHaveLength(200_001);
     expect(fake.state.sent).toEqual([]);
   });

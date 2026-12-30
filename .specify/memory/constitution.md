@@ -928,6 +928,16 @@ Visual rules:
 - The defaults stand in the server's `*Limits` and are repeated in the feature's `limits.ts`.
 - Values without a default, such as the project name, and pages for reading only are exempt from "Use default".
 
+### Numbers
+
+- A number for a reader MUST be shown with `formatNumber` of `src/lib/numbers`, directly or through a
+  function that knows its decimals, such as those in `effort.ts`. The language of the app decides
+  about separators, never the browser.
+- An input field for a number shows it without thousands separators, and reads typed text with
+  `parseDecimal`. A number that is typed with thousands separators is refused, never corrected.
+- Lint reports every other way to turn a number into text. Numbers that are not for readers, such as
+  ids and CSS values, use `plainNumber`.
+
 ### Frontend tests
 
 - Vitest with React Testing Library and user-event; MSW mocks the API at the network level.
@@ -968,6 +978,8 @@ Constitution Check for every plan:
 - [ ] Styles and tokens use relative units only; no `px` anywhere in styles.
 - [ ] Every new page declares its breadcrumb; the plan lists text, icon and parent.
 - [ ] Every new project setting has a settings page with "Use default"; the plan names the page and the default.
+- [ ] Numbers for readers have the shared number format; new number fields read typed text with
+      `parseDecimal`.
 - [ ] Frontend uses generated API types, TanStack Query, no `any`, no business rules in components.
 - [ ] Open decisions are listed as questions for the user, not assumed.
 
@@ -983,4 +995,4 @@ Constitution Check for every plan:
   principle, explains why, and the user approves it.
 - Reviews (human or `/code-review`) check changes against these principles.
 
-**Version**: 1.10.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-29
+**Version**: 1.11.0 | **Ratified**: 2026-12-17 | **Last Amended**: 2026-12-30

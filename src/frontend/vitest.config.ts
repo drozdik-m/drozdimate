@@ -8,8 +8,8 @@ import viteConfig from './vite.config.ts';
 export default mergeConfig(
   viteConfig,
   defineConfig({
-    // keycloakTheme.test.ts reads the Keycloak theme CSS and texts.test.tsx, riskTexts.test.tsx and notes.test.tsx the texts of their specs; all live outside the frontend folder
-    server: { fs: { allow: ['.', '../Drozdimate.AppHost/keycloak/themes', '../../specs/008-pert-estimates', '../../specs/012-project-risks', '../../specs/015-project-summary'] } },
+    // keycloakTheme.test.ts reads the Keycloak theme CSS and texts.test.tsx, riskTexts.test.tsx, notes.test.tsx and todos.test.ts the texts of their specs; all live outside the frontend folder
+    server: { fs: { allow: ['.', '../Drozdimate.AppHost/keycloak/themes', '../../specs/008-pert-estimates', '../../specs/012-project-risks', '../../specs/015-project-summary', '../../specs/016-readable-summary'] } },
     test: {
       projects: [
         {
@@ -18,7 +18,7 @@ export default mergeConfig(
             name: 'unit',
             environment: 'jsdom',
             setupFiles: ['src/test/setup.ts'],
-            include: ['src/**/*.test.{ts,tsx}'],
+            include: ['src/**/*.test.{ts,tsx}', 'eslint/**/*.test.ts'],
             // Vitest blanks CSS outside this list: modules need real class names, token tests read ?raw sources
             css: {
               include: [/\.module\.scss$/, /\/styles\/tokens\/.+\.scss/, /\/keycloak\/themes\/.+\.css/],
@@ -41,7 +41,6 @@ export default mergeConfig(
               '@base-ui/react/input',
               '@base-ui/react/menu',
               '@base-ui/react/merge-props',
-              '@base-ui/react/number-field',
               '@base-ui/react/popover',
               '@base-ui/react/radio',
               '@base-ui/react/radio-group',

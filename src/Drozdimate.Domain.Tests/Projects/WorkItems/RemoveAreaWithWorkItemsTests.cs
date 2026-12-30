@@ -48,6 +48,21 @@ public class RemoveAreaWithWorkItemsTests
     }
 
     [Fact]
+    public void The_refusal_names_the_number_of_items_with_separators()
+    {
+        // Arrange
+        var tree = new WorkItemTree();
+        tree.FillUpTo(1_000);
+        var area = tree.Project.Areas.Last();
+
+        // Act
+        var exception = Assert.Throws<BusinessConflictException>(() => tree.Project.RemoveArea(area.Id, area.ConcurrencyToken, expectedWorkItemCount: 0));
+
+        // Assert
+        Assert.Equal("The area now has 1,000 work items.", exception.Message);
+    }
+
+    [Fact]
     public void Deleting_an_area_without_items_changes_the_structure_version_too()
     {
         // Arrange

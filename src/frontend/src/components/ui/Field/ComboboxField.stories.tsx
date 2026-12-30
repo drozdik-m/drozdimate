@@ -97,7 +97,7 @@ export const ThousandOptions: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole('combobox'));
     await expect(within(await listOf(canvasElement)).getAllByRole('option')).toHaveLength(50);
-    await expect(within(canvasElement.ownerDocument.body).getByText(/50 of 1000 shown/)).toBeVisible();
+    await expect(within(canvasElement.ownerDocument.body).getByText(/50 of 1,000 shown/)).toBeVisible();
     await userEvent.keyboard('item 777');
     await waitFor(() => expect(within(canvasElement.ownerDocument.body).getAllByRole('option')).toHaveLength(1));
   },

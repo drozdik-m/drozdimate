@@ -1,6 +1,6 @@
+import { formatNumber, parseDecimal, plainNumber, separatorsMessage } from '@/lib/numbers';
 import type { ThreePointEstimate } from '../api';
 import { effortMax, effortMaxDecimals, effortMin } from '../limits';
-import { parseDecimal } from './parseDecimal';
 
 /** The numbers of an estimate in the order people read and enter them, from the lowest to the highest */
 export const estimateFields = ['optimistic', 'mostLikely', 'pessimistic'] as const;
@@ -30,9 +30,9 @@ export type EstimateReading =
 /** The texts an estimate is edited from; empty ones without an estimate */
 export function toEstimateTexts(estimate: ThreePointEstimate | null): EstimateTexts {
   return {
-    optimistic: estimate ? String(estimate.optimistic) : '',
-    mostLikely: estimate ? String(estimate.mostLikely) : '',
-    pessimistic: estimate ? String(estimate.pessimistic) : '',
+    optimistic: estimate ? plainNumber(estimate.optimistic) : '',
+    mostLikely: estimate ? plainNumber(estimate.mostLikely) : '',
+    pessimistic: estimate ? plainNumber(estimate.pessimistic) : '',
   };
 }
 
@@ -64,13 +64,16 @@ export function readEstimate(texts: EstimateTexts, stored: ThreePointEstimate | 
     const parsed = parseDecimal(texts[field], effortMaxDecimals);
     if ('value' in parsed) {
       if (parsed.value < effortMin || parsed.value > effortMax) {
-        return invalid(field, `An effort must be from ${effortMin} to ${effortMax.toLocaleString('en')} man-hours.`);
+        return invalid(field, `An effort must be from ${formatNumber(effortMin)} to ${formatNumber(effortMax)} man-hours.`);
+      }
+      if ('problem' in parsed) {
+        return invalid(field, separatorsMessage(parsed.value));
       }
       values[field] = parsed.value;
     } else if (parsed.problem === 'empty') {
       missing.push(field);
     } else if (parsed.problem === 'tooManyDecimals') {
-      return invalid(field, `An effort can have at most ${effortMaxDecimals} decimal places.`);
+      return invalid(field, `An effort can have at most ${formatNumber(effortMaxDecimals)} decimal places.`);
     } else {
       return invalid(field, `Enter the ${nameOf(field)} effort as a plain number, such as 2 or 0.5.`);
     }
@@ -89,7 +92,7 @@ export function readEstimate(texts: EstimateTexts, stored: ThreePointEstimate | 
     return invalid('pessimistic', 'The pessimistic effort cannot be below the optimistic one.');
   }
   if (mostLikely < optimistic || mostLikely > pessimistic) {
-    return invalid('mostLikely', `The most likely effort must be between ${optimistic} and ${pessimistic}.`);
+    return invalid('mostLikely', `The most likely effort must be between ${formatNumber(optimistic, { max: effortMaxDecimals })} and ${formatNumber(pessimistic, { max: effortMaxDecimals })}.`);
   }
   const estimate = { optimistic, mostLikely, pessimistic };
   return isSameEstimate(estimate, stored) ? { kind: 'unchanged' } : { kind: 'estimate', estimate };

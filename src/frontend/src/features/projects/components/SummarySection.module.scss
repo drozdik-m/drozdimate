@@ -1,0 +1,80 @@
+@use 'breakpoints' as *;
+
+.Root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.Guidance {
+  padding: var(--space-4);
+  background-color: var(--color-guidance-surface);
+  border-radius: var(--radius-sm);
+
+  @include up(md) {
+    padding: var(--space-5);
+  }
+}
+
+.Bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  align-items: center;
+  justify-content: space-between;
+
+  // As high with an (i) icon as without
+  min-block-size: var(--control-height-sm);
+}
+
+// The (i) button brings its own space
+.Title {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.Tile {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: var(--control-height-md);
+  block-size: var(--control-height-md);
+  margin-inline-end: var(--space-3);
+  color: var(--color-text-inverse);
+  background-color: var(--color-text);
+  border-radius: var(--radius-sm);
+}
+
+.Icon {
+  inline-size: var(--space-5);
+  block-size: var(--space-5);
+  stroke-width: var(--icon-stroke);
+}
+
+// Focus lands here by script only, after a link; it needs no ring
+.Heading {
+  min-inline-size: 0;
+  margin: 0;
+  scroll-margin-block-start: var(--space-5);
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.Small {
+  font-size: var(--font-size-lg);
+}
+
+.Links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--font-size-sm);
+}

@@ -1,3 +1,4 @@
+using System.Globalization;
 using MartinDrozdik.DDD.Templates;
 using MartinDrozdik.DDD.Texts;
 
@@ -26,7 +27,7 @@ public sealed class RiskResponseNote(CheckedText<RiskResponseNote> text)
 
     /// <inheritdoc />
     public static TextRules Rules { get; } = TextRules.For(nameof(ProjectRisk.ResponseNote))
-        .MaxLength(ValueMaxLength).WithCode(TooLongErrorCode).WithMessage($"The note about a response cannot be longer than {ValueMaxLength} characters.");
+        .MaxLength(ValueMaxLength).WithCode(TooLongErrorCode).WithMessage(string.Create(CultureInfo.InvariantCulture, $"The note about a response cannot be longer than {ValueMaxLength:N0} characters."));
 
     /// <inheritdoc />
     static RiskResponseNote ITextValueObject<RiskResponseNote>.New(CheckedText<RiskResponseNote> text) => new(text);
