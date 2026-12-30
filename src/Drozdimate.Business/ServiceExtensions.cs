@@ -2,6 +2,7 @@ using Drozdimate.Business.Api.Projects;
 using Drozdimate.Business.Api.Projects.Areas;
 using Drozdimate.Business.Api.Projects.Boundaries;
 using Drozdimate.Business.Api.Projects.Documents;
+using Drozdimate.Business.Api.Projects.Export;
 using Drozdimate.Business.Api.Projects.Risks;
 using Drozdimate.Business.Api.Projects.WorkItems;
 using Drozdimate.Business.Api.Users;
@@ -12,6 +13,7 @@ using Drozdimate.Business.Projects;
 using Drozdimate.Business.Projects.Areas;
 using Drozdimate.Business.Projects.Boundaries;
 using Drozdimate.Business.Projects.Documents;
+using Drozdimate.Business.Projects.Export;
 using Drozdimate.Business.Projects.Risks;
 using Drozdimate.Business.Projects.WorkItems;
 using Drozdimate.Business.Seeds.TestProject;
@@ -77,6 +79,7 @@ public static class ServiceExtensions
                 .Merge<SaveChangesPipelineIntegrator<AppDomainContext>>();
             config.WithQuery<GetProjectListQuery, IReadOnlyList<ProjectListModel>, GetProjectListQueryHandler>(integration);
             config.WithQuery<GetProjectQuery, ProjectModel, GetProjectQueryHandler>(integration);
+            config.WithQuery<GetProjectExportQuery, ProjectExportModel, GetProjectExportQueryHandler>(integration);
             config.WithCommand<CreateProjectCommand, ProjectModel, CreateProjectCommandHandler>(saved);
             config.WithCommand<RenameProjectCommand, ProjectModel, RenameProjectCommandHandler>(rename);
             config.WithCommand<DeleteProjectCommand, DeleteProjectCommandHandler>(delete);
@@ -97,7 +100,6 @@ public static class ServiceExtensions
             // Project documents
             config.WithQuery<GetProjectDocumentsQuery, ProjectDocumentsModel, GetProjectDocumentsQueryHandler>(integration);
             config.WithQuery<GetProjectDocumentQuery, ProjectDocumentModel, GetProjectDocumentQueryHandler>(integration);
-            config.WithQuery<GetProjectContextQuery, ProjectContextModel, GetProjectContextQueryHandler>(integration);
             config.WithCommand<AddProjectDocumentCommand, ProjectDocumentListModel, AddProjectDocumentCommandHandler>(projectChange);
             config.WithCommand<UpdateProjectDocumentCommand, ProjectDocumentListModel, UpdateProjectDocumentCommandHandler>(projectChange);
             config.WithCommand<MarkProjectDocumentCommand, ProjectDocumentListModel, MarkProjectDocumentCommandHandler>(projectChange);

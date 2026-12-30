@@ -317,16 +317,34 @@ export abstract class ChangeQueue<T extends QueueTypes> {
     return this.state.drafts.size > 0 || this.state.operations.some((operation) => this.isTyped(operation));
   }
 
+  /**
+   * No change will go on by itself: everything is answered, or what is left has failed, waits for a failed one,
+   * or cannot be sent because the session or the project is gone
+   */
+  get isIdle(): boolean {
+    const canGoOn = this.state.operations.some(({ state }) => state === 'sending') || this.next() !== undefined;
+    return !canGoOn || !isSessionUsable() || this.state.isProjectGone;
+  }
+
   /** Waits for typed text to be stored, at most `timeout` milliseconds. Resolves with whether it is */
-  settle(timeout: number): Promise<boolean> {
-    // Failed changes, and those that wait for them, will not go on by themselves
-    const isStuck = () => !this.state.operations.some(({ state }) => state === 'sending') && this.next() === undefined;
-    const isDone = () => !this.hasUnsavedText || !isSessionUsable() || this.state.isProjectGone || isStuck();
+  async settle(timeout: number): Promise<boolean> {
+    await this.waitFor(() => !this.hasUnsavedText || this.isIdle, timeout);
+    return !this.hasUnsavedText;
+  }
+
+  /** Waits for every change that can still be stored, also for moves and deletes. Resolves with whether everything is stored */
+  async whenIdle(timeout: number): Promise<boolean> {
+    await this.waitFor(() => this.isIdle, timeout);
+    return this.isSettled;
+  }
+
+  /** Resolves when `isDone` says so, at the latest after `timeout` milliseconds */
+  private waitFor(isDone: () => boolean, timeout: number): Promise<void> {
     return new Promise((resolve) => {
       const finish = () => {
         clearTimeout(timer);
         unsubscribe();
-        resolve(!this.hasUnsavedText);
+        resolve();
       };
       const timer = setTimeout(finish, timeout);
       const unsubscribe = this.subscribe(() => {

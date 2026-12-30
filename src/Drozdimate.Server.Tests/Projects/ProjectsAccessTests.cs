@@ -27,6 +27,7 @@ public sealed class ProjectsAccessTests(ITestOutputHelper testOutputHelper) : IA
         { "DELETE", $"/api/projects/{Guid.NewGuid()}" },
         { "PUT", $"/api/projects/{Guid.NewGuid()}/estimation-settings" },
         { "PUT", $"/api/projects/{Guid.NewGuid()}/warranty" },
+        { "GET", $"/api/projects/{Guid.NewGuid()}/export?documents=true" },
     };
 
     [Theory]

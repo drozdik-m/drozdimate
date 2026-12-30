@@ -1,0 +1,5 @@
+// Stories only: the parts stand one below the other as in a report
+.Report {
+  display: grid;
+  gap: var(--space-6);
+}

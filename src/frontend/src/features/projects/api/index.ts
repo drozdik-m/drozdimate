@@ -10,9 +10,9 @@ export {
   isWarrantyChanged,
   projectBusyMessage,
 } from './errors';
+export { projectExportQuery, type ProjectExport } from './projectExport';
 export { projectKeys } from './projectKeys';
 export {
-  fetchProjectContext,
   projectAreasQuery,
   projectBoundariesQuery,
   projectDocumentQuery,

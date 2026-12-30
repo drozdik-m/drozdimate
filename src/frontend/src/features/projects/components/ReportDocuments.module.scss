@@ -1,0 +1,87 @@
+@use 'mixins' as *;
+
+.Root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-7);
+  min-inline-size: 0;
+
+  // Browsers move only blocks to a new page, not the parts of a flex box
+  @media print {
+    display: block;
+  }
+}
+
+// The heading of the part stands above the first document and begins the new page for it
+.Document {
+  min-inline-size: 0;
+
+  + .Document {
+    break-before: page;
+  }
+}
+
+.Header {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  margin-block-end: var(--space-5);
+  background-color: var(--color-guidance-surface);
+  border-block-start: calc(2 * var(--border-width)) solid var(--color-border);
+  break-inside: avoid;
+  break-after: avoid;
+}
+
+.Name {
+  margin: 0;
+  font-size: var(--font-size-2xl);
+  overflow-wrap: anywhere;
+}
+
+.Fact {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.ShortDescription {
+  margin-block-start: var(--space-2);
+}
+
+.Content {
+  :where(h3, h4, h5, h6, [role='heading']) {
+    @include keep-with-next;
+  }
+
+  :where(tr, li, blockquote) {
+    break-inside: avoid;
+  }
+
+  // As on paper, so nobody has to scroll for the end of a line
+  pre {
+    overflow: visible;
+
+    code {
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  // What scrolls inside itself on the screen has to fit on paper
+  @media print {
+    [role='region'] {
+      overflow: visible;
+    }
+
+    th,
+    td {
+      overflow-wrap: anywhere;
+    }
+
+    // Up to six columns have room for whole words. Only wider tables have to break short ones
+    tr:not(:has(> :nth-child(7))) > * {
+      min-inline-size: 7em;
+    }
+  }
+}

@@ -875,4 +875,60 @@ describe('WorkItemQueue', () => {
       await expect(app.queue.settle(60_000)).resolves.toBe(false);
     });
   });
+
+  describe('whenIdle', () => {
+    it('waits for a delete, which settle does not', async () => {
+      const app = start(data.items);
+      const release = app.fake.hold();
+      app.queue.remove(data.report.id);
+
+      await expect(app.queue.settle(60_000)).resolves.toBe(true);
+      await expect(app.queue.whenIdle(20)).resolves.toBe(false);
+      const idle = app.queue.whenIdle(2000);
+      release();
+      await expect(idle).resolves.toBe(true);
+      expect(app.stored()).not.toContain('Report');
+    });
+
+    it('waits for a move', async () => {
+      const app = start(data.items);
+      const release = app.fake.hold();
+      app.queue.move(data.report.id, top, null);
+
+      const idle = app.queue.whenIdle(2000);
+      release();
+      await expect(idle).resolves.toBe(true);
+      expect(app.stored()[0]).toBe('Report');
+    });
+
+    it('waits for the other changes after one has failed, and says that not everything is stored', async () => {
+      const app = start(data.items);
+      app.fake.fail('add', { status: 400 });
+      app.queue.add(top, 'One');
+      app.queue.remove(data.report.id);
+
+      await expect(app.queue.whenIdle(2000)).resolves.toBe(false);
+      expect(app.stored()).not.toContain('Report');
+      await expect(app.queue.whenIdle(60_000)).resolves.toBe(false);
+    });
+
+    it('is over at once when nothing can be sent', async () => {
+      const app = start(data.items);
+      app.queue.markProjectGone();
+      app.queue.add(top, 'One');
+
+      await expect(app.queue.whenIdle(60_000)).resolves.toBe(false);
+    });
+
+    it('is over at once in an ended session', async () => {
+      const app = start(data.items);
+      const release = holdSession(defaultCurrentUser.id);
+      server.use(currentUser({ id: '0193f0a8-0000-7000-8000-000000000002' }));
+      await checkSession();
+      app.queue.add(top, 'One');
+
+      await expect(app.queue.whenIdle(60_000)).resolves.toBe(false);
+      release();
+    });
+  });
 });

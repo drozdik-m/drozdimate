@@ -56,27 +56,6 @@ public class ProjectDocumentsController(IMediator mediator) : ApiControllerBase
         => mediator.SendQuery<GetProjectDocumentQuery, ProjectDocumentModel>(new GetProjectDocumentQuery(projectId, documentId), cancellationToken);
 
     /// <summary>
-    /// Puts the boundaries and all current documents of a project into one text for an AI assistant.
-    /// </summary>
-    /// <remarks>
-    /// With neither a current document nor a boundary it answers 400 with <see cref="ProjectDocumentErrorCodes.ContextEmpty"/>.
-    /// </remarks>
-    /// <param name="projectId">The project id.</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The text, with the numbers of boundaries and of included and left out documents.</returns>
-    [HttpGet("context")]
-    [EndpointName("GetProjectContext")]
-    [EndpointSummary("The boundaries and documents of a project as one text for AI")]
-    [ProducesResponseType<ProjectContextModel>(StatusCodes.Status200OK, MediaTypeNames.Application.Json)]
-    [ProducesResponseType<HttpValidationProblemDetails>(StatusCodes.Status400BadRequest, MediaTypeNames.Application.ProblemJson)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, MediaTypeNames.Application.ProblemJson)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, MediaTypeNames.Application.ProblemJson)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
-    public Task<ProjectContextModel> GetContextAsync(Guid projectId, CancellationToken cancellationToken)
-        => mediator.SendQuery<GetProjectContextQuery, ProjectContextModel>(new GetProjectContextQuery(projectId), cancellationToken);
-
-    /// <summary>
     /// Adds a document after the last one.
     /// </summary>
     /// <remarks>

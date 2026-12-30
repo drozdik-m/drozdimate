@@ -52,14 +52,14 @@ public class AreaSummaryTests
     }
 
     [Theory]
-    [InlineData(13.04, ShareStatus.OnTarget, 3.0)]
-    [InlineData(13.05, ShareStatus.BitOff, 3.1)]
-    [InlineData(7.0, ShareStatus.OnTarget, -3.0)]
-    [InlineData(6.9, ShareStatus.BitOff, -3.1)]
-    [InlineData(20.04, ShareStatus.BitOff, 10.0)]
-    [InlineData(20.05, ShareStatus.FarOff, 10.1)]
-    [InlineData(10.0, ShareStatus.OnTarget, 0.0)]
-    public void The_status_follows_from_the_rounded_difference(double share, ShareStatus status, double difference)
+    [InlineData(13.04, "on-target", 3.0)]
+    [InlineData(13.05, "bit-off", 3.1)]
+    [InlineData(7.0, "on-target", -3.0)]
+    [InlineData(6.9, "bit-off", -3.1)]
+    [InlineData(20.04, "bit-off", 10.0)]
+    [InlineData(20.05, "far-off", 10.1)]
+    [InlineData(10.0, "on-target", 0.0)]
+    public void The_status_follows_from_the_rounded_difference(double share, string status, double difference)
     {
         // Arrange: a project of 100 MH, so MH are percent
         var project = ProjectWith(10, 90);
@@ -71,7 +71,7 @@ public class AreaSummaryTests
 
         // Assert
         Assert.Equal(share, area.ActualShare ?? 0, tolerance: 1e-9);
-        Assert.Equal((status, difference), (area.Status, area.Difference));
+        Assert.Equal((status, difference), (area.Status?.Name.Key, area.Difference));
     }
 
     [Fact]

@@ -225,7 +225,7 @@ describe('the Areas section', () => {
 
     const nav = await screen.findByRole('navigation', { name: 'Project sections' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['Summary', 'Documents', 'Boundaries', 'Areas', 'Work items', 'Risks', 'Settings']);
+    expect(links.map((link) => link.textContent)).toEqual(['Summary', 'Documents', 'Boundaries', 'Areas', 'Work items', 'Risks', 'Export', 'Settings']);
 
     await userEvent.click(within(nav).getByRole('link', { name: 'Areas' }));
 

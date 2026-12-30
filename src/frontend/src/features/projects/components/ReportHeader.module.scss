@@ -1,0 +1,40 @@
+.Root {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  padding-block-end: var(--space-4);
+  border-block-end: calc(2 * var(--border-width)) solid var(--color-border);
+}
+
+// Focus lands here by script only, when the report opens; it needs no ring
+.Heading {
+  margin: 0;
+  font-size: var(--font-size-3xl);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.Facts {
+  margin: 0;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+// Wider than the spaces between words
+.Dot {
+  margin-inline: var(--space-2);
+}
+
+// As typed, with its line breaks
+.Note {
+  padding: var(--space-3) var(--space-4);
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background-color: var(--color-guidance-surface);
+  border-inline-start: calc(2 * var(--border-width)) solid var(--color-border);
+}

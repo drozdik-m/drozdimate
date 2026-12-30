@@ -1,0 +1,45 @@
+// Printing a report: whatever is not inside [data-print] stays off the paper, and the frame around it takes no room.
+// The rules apply only while such an element is on the page, so other pages print as before (017 R-07).
+
+@page report {
+  size: a4 portrait;
+  margin: 3rem;
+
+  // Browsers that do not know it leave the number out
+  @bottom-right {
+    font-family: 'Space Grotesk', system-ui, sans-serif;
+    font-size: 0.625rem;
+    content: counter(page);
+  }
+}
+
+@media print {
+  // All sizes are based on it, so a report on paper is smaller as a whole
+  :root:has([data-print]) {
+    font-size: 75%;
+  }
+
+  // The page belongs to the whole body: with only the report on it, Firefox adds an empty one after it
+  body:has([data-print]) {
+    page: report;
+    min-block-size: 0;
+    background: none;
+  }
+
+  // Neither the report, nor inside of it, nor around it
+  body:has([data-print]) :not(:has([data-print]), [data-print], [data-print] *) {
+    display: none;
+  }
+
+  // Around it. Browsers break only blocks well across pages
+  body:has([data-print]) :has([data-print]) {
+    display: block;
+    min-block-size: 0;
+    padding: 0;
+    margin: 0;
+  }
+
+  [data-print] {
+    print-color-adjust: exact;
+  }
+}

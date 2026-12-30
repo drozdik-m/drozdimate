@@ -88,7 +88,7 @@ describe('ProjectDocumentView', () => {
     renderView({ outdated: true });
 
     expect(screen.getByText('Outdated')).toBeInTheDocument();
-    expect(screen.getByText('This document is outdated and disregarded in contexts.')).toBeInTheDocument();
+    expect(screen.getByText('This document is outdated and left out of exports.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mark as current' })).toBeInTheDocument();
   });
 

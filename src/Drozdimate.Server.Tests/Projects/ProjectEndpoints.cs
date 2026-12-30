@@ -25,6 +25,7 @@ internal static class ProjectEndpoints
         ["PUT api/projects/{id:guid}/name"] = (e, _) => (string.Empty, new { name = "Renamed", version = e.Project.ConcurrencyToken }),
         ["PUT api/projects/{id:guid}/estimation-settings"] = (e, _) => (string.Empty, new { correlation = 0.4, spreadDivisor = 2, rangeConfidence = 95, version = e.Project.EstimationConcurrencyToken }),
         ["PUT api/projects/{id:guid}/warranty"] = (e, _) => (string.Empty, new { warranty = 30, version = e.Project.WarrantyConcurrencyToken }),
+        ["GET api/projects/{id:guid}/export"] = (_, _) => ("?documents=true", null),
 
         // Areas
         ["GET api/projects/{projectId:guid}/areas"] = (_, _) => (string.Empty, null),
@@ -37,7 +38,6 @@ internal static class ProjectEndpoints
         // Documents
         ["GET api/projects/{projectId:guid}/documents"] = (_, _) => (string.Empty, null),
         ["GET api/projects/{projectId:guid}/documents/{documentId:guid}"] = (_, _) => (string.Empty, null),
-        ["GET api/projects/{projectId:guid}/documents/context"] = (_, _) => (string.Empty, null),
         ["POST api/projects/{projectId:guid}/documents"] = (_, _) => (string.Empty, Texts("New")),
         ["PUT api/projects/{projectId:guid}/documents/{documentId:guid}"] = (e, _) => (string.Empty, new { name = "Saved", shortDescription = string.Empty, origin = string.Empty, content = string.Empty, version = e.Document.ConcurrencyToken }),
         ["PUT api/projects/{projectId:guid}/documents/{documentId:guid}/state"] = (_, _) => (string.Empty, new { state = "outdated" }),

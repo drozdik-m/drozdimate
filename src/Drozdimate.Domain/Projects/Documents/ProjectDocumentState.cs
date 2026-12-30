@@ -9,7 +9,7 @@ namespace Drozdimate.Domain.Projects.Documents;
 public sealed class ProjectDocumentState(EnumerationName name) : StaticEnumeration<ProjectDocumentState>(name)
 {
     /// <summary>
-    /// The document is valid. Every new document is current, and only current documents are in the context for AI.
+    /// The document is valid. Every new document is current, and only current documents are in an export.
     /// </summary>
     public static readonly ProjectDocumentState Current = new(new EnumerationName("current"));
 

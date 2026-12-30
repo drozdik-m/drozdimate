@@ -1,0 +1,18 @@
+// Wide enough for the tables of the Markdown. The class is doubled to win over the width of the popup, whatever is loaded first
+.Popup.Popup {
+  inline-size: min(48rem, calc(100vw - 2 * var(--space-4)));
+}
+
+// The text scrolls inside its box, so the explanation and the buttons stay in view
+.Field textarea {
+  max-block-size: 45dvh;
+}
+
+.Refused {
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+
+  &:empty {
+    display: none;
+  }
+}

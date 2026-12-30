@@ -122,11 +122,6 @@ public class Project : IAggregateRoot<Guid>
     /// </summary>
     public const string DocumentPositionOutOfRangeErrorCode = "ProjectDocumentPositionOutOfRange";
 
-    /// <summary>
-    /// The code of composing the context of a project that has neither a current document nor a boundary.
-    /// </summary>
-    public const string ContextEmptyErrorCode = "ProjectContextEmpty";
-
     private readonly List<ProjectMember> _members = [];
 
     private readonly List<ProjectArea> _areas = [];
@@ -813,31 +808,6 @@ public class Project : IAggregateRoot<Guid>
         documents.Remove(document);
         NumberDocuments(documents.OrderBy(e => e.Position));
         DocumentsConcurrencyToken = Guid.CreateVersion7();
-    }
-
-    /// <summary>
-    /// Puts the boundaries and all current documents into one text for an AI assistant. The boundaries and the contents of all documents have to be loaded.
-    /// </summary>
-    /// <returns>The text, with the numbers of boundaries and of included and left out documents.</returns>
-    /// <exception cref="BusinessRuleValidationException">The project has neither a current document nor a boundary: code <see cref="ContextEmptyErrorCode"/>.</exception>
-    public ProjectContext ComposeContext()
-    {
-        var documents = LoadedDocuments;
-        if (documents.Exists(e => e.Content is null))
-        {
-            throw new InvalidOperationException("The project was loaded without the contents of its documents.");
-        }
-
-        var boundaries = LoadedBoundaryList.Boundaries.ToList();
-        if (boundaries.Count == 0 && !documents.Exists(e => e.State == ProjectDocumentState.Current))
-        {
-            throw new ErrorBuilder()
-                .WithCode(ContextEmptyErrorCode)
-                .WithMessage("The project has neither a current document nor a boundary.")
-                .BuildValidationException();
-        }
-
-        return ProjectContext.Compose(Name, documents, boundaries);
     }
 
     /// <summary>

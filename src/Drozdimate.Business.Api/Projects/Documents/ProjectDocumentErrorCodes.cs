@@ -67,9 +67,4 @@ public static class ProjectDocumentErrorCodes
     /// Someone added, deleted or moved a document since the caller loaded the list version it sent with a move. Answered with 409 Conflict.
     /// </summary>
     public const string DocumentsChanged = "ProjectDocumentsChanged";
-
-    /// <summary>
-    /// The project has neither a current document nor a boundary, so there is no context to build.
-    /// </summary>
-    public const string ContextEmpty = "ProjectContextEmpty";
 }

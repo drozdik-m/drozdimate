@@ -6,7 +6,7 @@ type Schemas = components['schemas'];
 export type StoredDocument = Schemas['ProjectDocumentModel'];
 
 /** The requests of the API */
-export type DocumentAction = 'list' | 'one' | 'context' | 'add' | 'save' | 'mark' | 'move' | 'delete';
+export type DocumentAction = 'list' | 'one' | 'add' | 'save' | 'mark' | 'move' | 'delete';
 
 /** One received change */
 export interface SentDocumentRequest {
@@ -47,15 +47,14 @@ export function storedDocument(name: string, values: Partial<StoredDocument> = {
 
 /**
  * The documents of one project as the server holds them, with its refusals and the answers it keeps for repeated requests.
- * `countBoundaries` tells how many boundaries the context has.
  */
-export function documentsServer(initial: readonly StoredDocument[] = [], countBoundaries: () => number = () => 0) {
+export function documentsServer(initial: readonly StoredDocument[] = []) {
   const state = {
     documents: [...initial],
     version: createId(),
     sent: [] as SentDocumentRequest[],
     /** How often each read was answered */
-    reads: { list: 0, one: 0, context: 0 },
+    reads: { list: 0, one: 0 },
   };
   const faults: { action: DocumentAction; fault: Fault }[] = [];
   const answers = new Map<string, { fingerprint: string; answer: object }>();
@@ -143,7 +142,7 @@ export function documentsServer(initial: readonly StoredDocument[] = [], countBo
 
   type Info = { params: Record<string, unknown>; request: Request };
 
-  const read = (action: 'list' | 'one' | 'context', answer: (documentId: string) => object | undefined) => ({ params }: Info) => {
+  const read = (action: 'list' | 'one', answer: (documentId: string) => object | undefined) => ({ params }: Info) => {
     const fault = takeFault(action);
     if (fault) {
       return refuse(fault);
@@ -190,22 +189,6 @@ export function documentsServer(initial: readonly StoredDocument[] = [], countBo
       return fault === 'lost' ? HttpResponse.error() : HttpResponse.json(answer);
     };
 
-  const context = () => {
-    const current = state.documents.filter((document) => document.state === 'current');
-    const boundaryCount = countBoundaries();
-    if (current.length === 0 && boundaryCount === 0) {
-      return problem(400, { code: 'ProjectContextEmpty' });
-    }
-    // Only the names and contents: the exact text is the server's and has its tests there
-    const model: Schemas['ProjectContextModel'] = {
-      text: [...(boundaryCount > 0 ? [`Boundaries: ${boundaryCount}`] : []), ...current.map(({ name, content }) => `${name}: ${content}`)].join('\n'),
-      documentCount: current.length,
-      outdatedCount: state.documents.length - current.length,
-      boundaryCount,
-    };
-    return model;
-  };
-
   const root = '*/api/projects/:projectId/documents';
   const byName = (name: string) => {
     const found = state.documents.find((document) => document.name === name);
@@ -219,7 +202,6 @@ export function documentsServer(initial: readonly StoredDocument[] = [], countBo
     state,
     handlers: [
       http.get(root, read('list', toList)),
-      http.get(`${root}/context`, read('context', context)),
       http.get(
         `${root}/:documentId`,
         read('one', (id) => {

@@ -1,0 +1,76 @@
+.Titles {
+  padding-inline-start: var(--space-5);
+  margin: 0;
+
+  > .Entry + .Entry {
+    margin-block-start: var(--space-1);
+  }
+}
+
+.Entries {
+  display: grid;
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+
+  // A grid is not split between its rows by every browser
+  @media print {
+    display: block;
+
+    > .Entry + .Entry {
+      margin-block-start: var(--space-3);
+    }
+  }
+
+  > .Entry {
+    padding: var(--space-3) var(--space-4);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-sm);
+  }
+}
+
+.Entry {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+
+.Title {
+  margin: 0;
+  font-weight: var(--font-weight-bold);
+}
+
+.Facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
+  margin: 0;
+  margin-block-start: var(--space-2);
+}
+
+.Fact {
+  min-inline-size: 0;
+
+  dt {
+    font-size: var(--font-size-xs);
+    color: var(--color-text-muted);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.Wide {
+  inline-size: 100%;
+}
+
+// As typed, with its line breaks
+.Quote {
+  max-inline-size: 44rem;
+  margin: 0;
+  margin-block-start: var(--space-1);
+  font-size: var(--font-size-sm);
+  white-space: pre-wrap;
+}

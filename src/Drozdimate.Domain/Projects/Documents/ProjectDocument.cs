@@ -38,7 +38,7 @@ public class ProjectDocument : IDomainEntity<Guid>
     public ProjectDocumentOrigin Origin { get; private set; } = ProjectDocumentOrigin.Empty;
 
     /// <summary>
-    /// Gets whether the document is current or outdated. An outdated one stays readable and is left out of the context for AI.
+    /// Gets whether the document is current or outdated. An outdated one stays readable and is left out of an export.
     /// </summary>
     public ProjectDocumentState State { get; private set; } = ProjectDocumentState.Current;
 

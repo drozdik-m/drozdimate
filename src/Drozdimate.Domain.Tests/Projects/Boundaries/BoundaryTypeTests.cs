@@ -15,19 +15,10 @@ public class BoundaryTypeTests
     }
 
     [Fact]
-    public void The_groups_have_their_order_headings_and_explanations()
+    public void The_groups_have_their_order()
     {
-        // Act
-        var groups = BoundaryType.InOrder.Select(e => (e, e.Heading, e.Explanation));
-
-        // Assert: the wording of FR-011
-        Assert.Equal(
-            [
-                (BoundaryType.Constraint, "Constraints", "What we must respect, because it is given or the client asks for it."),
-                (BoundaryType.Assumption, "Assumptions", "What we believe but nobody has confirmed. The estimate relies on it."),
-                (BoundaryType.Exclusion, "Exclusions", "What we will not do."),
-            ],
-            groups);
+        // Act & Assert
+        Assert.Equal([BoundaryType.Constraint, BoundaryType.Assumption, BoundaryType.Exclusion], BoundaryType.InOrder);
     }
 
     [Fact]

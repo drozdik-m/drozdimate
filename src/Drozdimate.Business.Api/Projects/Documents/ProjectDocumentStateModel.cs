@@ -10,13 +10,13 @@ namespace Drozdimate.Business.Api.Projects.Documents;
 public enum ProjectDocumentStateModel
 {
     /// <summary>
-    /// The document is valid and part of the context for AI.
+    /// The document is valid and part of an export.
     /// </summary>
     [EnumerationName("current")]
     Current,
 
     /// <summary>
-    /// The document is no longer valid. It stays readable and is left out of the context for AI.
+    /// The document is no longer valid. It stays readable and is left out of an export.
     /// </summary>
     [EnumerationName("outdated")]
     Outdated,

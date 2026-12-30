@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createRootRouteWithContext, createRoute, notFound, Outlet, redirect } from '@tanstack/react-router';
-import { FilePlus, FileText, Folder, Folders, ShieldCheck } from 'lucide-react';
+import { FilePlus, FileText, Folder, Folders, Printer, ShieldCheck } from 'lucide-react';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { AdminPage } from '@/features/admin';
 import { AuthenticatedLayout, currentUserQuery, requireRole, SignInFailedPage, toSignInFailureReason } from '@/features/auth';
@@ -9,6 +9,7 @@ import {
   EstimationSettingsPage,
   GeneralSettingsPage,
   NewProjectDocumentPage,
+  partsFromText,
   projectAreasQuery,
   ProjectBoundariesPage,
   projectBoundariesQuery,
@@ -19,9 +20,11 @@ import {
   projectDocumentQuery,
   projectDocumentsQuery,
   ProjectDocumentsPage,
+  ProjectExportPage,
   ProjectLayout,
   ProjectName,
   projectQuery,
+  ProjectReportPage,
   ProjectRisksPage,
   projectRisksQuery,
   projectSections,
@@ -271,21 +274,63 @@ const projectRisksRoute = createRoute({
   },
 });
 
+/** Starts the reads that a summary of the project needs, without waiting for them */
+function startSummaryReads({ context: { queryClient }, params: { projectId } }: { context: RouterContext; params: { projectId: string } }) {
+  void queryClient.prefetchQuery(projectAreasQuery(projectId));
+  void queryClient.prefetchQuery(projectWorkItemsQuery(projectId));
+  void queryClient.prefetchQuery(projectRisksQuery(projectId));
+  void queryClient.prefetchQuery(projectBoundariesQuery(projectId));
+}
+
 const projectSummaryRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: 'summary',
   staticData: { breadcrumb: projectSections.summary },
   // Starts the reads and waits for none: each part of the page shows its own state, so one that fails leaves the others alone (015 R-06)
-  loader: ({ context: { queryClient }, params: { projectId } }) => {
-    void queryClient.prefetchQuery(projectAreasQuery(projectId));
-    void queryClient.prefetchQuery(projectWorkItemsQuery(projectId));
-    void queryClient.prefetchQuery(projectRisksQuery(projectId));
-    void queryClient.prefetchQuery(projectBoundariesQuery(projectId));
-  },
+  loader: startSummaryReads,
   errorComponent: SectionErrorComponent,
   component: function ProjectSummaryRoute() {
     const { projectId } = projectSummaryRoute.useParams();
     return <ProjectSummaryPage projectId={projectId} />;
+  },
+});
+
+/** The export of a project. Its report is a child, so it adds its crumb after "Export" */
+const projectExportRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: 'export',
+  staticData: { breadcrumb: projectSections.export },
+  errorComponent: SectionErrorComponent,
+  component: Outlet,
+});
+
+const projectExportIndexRoute = createRoute({
+  getParentRoute: () => projectExportRoute,
+  path: '/',
+  staticData: { breadcrumb: 'inherited' },
+  // Starts the reads and waits for none, as Summary does. They only tell which parts are empty (017 R-13)
+  loader: startSummaryReads,
+  component: function ProjectExportRoute() {
+    const { projectId } = projectExportIndexRoute.useParams();
+    return <ProjectExportPage projectId={projectId} />;
+  },
+});
+
+/** The parts stand in the address, so a reload and a link show the same ones. The note never does (017 R-12) */
+const projectReportRoute = createRoute({
+  getParentRoute: () => projectExportRoute,
+  path: 'report',
+  staticData: { breadcrumb: { icon: Printer, text: 'Report' } },
+  validateSearch: (search: Record<string, unknown>) => ({ parts: typeof search.parts === 'string' ? search.parts : '' }),
+  beforeLoad: ({ params, search }) => {
+    if (partsFromText(search.parts).size === 0) {
+      throw redirect({ to: '/projects/$projectId/export', params: { projectId: params.projectId }, replace: true });
+    }
+  },
+  component: function ProjectReportRoute() {
+    const { projectId } = projectReportRoute.useParams();
+    const { parts } = projectReportRoute.useSearch();
+    return <ProjectReportPage projectId={projectId} parts={parts} />;
   },
 });
 
@@ -380,6 +425,7 @@ export const routeTree = rootRoute.addChildren([
       projectWorkItemsRoute,
       projectRisksRoute,
       projectSummaryRoute,
+      projectExportRoute.addChildren([projectExportIndexRoute, projectReportRoute]),
       projectSettingsRoute.addChildren([
         projectSettingsIndexRoute,
         generalSettingsRoute,

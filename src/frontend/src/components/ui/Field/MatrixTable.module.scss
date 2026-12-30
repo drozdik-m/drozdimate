@@ -1,8 +1,27 @@
 @use 'mixins' as *;
 
+// Firefox measures containers wrongly while it prints and cuts the texts off. A printed report is always wide enough
+@mixin with-room($size) {
+  @include container-up($size) {
+    @content;
+  }
+
+  @media print {
+    [data-print] & {
+      @content;
+    }
+  }
+}
+
 .Container {
   min-inline-size: 0;
   container-type: inline-size;
+
+  @media print {
+    [data-print] & {
+      container-type: normal;
+    }
+  }
 }
 
 // All columns share the width, so four of them fit a phone of 360 points
@@ -15,7 +34,7 @@
   border-spacing: 0;
   border-collapse: separate;
 
-  @include container-up(sm) {
+  @include with-room(sm) {
     font-size: var(--font-size-sm);
   }
 
@@ -63,7 +82,7 @@
   white-space: nowrap;
   background-color: var(--color-text);
 
-  @include container-up(md) {
+  @include with-room(md) {
     padding-inline: var(--space-2);
     font-size: var(--font-size-md);
   }
@@ -77,7 +96,7 @@
 .TitleInfo {
   display: flex;
 
-  @include container-up(md) {
+  @include with-room(md) {
     display: none;
   }
 }
@@ -105,7 +124,7 @@
   padding-block: 0 var(--space-2);
   padding-inline: var(--border-width) 0;
 
-  @include container-up(sm) {
+  @include with-room(sm) {
     padding-inline: var(--space-1);
   }
 }
@@ -125,7 +144,7 @@
   font-weight: var(--font-weight-regular);
   white-space: nowrap;
 
-  @include container-up(sm) {
+  @include with-room(sm) {
     display: inline;
   }
 }
@@ -138,7 +157,7 @@
   display: none;
   color: var(--color-text-muted);
 
-  @include container-up(md) {
+  @include with-room(md) {
     display: block;
   }
 }
@@ -202,7 +221,7 @@
 
   // Something may stand beside this matrix, so the explanations need less room
   .Explanation {
-    @include container-up(sm) {
+    @include with-room(sm) {
       display: block;
     }
   }

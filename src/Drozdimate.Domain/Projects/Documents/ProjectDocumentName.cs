@@ -36,7 +36,7 @@ public sealed class ProjectDocumentName(CheckedText<ProjectDocumentName> text)
     /// <inheritdoc />
     /// <remarks>
     /// The detail key is the field clients send, so a form can show the message next to it.
-    /// A line break is refused, because the name is a part of one line in the context for AI.
+    /// A line break is refused, because the name is a part of one line in an export.
     /// </remarks>
     public static TextRules Rules { get; } = TextRules.For(nameof(ProjectDocument.Name))
         .Trim()

@@ -40,7 +40,7 @@ export interface MatrixTableProps<Row extends string, Column extends string> {
   cellOf: (row: Row, column: Column) => MatrixCell;
   /** Shows a cell as something else than its label, such as a button */
   renderCell?: (cell: MatrixCell, row: MatrixHeading<Row>, column: MatrixHeading<Column>) => ReactNode;
-  /** One (i) icon beside the title of the rows, for a note that explains the whole matrix. Without it, each axis has its own */
+  /** One (i) icon beside the title of the rows, for a note that explains the whole matrix. Without it, each axis has its own, and `null` leaves out all icons, such as for paper */
   info?: ReactNode;
 }
 
@@ -63,7 +63,7 @@ export function MatrixTable<Row extends string, Column extends string>({
         <thead>
           <tr>
             <td rowSpan={2} className={styles.RowsTitle}>
-              <AxisTitle axis={rows} info={info ?? <Explanations axis={rows} />} />
+              <AxisTitle axis={rows} info={info === undefined ? <Explanations axis={rows} /> : info} />
             </td>
             <th scope="colgroup" colSpan={columns.headings.length} className={styles.ColumnsTitle}>
               <AxisTitle axis={columns} info={info === undefined && <Explanations axis={columns} />} />

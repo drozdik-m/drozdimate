@@ -84,6 +84,13 @@ export function ProjectSectionMenu({ projectId }: ProjectSectionMenuProps) {
       >
         {projectSections.risks.text}
       </SectionLayout.NavItem>
+      <SectionLayout.NavItem
+        href={`/projects/${projectId}/export`}
+        icon={<projectSections.export.icon />}
+        render={<RouterLink to="/projects/$projectId/export" params={{ projectId }} />}
+      >
+        {projectSections.export.text}
+      </SectionLayout.NavItem>
       <SectionLayout.NavGroup
         label={projectSections.settings.text}
         href={settingsRoot}

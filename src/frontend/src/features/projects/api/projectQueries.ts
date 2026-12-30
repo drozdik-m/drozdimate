@@ -1,7 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
-import type { ProjectContext } from '../documents/copyContext';
 import { projectKeys } from './projectKeys';
 import {
   type Boundary,
@@ -154,17 +153,3 @@ export const projectDocumentQuery = (projectId: string, documentId: string) =>
     },
     staleTime: 0,
   });
-
-/** `GET /api/projects/{projectId}/documents/context`: the boundaries and current documents as one text. Never cached, so every copy is up to date */
-export async function fetchProjectContext(projectId: string): Promise<ProjectContext> {
-  const { data, response } = await api.GET('/api/projects/{projectId}/documents/context', { params: { path: { projectId } } });
-  if (!data) {
-    throw new ApiError(response.status);
-  }
-  return {
-    text: data.text,
-    documentCount: Number(data.documentCount),
-    boundaryCount: Number(data.boundaryCount),
-    outdatedCount: Number(data.outdatedCount),
-  };
-}

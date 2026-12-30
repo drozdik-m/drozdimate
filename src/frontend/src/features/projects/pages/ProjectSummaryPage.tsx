@@ -3,11 +3,10 @@ import { MoveHorizontal } from 'lucide-react';
 import { useEffect } from 'react';
 import { InlineError } from '@/components/ui/InlineError';
 import { LoadingState } from '@/components/ui/LoadingState';
-import { SegmentedControl, type SegmentedControlOption } from '@/components/ui/SegmentedControl';
-import { formatNumber, withUnit } from '@/lib/numbers';
 import { AreaEffortTable } from '../components/AreaEffortTable';
 import { BoundarySummary } from '../components/BoundarySummary';
 import { CostliestRisks } from '../components/CostliestRisks';
+import { EffortUnitSwitch } from '../components/EffortUnitSwitch';
 import { FinalNumbers } from '../components/FinalNumbers';
 import { InfoNote } from '../components/InfoNote';
 import { NothingYet } from '../components/NothingYet';
@@ -23,7 +22,7 @@ import { WidestEstimates } from '../components/WidestEstimates';
 import { useFocusHeading } from '../hooks/useFocusHeading';
 import { reserveNote } from '../risks/riskTexts';
 import { projectSections } from '../sections';
-import { hoursPerManDay, unitNames, type EffortUnit } from '../summary/effortUnit';
+import type { EffortUnit } from '../summary/effortUnit';
 import { ReservePoint, StandoutRisksNote, StandoutWorkItemsNote, TodoNote } from '../summary/notes';
 import { todosOf, type SummaryPart } from '../summary/todos';
 import { useEffortUnit } from '../summary/useEffortUnit';
@@ -33,11 +32,6 @@ import styles from './ProjectSummaryPage.module.scss';
 export interface ProjectSummaryPageProps {
   projectId: string;
 }
-
-const units: readonly SegmentedControlOption<EffortUnit>[] = [
-  { value: 'mh', label: unitNames.mh, description: 'man-hours' },
-  { value: 'md', label: unitNames.md, description: 'man-days' },
-];
 
 /** The Summary of a project: the final numbers for the client, where they come from and what is left to do. For reading only */
 export function ProjectSummaryPage({ projectId }: ProjectSummaryPageProps) {
@@ -51,10 +45,7 @@ export function ProjectSummaryPage({ projectId }: ProjectSummaryPageProps) {
         <h2 ref={headingRef} id="summary-heading" tabIndex={-1} className={styles.Heading}>
           {projectSections.summary.text}
         </h2>
-        <div className={styles.Unit}>
-          <span className={styles.Conversion}>{withUnit('1', 'MD')} = {withUnit(formatNumber(hoursPerManDay), 'MH')}</span>
-          <SegmentedControl label="Unit of effort" options={units} value={unit} onValueChange={setUnit} />
-        </div>
+        <EffortUnitSwitch unit={unit} onUnitChange={setUnit} />
       </div>
       <SummaryParts key={projectId} projectId={projectId} unit={unit} />
     </section>

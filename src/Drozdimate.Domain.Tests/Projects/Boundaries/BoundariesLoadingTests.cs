@@ -24,7 +24,6 @@ public class BoundariesLoadingTests
         nameof(Project.RemoveBoundary),
         nameof(Project.RestoreBoundary),
         nameof(Project.RemoveDocument),
-        nameof(Project.ComposeContext),
     ];
 
     /// <summary>
@@ -34,7 +33,6 @@ public class BoundariesLoadingTests
     [
         nameof(Project.SetBoundarySource),
         nameof(Project.RestoreBoundary),
-        nameof(Project.ComposeContext),
     ];
 
     [Theory]
@@ -81,7 +79,6 @@ public class BoundariesLoadingTests
             nameof(Project.RestoreBoundary) => () => project.RestoreBoundary(new DeletedBoundary(BoundaryType.Constraint, [], boundary.Text, boundary.Description, document.Id, [])),
             nameof(Project.SetBoundarySource) => () => project.SetBoundarySource(boundary.Id, document.Id, boundary.ConcurrencyToken),
             nameof(Project.RemoveDocument) => () => project.RemoveDocument(document.Id, document.ConcurrencyToken),
-            nameof(Project.ComposeContext) => () => project.ComposeContext(),
             _ => throw new ArgumentOutOfRangeException(nameof(method), method, "Unknown method."),
         };
     }

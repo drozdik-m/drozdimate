@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import { Link } from '@/components/ui/Link';
 import { ProseTable } from '@/components/ui/Prose';
 import { plainNumber } from '@/lib/numbers';
+import type { HeadingLevel } from './headingLevel';
 
 // research R-10. Raw HTML is dropped (skipHtml), and react-markdown's default urlTransform removes
 // javascript: and other unsafe protocols from links and image sources before these components see them.
@@ -49,11 +50,11 @@ function MarkdownTable({ children }: ComponentPropsWithoutRef<'table'>) {
 }
 
 /**
- * The headings of a text stand below the headings of the page, which end at level 2, so they rank from level 3 on.
- * HTML has six levels; the two below them are told to assistive technology only. The look stays that of the written level.
+ * The headings of a text stand below the headings of the page, so its first level ranks at `firstLevel`.
+ * HTML has six levels; those below them are told to assistive technology only. The look stays that of the written level.
  */
-function headingOf(writtenLevel: 1 | 2 | 3 | 4 | 5 | 6) {
-  const level = writtenLevel + 2;
+function headingOf(writtenLevel: 1 | 2 | 3 | 4 | 5 | 6, firstLevel: HeadingLevel) {
+  const level = firstLevel + writtenLevel - 1;
 
   return function MarkdownHeading({ children }: ComponentPropsWithoutRef<'h1'>) {
     if (level > 6) {
@@ -69,25 +70,33 @@ function headingOf(writtenLevel: 1 | 2 | 3 | 4 | 5 | 6) {
 }
 
 // Each component reads only the props it needs, so react-markdown's `node` never reaches the DOM
-const components: Components = {
+const componentsFrom = (firstLevel: HeadingLevel): Components => ({
   a: MarkdownLink,
-  h1: headingOf(1),
-  h2: headingOf(2),
-  h3: headingOf(3),
-  h4: headingOf(4),
-  h5: headingOf(5),
-  h6: headingOf(6),
+  h1: headingOf(1, firstLevel),
+  h2: headingOf(2, firstLevel),
+  h3: headingOf(3, firstLevel),
+  h4: headingOf(4, firstLevel),
+  h5: headingOf(5, firstLevel),
+  h6: headingOf(6, firstLevel),
   input: MarkdownCheckbox,
   img: MarkdownImage,
   table: MarkdownTable,
-};
+});
+
+// Made once for each level, because new components would make React build the whole text again
+const components: Readonly<Record<HeadingLevel, Components>> = { 3: componentsFrom(3), 4: componentsFrom(4), 5: componentsFrom(5) };
 
 const remarkPlugins = [remarkGfm];
 
+export interface MarkdownRendererProps {
+  source: string;
+  headingLevel?: HeadingLevel;
+}
+
 /** Renders Markdown source; MarkdownView wraps it with lazy loading and the empty message */
-export default function MarkdownRenderer({ source }: { source: string }) {
+export default function MarkdownRenderer({ source, headingLevel = 3 }: MarkdownRendererProps) {
   return (
-    <Markdown remarkPlugins={remarkPlugins} components={components} skipHtml>
+    <Markdown remarkPlugins={remarkPlugins} components={components[headingLevel]} skipHtml>
       {source}
     </Markdown>
   );

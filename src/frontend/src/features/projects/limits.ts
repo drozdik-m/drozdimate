@@ -140,3 +140,8 @@ export const workItemGapPercent = 3;
 
 /** From this expected extra effort on, in percent of the project's expected effort, a risk stands out */
 export const riskEffortPercent = 1;
+
+// Only in the browser, because the note of an export is not stored.
+
+/** The longest note at the beginning of an export */
+export const exportNoteMaxLength = 1_000;

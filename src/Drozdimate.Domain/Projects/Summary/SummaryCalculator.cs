@@ -63,6 +63,7 @@ internal static class SummaryCalculator
         var standoutItems = FindWorkItems(leaves, projectEffort);
         return new ProjectSummary(
             areas,
+            SummarizeWorkItems([.. workBreakdown.ItemsInOrder(project.Areas.Select(e => e.Id))]),
             total,
             withoutWarranty,
             withoutWarranty?.Times(warranty),
@@ -108,23 +109,38 @@ internal static class SummaryCalculator
     private static int InTenths(double percent) => (int)Math.Floor((percent * 10) + 0.5 + 1e-9);
 
     private static EffortNumbers? AddUp(IEnumerable<ProjectWorkItem> leaves)
+        => leaves.Select(e => LeafSums.Of(e.Estimate)).Aggregate(LeafSums.None, (sums, leaf) => sums.Plus(leaf)).ToNumbers();
+
+    /// <summary>
+    /// Adds up the leaves below every branch in one walk.
+    /// </summary>
+    /// <param name="items">All items in reading order, with their levels.</param>
+    /// <returns>The items in the same order, with their sums.</returns>
+    private static WorkItemSummary[] SummarizeWorkItems(IReadOnlyList<(ProjectWorkItem Item, int Level)> items)
     {
-        var estimates = leaves.Select(e => e.Estimate).OfType<ThreePointEstimate>().ToList();
-        if (estimates.Count == 0)
+        var summaries = new WorkItemSummary[items.Count];
+        var sumsByBranch = new Dictionary<Guid, LeafSums>();
+
+        // Backwards, so everything below an item is added up before the item itself
+        for (var i = items.Count - 1; i >= 0; i--)
         {
-            return null;
+            var (item, level) = items[i];
+            var isBranch = sumsByBranch.TryGetValue(item.Id, out var below);
+            var sums = isBranch ? below : LeafSums.Of(item.Estimate);
+            summaries[i] = new WorkItemSummary(item, level, isBranch, sums.LeafCount, sums.EstimatedLeafCount, sums.ToNumbers());
+            if (item.ParentWorkItemId is not null)
+            {
+                sumsByBranch[item.ParentWorkItemId.Value] = sumsByBranch.GetValueOrDefault(item.ParentWorkItemId.Value).Plus(sums);
+            }
         }
 
-        var min = (double)estimates.Sum(e => e.Optimistic.Value);
-        var mostLikely = (double)estimates.Sum(e => e.MostLikely.Value);
-        var max = (double)estimates.Sum(e => e.Pessimistic.Value);
-        return new EffortNumbers(min, mostLikely, max, (min + (4 * mostLikely) + max) / 6);
+        return summaries;
     }
 
     private static RiskSummary SummarizeRisks(IReadOnlyCollection<ProjectRisk> risks, RiskReserve reserve, FinalNumber? final, FinalNumber? finalWithWarranty)
     {
         var levels = risks.Select(e => e.Rating?.Level).OfType<RiskLevel>().ToList();
-        var countByLevel = Enum.GetValues<RiskLevel>().ToDictionary(e => e, e => levels.Count(level => level == e));
+        var countByLevel = RiskLevel.GetAll().ToDictionary(e => e, e => levels.Count(level => level == e));
         var share = final?.Expected is > 0 ? reserve.Effort / final.Expected * 100 : null;
         if (final is null || finalWithWarranty is null || reserve.Effort is null)
         {
@@ -205,7 +221,7 @@ internal static class SummaryCalculator
             (!project.HasCompleteAreaShares, new SummaryTodo(SummaryTodoKind.CompleteShares, project.AreaShareTotal)),
             Some(SummaryTodoKind.CheckAreasFarOff, areas.Count(e => e.Status == ShareStatus.FarOff)),
             Some(SummaryTodoKind.CheckWorkItems, standoutItemCount),
-            Some(SummaryTodoKind.RespondToRisks, risks.Count(e => e.Rating?.Level is RiskLevel.Medium or RiskLevel.High && e.Response is null)),
+            Some(SummaryTodoKind.RespondToRisks, risks.Count(e => e.Rating is not null && e.Rating.Level != RiskLevel.Low && e.Response is null)),
             (risks.Count == 0, new SummaryTodo(SummaryTodoKind.AddRisks, 0)),
             Some(SummaryTodoKind.ConfirmAssumptions, boundaries.Count(e => e.Type == BoundaryType.Assumption)),
             Some(SummaryTodoKind.CheckOutdatedSources, boundaries.Count(e => e.SourceDocumentId is not null && outdatedIds.Contains(e.SourceDocumentId.Value))),
@@ -214,5 +230,40 @@ internal static class SummaryCalculator
         return todos.Where(e => e.Applies).Select(e => e.Todo);
 
         static (bool Applies, SummaryTodo Todo) Some(SummaryTodoKind kind, int count, int? outOf = null) => (count > 0, new SummaryTodo(kind, count, outOf));
+    }
+
+    /// <summary>
+    /// The estimates of several leaves added up. They stay decimal until the end, so nothing is lost on the way.
+    /// </summary>
+    /// <param name="LeafCount">The number of leaves.</param>
+    /// <param name="EstimatedLeafCount">The number of leaves with an estimate.</param>
+    /// <param name="Min">The sum of the optimistic efforts.</param>
+    /// <param name="MostLikely">The sum of the most likely efforts.</param>
+    /// <param name="Max">The sum of the pessimistic efforts.</param>
+    private readonly record struct LeafSums(int LeafCount, int EstimatedLeafCount, decimal Min, decimal MostLikely, decimal Max)
+    {
+        public static LeafSums None => default;
+
+        public static LeafSums Of(ThreePointEstimate? estimate) => estimate is not null
+            ? new LeafSums(1, 1, estimate.Optimistic.Value, estimate.MostLikely.Value, estimate.Pessimistic.Value)
+            : new LeafSums(1, 0, 0, 0, 0);
+
+        public LeafSums Plus(LeafSums other) => new(
+            LeafCount + other.LeafCount,
+            EstimatedLeafCount + other.EstimatedLeafCount,
+            Min + other.Min,
+            MostLikely + other.MostLikely,
+            Max + other.Max);
+
+        public EffortNumbers? ToNumbers()
+        {
+            if (EstimatedLeafCount == 0)
+            {
+                return null;
+            }
+
+            var (min, mostLikely, max) = ((double)Min, (double)MostLikely, (double)Max);
+            return new EffortNumbers(min, mostLikely, max, (min + (4 * mostLikely) + max) / 6);
+        }
     }
 }

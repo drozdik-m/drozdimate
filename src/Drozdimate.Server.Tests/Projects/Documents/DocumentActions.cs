@@ -16,7 +16,7 @@ internal static class DocumentActions
     /// <summary>
     /// Gets the names of the actions that only read.
     /// </summary>
-    public static TheoryData<string> Reads => ["list", "one", "context"];
+    public static TheoryData<string> Reads => ["list", "one"];
 
     /// <summary>
     /// Gets the names of the actions that change data.
@@ -36,7 +36,6 @@ internal static class DocumentActions
         {
             "list" => (HttpMethod.Get, string.Empty, null),
             "one" => (HttpMethod.Get, $"/{document.Id}", null),
-            "context" => (HttpMethod.Get, "/context", null),
             "add" => (HttpMethod.Post, string.Empty, DocumentScenario.Texts("New")),
             "save" => (HttpMethod.Put, $"/{document.Id}", DocumentScenario.Save(document.ConcurrencyToken, "Saved")),
             "mark" => (HttpMethod.Put, $"/{document.Id}/state", new { state = "outdated" }),

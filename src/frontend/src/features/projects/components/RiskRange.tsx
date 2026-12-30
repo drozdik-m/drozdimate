@@ -4,7 +4,8 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import type { Loadable } from '../api/loadable';
 import { effortIn, extraEffortIn, unitNames, type EffortUnit } from '../summary/effortUnit';
 import { RiskRangeNote } from '../summary/notes';
-import type { RiskCase, RiskRangeSummary } from '../summary/projectSummary';
+import type { RiskRangeSummary } from '../summary/projectSummary';
+import { riskCaseNames } from '../summary/summaryNames';
 import { InfoNote } from './InfoNote';
 import { NothingYet } from './NothingYet';
 import styles from './RiskRange.module.scss';
@@ -16,12 +17,6 @@ export interface RiskRangeProps {
 }
 
 const title = 'If risks happen';
-
-const caseNames: Readonly<Record<RiskCase['kind'], string>> = {
-  noneHappens: 'No risk',
-  onAverage: 'On average',
-  allHappen: 'Every risk',
-};
 
 /** What the effort could be if risks happen. It stands apart from the final numbers, because it is not added to them (015 FR-011, 016 FR-012) */
 export function RiskRange({ projectId, unit, range }: RiskRangeProps) {
@@ -72,7 +67,7 @@ export function RiskRange({ projectId, unit, range }: RiskRangeProps) {
         <tbody>
           {range.cases.map(({ kind, extraEffort, withoutWarranty, withWarranty }) => (
             <tr key={kind}>
-              <th scope="row">{caseNames[kind]}</th>
+              <th scope="row">{riskCaseNames[kind]}</th>
               <td>{extraEffortIn(unit, extraEffort)}</td>
               <td>{effortIn(unit, withoutWarranty)}</td>
               <td>{effortIn(unit, withWarranty)}</td>

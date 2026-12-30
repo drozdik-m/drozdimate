@@ -1,7 +1,9 @@
 using System.Net.Mime;
 using Drozdimate.Business.Api.Projects;
 using Drozdimate.Business.Api.Projects.Estimation;
+using Drozdimate.Business.Api.Projects.Export;
 using Drozdimate.Business.Projects;
+using Drozdimate.Business.Projects.Export;
 using Drozdimate.Server.Authentication;
 using MartinDrozdik.DDD.Mediator;
 using Microsoft.AspNetCore.Mvc;
@@ -74,6 +76,25 @@ public class ProjectsController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<ProjectModel> GetAsync(Guid id, CancellationToken cancellationToken)
         => mediator.SendQuery<GetProjectQuery, ProjectModel>(new GetProjectQuery(id), cancellationToken);
+
+    /// <summary>
+    /// Reads everything an export of a project can contain. The browser decides which parts to show.
+    /// </summary>
+    /// <param name="id">The project id.</param>
+    /// <param name="documents">Whether the current documents come with their contents.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The stored content with the numbers of the summary.</returns>
+    [HttpGet("{id:guid}/export")]
+    [EndpointName("GetProjectExport")]
+    [EndpointSummary("Everything an export of a project can contain")]
+    [ProducesResponseType<ProjectExportModel>(StatusCodes.Status200OK, MediaTypeNames.Application.Json)]
+    [ProducesResponseType<HttpValidationProblemDetails>(StatusCodes.Status400BadRequest, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
+    public Task<ProjectExportModel> GetExportAsync(Guid id, [FromQuery] bool documents, CancellationToken cancellationToken)
+        => mediator.SendQuery<GetProjectExportQuery, ProjectExportModel>(new GetProjectExportQuery(id, documents), cancellationToken);
 
     /// <summary>
     /// Deletes one of the signed-in person's projects, for every member.

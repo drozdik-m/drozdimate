@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { routeTree } from '@/app/router/routes';
 import type { SortableMove } from '@/components/ui/SortableList';
 import { setSignInNavigator } from '@/lib/api/signIn';
@@ -48,7 +48,7 @@ const sample = () => [brief(), storedDocument('Requirements', { content: 'Versio
 async function start(documents: StoredDocument[] = sample(), open = '', boundaries: readonly Boundary[] = [], boundariesStatus?: number) {
   const stored = boundariesServer(boundaries);
   stored.state.readStatus = boundariesStatus;
-  const fake = documentsServer(documents, () => stored.state.items.length);
+  const fake = documentsServer(documents);
   server.use(
     currentUser(),
     ...fake.handlers,
@@ -121,6 +121,8 @@ describe('the overview', () => {
     expect(within(rows[0]).queryByText('Outdated')).not.toBeInTheDocument();
     expect(within(rows[1]).getByText('Outdated')).toBeInTheDocument();
     expect(within(rows[1]).getByText(/by Eva Example$/)).toBeInTheDocument();
+    // Export has taken its place (017 FR-021)
+    expect(screen.queryByRole('button', { name: 'Copy context for AI' })).not.toBeInTheDocument();
   });
 
   it('has no place for more than 50 documents and says so', async () => {
@@ -300,13 +302,12 @@ describe('reading a document', () => {
 
   it.each([
     ['an unknown document', '0193f0f0-0000-7000-8000-ffffffffffff'],
-    ['a malformed address', 'context'],
+    ['a malformed address', 'no-id'],
   ])('says that %s does not exist and leads to the overview', async (_case, address) => {
-    const { fake, pathname } = await start(sample(), address);
+    const { pathname } = await start(sample(), address);
 
     expect(await heading('This document does not exist')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Garden' })).toBeInTheDocument();
-    expect(fake.state.reads.context).toBe(0);
 
     await userEvent.click(screen.getByRole('link', { name: 'Go to the documents' }));
     expect(await heading('Documents')).toBeInTheDocument();
@@ -729,123 +730,6 @@ describe('the end of the session', () => {
   });
 });
 
-describe('copying the context for AI', () => {
-  const written: string[] = [];
-  const write = vi.fn(async ([item]: { data: Record<string, Promise<Blob>> }[]) => {
-    written.push(await (await item.data['text/plain']).text());
-  });
-
-  beforeEach(() => {
-    written.length = 0;
-    write.mockClear();
-    // jsdom has neither
-    vi.stubGlobal(
-      'ClipboardItem',
-      class {
-        readonly data: Record<string, Promise<Blob>>;
-        constructor(data: Record<string, Promise<Blob>>) {
-          this.data = data;
-        }
-      },
-    );
-    Object.defineProperty(navigator, 'clipboard', { value: { write }, configurable: true });
-    return () => {
-      vi.unstubAllGlobals();
-      Reflect.deleteProperty(navigator, 'clipboard');
-    };
-  });
-
-  // userEvent brings its own clipboard, which would replace the one above
-  const copy = () => act(async () => (await screen.findByRole('button', { name: 'Copy context for AI' })).click());
-
-  it('copies the current documents as stored now and says how much it was', async () => {
-    const { fake } = await start([...sample(), storedDocument('Requirements v1', { state: 'outdated' })]);
-    fake.byOther.save('Requirements', { content: 'Version 3' });
-
-    await copy();
-
-    expect(await screen.findByText('Context copied')).toBeInTheDocument();
-    const text = 'Brief: # Goals\n\nLess calls.\nRequirements: Version 3\nGlossary: ';
-    expect(written).toEqual([text]);
-    expect(screen.getByText(`3 documents, ${text.length} characters. 1 outdated document was left out.`)).toBeInTheDocument();
-  });
-
-  it('does not mention outdated documents when there are none', async () => {
-    await start([storedDocument('Brief', { content: 'Text' })]);
-
-    await copy();
-
-    expect(await screen.findByText('1 document, 11 characters.')).toBeInTheDocument();
-  });
-
-  it.each([
-    ['the browser refuses', () => write.mockRejectedValueOnce(new DOMException('No', 'NotAllowedError')), /refused access to the clipboard/],
-    ['the connection is lost', (fake: ReturnType<typeof documentsServer>) => fake.fail('context', 'offline'), 'The server could not be reached. Try again.'],
-  ])('reports no success when %s, and works at the next try', async (_case, breakIt, message) => {
-    const { fake } = await start();
-    breakIt(fake);
-
-    await copy();
-    expect(await screen.findByText('The context was not copied')).toBeInTheDocument();
-    expect(screen.getByText(message)).toBeInTheDocument();
-    expect(screen.queryByText('Context copied')).not.toBeInTheDocument();
-
-    await copy();
-    expect(await screen.findByText('Context copied')).toBeInTheDocument();
-  });
-
-  it('is unavailable with a reason while all documents are outdated', async () => {
-    const { fake } = await start([storedDocument('Old', { state: 'outdated' })]);
-
-    const button = screen.getByRole('button', { name: 'Copy context for AI' });
-    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
-    expect(button).toHaveAccessibleDescription('All documents are marked as outdated and there are no boundaries.');
-    await copy();
-    expect(fake.state.reads.context).toBe(0);
-  });
-
-  const boundaries = () => [boundary('constraint', 'EU hosting'), boundary('exclusion', 'SEO')];
-
-  it('says how many boundaries were copied, and does not load them for that', async () => {
-    const { stored } = await start([storedDocument('Brief', { content: 'Text' })], '', boundaries());
-    await copy();
-
-    expect(await screen.findByText('1 document, 2 boundaries, 25 characters.')).toBeInTheDocument();
-    expect(stored.state.reads).toBe(0);
-  });
-
-  it('copies only boundaries when there is no document, or no current one', async () => {
-    const { fake } = await start([], '', boundaries());
-    await copy();
-    expect(await screen.findByText('2 boundaries, 13 characters.')).toBeInTheDocument();
-
-    fake.state.documents = [storedDocument('Old', { state: 'outdated' })];
-    returnToWindow();
-    await screen.findByRole('list', { name: 'Documents' });
-    await copy();
-    expect(await screen.findByText('2 boundaries, 13 characters. 1 outdated document was left out.')).toBeInTheDocument();
-  });
-
-  it('stays available when the boundaries cannot be loaded, and lets the server decide', async () => {
-    const { fake, stored } = await start([storedDocument('Old', { state: 'outdated' })], '', [], 400);
-    await waitFor(() => expect(stored.state.reads).toBeGreaterThan(0));
-    await copy();
-    expect(await screen.findByText('The context was not copied')).toBeInTheDocument();
-    expect(screen.getByText('All documents are marked as outdated and there are no boundaries.')).toBeInTheDocument();
-    expect(fake.state.reads.context).toBe(1);
-  });
-});
-
-describe('copying without documents', () => {
-  it('is not offered while the boundaries cannot be loaded', async () => {
-    const { stored } = await start([], '', [boundary('constraint', 'EU hosting')], 400);
-
-    await waitFor(() => expect(stored.state.reads).toBeGreaterThan(0));
-    expect(screen.getByRole('heading', { name: 'No documents yet' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Copy context for AI' })).not.toBeInTheDocument();
-  });
-});
-
 describe('marking a document as outdated', () => {
   it('is stored at once, announced and shown everywhere, and can be taken back', async () => {
     const { fake } = await start(sample(), 'Brief');
@@ -856,7 +740,7 @@ describe('marking a document as outdated', () => {
     const back = await screen.findByRole('button', { name: 'Mark as current' });
     expect(back).toHaveFocus();
     expect(screen.getByText('Marked as outdated.')).toHaveAttribute('role', 'status');
-    expect(screen.getByText('This document is outdated and disregarded in contexts.')).toBeInTheDocument();
+    expect(screen.getByText('This document is outdated and left out of exports.')).toBeInTheDocument();
     expect(screen.getByText(/^Last changed/)).toHaveTextContent(/^Last changed 27 Dec 2026, \d\d:\d\d by Jana Nováková$/);
     expect(within(menu()).getByRole('link', { name: 'Brief outdated' })).toBeInTheDocument();
     // The texts are the same, so their version is too

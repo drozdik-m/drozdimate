@@ -265,23 +265,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/projects/{projectId}/documents/context": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The boundaries and documents of a project as one text for AI */
-        get: operations["GetProjectContext"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/projects/{projectId}/documents/{documentId}/state": {
         parameters: {
             query?: never;
@@ -569,6 +552,23 @@ export interface paths {
         post?: never;
         /** Delete a project */
         delete: operations["DeleteProject"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Everything an export of a project can contain */
+        get: operations["GetProjectExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -883,6 +883,13 @@ export interface components {
             /** Format: int32 */
             userCount: number | string;
         };
+        /** CostliestRiskModel */
+        CostliestRiskModel: {
+            /** Format: uuid */
+            riskId: string;
+            /** Format: double */
+            shareOfProject: number | string;
+        };
         /** CreateProjectRequest */
         CreateProjectRequest: {
             name: string;
@@ -958,6 +965,17 @@ export interface components {
             /** Format: uuid */
             version: string;
         };
+        /** EffortNumbersModel */
+        EffortNumbersModel: {
+            /** Format: double */
+            min: number | string;
+            /** Format: double */
+            mostLikely: number | string;
+            /** Format: double */
+            max: number | string;
+            /** Format: double */
+            expected: number | string;
+        };
         /** EstimateWorkItemRequest */
         EstimateWorkItemRequest: {
             estimate: null | components["schemas"]["ThreePointEstimateModel"];
@@ -974,6 +992,125 @@ export interface components {
             rangeConfidence: number | string;
             /** Format: uuid */
             version: string;
+        };
+        /** ExportAreaModel */
+        ExportAreaModel: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int32 */
+            targetShare: number | string;
+            /** Format: int32 */
+            leafCount: number | string;
+            /** Format: int32 */
+            estimatedLeafCount: number | string;
+            numbers: null | components["schemas"]["EffortNumbersModel"];
+            /** Format: double */
+            actualShare: null | number | string;
+            status: null | components["schemas"]["ShareStatusModel"];
+        };
+        /** ExportBoundaryModel */
+        ExportBoundaryModel: {
+            /** Format: uuid */
+            id: string;
+            type: components["schemas"]["ProjectBoundaryTypeModel"];
+            text: string;
+            description: string;
+            /** Format: uuid */
+            sourceDocumentId: null | string;
+        };
+        /** ExportDocumentModel */
+        ExportDocumentModel: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            state: components["schemas"]["ProjectDocumentStateModel"];
+            shortDescription: string;
+            origin: string;
+            /** Format: date-time */
+            lastChangedAt: string;
+            content: null | string;
+        };
+        /** ExportEstimateModel */
+        ExportEstimateModel: {
+            finalWithoutWarranty: components["schemas"]["FinalNumberModel"];
+            finalWithWarranty: components["schemas"]["FinalNumberModel"];
+            withoutWarranty: components["schemas"]["EffortNumbersModel"];
+            warranty: components["schemas"]["EffortNumbersModel"];
+            withWarranty: components["schemas"]["EffortNumbersModel"];
+        };
+        /** ExportRiskModel */
+        ExportRiskModel: {
+            /** Format: uuid */
+            id: string;
+            text: string;
+            description: string;
+            rating: null | components["schemas"]["RiskRatingModel"];
+            level: null | components["schemas"]["RiskLevelModel"];
+            /** Format: double */
+            impact: null | number | string;
+            isImpactEntered: boolean;
+            /** Format: double */
+            expected: null | number | string;
+            response: null | components["schemas"]["RiskResponseModel"];
+            responseNote: string;
+            /** Format: uuid */
+            workItemId: null | string;
+            /** Format: uuid */
+            boundaryId: null | string;
+        };
+        /** ExportRiskTotalsModel */
+        ExportRiskTotalsModel: {
+            /** Format: double */
+            reserve: null | number | string;
+            /** Format: double */
+            reserveShare: null | number | string;
+            /** Format: int32 */
+            lowCount: number | string;
+            /** Format: int32 */
+            mediumCount: number | string;
+            /** Format: int32 */
+            highCount: number | string;
+            /** Format: int32 */
+            notRatedCount: number | string;
+            /** Format: int32 */
+            withoutImpactCount: number | string;
+        };
+        /** ExportTodoModel */
+        ExportTodoModel: {
+            kind: components["schemas"]["SummaryTodoKindModel"];
+            /** Format: int32 */
+            count: number | string;
+            /** Format: int32 */
+            outOf: null | number | string;
+        };
+        /** ExportWorkItemModel */
+        ExportWorkItemModel: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            areaId: string;
+            /** Format: uuid */
+            parentWorkItemId: null | string;
+            /** Format: int32 */
+            level: number | string;
+            isBranch: boolean;
+            name: string;
+            description: string;
+            /** Format: int32 */
+            leafCount: number | string;
+            /** Format: int32 */
+            estimatedLeafCount: number | string;
+            numbers: null | components["schemas"]["EffortNumbersModel"];
+        };
+        /** FinalNumberModel */
+        FinalNumberModel: {
+            /** Format: double */
+            expected: number | string;
+            /** Format: double */
+            low: number | string;
+            /** Format: double */
+            high: number | string;
         };
         /** HttpValidationProblemDetails */
         HttpValidationProblemDetails: {
@@ -1123,16 +1260,6 @@ export interface components {
         };
         /** @enum {unknown} */
         ProjectBoundaryTypeModel: "constraint" | "assumption" | "exclusion";
-        /** ProjectContextModel */
-        ProjectContextModel: {
-            text: string;
-            /** Format: int32 */
-            documentCount: number | string;
-            /** Format: int32 */
-            outdatedCount: number | string;
-            /** Format: int32 */
-            boundaryCount: number | string;
-        };
         /** ProjectDocumentListModel */
         ProjectDocumentListModel: {
             /** Format: uuid */
@@ -1174,6 +1301,34 @@ export interface components {
         };
         /** @enum {unknown} */
         ProjectDocumentStateModel: "current" | "outdated";
+        /** ProjectExportModel */
+        ProjectExportModel: {
+            /** Format: date-time */
+            exportedAt: string;
+            name: string;
+            /** Format: int32 */
+            warranty: number | string;
+            /** Format: int32 */
+            rangeConfidence: number | string;
+            /** Format: int32 */
+            leafCount: number | string;
+            /** Format: int32 */
+            estimatedLeafCount: number | string;
+            estimate: null | components["schemas"]["ExportEstimateModel"];
+            riskRange: null | components["schemas"]["RiskRangeModel"];
+            /** Format: int32 */
+            areaShareTotal: number | string;
+            hasCompleteAreaShares: boolean;
+            areas: components["schemas"]["ExportAreaModel"][];
+            workItems: components["schemas"]["ExportWorkItemModel"][];
+            widestEstimates: components["schemas"]["WidestEstimateModel"][];
+            risks: components["schemas"]["ExportRiskModel"][];
+            riskTotals: components["schemas"]["ExportRiskTotalsModel"];
+            costliestRisks: components["schemas"]["CostliestRiskModel"][];
+            todos: components["schemas"]["ExportTodoModel"][];
+            boundaries: components["schemas"]["ExportBoundaryModel"][];
+            documents: components["schemas"]["ExportDocumentModel"][];
+        };
         /** ProjectListModel */
         ProjectListModel: {
             /** Format: uuid */
@@ -1333,8 +1488,19 @@ export interface components {
             items: components["schemas"]["RestoreWorkItemRequest"][];
             riskLinks: components["schemas"]["RiskLinkModel"][];
         };
+        /** RiskCaseModel */
+        RiskCaseModel: {
+            /** Format: double */
+            extraEffort: number | string;
+            /** Format: double */
+            withoutWarranty: number | string;
+            /** Format: double */
+            withWarranty: number | string;
+        };
         /** @enum {unknown} */
         RiskImpactModel: "minor" | "moderate" | "major" | "severe";
+        /** @enum {unknown} */
+        RiskLevelModel: "low" | "medium" | "high" | null;
         /** @enum {unknown} */
         RiskLikelihoodModel: "rare" | "unlikely" | "possible" | "likely";
         /** RiskLinkModel */
@@ -1343,6 +1509,12 @@ export interface components {
             riskId: string;
             /** Format: uuid */
             workItemId: string;
+        };
+        /** RiskRangeModel */
+        RiskRangeModel: {
+            noneHappens: components["schemas"]["RiskCaseModel"];
+            onAverage: components["schemas"]["RiskCaseModel"];
+            allHappen: components["schemas"]["RiskCaseModel"];
         };
         /** RiskRatingModel */
         RiskRatingModel: {
@@ -1369,6 +1541,10 @@ export interface components {
         SetUpProjectAreasRequest: {
             areas: components["schemas"]["ProjectAreaContentRequest"][];
         };
+        /** @enum {unknown} */
+        ShareStatusModel: "on-target" | "bit-off" | "far-off" | null;
+        /** @enum {unknown} */
+        SummaryTodoKindModel: "estimate-work-items" | "fill-areas" | "rate-risks" | "complete-shares" | "check-areas-far-off" | "check-work-items" | "respond-to-risks" | "add-risks" | "confirm-assumptions" | "check-outdated-sources" | "add-exclusions";
         /** ThreePointEstimateModel */
         ThreePointEstimateModel: {
             /** Format: double */
@@ -1413,6 +1589,15 @@ export interface components {
             warranty: number | string;
             /** Format: uuid */
             version: string;
+        };
+        /** WidestEstimateModel */
+        WidestEstimateModel: {
+            /** Format: uuid */
+            workItemId: string;
+            /** Format: double */
+            gap: number | string;
+            /** Format: double */
+            shareOfProject: number | string;
         };
     };
     responses: never;
@@ -3073,73 +3258,6 @@ export interface operations {
             };
         };
     };
-    GetProjectContext: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                projectId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ProjectContextModel"];
-                };
-            };
-            /** @description Bad Request */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
-                };
-            };
-            /** @description Unauthorized */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Forbidden */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Not Found */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-            /** @description Service Unavailable */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/problem+json": components["schemas"]["ProblemDetails"];
-                };
-            };
-        };
-    };
     MarkProjectDocument: {
         parameters: {
             query?: never;
@@ -4691,6 +4809,75 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetProjectExport: {
+        parameters: {
+            query?: {
+                documents?: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectExportModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

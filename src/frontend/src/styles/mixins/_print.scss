@@ -1,0 +1,15 @@
+/// Keeps a heading on the page of what follows it. Firefox knows no `break-after: avoid`,
+/// so on paper the heading also needs the empty `$room` below it, where the next lines go.
+@mixin keep-with-next($room: 12rem) {
+  break-inside: avoid;
+  break-after: avoid;
+
+  @media print {
+    &::after {
+      display: block;
+      block-size: $room;
+      margin-block-end: calc(-1 * #{$room});
+      content: '';
+    }
+  }
+}

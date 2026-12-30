@@ -1,0 +1,143 @@
+@use 'mixins' as *;
+
+.Container {
+  @include focus-ring;
+
+  min-inline-size: 0;
+  overflow-x: auto;
+
+  // On paper nothing can be scrolled, so long words break instead
+  @media print {
+    overflow: visible;
+  }
+}
+
+.Table {
+  inline-size: 100%;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-snug);
+  border-collapse: collapse;
+  border-block-end: var(--border-width) solid var(--color-border);
+
+  th,
+  td {
+    padding: var(--space-2);
+    text-align: start;
+    vertical-align: top;
+  }
+
+  thead {
+    font-size: var(--font-size-sm);
+    color: var(--color-text-inverse);
+    background-color: var(--color-text);
+
+    th {
+      font-weight: var(--font-weight-medium);
+      vertical-align: bottom;
+    }
+  }
+
+  tbody th {
+    min-inline-size: 9rem;
+    font-weight: var(--font-weight-regular);
+    overflow-wrap: anywhere;
+  }
+
+  tbody td:not(.Number) {
+    overflow-wrap: anywhere;
+  }
+
+  tr {
+    break-inside: avoid;
+  }
+
+  tbody tr + tr {
+    border-block-start: calc(var(--border-width) / 2) solid var(--color-border-subtle);
+  }
+
+  .Number {
+    text-align: end;
+  }
+
+  td.Number {
+    white-space: nowrap;
+  }
+}
+
+// Both columns hold text, so neither may take the width that a column of numbers would
+.OnlyText {
+  tbody th,
+  thead th:first-child {
+    inline-size: 45%;
+  }
+}
+
+// By weight and line too, not by the color alone
+.Table .total {
+  border-block-start: var(--border-width) solid var(--color-border);
+  background-color: var(--color-surface-sunken);
+
+  > * {
+    font-weight: var(--font-weight-bold);
+  }
+}
+
+// The sums stay with the rows above them
+.Table :is(.total, .light) {
+  break-before: avoid;
+}
+
+.Table .light {
+  color: var(--color-text-muted);
+}
+
+.Badge {
+  white-space: normal;
+
+  .Number > & {
+    margin-inline-end: var(--space-1);
+  }
+}
+
+.Note {
+  display: block;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  white-space: normal;
+}
+
+// From one percentage of its length to another, with a mark at a third
+.Bar {
+  --bar-color: var(--color-surface);
+
+  position: relative;
+  display: block;
+  min-inline-size: 6rem;
+  block-size: var(--space-3);
+  margin-block: var(--space-2) var(--space-1);
+
+  &::before {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: var(--from) calc(100% - var(--to));
+    box-sizing: border-box;
+    content: '';
+    background-color: var(--bar-color);
+    border: var(--border-width) solid var(--color-border);
+  }
+
+  &::after {
+    position: absolute;
+    inset-block: calc(-1 * var(--space-1));
+    inset-inline-start: calc(var(--mark) - var(--border-width));
+    inline-size: calc(2 * var(--border-width));
+    content: '';
+    background-color: var(--color-text);
+  }
+}
+
+@each $level in low, medium, high {
+  .#{$level} {
+    --bar-color: var(--color-risk-#{$level});
+  }
+}

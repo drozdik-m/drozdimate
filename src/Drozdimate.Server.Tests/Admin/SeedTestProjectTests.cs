@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Drozdimate.Business.Api.Projects;
 using Drozdimate.Business.Api.Projects.Boundaries;
 using Drozdimate.Business.Api.Projects.Documents;
+using Drozdimate.Business.Api.Projects.Export;
 using Drozdimate.Business.Api.Projects.Risks;
 using Drozdimate.Business.Api.Projects.WorkItems;
 using Drozdimate.Domain.Projects;
@@ -250,16 +251,16 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
         Assert.Equal(
             [
                 "not rated",
-                "Medium: 120.0, 48.0",
-                "Low: 25.3, 10.1",
-                "High: 252.9, 177.0",
-                "Medium: 632.3, 31.6",
-                "High: 252.9, 101.2",
-                "Low: 25.3, 17.7",
-                "High: 0.0, 0.0",
+                "medium: 120.0, 48.0",
+                "low: 25.3, 10.1",
+                "high: 252.9, 177.0",
+                "medium: 632.3, 31.6",
+                "high: 252.9, 101.2",
+                "low: 25.3, 17.7",
+                "high: 0.0, 0.0",
                 "not rated",
-                "Low: 75.9, 15.2",
-                "Low: 75.9, 3.8",
+                "low: 75.9, 15.2",
+                "low: 75.9, 3.8",
             ],
             RisksOf(project).Select(e => Describe(e, project.CalculateEffort().Effort?.Expected)));
 
@@ -448,16 +449,16 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
         Assert.All(DocumentsOf(project), e => Assert.Null(e.Content));
         Assert.Equal(
             [
-                "Analysis: 112.0, 188.0, 392.0, 230.7, 209.3; 8.3 %, OnTarget",
-                "UX and UI design: 132.0, 204.0, 384.0, 240.0, 222.0; 8.8 %, OnTarget",
-                "Architecture: 44.0, 80.0, 200.0, 108.0, 94.0; 3.7 %, OnTarget",
-                "Backend development: 244.0, 420.0, 1016.0, 560.0, 490.0; 19.4 %, BitOff",
-                "Frontend development: 260.0, 436.0, 916.0, 537.3, 486.7; 19.2 %, OnTarget",
-                "Integrations: 112.0, 192.0, 496.0, 266.7, 229.3; 9.1 %, OnTarget",
+                "Analysis: 112.0, 188.0, 392.0, 230.7, 209.3; 8.3 %, on-target",
+                "UX and UI design: 132.0, 204.0, 384.0, 240.0, 222.0; 8.8 %, on-target",
+                "Architecture: 44.0, 80.0, 200.0, 108.0, 94.0; 3.7 %, on-target",
+                "Backend development: 244.0, 420.0, 1016.0, 560.0, 490.0; 19.4 %, bit-off",
+                "Frontend development: 260.0, 436.0, 916.0, 537.3, 486.7; 19.2 %, on-target",
+                "Integrations: 112.0, 192.0, 496.0, 266.7, 229.3; 9.1 %, on-target",
                 "Data migration: no numbers",
-                "Testing: 256.0, 464.0, 984.0, 568.0, 516.0; 20.4 %, FarOff",
-                "DevOps and infrastructure: 64.0, 108.0, 264.0, 145.3, 126.7; 5.0 %, OnTarget",
-                "Project management: 122.3, 148.0, 216.0, 162.1, 155.0; 6.1 %, OnTarget",
+                "Testing: 256.0, 464.0, 984.0, 568.0, 516.0; 20.4 %, far-off",
+                "DevOps and infrastructure: 64.0, 108.0, 264.0, 145.3, 126.7; 5.0 %, on-target",
+                "Project management: 122.3, 148.0, 216.0, 162.1, 155.0; 6.1 %, on-target",
                 "Documentation, training and handover to customer care: no numbers",
                 "Others: no numbers",
             ],
@@ -508,6 +509,37 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
                 new SummaryTodo(SummaryTodoKind.CheckOutdatedSources, 1),
             ],
             summary.Todos);
+    }
+
+    [Fact]
+    public async Task The_export_has_the_content_of_the_specification()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+        var id = (await SeedAsync(app)).Id;
+
+        // Act
+        var model = await ProjectTestData.ClientOf(app).GetFromJsonAsync<ProjectExportModel>($"/api/projects/{id}/export?documents=true", TestContext.Current.CancellationToken);
+
+        // Assert: FR-029 of feature 017
+        Assert.NotNull(model);
+        Assert.Equal((100, 86, 20, 80), (model.LeafCount, model.EstimatedLeafCount, model.Warranty, model.RangeConfidence));
+        Assert.Equal(["2529.0: 2179 to 2879", "3034.9: 2614 to 3455"], new[] { model.Estimate?.FinalWithoutWarranty, model.Estimate?.FinalWithWarranty }.Select(e => e is not null ? Describe(new FinalNumber(e.Expected, e.Low, e.High)) : "none"));
+        Assert.Equal(("2529.0", "505.8", "3034.9"), (Shown(model.Estimate?.WithoutWarranty.Expected), Shown(model.Estimate?.Warranty.Expected), Shown(model.Estimate?.WithWarranty.Expected)));
+        Assert.Equal(9, model.Areas.Count(e => e.Numbers is not null));
+        Assert.Equal(
+            ["Data migration", "Documentation, training and handover to customer care"],
+            model.Areas.Where(e => e.Numbers is null && e.LeafCount > 0).Select(e => e.Name));
+        Assert.Equal(
+            [(ProjectBoundaryTypeModel.Constraint, 5), (ProjectBoundaryTypeModel.Assumption, 5), (ProjectBoundaryTypeModel.Exclusion, 4)],
+            model.Boundaries.GroupBy(e => e.Type).Select(e => (e.Key, e.Count())));
+        Assert.Equal((9, 4, 11), (model.WidestEstimates.Count, model.CostliestRisks.Count, model.Risks.Count));
+        Assert.Equal(("404.6", 4, 2, 3, 2), (Shown(model.RiskTotals.Reserve), model.RiskTotals.LowCount, model.RiskTotals.MediumCount, model.RiskTotals.HighCount, model.RiskTotals.NotRatedCount));
+
+        // The outdated document is known by name only
+        Assert.Equal(9, model.Documents.Count);
+        Assert.Equal("Requirements v1", Assert.Single(model.Documents, e => e.Content is null).Name);
     }
 
     [Fact]

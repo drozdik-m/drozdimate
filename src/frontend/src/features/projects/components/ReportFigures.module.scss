@@ -1,0 +1,47 @@
+@use 'mixins' as *;
+
+// The gap between the numbers shows the color of the line
+.Root {
+  @include brutal-surface;
+
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
+  gap: var(--border-width);
+  inline-size: 100%;
+  margin: 0;
+  overflow: hidden;
+  background-color: var(--color-border);
+  break-inside: avoid;
+}
+
+.Figure {
+  min-inline-size: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  background-color: var(--color-surface);
+}
+
+.Name {
+  font-weight: var(--font-weight-bold);
+}
+
+.Number {
+  margin: 0;
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-tight);
+  letter-spacing: var(--letter-spacing-tight);
+  overflow-wrap: anywhere;
+}
+
+.Unit {
+  font-size: var(--font-size-xl);
+}
+
+.Range {
+  margin: 0;
+  margin-block-start: var(--space-1);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text-muted);
+}

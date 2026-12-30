@@ -24,6 +24,9 @@ export { ProjectBoundariesPage, type ProjectBoundariesPageProps } from './pages/
 export { ProjectDocumentNotFound, type ProjectDocumentNotFoundProps } from './pages/ProjectDocumentNotFound';
 export { ProjectDocumentPage, type ProjectDocumentPageProps } from './pages/ProjectDocumentPage';
 export { ProjectDocumentsPage, type ProjectDocumentsPageProps } from './pages/ProjectDocumentsPage';
+export { ProjectExportPage, type ProjectExportPageProps } from './pages/ProjectExportPage';
+export { ProjectReportPage, type ProjectReportPageProps } from './pages/ProjectReportPage';
+export { partsFromText } from './export/exportParts';
 export { ProjectLayout, type ProjectLayoutProps } from './pages/ProjectLayout';
 export { ProjectRisksPage, type ProjectRisksPageProps } from './pages/ProjectRisksPage';
 export { ProjectSettingsPage, type ProjectSettingsPageProps } from './pages/ProjectSettingsPage';

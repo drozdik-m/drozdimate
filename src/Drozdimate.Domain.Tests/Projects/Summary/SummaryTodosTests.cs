@@ -178,7 +178,7 @@ public class SummaryTodosTests
                 SummaryTodoKind.AddExclusions,
             ],
             kinds);
-        Assert.Equal(kinds.Order(), kinds);
+        Assert.Equal(SummaryTodoKind.GetAll().Where(kinds.Contains), kinds);
     }
 
     private static void Finish(Project project)

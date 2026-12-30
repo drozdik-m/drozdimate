@@ -1,0 +1,59 @@
+@use 'mixins' as *;
+
+.Root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+
+  // Browsers keep a heading with what follows only among blocks
+  @media print {
+    display: block;
+
+    > :not(:first-child) {
+      margin-block-start: var(--space-4);
+    }
+  }
+
+  &[data-begins-page] {
+    break-before: page;
+  }
+}
+
+.Heading {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  overflow-wrap: anywhere;
+
+  @include keep-with-next;
+
+  // The matrix is not split, so its heading needs room for all of it
+  &[data-before='matrix'] {
+    @include keep-with-next(26rem);
+  }
+
+  [data-level='3'] > & {
+    font-size: var(--font-size-lg);
+  }
+}
+
+.HeadingNote {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-regular);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--letter-spacing-normal);
+  color: var(--color-text-muted);
+}
+
+.Paragraph {
+  max-inline-size: 44rem;
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+
+  // It introduces what follows
+  .Heading + & {
+    break-after: avoid;
+  }
+}

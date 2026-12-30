@@ -94,7 +94,7 @@ export function ProjectDocumentView({
       )}
       {outdated && !deletedElsewhere && (
         <div className={styles.Note}>
-          <p>This document is outdated and disregarded in contexts.</p>
+          <p>This document is outdated and left out of exports.</p>
         </div>
       )}
 

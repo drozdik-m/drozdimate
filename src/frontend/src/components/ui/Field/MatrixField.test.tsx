@@ -173,4 +173,11 @@ describe('MatrixTable', () => {
     expect(screen.getByRole('button', { name: 'Explain' }).closest('td')).toHaveTextContent('Height: above the groundExplain');
     expect(screen.queryByRole('button', { name: /^Explain \w/ })).not.toBeInTheDocument();
   });
+
+  it('has no icons for paper, and keeps the explanations in the headings', () => {
+    render(<MatrixTable {...table} info={null} />);
+
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('rowheader')[0]).toHaveTextContent('Top, 3 m Under the roof.');
+  });
 });

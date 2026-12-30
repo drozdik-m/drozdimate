@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, onTestFinished } from 'vitest';
+import { loadedRenderer, loadMarkdownRenderer } from './loadMarkdownRenderer';
 import { MarkdownView } from './MarkdownView';
 
 // The renderer loads lazily; loading it once up front keeps the first test inside findBy's timeout on a busy machine
@@ -24,6 +25,25 @@ describe('MarkdownView', () => {
     for (const level of [1, 2, 3, 4, 5, 6]) {
       expect(screen.getByRole('heading', { level: level + 2, name: `Written ${level}` })).toHaveAttribute('data-look', String(level));
     }
+  });
+
+  it('starts at another level when the page needs it', async () => {
+    render(<MarkdownView source={'# First\n\n### Third'} headingLevel={5} />);
+
+    expect(await screen.findByRole('heading', { level: 5, name: 'First' })).toHaveAttribute('data-look', '1');
+    expect(screen.getByRole('heading', { level: 7, name: 'Third' })).toHaveAttribute('data-look', '3');
+  });
+
+  it('shows the text at once when its renderer was loaded before', async () => {
+    await loadMarkdownRenderer();
+    onTestFinished(() => {
+      loadedRenderer.current = undefined;
+    });
+
+    render(<MarkdownView source="Ready to print" />);
+
+    expect(screen.getByText('Ready to print')).toBeInTheDocument();
+    expect(screen.queryByText('Loading preview')).not.toBeInTheDocument();
   });
 
   it('renders a GFM table inside a scrollable region', async () => {

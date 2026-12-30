@@ -2350,88 +2350,6 @@
         }
       }
     },
-    "/api/projects/{projectId}/documents/context": {
-      "get": {
-        "tags": [
-          "Project documents"
-        ],
-        "summary": "The boundaries and documents of a project as one text for AI",
-        "operationId": "GetProjectContext",
-        "parameters": [
-          {
-            "name": "projectId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProjectContextModel"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Bad Request",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthorized",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not Found",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "Service Unavailable",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ProblemDetails"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/projects/{projectId}/documents/{documentId}/state": {
       "put": {
         "tags": [
@@ -4677,6 +4595,95 @@
         }
       }
     },
+    "/api/projects/{id}/export": {
+      "get": {
+        "tags": [
+          "Projects"
+        ],
+        "summary": "Everything an export of a project can contain",
+        "operationId": "GetProjectExport",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "documents",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectExportModel"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/projects/{id}/name": {
       "put": {
         "tags": [
@@ -6384,6 +6391,28 @@
           }
         }
       },
+      "CostliestRiskModel": {
+        "title": "CostliestRiskModel",
+        "required": [
+          "riskId",
+          "shareOfProject"
+        ],
+        "type": "object",
+        "properties": {
+          "riskId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "shareOfProject": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "CreateProjectRequest": {
         "title": "CreateProjectRequest",
         "required": [
@@ -6681,6 +6710,50 @@
           }
         }
       },
+      "EffortNumbersModel": {
+        "title": "EffortNumbersModel",
+        "required": [
+          "min",
+          "mostLikely",
+          "max",
+          "expected"
+        ],
+        "type": "object",
+        "properties": {
+          "min": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "mostLikely": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "max": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "expected": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "EstimateWorkItemRequest": {
         "title": "EstimateWorkItemRequest",
         "required": [
@@ -6742,6 +6815,497 @@
           "version": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "ExportAreaModel": {
+        "title": "ExportAreaModel",
+        "required": [
+          "id",
+          "name",
+          "targetShare",
+          "leafCount",
+          "estimatedLeafCount",
+          "numbers",
+          "actualShare",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "targetShare": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "leafCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "estimatedLeafCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "numbers": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EffortNumbersModel"
+              }
+            ]
+          },
+          "actualShare": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ShareStatusModel"
+              }
+            ]
+          }
+        }
+      },
+      "ExportBoundaryModel": {
+        "title": "ExportBoundaryModel",
+        "required": [
+          "id",
+          "type",
+          "text",
+          "description",
+          "sourceDocumentId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ProjectBoundaryTypeModel"
+          },
+          "text": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "sourceDocumentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "ExportDocumentModel": {
+        "title": "ExportDocumentModel",
+        "required": [
+          "id",
+          "name",
+          "state",
+          "shortDescription",
+          "origin",
+          "lastChangedAt",
+          "content"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ProjectDocumentStateModel"
+          },
+          "shortDescription": {
+            "type": "string"
+          },
+          "origin": {
+            "type": "string"
+          },
+          "lastChangedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "content": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ExportEstimateModel": {
+        "title": "ExportEstimateModel",
+        "required": [
+          "finalWithoutWarranty",
+          "finalWithWarranty",
+          "withoutWarranty",
+          "warranty",
+          "withWarranty"
+        ],
+        "type": "object",
+        "properties": {
+          "finalWithoutWarranty": {
+            "$ref": "#/components/schemas/FinalNumberModel"
+          },
+          "finalWithWarranty": {
+            "$ref": "#/components/schemas/FinalNumberModel"
+          },
+          "withoutWarranty": {
+            "$ref": "#/components/schemas/EffortNumbersModel"
+          },
+          "warranty": {
+            "$ref": "#/components/schemas/EffortNumbersModel"
+          },
+          "withWarranty": {
+            "$ref": "#/components/schemas/EffortNumbersModel"
+          }
+        }
+      },
+      "ExportRiskModel": {
+        "title": "ExportRiskModel",
+        "required": [
+          "id",
+          "text",
+          "description",
+          "rating",
+          "level",
+          "impact",
+          "isImpactEntered",
+          "expected",
+          "response",
+          "responseNote",
+          "workItemId",
+          "boundaryId"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "text": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "rating": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RiskRatingModel"
+              }
+            ]
+          },
+          "level": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RiskLevelModel"
+              }
+            ]
+          },
+          "impact": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "isImpactEntered": {
+            "type": "boolean"
+          },
+          "expected": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "response": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RiskResponseModel"
+              }
+            ]
+          },
+          "responseNote": {
+            "type": "string"
+          },
+          "workItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "boundaryId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "ExportRiskTotalsModel": {
+        "title": "ExportRiskTotalsModel",
+        "required": [
+          "reserve",
+          "reserveShare",
+          "lowCount",
+          "mediumCount",
+          "highCount",
+          "notRatedCount",
+          "withoutImpactCount"
+        ],
+        "type": "object",
+        "properties": {
+          "reserve": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "reserveShare": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "null",
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "lowCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "mediumCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "highCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "notRatedCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "withoutImpactCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ExportTodoModel": {
+        "title": "ExportTodoModel",
+        "required": [
+          "kind",
+          "count",
+          "outOf"
+        ],
+        "type": "object",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/SummaryTodoKindModel"
+          },
+          "count": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "outOf": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "null",
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          }
+        }
+      },
+      "ExportWorkItemModel": {
+        "title": "ExportWorkItemModel",
+        "required": [
+          "id",
+          "areaId",
+          "parentWorkItemId",
+          "level",
+          "isBranch",
+          "name",
+          "description",
+          "leafCount",
+          "estimatedLeafCount",
+          "numbers"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "areaId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "parentWorkItemId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "level": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "isBranch": {
+            "type": "boolean"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "leafCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "estimatedLeafCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "numbers": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EffortNumbersModel"
+              }
+            ]
+          }
+        }
+      },
+      "FinalNumberModel": {
+        "title": "FinalNumberModel",
+        "required": [
+          "expected",
+          "low",
+          "high"
+        ],
+        "type": "object",
+        "properties": {
+          "expected": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "low": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "high": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       },
@@ -7241,45 +7805,6 @@
           "exclusion"
         ]
       },
-      "ProjectContextModel": {
-        "title": "ProjectContextModel",
-        "required": [
-          "text",
-          "documentCount",
-          "outdatedCount",
-          "boundaryCount"
-        ],
-        "type": "object",
-        "properties": {
-          "text": {
-            "type": "string"
-          },
-          "documentCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "outdatedCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          },
-          "boundaryCount": {
-            "pattern": "^-?(?:0|[1-9]\\d*)$",
-            "type": [
-              "integer",
-              "string"
-            ],
-            "format": "int32"
-          }
-        }
-      },
       "ProjectDocumentListModel": {
         "title": "ProjectDocumentListModel",
         "required": [
@@ -7413,6 +7938,154 @@
           "current",
           "outdated"
         ]
+      },
+      "ProjectExportModel": {
+        "title": "ProjectExportModel",
+        "required": [
+          "exportedAt",
+          "name",
+          "warranty",
+          "rangeConfidence",
+          "leafCount",
+          "estimatedLeafCount",
+          "estimate",
+          "riskRange",
+          "areaShareTotal",
+          "hasCompleteAreaShares",
+          "areas",
+          "workItems",
+          "widestEstimates",
+          "risks",
+          "riskTotals",
+          "costliestRisks",
+          "todos",
+          "boundaries",
+          "documents"
+        ],
+        "type": "object",
+        "properties": {
+          "exportedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "warranty": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "rangeConfidence": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "leafCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "estimatedLeafCount": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "estimate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExportEstimateModel"
+              }
+            ]
+          },
+          "riskRange": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/RiskRangeModel"
+              }
+            ]
+          },
+          "areaShareTotal": {
+            "pattern": "^-?(?:0|[1-9]\\d*)$",
+            "type": [
+              "integer",
+              "string"
+            ],
+            "format": "int32"
+          },
+          "hasCompleteAreaShares": {
+            "type": "boolean"
+          },
+          "areas": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportAreaModel"
+            }
+          },
+          "workItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportWorkItemModel"
+            }
+          },
+          "widestEstimates": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WidestEstimateModel"
+            }
+          },
+          "risks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportRiskModel"
+            }
+          },
+          "riskTotals": {
+            "$ref": "#/components/schemas/ExportRiskTotalsModel"
+          },
+          "costliestRisks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CostliestRiskModel"
+            }
+          },
+          "todos": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportTodoModel"
+            }
+          },
+          "boundaries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportBoundaryModel"
+            }
+          },
+          "documents": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExportDocumentModel"
+            }
+          }
+        }
       },
       "ProjectListModel": {
         "title": "ProjectListModel",
@@ -8021,12 +8694,55 @@
           }
         }
       },
+      "RiskCaseModel": {
+        "title": "RiskCaseModel",
+        "required": [
+          "extraEffort",
+          "withoutWarranty",
+          "withWarranty"
+        ],
+        "type": "object",
+        "properties": {
+          "extraEffort": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "withoutWarranty": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "withWarranty": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          }
+        }
+      },
       "RiskImpactModel": {
         "enum": [
           "minor",
           "moderate",
           "major",
           "severe"
+        ]
+      },
+      "RiskLevelModel": {
+        "enum": [
+          "low",
+          "medium",
+          "high",
+          null
         ]
       },
       "RiskLikelihoodModel": {
@@ -8052,6 +8768,26 @@
           "workItemId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "RiskRangeModel": {
+        "title": "RiskRangeModel",
+        "required": [
+          "noneHappens",
+          "onAverage",
+          "allHappen"
+        ],
+        "type": "object",
+        "properties": {
+          "noneHappens": {
+            "$ref": "#/components/schemas/RiskCaseModel"
+          },
+          "onAverage": {
+            "$ref": "#/components/schemas/RiskCaseModel"
+          },
+          "allHappen": {
+            "$ref": "#/components/schemas/RiskCaseModel"
           }
         }
       },
@@ -8138,6 +8874,29 @@
             }
           }
         }
+      },
+      "ShareStatusModel": {
+        "enum": [
+          "on-target",
+          "bit-off",
+          "far-off",
+          null
+        ]
+      },
+      "SummaryTodoKindModel": {
+        "enum": [
+          "estimate-work-items",
+          "fill-areas",
+          "rate-risks",
+          "complete-shares",
+          "check-areas-far-off",
+          "check-work-items",
+          "respond-to-risks",
+          "add-risks",
+          "confirm-assumptions",
+          "check-outdated-sources",
+          "add-exclusions"
+        ]
       },
       "ThreePointEstimateModel": {
         "title": "ThreePointEstimateModel",
@@ -8292,6 +9051,37 @@
           "version": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "WidestEstimateModel": {
+        "title": "WidestEstimateModel",
+        "required": [
+          "workItemId",
+          "gap",
+          "shareOfProject"
+        ],
+        "type": "object",
+        "properties": {
+          "workItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "gap": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
+          },
+          "shareOfProject": {
+            "pattern": "^-?(?:0|[1-9]\\d*)(?:\\.\\d+)?(?:[eE][+-]?\\d+)?$",
+            "type": [
+              "number",
+              "string"
+            ],
+            "format": "double"
           }
         }
       }

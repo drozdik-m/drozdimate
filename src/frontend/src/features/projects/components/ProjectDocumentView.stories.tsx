@@ -45,7 +45,7 @@ export const Outdated: Story = {
   args: { name: 'Requirements v1', outdated: true },
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('button', { name: 'Mark as current' })).toBeVisible();
-    await expect(canvas.getByText('This document is outdated and disregarded in contexts.')).toBeVisible();
+    await expect(canvas.getByText('This document is outdated and left out of exports.')).toBeVisible();
   },
 };
 

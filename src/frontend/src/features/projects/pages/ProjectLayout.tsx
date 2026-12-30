@@ -5,6 +5,7 @@ import { projectQuery } from '../api';
 import { BoundariesProvider } from '../boundaries/BoundariesProvider';
 import { SessionNotice } from '../changes/SessionNotice';
 import { ProjectSectionMenu } from '../components/ProjectSectionMenu';
+import { ExportProvider } from '../export/ExportProvider';
 import { RisksProvider } from '../risks/RisksProvider';
 import { WorkItemsProvider } from '../workItems/WorkItemsProvider';
 import styles from './ProjectLayout.module.scss';
@@ -27,13 +28,16 @@ export function ProjectLayout({ projectId }: ProjectLayoutProps) {
       <WorkItemsProvider key={projectId} projectId={projectId}>
         <BoundariesProvider key={projectId} projectId={projectId}>
           <RisksProvider key={projectId} projectId={projectId}>
-            <SessionNotice />
-            <SectionLayout.Root>
-              <ProjectSectionMenu key={projectId} projectId={projectId} />
-              <SectionLayout.Content>
-                <Outlet />
-              </SectionLayout.Content>
-            </SectionLayout.Root>
+            {/* What was chosen for an export stays while the member looks at other sections */}
+            <ExportProvider key={projectId}>
+              <SessionNotice />
+              <SectionLayout.Root>
+                <ProjectSectionMenu key={projectId} projectId={projectId} />
+                <SectionLayout.Content>
+                  <Outlet />
+                </SectionLayout.Content>
+              </SectionLayout.Root>
+            </ExportProvider>
           </RisksProvider>
         </BoundariesProvider>
       </WorkItemsProvider>

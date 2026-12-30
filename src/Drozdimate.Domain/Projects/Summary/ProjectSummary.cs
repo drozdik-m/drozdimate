@@ -9,6 +9,7 @@ namespace Drozdimate.Domain.Projects.Summary;
 /// All numbers are exact and in man-hours. Whoever shows them rounds them, picks the unit and writes the sentences.
 /// </remarks>
 /// <param name="Areas">One entry for each area, in their order.</param>
+/// <param name="WorkItems">Every work item, by area and then from top to bottom.</param>
 /// <param name="Total">What the work items of the project add up to.</param>
 /// <param name="WithoutWarranty">The sum of all areas; <see langword="null"/> when nothing is estimated.</param>
 /// <param name="Warranty">The warranty as its percentage of <paramref name="WithoutWarranty"/>; <see langword="null"/> when nothing is estimated.</param>
@@ -21,6 +22,7 @@ namespace Drozdimate.Domain.Projects.Summary;
 /// <param name="Todos">What is missing or worth a check, in the order of <see cref="SummaryTodoKind"/>.</param>
 public sealed record ProjectSummary(
     IReadOnlyList<AreaSummary> Areas,
+    IReadOnlyList<WorkItemSummary> WorkItems,
     EffortTotal Total,
     EffortNumbers? WithoutWarranty,
     EffortNumbers? Warranty,

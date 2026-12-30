@@ -10,7 +10,8 @@ import type { Loadable } from '../api/loadable';
 import { expectedText } from '../estimation/effort';
 import { effortIn, sumIn, unitNames, type EffortUnit } from '../summary/effortUnit';
 import { TableNote, TableText, type TableNoteTopic } from '../summary/notes';
-import type { AreaSummary, AreaTable, EffortNumbers, ShareStatus } from '../summary/projectSummary';
+import type { AreaSummary, AreaTable, EffortNumbers } from '../summary/projectSummary';
+import { shareStatusNames } from '../summary/summaryNames';
 import { wordFor } from '../summary/words';
 import { InfoNote } from './InfoNote';
 import { NothingYet } from './NothingYet';
@@ -40,12 +41,6 @@ const entered: readonly Column[] = [
   { key: 'max', name: 'Max', textOf: (unit, { max }) => sumIn(unit, max) },
 ];
 const average: Column = { key: 'average', name: 'Average', textOf: (unit, numbers) => effortIn(unit, numbers.average) };
-
-const statuses: Readonly<Record<ShareStatus, { tone: 'low' | 'medium' | 'high'; text: string }>> = {
-  onTarget: { tone: 'low', text: 'On target' },
-  bitOff: { tone: 'medium', text: 'A bit off' },
-  farOff: { tone: 'high', text: 'Far off' },
-};
 
 /**
  * Where the effort goes: the expected effort of each area, its share against its target, and the numbers behind it (016 FR-015 to FR-018).
@@ -235,16 +230,16 @@ function AreaRow({ projectId, unit, area: { id, name, target, leafCount, missing
     >
       {actualShare !== null && (
         <span
-          className={cx(styles.Bar, isOff && styles[statuses[status].tone])}
+          className={cx(styles.Bar, isOff && styles[shareStatusNames[status].tone])}
           style={{ '--share': `${plainNumber((actualShare / scale) * 100)}%`, '--target': `${plainNumber((target / scale) * 100)}%` } as CSSProperties}
           aria-hidden="true"
         />
       )}
       <ShareText share={actualShare === null ? null : expectedText(actualShare)} target={target} />
-      {status === 'onTarget' && <span className={styles.SrOnly}>, {statuses.onTarget.text}</span>}
+      {status === 'onTarget' && <span className={styles.SrOnly}>, {shareStatusNames.onTarget.text}</span>}
       {isOff && (
         <span className={styles.Status}>
-          <Badge tone={statuses[status].tone}>{statuses[status].text}</Badge>
+          <Badge tone={shareStatusNames[status].tone}>{shareStatusNames[status].text}</Badge>
         </span>
       )}
     </Row>

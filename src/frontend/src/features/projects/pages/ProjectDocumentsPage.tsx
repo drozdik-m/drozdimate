@@ -1,4 +1,4 @@
-import { useQuery, useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link as RouterLink } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useRef } from 'react';
@@ -9,8 +9,7 @@ import { SortableList, type SortableMove } from '@/components/ui/SortableList';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError } from '@/lib/api/errors';
 import { formatNumber } from '@/lib/numbers';
-import { fetchProjectContext, projectBoundariesQuery, projectDocumentsQuery, useMoveProjectDocument } from '../api';
-import { CopyContextButton } from '../components/CopyContextButton';
+import { projectDocumentsQuery, useMoveProjectDocument } from '../api';
 import { ProjectDocumentRow } from '../components/ProjectDocumentRow';
 import { useFocusHeading } from '../hooks/useFocusHeading';
 import { useRestoreHandleFocus } from '../hooks/useRestoreHandleFocus';
@@ -31,9 +30,6 @@ export function ProjectDocumentsPage({ projectId }: ProjectDocumentsPageProps) {
   const headingRef = useFocusHeading();
   const listRef = useRef<HTMLDivElement>(null);
   const { items } = documents;
-  const hasCurrentDocument = items.some((item) => item.state === 'current');
-  // Only asked for when the documents alone do not tell whether there is something to copy (010 research R-17)
-  const { data: boundaries } = useQuery({ ...projectBoundariesQuery(projectId), enabled: !hasCurrentDocument });
   const restoreFocusTo = useRestoreHandleFocus(listRef, items.map((item) => item.id).join('\n'));
 
   const move = async ({ id, toIndex }: SortableMove) => {
@@ -61,11 +57,6 @@ export function ProjectDocumentsPage({ projectId }: ProjectDocumentsPageProps) {
     </ButtonLink>
   );
 
-  const copyButton = (
-    // Available also while the boundaries are not known: then the server decides
-    <CopyContextButton onLoad={() => fetchProjectContext(projectId)} nothingToCopy={!hasCurrentDocument && boundaries?.length === 0} />
-  );
-
   return (
     <section className={styles.Root} aria-labelledby="documents-heading">
       {/* Focusable, so focus has a place to go after a delete */}
@@ -74,19 +65,16 @@ export function ProjectDocumentsPage({ projectId }: ProjectDocumentsPageProps) {
       </h2>
 
       {items.length === 0 ? (
-        <>
-          <EmptyState title="No documents yet" level={3} action={addLink}>
-            <p>
-              Documents hold the background of the project for people and AI. Typical ones are a brief, requirements, a glossary and open
-              questions. What the project must respect, assumes or will not do belongs to{' '}
-              <Link href={`/projects/${projectId}/boundaries`} render={<RouterLink to="/projects/$projectId/boundaries" params={{ projectId }} />}>
-                Boundaries
-              </Link>
-              .
-            </p>
-          </EmptyState>
-          {boundaries !== undefined && boundaries.length > 0 && copyButton}
-        </>
+        <EmptyState title="No documents yet" level={3} action={addLink}>
+          <p>
+            Documents hold the background of the project for people and AI. Typical ones are a brief, requirements, a glossary and open
+            questions. What the project must respect, assumes or will not do belongs to{' '}
+            <Link href={`/projects/${projectId}/boundaries`} render={<RouterLink to="/projects/$projectId/boundaries" params={{ projectId }} />}>
+              Boundaries
+            </Link>
+            .
+          </p>
+        </EmptyState>
       ) : (
         <>
           <div className={styles.Actions}>
@@ -102,7 +90,6 @@ export function ProjectDocumentsPage({ projectId }: ProjectDocumentsPageProps) {
                 </p>
               </div>
             )}
-            {copyButton}
           </div>
           <div ref={listRef}>
             {/* No drags while a move is stored, so every move starts from the list the server has */}

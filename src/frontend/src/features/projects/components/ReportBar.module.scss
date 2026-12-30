@@ -1,0 +1,16 @@
+.Root {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.Actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.Text {
+  margin: 0;
+}

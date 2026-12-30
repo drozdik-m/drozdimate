@@ -180,4 +180,16 @@ export const WithOneInfo: Story = {
   ),
 };
 
+/** For paper, where nothing can be pressed */
+export const WithoutInfo: Story = {
+  render: ({ width = 'desktop', label, rows: rowAxis, columns: columnAxis, cellOf }) => (
+    <div className={styles[width]}>
+      <MatrixTable label={label} rows={rowAxis} columns={columnAxis} cellOf={cellOf} info={null} />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole('button')).not.toBeInTheDocument();
+  },
+};
+
 export const WithOneInfoOnAPhone: Story = { ...WithOneInfo, args: { width: 'phone' }, globals: { viewport: { value: 'mobile1', isRotated: false } } };

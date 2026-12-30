@@ -62,6 +62,8 @@ describe('breadcrumbs of each page', () => {
     [`${base}/work-items`, [home, garden], 'Work items'],
     [`${base}/risks`, [home, garden], 'Risks'],
     [`${base}/summary`, [home, garden], 'Summary'],
+    [`${base}/export`, [home, garden], 'Export'],
+    [`${base}/export/report?parts=boundaries`, [home, garden, ['Export', `${base}/export`]], 'Report'],
     [`${base}/settings`, [home, garden], 'Settings'],
     [`${base}/settings/general`, [home, garden, settings], 'General'],
     [`${base}/settings/estimation`, [home, garden, settings], 'Estimation'],

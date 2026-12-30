@@ -12,24 +12,24 @@ public class RiskScalesTests
     /// <summary>
     /// Gets every cell of the matrix with its level, as in the table of the spec (FR-010).
     /// </summary>
-    public static TheoryData<string, string, RiskLevel> Cells => new()
+    public static TheoryData<string, string, string> Cells => new()
     {
-        { "likely", "minor", RiskLevel.Low },
-        { "likely", "moderate", RiskLevel.Medium },
-        { "likely", "major", RiskLevel.High },
-        { "likely", "severe", RiskLevel.High },
-        { "possible", "minor", RiskLevel.Low },
-        { "possible", "moderate", RiskLevel.Medium },
-        { "possible", "major", RiskLevel.High },
-        { "possible", "severe", RiskLevel.High },
-        { "unlikely", "minor", RiskLevel.Low },
-        { "unlikely", "moderate", RiskLevel.Low },
-        { "unlikely", "major", RiskLevel.Medium },
-        { "unlikely", "severe", RiskLevel.High },
-        { "rare", "minor", RiskLevel.Low },
-        { "rare", "moderate", RiskLevel.Low },
-        { "rare", "major", RiskLevel.Low },
-        { "rare", "severe", RiskLevel.Medium },
+        { "likely", "minor", "low" },
+        { "likely", "moderate", "medium" },
+        { "likely", "major", "high" },
+        { "likely", "severe", "high" },
+        { "possible", "minor", "low" },
+        { "possible", "moderate", "medium" },
+        { "possible", "major", "high" },
+        { "possible", "severe", "high" },
+        { "unlikely", "minor", "low" },
+        { "unlikely", "moderate", "low" },
+        { "unlikely", "major", "medium" },
+        { "unlikely", "severe", "high" },
+        { "rare", "minor", "low" },
+        { "rare", "moderate", "low" },
+        { "rare", "major", "low" },
+        { "rare", "severe", "medium" },
     };
 
     [Fact]
@@ -64,18 +64,18 @@ public class RiskScalesTests
 
     [Theory]
     [MemberData(nameof(Cells))]
-    public void Every_cell_has_its_level(string likelihood, string impact, RiskLevel expected)
+    public void Every_cell_has_its_level(string likelihood, string impact, string expected)
     {
         // Act
         var rating = Rating(likelihood, impact);
 
         // Assert
-        Assert.Equal((likelihood, impact, expected), (rating.Likelihood.Name.Key, rating.Impact.Name.Key, rating.Level));
+        Assert.Equal((likelihood, impact, expected), (rating.Likelihood.Name.Key, rating.Impact.Name.Key, rating.Level.Name.Key));
     }
 
     [Theory]
     [MemberData(nameof(Cells))]
-    public void The_level_agrees_with_the_limits_people_read_in_the_settings(string likelihood, string impact, RiskLevel expected)
+    public void The_level_agrees_with_the_limits_people_read_in_the_settings(string likelihood, string impact, string expected)
     {
         // Arrange
         var rating = Rating(likelihood, impact);
@@ -90,7 +90,7 @@ public class RiskScalesTests
         };
 
         // Assert
-        Assert.Equal(expected, level);
+        Assert.Equal(expected, level.Name.Key);
     }
 
     [Fact]

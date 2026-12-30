@@ -18,7 +18,6 @@ public class DocumentsLoadingTests
         nameof(Project.MarkDocument),
         nameof(Project.MoveDocument),
         nameof(Project.RemoveDocument),
-        nameof(Project.ComposeContext),
     ];
 
     [Theory]
@@ -37,8 +36,7 @@ public class DocumentsLoadingTests
             nameof(Project.UpdateDocument) => () => project.UpdateDocument(document.Id, DocumentSamples.Definition("A"), document.ConcurrencyToken, DocumentSamples.Author, DocumentSamples.AddedAt),
             nameof(Project.MarkDocument) => () => project.MarkDocument(document.Id, ProjectDocumentState.Outdated, DocumentSamples.Author, DocumentSamples.AddedAt),
             nameof(Project.MoveDocument) => () => project.MoveDocument(document.Id, 2, project.DocumentsConcurrencyToken),
-            nameof(Project.RemoveDocument) => () => project.RemoveDocument(document.Id, document.ConcurrencyToken),
-            _ => () => project.ComposeContext(),
+            _ => () => project.RemoveDocument(document.Id, document.ConcurrencyToken),
         };
 
         // Assert
@@ -60,25 +58,6 @@ public class DocumentsLoadingTests
         // Assert
         Assert.Throws<InvalidOperationException>(act);
         Assert.Equal("A", document.Name.Value);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void The_context_needs_every_content(bool isOutdated)
-    {
-        // Arrange
-        var project = DocumentSamples.ProjectWith("A", "B");
-        var document = DocumentSamples.Find(project, "A");
-        if (isOutdated)
-        {
-            project.MarkDocument(document.Id, ProjectDocumentState.Outdated, DocumentSamples.Author, DocumentSamples.AddedAt);
-        }
-
-        DocumentSamples.ForgetContent(document);
-
-        // Act & Assert
-        Assert.Throws<InvalidOperationException>(project.ComposeContext);
     }
 
     [Fact]

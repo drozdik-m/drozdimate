@@ -16,4 +16,6 @@ export const projectKeys = {
   documentList: (id: string) => [...projectKeys.documents(id), 'list'] as const,
   /** One document with its content */
   document: (id: string, documentId: string) => [...projectKeys.documents(id), 'detail', documentId] as const,
+  /** What an export can contain, with or without the contents of the documents */
+  export: (id: string, withDocuments: boolean) => [...projectKeys.detail(id), 'export', withDocuments] as const,
 };

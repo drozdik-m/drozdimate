@@ -1,0 +1,44 @@
+@use 'mixins' as *;
+
+.Root {
+  display: grid;
+  gap: var(--space-5);
+  min-inline-size: 0;
+
+  > * {
+    min-inline-size: 0;
+  }
+}
+
+// A sheet of paper on the screen. On paper, the paper itself takes its place
+.Report {
+  box-sizing: border-box;
+  padding: var(--space-5) var(--space-4);
+  background-color: var(--color-surface);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+
+  @include up(sm) {
+    padding: var(--space-6);
+  }
+
+  @media print {
+    padding: 0;
+    border: 0;
+  }
+
+  > [data-level='2'] {
+    margin-block-start: var(--space-7);
+  }
+
+  > [data-level='3'] {
+    margin-block-start: var(--space-5);
+  }
+
+  // At the top of a page, the margin of the page is enough
+  @media print {
+    > [data-begins-page] {
+      margin-block-start: 0;
+    }
+  }
+}

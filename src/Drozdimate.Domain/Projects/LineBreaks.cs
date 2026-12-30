@@ -22,14 +22,6 @@ internal static class LineBreaks
     public static bool AreMissingIn(string value) => !value.AsSpan().ContainsAny(Values);
 
     /// <summary>
-    /// Splits a text at every kind of line break. A carriage return followed by a line feed is one.
-    /// </summary>
-    /// <param name="value">The text.</param>
-    /// <returns>The lines, also empty ones.</returns>
-    public static string[] Split(string value)
-        => value.ReplaceLineEndings("\n").Replace('\v', '\n').Split('\n'); // ReplaceLineEndings knows every kind but the vertical tab
-
-    /// <summary>
     /// Puts a text on one line: every line break becomes one space, also a carriage return followed by a line feed.
     /// </summary>
     /// <param name="value">The text.</param>

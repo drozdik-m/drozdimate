@@ -30,7 +30,7 @@ public sealed class BoundaryText(CheckedText<BoundaryText> text)
 
     /// <inheritdoc />
     /// <remarks>
-    /// Every kind of line break becomes a space, because the text is one line of the context for AI.
+    /// Every kind of line break becomes a space, because the text is one line of an export.
     /// </remarks>
     public static TextRules Rules { get; } = TextRules.For(nameof(ProjectBoundary.Text))
         .Normalize(LineBreaks.ReplaceWithSpaces)

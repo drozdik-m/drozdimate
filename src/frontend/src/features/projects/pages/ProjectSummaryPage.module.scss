@@ -26,17 +26,6 @@
   }
 }
 
-.Unit {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-}
-
-.Conversion {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-
 // The list below the matrix is a part of its own
 .Risks {
   display: grid;
