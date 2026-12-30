@@ -2,19 +2,25 @@ import type { ReactNode } from 'react';
 import { InlineError } from '@/components/ui/InlineError';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { InfoTrigger, Popover } from '@/components/ui/Popover';
+import type { Loadable } from '../api/loadable';
 import { expectedText } from '../estimation/effort';
 import type { RiskReserve } from '../risks/riskEffort';
+import { effortWithUnit, type EffortUnit } from '../summary/effortUnit';
 import styles from './RiskReserveSummary.module.scss';
 
 export interface RiskReserveSummaryProps {
   /** It needs the expected effort of the project, so it can be missing while the risks are there */
-  reserve: { state: 'loading' } | { state: 'failed'; onRetry: () => void; retrying: boolean } | ({ state: 'loaded' } & RiskReserve);
+  reserve: Loadable<RiskReserve>;
   /** Explains the reserve behind an (i) icon */
   note: ReactNode;
+  /** Man-hours by default */
+  unit?: EffortUnit;
+  /** The reserve in percent of the expected effort. Left out where the page does not show it or it cannot be calculated */
+  share?: number;
 }
 
 /** The effort to keep aside for risks, in a box of its own, because it is not part of the expected effort beside it (FR-014, FR-016) */
-export function RiskReserveSummary({ reserve, note }: RiskReserveSummaryProps) {
+export function RiskReserveSummary({ reserve, note, unit = 'mh', share }: RiskReserveSummaryProps) {
   if (reserve.state === 'loading') {
     return <LoadingState label="Calculating the risk reserve…" />;
   }
@@ -48,7 +54,9 @@ export function RiskReserveSummary({ reserve, note }: RiskReserveSummaryProps) {
 
   return (
     <div className={styles.Root}>
-      <span className={styles.Effort}>{expectedText(effort)} MH risk reserve</span>
+      <span className={styles.Effort}>
+        {effortWithUnit(unit, effort)} risk reserve{share !== undefined && `, ${expectedText(share)} % of the estimate`}
+      </span>
       {info}
       {(notRatedCount > 0 || withoutImpactCount > 0) && (
         <span className={styles.Details}>

@@ -13,6 +13,15 @@ describe('RiskReserveSummary', () => {
     expect(container).toHaveTextContent(/^404\.6 MH risk reserve$/);
   });
 
+  it('adds the percentage and uses another unit only where the page asks for them', () => {
+    const reserve = { state: 'loaded', effort: 404.64, riskCount: 11, notRatedCount: 0, withoutImpactCount: 0 } as const;
+    const { container, rerender } = render(<RiskReserveSummary reserve={reserve} note="" share={15.9998} />);
+    expect(container).toHaveTextContent(/^404\.6 MH risk reserve, 16\.0 % of the estimate$/);
+
+    rerender(<RiskReserveSummary reserve={reserve} note="" share={15.9998} unit="md" />);
+    expect(container).toHaveTextContent(/^50\.6 MD risk reserve, 16\.0 % of the estimate$/);
+  });
+
   it('says how many risks do not count, and why', () => {
     renderReserve({ effort: 48, riskCount: 11, notRatedCount: 2, withoutImpactCount: 3 });
 

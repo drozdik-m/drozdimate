@@ -1,0 +1,218 @@
+using Drozdimate.Domain.Projects.Boundaries;
+using Drozdimate.Domain.Projects.Documents;
+using Drozdimate.Domain.Projects.Estimation;
+using Drozdimate.Domain.Projects.Risks;
+using Drozdimate.Domain.Projects.WorkItems;
+
+namespace Drozdimate.Domain.Projects.Summary;
+
+/// <summary>
+/// Calculates the summary of a project whose parts are all loaded.
+/// </summary>
+/// <remarks>
+/// The browser repeats these rules in <c>projectSummary.ts</c>, so its numbers include changes that are still being stored.
+/// The tests of both sides have the same cases (specs/015-project-summary/data-model.md).
+/// </remarks>
+internal static class SummaryCalculator
+{
+    /// <summary>
+    /// How far a sum may miss a limit it should meet exactly, because the computer holds 0.1 + 0.2 as 0.30000000000000004.
+    /// </summary>
+    private const double Tolerance = 0.000001;
+
+    /// <summary>
+    /// The decimals to which two values are compared for their order. They match <see cref="Tolerance"/>.
+    /// </summary>
+    private const int OrderDecimals = 6;
+
+    /// <summary>
+    /// Calculates the summary.
+    /// </summary>
+    /// <param name="project">The project.</param>
+    /// <param name="workBreakdown">Its work items.</param>
+    /// <param name="riskList">Its risks.</param>
+    /// <param name="boundaryList">Its boundaries.</param>
+    /// <param name="documents">Its documents, of which only the state is needed.</param>
+    /// <returns>The summary.</returns>
+    public static ProjectSummary Calculate(
+        Project project,
+        WorkBreakdown workBreakdown,
+        RiskList riskList,
+        BoundaryList boundaryList,
+        IReadOnlyCollection<ProjectDocument> documents)
+    {
+        var leaves = workBreakdown.LeavesInOrder(project.Areas.Select(e => e.Id)).ToList();
+        var risks = riskList.Risks.ToList();
+        var total = project.CalculateEffort();
+        var projectEffort = total.Effort?.Expected;
+
+        // The table
+        var areas = project.Areas
+            .Select(e => SummarizeArea(e, project.CalculateAreaEffort(e.Id), leaves, projectEffort, project.HasCompleteAreaShares))
+            .ToList();
+        var withoutWarranty = AddUp(leaves);
+        var warranty = project.Warranty.Value / 100d;
+
+        // The final numbers
+        var final = total.Effort is not null ? new FinalNumber(total.Effort.Expected, total.Effort.Low, total.Effort.High) : null;
+        var finalWithWarranty = final is not null
+            ? new FinalNumber(final.Expected * (1 + warranty), final.Low * (1 + warranty), final.High * (1 + warranty))
+            : null;
+
+        // What to look at
+        var standoutItems = FindWorkItems(leaves, projectEffort);
+        return new ProjectSummary(
+            areas,
+            total,
+            withoutWarranty,
+            withoutWarranty?.Times(warranty),
+            withoutWarranty?.Times(1 + warranty),
+            final,
+            finalWithWarranty,
+            SummarizeRisks(risks, project.CalculateRiskReserve(), final, finalWithWarranty),
+            standoutItems,
+            FindRisks(risks, projectEffort),
+            [.. FindTodos(project, areas, total, standoutItems.Count, risks, [.. boundaryList.Boundaries], documents)]);
+    }
+
+    private static AreaSummary SummarizeArea(ProjectArea area, EffortTotal total, IEnumerable<ProjectWorkItem> leaves, double? projectEffort, bool isShareTotalComplete)
+    {
+        var numbers = AddUp(leaves.Where(e => e.AreaId == area.Id));
+        if (numbers is null || projectEffort is not > 0)
+        {
+            return new AreaSummary(area, total, numbers, null, null, null);
+        }
+
+        var share = numbers.Expected / projectEffort.Value * 100;
+        if (!isShareTotalComplete)
+        {
+            return new AreaSummary(area, total, numbers, share, null, null);
+        }
+
+        // In whole tenths of a point, so the status always agrees with the numbers a person reads
+        var difference = InTenths(share) - (area.TargetWorkloadShare.Value * 10);
+        var status = Math.Abs(difference) switch
+        {
+            <= SummaryLimits.OnTargetPoints * 10 => ShareStatus.OnTarget,
+            <= SummaryLimits.BitOffPoints * 10 => ShareStatus.BitOff,
+            _ => ShareStatus.FarOff,
+        };
+        return new AreaSummary(area, total, numbers, share, status, difference / 10d);
+    }
+
+    /// <summary>
+    /// Rounds a percentage to one decimal, halves up, as the browser does.
+    /// </summary>
+    /// <param name="percent">The exact percentage.</param>
+    /// <returns>The number of tenths.</returns>
+    private static int InTenths(double percent) => (int)Math.Floor((percent * 10) + 0.5 + 1e-9);
+
+    private static EffortNumbers? AddUp(IEnumerable<ProjectWorkItem> leaves)
+    {
+        var estimates = leaves.Select(e => e.Estimate).OfType<ThreePointEstimate>().ToList();
+        if (estimates.Count == 0)
+        {
+            return null;
+        }
+
+        var min = (double)estimates.Sum(e => e.Optimistic.Value);
+        var mostLikely = (double)estimates.Sum(e => e.MostLikely.Value);
+        var max = (double)estimates.Sum(e => e.Pessimistic.Value);
+        return new EffortNumbers(min, mostLikely, max, (min + (4 * mostLikely) + max) / 6);
+    }
+
+    private static RiskSummary SummarizeRisks(IReadOnlyCollection<ProjectRisk> risks, RiskReserve reserve, FinalNumber? final, FinalNumber? finalWithWarranty)
+    {
+        var levels = risks.Select(e => e.Rating?.Level).OfType<RiskLevel>().ToList();
+        var countByLevel = Enum.GetValues<RiskLevel>().ToDictionary(e => e, e => levels.Count(level => level == e));
+        var share = final?.Expected is > 0 ? reserve.Effort / final.Expected * 100 : null;
+        if (final is null || finalWithWarranty is null || reserve.Effort is null)
+        {
+            return new RiskSummary(reserve, share, countByLevel, []);
+        }
+
+        var allImpacts = risks.Where(e => e.Rating is not null).Sum(e => e.EffortIn(final.Expected).Impact ?? 0);
+        return new RiskSummary(
+            reserve,
+            share,
+            countByLevel,
+            [Case(RiskCaseKind.NoneHappens, 0), Case(RiskCaseKind.OnAverage, reserve.Effort.Value), Case(RiskCaseKind.AllHappen, allImpacts)]);
+
+        // The warranty is a percentage of the estimate, so it is the same in every case
+        RiskCase Case(RiskCaseKind kind, double extraEffort) => new(kind, extraEffort, final.Expected + extraEffort, finalWithWarranty.Expected + extraEffort);
+    }
+
+    private static List<StandoutWorkItem> FindWorkItems(IEnumerable<ProjectWorkItem> leaves, double? projectEffort)
+    {
+        if (projectEffort is not > 0)
+        {
+            return [];
+        }
+
+        return
+        [
+            .. leaves
+                .Select(e => e.Estimate is not null ? Measure(e, e.Estimate, projectEffort.Value) : null)
+                .OfType<StandoutWorkItem>()
+                .Where(e => IsAtLeast(e.ShareOfProject, SummaryLimits.WorkItemGapPercent) && IsAtLeast(e.Gap, e.Expected))
+                .OrderByDescending(e => Math.Round(e.Gap, OrderDecimals)),
+        ];
+    }
+
+    private static StandoutWorkItem Measure(ProjectWorkItem item, ThreePointEstimate estimate, double projectEffort)
+    {
+        var (min, mostLikely, max) = ((double)estimate.Optimistic.Value, (double)estimate.MostLikely.Value, (double)estimate.Pessimistic.Value);
+        return new StandoutWorkItem(item, max - min, (min + (4 * mostLikely) + max) / 6, (max - min) / projectEffort * 100);
+    }
+
+    private static List<StandoutRisk> FindRisks(IEnumerable<ProjectRisk> risks, double? projectEffort)
+    {
+        if (projectEffort is not > 0)
+        {
+            return [];
+        }
+
+        return
+        [
+            .. risks
+                .Select(e => (Risk: e, Effort: e.EffortIn(projectEffort)))
+                .Where(e => e.Effort.Expected is not null)
+                .Select(e => new StandoutRisk(e.Risk, e.Effort.Impact ?? 0, e.Effort.Expected ?? 0, (e.Effort.Expected ?? 0) / projectEffort.Value * 100))
+                .Where(e => IsAtLeast(e.ShareOfProject, SummaryLimits.RiskEffortPercent))
+                .OrderByDescending(e => Math.Round(e.Expected, OrderDecimals)),
+        ];
+    }
+
+    private static bool IsAtLeast(double value, double limit) => value >= limit - Tolerance;
+
+    private static IEnumerable<SummaryTodo> FindTodos(
+        Project project,
+        IReadOnlyCollection<AreaSummary> areas,
+        EffortTotal total,
+        int standoutItemCount,
+        IReadOnlyCollection<ProjectRisk> risks,
+        IReadOnlyCollection<ProjectBoundary> boundaries,
+        IReadOnlyCollection<ProjectDocument> documents)
+    {
+        var outdatedIds = documents.Where(e => e.State == ProjectDocumentState.Outdated).Select(e => e.Id).ToHashSet();
+
+        // In the order of the kinds, each with whether it applies
+        (bool Applies, SummaryTodo Todo)[] todos =
+        [
+            Some(SummaryTodoKind.EstimateWorkItems, total.LeafCount - total.EstimatedLeafCount, total.LeafCount),
+            Some(SummaryTodoKind.FillAreas, areas.Count(e => e.Area.TargetWorkloadShare.Value > 0 && e.Total.LeafCount == 0)),
+            Some(SummaryTodoKind.RateRisks, risks.Count(e => e.Rating is null), risks.Count),
+            (!project.HasCompleteAreaShares, new SummaryTodo(SummaryTodoKind.CompleteShares, project.AreaShareTotal)),
+            Some(SummaryTodoKind.CheckAreasFarOff, areas.Count(e => e.Status == ShareStatus.FarOff)),
+            Some(SummaryTodoKind.CheckWorkItems, standoutItemCount),
+            Some(SummaryTodoKind.RespondToRisks, risks.Count(e => e.Rating?.Level is RiskLevel.Medium or RiskLevel.High && e.Response is null)),
+            (risks.Count == 0, new SummaryTodo(SummaryTodoKind.AddRisks, 0)),
+            Some(SummaryTodoKind.ConfirmAssumptions, boundaries.Count(e => e.Type == BoundaryType.Assumption)),
+            Some(SummaryTodoKind.CheckOutdatedSources, boundaries.Count(e => e.SourceDocumentId is not null && outdatedIds.Contains(e.SourceDocumentId.Value))),
+            (boundaries.All(e => e.Type != BoundaryType.Exclusion), new SummaryTodo(SummaryTodoKind.AddExclusions, 0)),
+        ];
+        return todos.Where(e => e.Applies).Select(e => e.Todo);
+
+        static (bool Applies, SummaryTodo Todo) Some(SummaryTodoKind kind, int count, int? outOf = null) => (count > 0, new SummaryTodo(kind, count, outOf));
+    }
+}

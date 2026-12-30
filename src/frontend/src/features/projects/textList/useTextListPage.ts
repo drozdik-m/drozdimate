@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useToast } from '@/components/ui/Toast';
 import { useQueueState } from '../changes/useQueueState';
 import type { TextRowActions } from '../components/TextRow';
+import { keepInSight } from '../hooks/keepInSight';
 import { failureOf, statusOf, viewTexts, type TextField, type TextListRules, type TextListTypes, type TextListView } from './pendingTexts';
 import type { TextDraft, TextListQueue } from './textListQueue';
 
@@ -47,8 +48,9 @@ function focusFirst(elements: readonly HTMLElement[]) {
     element.focus({ preventScroll: true });
     return document.activeElement === element;
   });
-  // jsdom has no layout and no such method
-  focused?.scrollIntoView?.({ block: 'nearest' });
+  if (focused) {
+    keepInSight(focused);
+  }
 }
 
 /** A second click within this time was meant for the row that just left (005 contracts/frontend.md "Repeated clicks") */

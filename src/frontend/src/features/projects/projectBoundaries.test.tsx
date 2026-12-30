@@ -123,6 +123,16 @@ beforeEach(() => {
 });
 
 describe('User Story 1: listing boundaries', () => {
+  it('gives the focus to its heading when a link asks for it', async () => {
+    const { router } = await start(sample());
+    await screen.findByRole('heading', { level: 2, name: 'Boundaries' });
+
+    await act(() => router.navigate({ to: '/projects/$projectId/documents', params: { projectId } }));
+    await act(() => router.navigate({ to: '/projects/$projectId/boundaries', params: { projectId }, state: { focusHeading: true } }));
+
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Boundaries' })).toHaveFocus());
+  });
+
   it('shows the three groups with count, explanation and an action, also when empty', async () => {
     await start(sample());
 

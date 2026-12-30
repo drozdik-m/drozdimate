@@ -7,6 +7,7 @@ import { InlineError } from '@/components/ui/InlineError';
 import { Link } from '@/components/ui/Link';
 import { LoadingState } from '@/components/ui/LoadingState';
 import type { Risk } from '../api';
+import type { Loadable } from '../api/loadable';
 import type { ChangeFailure } from '../changes/pendingChange';
 import { useTypedText, type TypedTextHandle } from '../hooks/useTypedText';
 import { riskDescriptionMaxLength, riskResponseNoteMaxLength } from '../limits';
@@ -18,13 +19,11 @@ import { riskDescriptionFormSchema, riskImpactMhSchema, riskResponseNoteFormSche
 import { partOf, shortText } from '../textList/shortText';
 import { DescriptionEditor } from './DescriptionEditor';
 import { FailureActions, type FailureHandlers } from './FailureActions';
+import { SettingsLink } from './SettingsLink';
 import styles from './RiskDetailsPanel.module.scss';
 
 /** The entries of the project a risk can be linked to */
-export type LinkChoices =
-  | { state: 'loading' }
-  | { state: 'failed'; onRetry: () => void; retrying: boolean }
-  | { state: 'loaded'; options: readonly ComboboxOption[] };
+export type LinkChoices = Loadable<{ options: readonly ComboboxOption[] }>;
 
 export interface RiskDetailsPanelProps {
   risk: Risk;
@@ -149,13 +148,7 @@ export function RiskDetailsPanel({
               .
             </p>
             <p className={styles.Text}>
-              <Link
-                className={styles.Rated}
-                href={`/projects/${projectId}/settings/risks`}
-                render={<RouterLink to="/projects/$projectId/settings/risks" params={{ projectId }} state={{ focusHeading: true }} />}
-              >
-                How risks are rated
-              </Link>
+              <SettingsLink className={styles.Rated} projectId={projectId} to="risks" />
             </p>
           </>
         }

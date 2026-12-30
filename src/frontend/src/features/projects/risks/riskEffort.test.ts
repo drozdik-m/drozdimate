@@ -17,6 +17,15 @@ describe('aboutText', () => {
   ])('shows %d as "%s"', (effort, text) => {
     expect(aboutText(effort)).toBe(text);
   });
+
+  it.each([
+    [7.59, 'about 0.9 MD'],
+    // 9.95 MD, which is shown without decimals
+    [79.6, 'about 10 MD'],
+    [252.9, 'about 32 MD'],
+  ])('shows %d as "%s" in man-days', (effort, text) => {
+    expect(aboutText(effort, 'md')).toBe(text);
+  });
 });
 
 const rated = (likelihood: RiskRating['likelihood'], impact: RiskRating['impact']): RiskRating => ({ likelihood, impact });

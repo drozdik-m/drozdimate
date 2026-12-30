@@ -142,6 +142,16 @@ beforeEach(() => {
 });
 
 describe('User Story 1: listing work', () => {
+  it('gives the focus to its heading when a link asks for it', async () => {
+    const { router } = await start(sample());
+    await screen.findByRole('heading', { level: 2, name: 'Work items' });
+
+    await act(() => router.navigate({ to: '/projects/$projectId/documents', params: { projectId } }));
+    await act(() => router.navigate({ to: '/projects/$projectId/work-items', params: { projectId }, state: { focusHeading: true } }));
+
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Work items' })).toHaveFocus());
+  });
+
   it('has its own section with every area, its count and its items', async () => {
     await start(sample());
 
@@ -677,7 +687,20 @@ describe('risks linked to work items (feature 012)', () => {
     await waitFor(() => expect(shown()).toEqual(['Login']));
   });
 
-  it.each(['#item-0193f0d0-0000-7000-8000-ffffffffffff', '#item-', '#boundary-x'])('ignores the address part %s', async (hash) => {
+  it('opens at the area in the address, also a collapsed one, and only once', async () => {
+    window.localStorage.setItem(`drozdimate.collapsed-work-items.${projectId}`, JSON.stringify([design]));
+    await start(sample(), { at: `${path}#area-${design}` });
+    const heading = screen.getByRole('button', { name: 'Design' });
+    await waitFor(() => expect(heading).toHaveFocus());
+    expect(heading).toHaveAttribute('aria-expanded', 'true');
+    await waitFor(() => expect(shown('Design')).toEqual(['Sketches']));
+
+    await userEvent.click(heading);
+    await click('Delete Report');
+    expect(heading).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it.each(['#item-0193f0d0-0000-7000-8000-ffffffffffff', '#item-', '#boundary-x', '#area-0193f0d0-0000-7000-8000-ffffffffffff', '#area-'])('ignores the address part %s', async (hash) => {
     await start(sample(), { at: path + hash });
     expect(shown()).toHaveLength(5);
     expect(document.body).toHaveFocus();

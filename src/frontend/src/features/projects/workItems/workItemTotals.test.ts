@@ -46,6 +46,8 @@ login
   reset
 report 0/0/0`);
 
+const nothing = { missingCount: 0, optimistic: 0, mostLikely: 0, pessimistic: 0, expected: 0 };
+
 describe('totalWorkItems', () => {
   it('adds up the leaves below each branch, in its area and in the project', () => {
     const { branches, areas, project } = totalWorkItems([...sample, ...tree('sketches 4/4/4', 'design')]);
@@ -55,13 +57,30 @@ describe('totalWorkItems', () => {
     expect(branches.get('login')).toEqual({ ...branches.get('form'), leafCount: 3, missingCount: 1 });
     expect([...branches.keys()]).toEqual(['login', 'form']);
     expect(areas.get('area')).toMatchObject({ leafCount: 4, missingCount: 1 });
-    expect(areas.get('design')).toEqual({ leafCount: 1, missingCount: 0, expected: 4, range: { low: 4, high: 4 } });
-    expect(project).toMatchObject({ leafCount: 5, missingCount: 1 });
+    expect(areas.get('design')).toEqual({
+      leafCount: 1,
+      missingCount: 0,
+      optimistic: 4,
+      mostLikely: 4,
+      pessimistic: 4,
+      expected: 4,
+      range: { low: 4, high: 4 },
+    });
+    expect(areas.get('area')).toMatchObject({ optimistic: 3, mostLikely: 5, pessimistic: 11 });
+    expect(project).toMatchObject({ leafCount: 5, missingCount: 1, optimistic: 7, mostLikely: 9, pessimistic: 15 });
     expect(project.expected).toBeCloseTo(2.5 + 19 / 6 + 4, 10);
   });
 
   it('tells an estimate of 0 from a missing one', () => {
-    expect(totalWorkItems(tree('a 0/0/0\nb')).project).toEqual({ leafCount: 2, missingCount: 1, expected: 0, range: { low: 0, high: 0 } });
+    expect(totalWorkItems(tree('a 0/0/0\nb')).project).toEqual({
+      leafCount: 2,
+      missingCount: 1,
+      optimistic: 0,
+      mostLikely: 0,
+      pessimistic: 0,
+      expected: 0,
+      range: { low: 0, high: 0 },
+    });
   });
 
   it('has the same totals however the leaves are nested', () => {
@@ -77,7 +96,7 @@ describe('totalWorkItems', () => {
   it('does not count the kept estimate of a branch until it is a leaf again', () => {
     const split = tree('login 10/20/30\n  form 1/2/6');
 
-    expect(totalWorkItems(split).project).toMatchObject({ leafCount: 1, missingCount: 0, expected: 2.5 });
+    expect(totalWorkItems(split).project).toMatchObject({ leafCount: 1, missingCount: 0, optimistic: 1, mostLikely: 2, pessimistic: 6, expected: 2.5 });
     expect(totalWorkItems(split.slice(0, 1)).project).toMatchObject({ leafCount: 1, missingCount: 0, expected: 20 });
   });
 
@@ -90,7 +109,7 @@ describe('totalWorkItems', () => {
   });
 
   it('has no total for an area or a project without items', () => {
-    expect(totalWorkItems([])).toEqual({ branches: new Map(), areas: new Map(), project: { leafCount: 0, missingCount: 0, expected: 0 } });
+    expect(totalWorkItems([])).toEqual({ branches: new Map(), areas: new Map(), project: { leafCount: 0, ...nothing } });
   });
 
   it('gives areas and the project a range by the settings, and none when nothing is estimated', () => {
@@ -99,7 +118,7 @@ describe('totalWorkItems', () => {
     const wider = totalWithSettings(items, { correlation: 1, spreadDivisor: 1, rangeConfidence: 95 });
 
     expect(rangeText(6, areas.get('design')?.range ?? { low: 0, high: 0 })).toBe('5.1 to 6.9');
-    expect(areas.get('testing')).toEqual({ leafCount: 1, missingCount: 1, expected: 0 });
+    expect(areas.get('testing')).toEqual({ leafCount: 1, ...nothing, missingCount: 1 });
     expect(project.range?.low).toBeGreaterThan((areas.get('area')?.range?.low ?? 0) + (areas.get('design')?.range?.low ?? 0));
     expect(wider.project.range?.high).toBeGreaterThan(project.range?.high ?? Infinity);
     expect(wider.project.expected).toBe(project.expected);

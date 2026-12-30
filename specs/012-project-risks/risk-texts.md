@@ -59,7 +59,7 @@ Then the matrix of FR-010 with its headings and colors, for reading only.
 
 > `Reserve = sum of the expected extra effort of all risks`
 >
-> - It is effort to keep aside. It is never added to your estimates.
+> - It is effort to keep aside. It is not added to your estimates.
 > - It is an average. A single large risk that happens can cost far more than the whole reserve, so look at the largest ones by themselves.
 > - Risks that are not rated do not count.
 

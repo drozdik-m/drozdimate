@@ -133,6 +133,20 @@ public class WorkBreakdown : IDomainEntity<Guid>
     }
 
     /// <summary>
+    /// Gets the items without children in the order in which a person reads the trees from top to bottom.
+    /// </summary>
+    /// <param name="areaIds">The areas, in their order.</param>
+    /// <returns>The leaves of these areas.</returns>
+    public IEnumerable<ProjectWorkItem> LeavesInOrder(IEnumerable<Guid> areaIds)
+    {
+        var childrenByParent = _items.OrderBy(e => e.Position).ToLookup(e => (e.AreaId, e.ParentWorkItemId));
+        return areaIds.SelectMany(areaId => LeavesBelow(areaId, null));
+
+        IEnumerable<ProjectWorkItem> LeavesBelow(Guid areaId, Guid? parentId)
+            => childrenByParent[(areaId, parentId)].SelectMany(e => childrenByParent.Contains((areaId, e.Id)) ? LeavesBelow(areaId, e.Id) : [e]);
+    }
+
+    /// <summary>
     /// Creates the breakdown of a new project, without items.
     /// </summary>
     /// <returns>The breakdown.</returns>

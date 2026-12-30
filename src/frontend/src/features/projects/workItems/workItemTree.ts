@@ -95,6 +95,20 @@ export function flattenWorkItems(items: readonly WorkItem[], collapsedIds: Reado
 /** The rows of one area, also of one without items */
 export const rowsOfArea = (areas: ReadonlyMap<string, WorkItemAreaRows>, areaId: string): WorkItemAreaRows => areas.get(areaId) ?? emptyArea;
 
+/** Every item in the order of the section, with what it stands under. Names repeat, so a list elsewhere shows a place such as "Integrations › Payment gateway" */
+export function placedWorkItems(items: readonly WorkItem[], areas: readonly { id: string; name: string }[]): { item: WorkItem; place: string }[] {
+  const rowsByArea = flattenWorkItems(items, new Set());
+  return areas.flatMap((area) => {
+    const path = [area.name];
+    return rowsOfArea(rowsByArea, area.id).rows.map(({ item, level }) => {
+      path.length = level;
+      const place = path.join(' › ');
+      path.push(item.name);
+      return { item, place };
+    });
+  });
+}
+
 /**
  * The leaf after an item among the visible rows of all areas, in display order. Branches and rows that `canEstimate` refuses are skipped.
  * `undefined` after the last one.

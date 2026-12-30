@@ -1,15 +1,9 @@
-import type { WorkItem } from '../api';
+import type { ThreePointEstimate, WorkItem } from '../api';
 import { effortOf, rangeOf, type EffortRange, type EffortSums, type ItemEffort, type SettingsInUse } from '../estimation/effort';
 import { statusOf, type WorkItemStatus } from './pendingWorkItems';
 
-/** What an area or the project adds up to */
-export interface WorkItemTotal {
-  /** Items without children */
-  leafCount: number;
-  /** How many of them have no estimate */
-  missingCount: number;
-  /** The sum of the expected efforts; 0 when nothing is estimated */
-  expected: number;
+/** What an area or the project adds up to. The sums are 0 when nothing is estimated */
+export interface WorkItemTotal extends EffortSums {
   /** Covers the estimated items only; missing when nothing is estimated */
   range?: EffortRange;
 }
@@ -22,8 +16,22 @@ export interface WorkItemTotals {
   project: WorkItemTotal;
 }
 
+/** The expected effort; `null` when nothing is estimated, which is not the same as 0 */
+export const expectedOf = ({ leafCount, missingCount, expected }: EffortSums): number | null => (missingCount === leafCount ? null : expected);
+
 const noSums = (): EffortSums => ({ leafCount: 0, missingCount: 0, optimistic: 0, mostLikely: 0, pessimistic: 0, expected: 0 });
-const noTotal = (): WorkItemTotal => ({ leafCount: 0, missingCount: 0, expected: 0 });
+
+/** Adds one leaf to what is above it */
+function addLeaf(sums: EffortSums, estimate: ThreePointEstimate | null, expected: number) {
+  sums.leafCount += 1;
+  sums.missingCount += estimate ? 0 : 1;
+  sums.expected += expected;
+  if (estimate) {
+    sums.optimistic += estimate.optimistic;
+    sums.mostLikely += estimate.mostLikely;
+    sums.pessimistic += estimate.pessimistic;
+  }
+}
 
 const isSame = (a: EffortSums, b: EffortSums) =>
   a.leafCount === b.leafCount &&
@@ -54,20 +62,18 @@ export function totalWorkItems(
   }
 
   const areas = new Map<string, WorkItemTotal>();
-  const project = noTotal();
+  const project: WorkItemTotal = noSums();
   const effortsByTotal = new Map<WorkItemTotal, ItemEffort[]>();
   for (const { id, areaId, parentWorkItemId, estimate } of present) {
     if (branches.has(id)) {
       continue;
     }
-    const area = areas.get(areaId) ?? noTotal();
+    const area = areas.get(areaId) ?? noSums();
     areas.set(areaId, area);
     const effort = estimate && effortOf(estimate, settings);
     const expected = effort?.expected ?? 0;
     for (const total of [area, project]) {
-      total.leafCount += 1;
-      total.missingCount += estimate ? 0 : 1;
-      total.expected += expected;
+      addLeaf(total, estimate, expected);
       if (effort) {
         const efforts = effortsByTotal.get(total) ?? [];
         effortsByTotal.set(total, efforts);
@@ -79,14 +85,7 @@ export function totalWorkItems(
       if (!sums) {
         break;
       }
-      sums.leafCount += 1;
-      sums.missingCount += estimate ? 0 : 1;
-      sums.expected += expected;
-      if (estimate) {
-        sums.optimistic += estimate.optimistic;
-        sums.mostLikely += estimate.mostLikely;
-        sums.pessimistic += estimate.pessimistic;
-      }
+      addLeaf(sums, estimate, expected);
     }
   }
 

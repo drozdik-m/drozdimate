@@ -1,0 +1,7 @@
+.Trigger {
+  --info-trigger-size: var(--control-height-sm);
+
+  @media (any-pointer: coarse) {
+    --info-trigger-size: var(--touch-target);
+  }
+}

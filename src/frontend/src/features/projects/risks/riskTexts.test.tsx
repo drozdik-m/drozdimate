@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import { MemoryRouter } from '@/test/MemoryRouter';
@@ -57,5 +57,13 @@ describe('the texts about risks', () => {
 
     expect(shown(note)).toEqual(quotesOf('## Note beside the reserve'));
     expect(within(note).getByRole('link', { name: 'How risks are rated' })).toHaveAttribute('href', '/projects/p1/settings/risks');
+  });
+
+  it('have one more point in the note beside the reserve only when a page adds it', () => {
+    const points = (note: HTMLElement) => within(note).getAllByRole('listitem').map((point) => point.textContent);
+    const before = points(renderText(reserveNote('p1')));
+    cleanup();
+
+    expect(points(renderText(reserveNote('p1', 'One more')))).toEqual([...before, 'One more']);
   });
 });

@@ -3,7 +3,6 @@ import { Link as RouterLink } from '@tanstack/react-router';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ButtonLink } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Link } from '@/components/ui/Link';
 import { SectionBoundary } from '@/components/ui/SectionBoundary';
 import { SortableTree, type SortableTreeGroup } from '@/components/ui/SortableTree';
 import { useToast } from '@/components/ui/Toast';
@@ -12,6 +11,7 @@ import { useCollapsedIds } from '../changes/useCollapsedIds';
 import { useQueueState } from '../changes/useQueueState';
 import { EffortSummary } from '../components/EffortSummary';
 import { NewWorkItemRow } from '../components/NewWorkItemRow';
+import { ProjectGoneNotice } from '../components/ProjectGoneNotice';
 import { UndoDeleteMenu } from '../components/UndoDeleteMenu';
 import { WorkItemAreaHeading } from '../components/WorkItemAreaHeading';
 import { WorkItemColumnHeadings } from '../components/WorkItemColumnHeadings';
@@ -20,7 +20,10 @@ import { WorkItemRow, type WorkItemRowActions } from '../components/WorkItemRow'
 import { WorkItemTree } from '../components/WorkItemTree';
 import { estimateOf, type EstimateField } from '../estimation/estimate';
 import { TotalNote } from '../estimation/notes';
-import { useRevealFromHash } from '../hooks/useRevealFromHash';
+import { keepInSight } from '../hooks/keepInSight';
+import { useFocusHeading } from '../hooks/useFocusHeading';
+import { useIdFromHash, useRevealFromHash } from '../hooks/useRevealFromHash';
+import { useUnknownAreas } from '../hooks/useUnknownAreas';
 import { maxWorkItemLevels } from '../limits';
 import { statusOf, type PendingView, type WorkItemField } from '../workItems/pendingWorkItems';
 import { rowsToExpand, viewWorkItems, type WorkItemDraft } from '../workItems/workItemQueue';
@@ -36,6 +39,7 @@ export interface ProjectWorkItemsPageProps {
 /** The Work items section of a project: the tree of every area, changed in place */
 export function ProjectWorkItemsPage({ projectId }: ProjectWorkItemsPageProps) {
   const queryClient = useQueryClient();
+  const headingRef = useFocusHeading();
   const retry = () => {
     void queryClient.resetQueries({ queryKey: projectKeys.areas(projectId) });
     void queryClient.resetQueries({ queryKey: projectKeys.workItems(projectId) });
@@ -44,7 +48,7 @@ export function ProjectWorkItemsPage({ projectId }: ProjectWorkItemsPageProps) {
   return (
     <section className={styles.Root} aria-labelledby="work-items-heading">
       <div className={styles.Bar}>
-        <h2 id="work-items-heading" className={styles.Heading}>
+        <h2 ref={headingRef} id="work-items-heading" tabIndex={-1} className={styles.Heading}>
           Work items
         </h2>
         <UndoMenu projectId={projectId} />
@@ -86,7 +90,7 @@ interface Adding {
 }
 
 /** Where focus can go */
-type FocusPlace = { key: string; part: 'handle' | 'name' | 'describe' | 'estimate' } | { addToArea: string };
+type FocusPlace = { key: string; part: 'handle' | 'name' | 'describe' | 'estimate' } | { addToArea: string } | { headingOfArea: string };
 
 interface FocusRequest {
   /** The first one on screen gets the focus */
@@ -110,16 +114,21 @@ function elementsOf(root: HTMLElement, place: FocusPlace): HTMLElement[] {
   const selectors =
     'addToArea' in place
       ? [`[data-area="${place.addToArea}"] [data-part="add"]`]
+      : 'headingOfArea' in place
+        ? [`[data-area="${place.headingOfArea}"] [data-part="toggle"]`]
       : partSelectors[place.part].map((selector) => `${rowSelector(place.key)} ${selector}`);
   return selectors.flatMap((selector) => Array.from(root.querySelectorAll<HTMLElement>(selector)));
 }
 
 /** Focuses the first element that takes it; one hidden by the width of the list does not */
 function focusFirst(elements: readonly HTMLElement[]) {
-  elements.find((element) => {
+  const focused = elements.find((element) => {
     element.focus();
     return document.activeElement === element;
   });
+  if (focused) {
+    keepInSight(focused);
+  }
 }
 
 /** A second click within this time was meant for the row that just left (contracts/frontend.md "Repeated clicks") */
@@ -131,7 +140,6 @@ const draftIdOf = (field: WorkItemField, key: string) => `${field}:${key}`;
 const partOf = { name: 'name', description: 'describe', estimate: 'estimate' } as const satisfies Record<WorkItemField, string>;
 
 function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
-  const queryClient = useQueryClient();
   const toast = useToast();
   const queue = useWorkItemQueue();
   // The route loaders fetched all three, so these never suspend on the first render
@@ -179,16 +187,22 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
 
   const expandKeys = useCallback((keys: readonly string[]) => expand(keys.flatMap((key) => [key, queue.idOf(key) ?? key])), [expand, queue]);
 
-  // Someone else added or deleted an area: the two lists were loaded at different moments
-  const isAreaUnknown = storedItems.some((item) => !areaIds.has(item.areaId));
-  useEffect(() => {
-    if (isAreaUnknown) {
-      void queryClient.invalidateQueries({ queryKey: projectKeys.areas(projectId) });
-      void queryClient.invalidateQueries({ queryKey: projectKeys.workItems(projectId) });
-    }
-  }, [isAreaUnknown, queryClient, projectId]);
-
+  useUnknownAreas(projectId, storedItems, areas.items);
   useRevealFromHash('item-', queue);
+
+  // The address can name an area, as the table of the Summary does. An area is no entry of the queue, so the page opens it itself
+  const namedArea = useIdFromHash('area-');
+  const hasOpenedArea = useRef(false);
+  useEffect(() => {
+    if (namedArea === undefined || hasOpenedArea.current) {
+      return;
+    }
+    hasOpenedArea.current = true;
+    if (areaIds.has(namedArea)) {
+      expandKeys([namedArea]);
+      setFocusRequest({ places: [{ headingOfArea: namedArea }] });
+    }
+  }, [namedArea, areaIds, expandKeys]);
 
   // The queue asks to show a row: a moved, restored or copied one, or one the address names
   const lastReveal = useRef(reveal?.sequence);
@@ -568,14 +582,7 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
 
   return (
     <>
-      {isProjectGone && (
-        <div role="alert" className={styles.Gone}>
-          <p>This project no longer exists, or you are no longer a member. Nothing more can be saved here.</p>
-          <Link href="/" render={<RouterLink to="/" />}>
-            Go to your projects
-          </Link>
-        </div>
-      )}
+      {isProjectGone && <ProjectGoneNotice />}
       {totals.project.leafCount > 0 && (
         <EffortSummary
           {...totals.project}

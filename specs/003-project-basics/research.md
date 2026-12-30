@@ -206,7 +206,8 @@ sources of order; the server order is enough.
   (bookmark, back and forward, FR-018), which is navigation, not tabs.
 - Layout (`SectionLayout` in `components/layout`):
   - mobile first: the menu is a horizontal row above the content, `overflow-x: auto` inside
-    itself, with `scroll-snap` and a visible focus ring;
+    itself, with a visible focus ring. It opens with the current section in sight
+    (feature 015; `scroll-snap` pulled the row away from it and is gone);
   - from the `md` breakpoint (48rem) up: a two-column grid, the menu a vertical list on the left
     (`minmax(12rem, 16rem)`) and the content in `1fr`;
   - the current item is marked by a heavier border and background **and** weight, so it does not

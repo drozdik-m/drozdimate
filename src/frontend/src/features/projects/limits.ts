@@ -126,3 +126,17 @@ export const rangeConfidences = [50, 80, 90, 95] as const;
 
 /** The estimation settings of a new project */
 export const defaultEstimation = { correlation: 0.2, spreadDivisor: 6, rangeConfidence: 80 } as const;
+
+// Equal to SummaryLimits in Drozdimate.Domain/Projects/Summary.
+
+/** Up to this many percentage points from its target, an area is on target */
+export const onTargetPoints = 3;
+
+/** Up to this many percentage points from its target, an area is a bit off; above it, far off */
+export const bitOffPoints = 10;
+
+/** From this gap on, in percent of the project's expected effort, an estimate can move the whole project */
+export const workItemGapPercent = 3;
+
+/** From this expected extra effort on, in percent of the project's expected effort, a risk stands out */
+export const riskEffortPercent = 1;

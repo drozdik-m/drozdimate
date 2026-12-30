@@ -209,13 +209,23 @@ function shareTotal() {
 }
 
 describe('the Areas section', () => {
+  it('gives the focus to its heading when a link asks for it', async () => {
+    const { router } = renderAreas(areasServer());
+    await screen.findByRole('heading', { level: 2, name: 'Areas' });
+
+    await act(() => router.navigate({ to: '/projects/$projectId/documents', params: { projectId: gardenId } }));
+    await act(() => router.navigate({ to: '/projects/$projectId/areas', params: { projectId: gardenId }, state: { focusHeading: true } }));
+
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Areas' })).toHaveFocus());
+  });
+
   it('sits between Boundaries and Work items in the project menu and has its own address', async () => {
     const fake = areasServer();
     const { router } = renderAreas(fake, `/projects/${gardenId}/documents`);
 
     const nav = await screen.findByRole('navigation', { name: 'Project sections' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['Documents', 'Boundaries', 'Areas', 'Work items', 'Risks', 'Settings']);
+    expect(links.map((link) => link.textContent)).toEqual(['Documents', 'Boundaries', 'Areas', 'Work items', 'Risks', 'Summary', 'Settings']);
 
     await userEvent.click(within(nav).getByRole('link', { name: 'Areas' }));
 

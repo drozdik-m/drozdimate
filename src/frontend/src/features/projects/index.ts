@@ -27,6 +27,7 @@ export { ProjectDocumentsPage, type ProjectDocumentsPageProps } from './pages/Pr
 export { ProjectLayout, type ProjectLayoutProps } from './pages/ProjectLayout';
 export { ProjectRisksPage, type ProjectRisksPageProps } from './pages/ProjectRisksPage';
 export { ProjectSettingsPage, type ProjectSettingsPageProps } from './pages/ProjectSettingsPage';
+export { ProjectSummaryPage, type ProjectSummaryPageProps } from './pages/ProjectSummaryPage';
 export { ProjectWorkItemsPage, type ProjectWorkItemsPageProps } from './pages/ProjectWorkItemsPage';
 export { RisksSettingsPage, type RisksSettingsPageProps } from './pages/RisksSettingsPage';
 export { WarrantySettingsPage, type WarrantySettingsPageProps } from './pages/WarrantySettingsPage';

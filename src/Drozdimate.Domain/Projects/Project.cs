@@ -3,6 +3,7 @@ using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.Risks;
+using Drozdimate.Domain.Projects.Summary;
 using Drozdimate.Domain.Projects.WorkItems;
 using MartinDrozdik.DDD.Errors;
 using MartinDrozdik.DDD.Exceptions;
@@ -195,7 +196,7 @@ public class Project : IAggregateRoot<Guid>
     /// Gets the extra effort for fixing defects free of charge after delivery.
     /// </summary>
     /// <remarks>
-    /// It changes no estimate, total or reserve.
+    /// It changes no estimate, total or reserve. <see cref="CalculateSummary"/> adds it on top of the estimate.
     /// </remarks>
     public Warranty Warranty { get; private set; } = Warranty.Default;
 
@@ -1349,6 +1350,16 @@ public class Project : IAggregateRoot<Guid>
     /// </remarks>
     /// <returns>The reserve, and how many risks it leaves out.</returns>
     public RiskReserve CalculateRiskReserve() => RiskReserve.Of(LoadedRiskList.Risks, CalculateEffort().Effort?.Expected);
+
+    /// <summary>
+    /// Calculates everything an overview of the project shows: totals by area, the final numbers, the risk range, what stands out and what is left to do.
+    /// </summary>
+    /// <remarks>
+    /// The work items, risks, boundaries and documents have to be loaded, the documents without their contents. Nothing in the project changes.
+    /// </remarks>
+    /// <returns>The summary, with exact numbers in man-hours.</returns>
+    public ProjectSummary CalculateSummary()
+        => SummaryCalculator.Calculate(this, LoadedWorkBreakdown, LoadedRiskList, LoadedBoundaryList, LoadedDocuments);
 
     /// <summary>
     /// Compares names of areas or documents the way the database's unique indexes do: ignoring letter case and character width.

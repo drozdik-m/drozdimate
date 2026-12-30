@@ -1,0 +1,258 @@
+@use 'mixins' as *;
+
+.Root {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+// Where the headings are hidden, one note explains all numbers, and says the unit
+.AllNotes {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  font-weight: var(--font-weight-medium);
+
+  @include container-up(md) {
+    display: none;
+  }
+}
+
+.Table {
+  min-inline-size: 0;
+  font-variant-numeric: tabular-nums;
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+
+// A block first: the name, the number that counts and the share, then the others
+.Row {
+  display: grid;
+  grid-template-areas:
+    'area area area area'
+    'expected expected share share'
+    'min mostLikely max average';
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-1);
+
+  // The background of a total needs room beside its text, and all columns stay in line
+  padding: var(--space-3) var(--space-2);
+  border-block-start: var(--border-width) solid var(--color-border-subtle);
+
+  @include container-up(md) {
+    grid-template-areas: 'area min mostLikely max average expected share';
+    grid-template-columns: minmax(0, 1fr) repeat(4, 4.25rem) 5rem 14.5rem;
+    gap: var(--space-2);
+    align-items: center;
+    padding-block: var(--space-2);
+  }
+}
+
+.Headings {
+  display: none;
+
+  @include container-up(md) {
+    display: grid;
+    align-items: end;
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    line-height: var(--line-height-snug);
+    color: var(--color-text-muted);
+    border-block-start: 0;
+  }
+}
+
+.Totals {
+  border-block-start: var(--border-width) solid var(--color-border);
+
+  > :first-child {
+    border-block-start: 0;
+  }
+
+  > * {
+    border-block-start-color: var(--color-border);
+  }
+}
+
+.total {
+  font-weight: var(--font-weight-bold);
+  background-color: var(--color-surface-sunken);
+
+  .Label,
+  .Target {
+    font-weight: var(--font-weight-regular);
+  }
+}
+
+.Area {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: area;
+  gap: 0 var(--space-2);
+  align-items: center;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.AreaLink {
+  font-weight: var(--font-weight-medium);
+}
+
+.Missing {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.Number {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+
+  @include container-up(md) {
+    align-items: end;
+    text-align: end;
+  }
+}
+
+@each $column in min, mostLikely, max, average, expected {
+  .#{$column} {
+    grid-area: #{$column};
+  }
+}
+
+// Four numbers side by side on the narrowest phone, on one line even if a label needs two
+@each $column in min, mostLikely, max, average {
+  .#{$column} {
+    justify-content: end;
+  }
+
+  .#{$column} > :last-child {
+    font-size: var(--font-size-sm);
+
+    @include container-up(md) {
+      font-size: inherit;
+    }
+  }
+}
+
+// The number that counts
+.Row:not(.Headings, .light) .expected > :last-child {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.Headings .expected {
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.Unit {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-end: calc(-1 * var(--space-2));
+}
+
+.Label {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+
+  @include container-up(md) {
+    display: none;
+  }
+}
+
+.Empty {
+  grid-area: expected;
+  color: var(--color-text-muted);
+
+  @include container-up(md) {
+    grid-column: min-start / expected-end;
+    text-align: end;
+  }
+}
+
+.Share {
+  display: grid;
+  grid-area: share;
+  gap: var(--space-1);
+  justify-items: start;
+  min-inline-size: 0;
+
+  @include container-up(md) {
+    padding-inline-start: var(--space-4);
+  }
+}
+
+.ShareHeading {
+  display: inline-flex;
+  align-items: center;
+}
+
+.ShareText {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  align-items: baseline;
+
+  .Label {
+    inline-size: 100%;
+  }
+}
+
+.Target {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+// The track is as long as the largest share or target of the table; the mark stands at the target
+.Bar {
+  --bar-color: var(--color-border-subtle);
+
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  block-size: var(--space-3);
+
+  &::before {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+    box-sizing: border-box;
+    inline-size: var(--share);
+    content: '';
+    background-color: var(--bar-color);
+    border: var(--border-width) solid var(--color-border);
+  }
+
+  &::after {
+    position: absolute;
+    inset-block: calc(-1 * var(--space-1));
+    inset-inline-start: calc(var(--target) - var(--border-width));
+    inline-size: calc(2 * var(--border-width));
+    content: '';
+    background-color: var(--color-text);
+  }
+}
+
+@each $level in low, medium, high {
+  .#{$level} {
+    --bar-color: var(--color-risk-#{$level});
+  }
+}
+
+.Status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+  margin-block-start: var(--space-1);
+}
+
+.Difference {
+  font-size: var(--font-size-sm);
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

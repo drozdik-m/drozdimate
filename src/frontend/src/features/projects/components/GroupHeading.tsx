@@ -20,7 +20,7 @@ export function GroupHeading({ name, count, collapsed, onToggle, addLabel, addCo
   return (
     <div className={styles.Root}>
       <h3 className={styles.Heading}>
-        <button type="button" className={styles.Toggle} aria-expanded={!collapsed} onClick={onToggle}>
+        <button type="button" className={styles.Toggle} data-part="toggle" aria-expanded={!collapsed} onClick={onToggle}>
           {collapsed ? <ChevronRight aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
           <span className={styles.Name}>{name}</span>
         </button>

@@ -11,6 +11,7 @@ using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.Risks;
+using Drozdimate.Domain.Projects.Summary;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure;
 using Drozdimate.Server.Authentication;
@@ -423,6 +424,93 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
     }
 
     [Fact]
+    public async Task The_summary_is_that_of_the_specification()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+        var id = (await SeedAsync(app)).Id;
+
+        // As an export will read it, so without the contents of the documents
+        var project = await app.GetScopedService<AppDomainContext>().AllProjects()
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(e => e.WorkBreakdown)
+            .Include(e => e.BoundaryList)
+            .Include(e => e.RiskList)
+            .Include(e => e.Documents)
+            .SingleAsync(e => e.Id == id, TestContext.Current.CancellationToken);
+
+        // Act
+        var summary = project.CalculateSummary();
+
+        // Assert: FR-028 of feature 015
+        Assert.All(DocumentsOf(project), e => Assert.Null(e.Content));
+        Assert.Equal(
+            [
+                "Analysis: 112.0, 188.0, 392.0, 230.7, 209.3; 8.3 %, OnTarget",
+                "UX and UI design: 132.0, 204.0, 384.0, 240.0, 222.0; 8.8 %, OnTarget",
+                "Architecture: 44.0, 80.0, 200.0, 108.0, 94.0; 3.7 %, OnTarget",
+                "Backend development: 244.0, 420.0, 1016.0, 560.0, 490.0; 19.4 %, BitOff",
+                "Frontend development: 260.0, 436.0, 916.0, 537.3, 486.7; 19.2 %, OnTarget",
+                "Integrations: 112.0, 192.0, 496.0, 266.7, 229.3; 9.1 %, OnTarget",
+                "Data migration: no numbers",
+                "Testing: 256.0, 464.0, 984.0, 568.0, 516.0; 20.4 %, FarOff",
+                "DevOps and infrastructure: 64.0, 108.0, 264.0, 145.3, 126.7; 5.0 %, OnTarget",
+                "Project management: 122.3, 148.0, 216.0, 162.1, 155.0; 6.1 %, OnTarget",
+                "Documentation, training and handover to customer care: no numbers",
+                "Others: no numbers",
+            ],
+            summary.Areas.Select(e => e.Numbers is null
+                ? $"{e.Area.Name.Value}: no numbers"
+                : $"{e.Area.Name.Value}: {Describe(e.Numbers)}; {Shown(e.ActualShare)} %, {e.Status}"));
+        Assert.Equal((100, 86), (summary.Total.LeafCount, summary.Total.EstimatedLeafCount));
+        Assert.Equal(
+            [
+                "1346.3, 2240.0, 4868.0, 2818.1, 2529.0",
+                "269.3, 448.0, 973.6, 563.6, 505.8",
+                "1615.5, 2688.0, 5841.6, 3381.7, 3034.9",
+            ],
+            new[] { summary.WithoutWarranty, summary.Warranty, summary.WithWarranty }.Select(Describe));
+        Assert.Equal(["2529.0: 2179 to 2879", "3034.9: 2614 to 3455"], new[] { summary.FinalWithoutWarranty, summary.FinalWithWarranty }.Select(Describe));
+
+        Assert.Equal(
+            ["NoneHappens: 0.0, 2529.0, 3034.9", "OnAverage: 404.6, 2933.6, 3439.4", "AllHappen: 1460.4, 3989.4, 4495.2"],
+            summary.Risks.Cases.Select(e => $"{e.Kind}: {Shown(e.ExtraEffort)}, {Shown(e.WithoutWarranty)}, {Shown(e.WithWarranty)}"));
+        Assert.Equal((3, 2, 4, 2), (
+            summary.Risks.CountByLevel[RiskLevel.High],
+            summary.Risks.CountByLevel[RiskLevel.Medium],
+            summary.Risks.CountByLevel[RiskLevel.Low],
+            summary.Risks.Reserve.NotRatedCount));
+        Assert.Equal(("404.6", "16.0"), (Shown(summary.Risks.Reserve.Effort), Shown(summary.Risks.ReserveShare)));
+
+        Assert.Equal(
+            [
+                "Bug fixing: 280.0, 180.0",
+                "Acceptance testing with the utility: 120.0, 86.7",
+                "Suspected leak: 112.0, 37.3",
+                "Receive invoices: 112.0, 66.7",
+                "Automated end-to-end tests: 104.0, 78.7",
+                "Moving house: 96.0, 64.0",
+                "Functional requirements: 80.0, 69.3",
+                "Design system: 80.0, 69.3",
+                "Send a reading: 80.0, 56.0",
+            ],
+            summary.WorkItemsThatStandOut.Select(e => $"{e.Item.Name.Value}: {Shown(e.Gap)}, {Shown(e.Expected)}"));
+        Assert.Equal(["R4: 177.0", "R6: 101.2", "R2: 48.0", "R5: 31.6"], summary.RisksThatStandOut.Select(e => $"R{e.Risk.Position}: {Shown(e.Expected)}"));
+        Assert.Equal(
+            [
+                new SummaryTodo(SummaryTodoKind.EstimateWorkItems, 14, 100),
+                new SummaryTodo(SummaryTodoKind.RateRisks, 2, 11),
+                new SummaryTodo(SummaryTodoKind.CheckAreasFarOff, 1),
+                new SummaryTodo(SummaryTodoKind.CheckWorkItems, 9),
+                new SummaryTodo(SummaryTodoKind.ConfirmAssumptions, 5),
+                new SummaryTodo(SummaryTodoKind.CheckOutdatedSources, 1),
+            ],
+            summary.Todos);
+    }
+
+    [Fact]
     public async Task Line_breaks_do_not_depend_on_the_system_the_application_was_built_on()
     {
         // Arrange
@@ -573,6 +661,18 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
             : string.Create(CultureInfo.InvariantCulture, $"{total.Effort.Expected:0.0}: {total.Effort.Low:0} to {total.Effort.High:0}");
         return (name, total.LeafCount, total.LeafCount - total.EstimatedLeafCount, effort);
     }
+
+    /// <summary>
+    /// Writes the five numbers of a row in the order of the table.
+    /// </summary>
+    private static string Describe(EffortNumbers? numbers)
+        => $"{Shown(numbers?.Min)}, {Shown(numbers?.MostLikely)}, {Shown(numbers?.Max)}, {Shown(numbers?.Average)}, {Shown(numbers?.Expected)}";
+
+    /// <summary>
+    /// Writes a final number with its range.
+    /// </summary>
+    private static string Describe(FinalNumber? number)
+        => string.Create(CultureInfo.InvariantCulture, $"{Shown(number?.Expected)}: {number?.Low:0} to {number?.High:0}");
 
     /// <summary>
     /// Writes the level of a risk, its impact and its expected extra effort as the specification lists them.

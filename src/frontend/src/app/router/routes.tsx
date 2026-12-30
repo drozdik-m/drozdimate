@@ -26,6 +26,7 @@ import {
   projectRisksQuery,
   projectSections,
   ProjectSettingsPage,
+  ProjectSummaryPage,
   ProjectWorkItemsPage,
   projectWorkItemsQuery,
   RisksSettingsPage,
@@ -270,6 +271,24 @@ const projectRisksRoute = createRoute({
   },
 });
 
+const projectSummaryRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: 'summary',
+  staticData: { breadcrumb: projectSections.summary },
+  // Starts the reads and waits for none: each part of the page shows its own state, so one that fails leaves the others alone (015 R-06)
+  loader: ({ context: { queryClient }, params: { projectId } }) => {
+    void queryClient.prefetchQuery(projectAreasQuery(projectId));
+    void queryClient.prefetchQuery(projectWorkItemsQuery(projectId));
+    void queryClient.prefetchQuery(projectRisksQuery(projectId));
+    void queryClient.prefetchQuery(projectBoundariesQuery(projectId));
+  },
+  errorComponent: SectionErrorComponent,
+  component: function ProjectSummaryRoute() {
+    const { projectId } = projectSummaryRoute.useParams();
+    return <ProjectSummaryPage projectId={projectId} />;
+  },
+});
+
 /** The settings of a project. Its pages are children, so each adds its crumb after "Settings" */
 const projectSettingsRoute = createRoute({
   getParentRoute: () => projectRoute,
@@ -360,6 +379,7 @@ export const routeTree = rootRoute.addChildren([
       projectAreasRoute,
       projectWorkItemsRoute,
       projectRisksRoute,
+      projectSummaryRoute,
       projectSettingsRoute.addChildren([
         projectSettingsIndexRoute,
         generalSettingsRoute,

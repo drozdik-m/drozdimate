@@ -59,9 +59,10 @@ interface StartOptions {
   boundaries?: readonly Boundary[];
   /** Before the page opens */
   prepare?: (servers: { items: ReturnType<typeof workItemsServer>; boundaries: ReturnType<typeof boundariesServer> }) => void;
+  hash?: string;
 }
 
-async function start(initial: readonly Risk[] = [], { ready = true, workItems = [], boundaries = [], prepare }: StartOptions = {}) {
+async function start(initial: readonly Risk[] = [], { ready = true, workItems = [], boundaries = [], prepare, hash = '' }: StartOptions = {}) {
   const linked: { items?: ReturnType<typeof workItemsServer>; boundaries?: ReturnType<typeof boundariesServer> } = {};
   const fake = risksServer(initial, {
     workItemIds: () => linked.items?.state.items.map(({ id }) => id) ?? [],
@@ -88,7 +89,7 @@ async function start(initial: readonly Risk[] = [], { ready = true, workItems = 
     ...boundariesFake.handlers,
     ...fake.handlers,
   );
-  const app = renderWithRouter(routeTree, { initialPath: path });
+  const app = renderWithRouter(routeTree, { initialPath: path + hash });
   await screen.findByRole('heading', { level: 1, name: 'Shop' });
   if (ready) {
     await screen.findByText('What may happen during the project and would cost extra effort.');
@@ -136,6 +137,28 @@ beforeEach(() => {
 });
 
 describe('User Story 1: listing risks', () => {
+  it('opens at the risk in the address', async () => {
+    const items = sample();
+    await start(items, { hash: `#risk-${items[1].id}` });
+    await waitFor(() => expect(handleOf('Texts are late')).toHaveFocus());
+  });
+
+  it.each(['#risk-0193f0e9-0000-7000-8000-ffffffffffff', '#risk-', '#item-x'])('ignores the address part %s', async (hash) => {
+    await start(sample(), { hash });
+    expect(shown()).toHaveLength(3);
+    expect(document.body).toHaveFocus();
+  });
+
+  it('gives the focus to its heading when a link asks for it', async () => {
+    const { router } = await start(sample());
+    await screen.findByRole('heading', { level: 2, name: 'Risks' });
+
+    await act(() => router.navigate({ to: '/projects/$projectId/documents', params: { projectId } }));
+    await act(() => router.navigate({ to: '/projects/$projectId/risks', params: { projectId }, state: { focusHeading: true } }));
+
+    await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Risks' })).toHaveFocus());
+  });
+
   it('explains an empty list and starts the first risk from it', async () => {
     const { fake } = await start();
     expect(screen.getByRole('region', { name: 'No risks yet' })).toHaveTextContent('Ask yourself: the project went badly, so what was the reason?');

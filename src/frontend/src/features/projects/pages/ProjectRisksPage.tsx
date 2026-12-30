@@ -1,22 +1,23 @@
 import { useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { Link as RouterLink } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { useMemo } from 'react';
 import { Button } from '@/components/ui/Button';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Link } from '@/components/ui/Link';
 import { SectionBoundary } from '@/components/ui/SectionBoundary';
 import { SortableTree } from '@/components/ui/SortableTree';
 import { projectKeys, projectRisksQuery, type Risk } from '../api';
 import { useQueueState } from '../changes/useQueueState';
 import { EffortSummary } from '../components/EffortSummary';
 import { NewRiskRow } from '../components/NewRiskRow';
+import { ProjectGoneNotice } from '../components/ProjectGoneNotice';
 import { RiskDetailsPanel } from '../components/RiskDetailsPanel';
 import { RiskRow, type RiskRowActions } from '../components/RiskRow';
 import { RiskRows } from '../components/RiskRows';
 import { RiskReserveSummary } from '../components/RiskReserveSummary';
 import { UndoDeleteMenu } from '../components/UndoDeleteMenu';
 import { TotalNote } from '../estimation/notes';
+import { useFocusHeading } from '../hooks/useFocusHeading';
+import { useRevealFromHash } from '../hooks/useRevealFromHash';
 import { useStableActions } from '../hooks/useStableActions';
 import { riskRules } from '../risks/pendingRisks';
 import { effortOfRisk, reserveOf } from '../risks/riskEffort';
@@ -37,11 +38,12 @@ export interface ProjectRisksPageProps {
 /** The Risks section of a project: what may happen and would cost extra effort, changed in place */
 export function ProjectRisksPage({ projectId }: ProjectRisksPageProps) {
   const queryClient = useQueryClient();
+  const headingRef = useFocusHeading();
 
   return (
     <section className={styles.Root} aria-labelledby="risks-heading">
       <div className={styles.Bar}>
-        <h2 id="risks-heading" className={styles.Heading}>
+        <h2 ref={headingRef} id="risks-heading" tabIndex={-1} className={styles.Heading}>
           {projectSections.risks.text}
         </h2>
         <UndoMenu />
@@ -76,6 +78,7 @@ function RisksEditor({ projectId }: ProjectRisksPageProps) {
   const list = useTextListPage({ queue, rules: riskRules, storedItems, detailFields });
   const { items, statuses, isProjectGone, adding } = list;
   const links = useRiskLinks(projectId, items);
+  useRevealFromHash('risk-', queue);
 
   const projectEffort = useProjectEffort(projectId);
   const expectedEffort = expectedEffortOf(projectEffort);
@@ -134,14 +137,7 @@ function RisksEditor({ projectId }: ProjectRisksPageProps) {
 
   return (
     <>
-      {isProjectGone && (
-        <div role="alert" className={styles.Gone}>
-          <p>This project no longer exists, or you are no longer a member. Nothing more can be saved here.</p>
-          <Link href="/" render={<RouterLink to="/" />}>
-            Go to your projects
-          </Link>
-        </div>
-      )}
+      {isProjectGone && <ProjectGoneNotice />}
       {present.length > 0 && (
         <div className={styles.Summary}>
           {projectEffort.state === 'loaded' && projectEffort.total.leafCount > 0 && (

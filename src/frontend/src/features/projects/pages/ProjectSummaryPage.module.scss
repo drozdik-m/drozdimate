@@ -1,0 +1,96 @@
+@use 'mixins' as *;
+
+.Root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-inline-size: 0;
+}
+
+.Bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  margin-block-end: calc(-1 * var(--space-4));
+}
+
+// Focus lands on the headings by script only, after a link; they need no ring
+.Heading {
+  margin: 0;
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-tight);
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.Unit {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.Conversion {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.Overview {
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+// The to-dos stand beside the numbers, else below them
+.Columns {
+  display: grid;
+  gap: var(--space-8);
+
+  @include container-up(md) {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.Part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.PartBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+
+  // As high with an (i) icon as without, so two headings beside each other stand on one line
+  min-block-size: var(--control-height-sm);
+}
+
+.PartTitle {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.PartHeading {
+  margin: 0;
+  scroll-margin-block-start: var(--space-4);
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-tight);
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.Sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: var(--font-size-sm);
+}

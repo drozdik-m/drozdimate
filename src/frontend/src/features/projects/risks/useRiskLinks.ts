@@ -1,29 +1,17 @@
-import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
-import type { ComboboxOption } from '@/components/ui/Field';
-import { projectAreasQuery, projectBoundariesQuery, projectKeys, type Risk } from '../api';
+import { projectAreasQuery, projectKeys, type Risk } from '../api';
+import { loadableOf } from '../api/loadable';
 import { useBoundaryQueue } from '../boundaries/boundariesContext';
-import { boundaryRules } from '../boundaries/pendingBoundaries';
-import { useQueueState } from '../changes/useQueueState';
-import type { LinkChoices } from '../components/RiskDetailsPanel';
+import { useBoundariesView } from '../boundaries/useBoundariesView';
 import type { RiskLinkTarget } from '../components/RiskRow';
-import { statusOf, viewTexts } from '../textList/pendingTexts';
+import { statusOf } from '../textList/pendingTexts';
 import { statusOf as workItemStatusOf } from '../workItems/pendingWorkItems';
 import { useWorkItemsView } from '../workItems/useWorkItemsView';
 import { useWorkItemQueue } from '../workItems/workItemsContext';
 import { boundaryOptions, workItemOptions } from './riskLinks';
 
 type Linked = 'workItem' | 'boundary';
-
-const choicesOf = (options: readonly ComboboxOption[] | undefined, queries: readonly UseQueryResult[]): LinkChoices => {
-  if (options) {
-    return { state: 'loaded', options };
-  }
-  const failed = queries.filter((query) => query.isError);
-  return failed.length > 0
-    ? { state: 'failed', onRetry: () => failed.forEach((query) => void query.refetch()), retrying: failed.some((query) => query.isFetching) }
-    : { state: 'loading' };
-};
 
 /** The entries that risks can be linked to, and those they are linked to, with the changes on their way (R-14). Nothing waits for them */
 export function useRiskLinks(projectId: string, risks: readonly Risk[]) {
@@ -33,10 +21,7 @@ export function useRiskLinks(projectId: string, risks: readonly Risk[]) {
 
   const areas = useQuery(projectAreasQuery(projectId));
   const { query: workItems, view: workItemsView } = useWorkItemsView(projectId);
-  const boundaries = useQuery(projectBoundariesQuery(projectId));
-  const operations = useQueueState(boundaryQueue, (state) => state.operations);
-  const deletes = useQueueState(boundaryQueue, (state) => state.deletes);
-  const keysById = useQueueState(boundaryQueue, (state) => state.keysById);
+  const { query: boundaries, view: boundariesView } = useBoundariesView(projectId);
 
   const areaItems = areas.data?.items;
   const workItemChoices = useMemo(() => {
@@ -47,11 +32,6 @@ export function useRiskLinks(projectId: string, risks: readonly Risk[]) {
     return workItemOptions(items, areaItems, (key) => (workItemStatusOf(statuses, key).isGone ? undefined : workItemQueue.idOf(key)));
   }, [workItemsView, areaItems, workItemQueue]);
 
-  const storedBoundaries = boundaries.data;
-  const boundariesView = useMemo(
-    () => storedBoundaries && viewTexts(boundaryRules, storedBoundaries, { operations, deletes, keysById }),
-    [storedBoundaries, operations, deletes, keysById],
-  );
   const boundaryChoices = useMemo(() => {
     if (!boundariesView) {
       return undefined;
@@ -89,6 +69,7 @@ export function useRiskLinks(projectId: string, risks: readonly Risk[]) {
   // Someone else added or deleted an entry: the lists were loaded at different moments. Once per entry, because this may not help
   const asked = useRef(new Set<string>());
   const storedWorkItems = workItems.data;
+  const storedBoundaries = boundaries.data;
   useEffect(() => {
     const unknownIn = (stored: readonly { id: string }[] | undefined, ids: readonly (string | null)[]) => {
       const known = new Set(stored?.map(({ id }) => id));
@@ -107,8 +88,8 @@ export function useRiskLinks(projectId: string, risks: readonly Risk[]) {
   }, [risks, storedWorkItems, storedBoundaries, workItemQueue, boundaryQueue, queryClient, projectId]);
 
   return {
-    workItems: choicesOf(workItemChoices, [areas, workItems]),
-    boundaries: choicesOf(boundaryChoices, [boundaries]),
+    workItems: loadableOf(workItemChoices && { options: workItemChoices }, [areas, workItems]),
+    boundaries: loadableOf(boundaryChoices && { options: boundaryChoices }, [boundaries]),
     targetOf,
   };
 }

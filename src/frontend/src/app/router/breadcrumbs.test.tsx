@@ -61,6 +61,7 @@ describe('breadcrumbs of each page', () => {
     [`${base}/areas`, [home, garden], 'Areas'],
     [`${base}/work-items`, [home, garden], 'Work items'],
     [`${base}/risks`, [home, garden], 'Risks'],
+    [`${base}/summary`, [home, garden], 'Summary'],
     [`${base}/settings`, [home, garden], 'Settings'],
     [`${base}/settings/general`, [home, garden, settings], 'General'],
     [`${base}/settings/estimation`, [home, garden, settings], 'Estimation'],

@@ -26,6 +26,7 @@ import { AreaShareTotal } from '../components/AreaShareTotal';
 import { AreaTemplatePicker } from '../components/AreaTemplatePicker';
 import { ProjectAreaRow, type ProjectAreaDraft, type ProjectAreaValues } from '../components/ProjectAreaRow';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
+import { useFocusHeading } from '../hooks/useFocusHeading';
 import { handlesIn, useRestoreHandleFocus } from '../hooks/useRestoreHandleFocus';
 import { useUnsavedChangesGuard } from '../hooks/useUnsavedChangesGuard';
 import { maxAreas } from '../limits';
@@ -39,7 +40,8 @@ export interface ProjectAreasPageProps {
 /** The Areas section of a project: the templates while it has none, else the share total and one editable row per area */
 export function ProjectAreasPage({ projectId }: ProjectAreasPageProps) {
   const queryClient = useQueryClient();
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  // One ref for both: a link to this section, and the last row that leaves
+  const headingRef = useFocusHeading();
 
   return (
     <section className={styles.Root} aria-labelledby="areas-heading">

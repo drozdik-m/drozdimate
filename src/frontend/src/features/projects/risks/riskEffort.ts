@@ -1,11 +1,13 @@
 import type { Risk } from '../api';
+import { inUnit, unitNames, type EffortUnit } from '../summary/effortUnit';
 import { impactOf, likelihoodOf } from './riskScales';
 
-/** An impact from the matrix, such as "about 253 MH": a share of an estimate is not worth more digits */
-export function aboutText(effort: number): string {
+/** An impact from the matrix, given in man-hours, such as "about 253 MH": a share of an estimate is not worth more digits */
+export function aboutText(effort: number, unit: EffortUnit = 'mh'): string {
+  const value = inUnit(effort, unit);
   // The small addition repairs numbers such as 1.45, which the computer holds as 1.4499999999999997
-  const oneDecimal = Math.floor(effort * 10 + 0.5 + 1e-9) / 10;
-  return `about ${oneDecimal < 10 ? oneDecimal.toFixed(1) : Math.floor(effort + 0.5 + 1e-9)} MH`;
+  const oneDecimal = Math.floor(value * 10 + 0.5 + 1e-9) / 10;
+  return `about ${oneDecimal < 10 ? oneDecimal.toFixed(1) : Math.floor(value + 0.5 + 1e-9)} ${unitNames[unit]}`;
 }
 
 /** The effort to keep aside for risks, and how many of them do not count (FR-014) */

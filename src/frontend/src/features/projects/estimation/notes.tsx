@@ -1,37 +1,10 @@
-import { Link as RouterLink } from '@tanstack/react-router';
-import { Link } from '@/components/ui/Link';
 import { Prose } from '@/components/ui/Prose';
+import { SettingsLink } from '../components/SettingsLink';
 import type { SettingsInUse } from './effort';
 import type { EstimateField } from './estimate';
 
 // The exact notes of specs/008-pert-estimates/settings-texts.md, opened from the (i) icons in Work items (FR-038).
 // Change them there first: texts.test.tsx compares both
-
-interface SettingsLinkProps {
-  projectId: string;
-  /** The Estimation page of Settings, or the calculation on it */
-  part: 'estimation' | 'calculation';
-}
-
-function SettingsLink({ projectId, part }: SettingsLinkProps) {
-  const address = `/projects/${projectId}/settings/estimation`;
-
-  return part === 'estimation' ? (
-    <Link
-      href={address}
-      render={<RouterLink to="/projects/$projectId/settings/estimation" params={{ projectId }} state={{ focusHeading: true }} />}
-    >
-      Estimation settings
-    </Link>
-  ) : (
-    <Link
-      href={`${address}#calculation`}
-      render={<RouterLink to="/projects/$projectId/settings/estimation" params={{ projectId }} hash="calculation" />}
-    >
-      How it is calculated
-    </Link>
-  );
-}
 
 export interface ColumnNoteProps {
   column: EstimateField | 'expected';
@@ -76,7 +49,7 @@ export function ColumnNote({ column, projectId }: ColumnNoteProps) {
             <li>On a branch: the sum of its items.</li>
           </ul>
           <p>
-            <SettingsLink projectId={projectId} part="calculation" />
+            <SettingsLink projectId={projectId} to="calculation" />
           </p>
         </>
       )}
@@ -104,10 +77,10 @@ export function TotalNote({ of, projectId, settings: { correlation, spreadDiviso
         </li>
       </ul>
       <p>
-        <SettingsLink projectId={projectId} part="estimation" />
+        <SettingsLink projectId={projectId} to="estimation" />
       </p>
       <p>
-        <SettingsLink projectId={projectId} part="calculation" />
+        <SettingsLink projectId={projectId} to="calculation" />
       </p>
     </Prose>
   );

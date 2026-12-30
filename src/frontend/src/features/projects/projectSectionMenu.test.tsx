@@ -54,7 +54,7 @@ describe('the sections', () => {
           within(await menu())
             .getAllByRole('link')
             .map((entry) => entry.textContent),
-        ).toEqual(['Documents', 'Boundaries', 'Areas', 'Work items', 'Risks', 'Settings']),
+        ).toEqual(['Documents', 'Boundaries', 'Areas', 'Work items', 'Risks', 'Summary', 'Settings']),
       // The first page of this file also loads the app, which takes longer on a busy computer
       { timeout: 4000 },
     );
@@ -70,6 +70,18 @@ describe('the sections', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${gardenId}/risks`));
     expect(await screen.findByRole('heading', { level: 2, name: 'Risks' })).toBeInTheDocument();
     expect(sectionLink('Risks')).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+describe('the section "Summary"', () => {
+  it('opens from its entry, with its own address', async () => {
+    const { router } = start('risks');
+    await menu();
+    await goToSection('Summary');
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/projects/${gardenId}/summary`));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Summary' })).toBeInTheDocument();
+    expect(sectionLink('Summary')).toHaveAttribute('aria-current', 'page');
   });
 });
 

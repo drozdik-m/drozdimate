@@ -45,6 +45,18 @@ type Story = StoryObj<typeof meta>;
 
 export const AllRated: Story = {};
 
+/** As on the Summary */
+export const WithPercentage: Story = {
+  args: { workItems: 'none', share: 16, reserve: { state: 'loaded', effort: 404.64, riskCount: 11, notRatedCount: 2, withoutImpactCount: 0 } },
+};
+
+export const WithPercentageInManDays: Story = { args: { ...WithPercentage.args, unit: 'md' } };
+
+export const WithPercentageOnAPhone: Story = {
+  args: WithPercentage.args,
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+};
+
 export const SomeNotRated: Story = {
   args: { reserve: { state: 'loaded', effort: 404.64, riskCount: 11, notRatedCount: 2, withoutImpactCount: 0 } },
 };

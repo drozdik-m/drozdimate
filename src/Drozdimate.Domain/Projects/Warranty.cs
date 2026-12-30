@@ -8,7 +8,7 @@ namespace Drozdimate.Domain.Projects;
 /// </summary>
 /// <remarks>
 /// It does not cover what may go wrong during the project: that is the <see cref="Risks.RiskReserve"/>.
-/// No calculation uses the warranty yet.
+/// The <see cref="Summary.ProjectSummary"/> adds it to the estimate for the final numbers.
 /// </remarks>
 /// <param name="number">The checked number.</param>
 public sealed class Warranty(CheckedNumber<Warranty, int> number)

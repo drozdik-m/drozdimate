@@ -19,15 +19,29 @@ export function useCurrentInSight(ref: RefObject<HTMLElement | null>) {
         // An entry without a height is not displayed
         if (entry.height > 0) {
           box.scrollTop += Math.min(0, entry.top - room - frame.top) + Math.max(0, entry.bottom + room - frame.bottom);
+          // The menu is a row on narrow screens
+          box.scrollLeft += Math.min(0, entry.left - room - frame.left) + Math.max(0, entry.right + room - frame.right);
         }
       }
       shown = current;
     };
     showCurrent();
 
+    // The web font makes the entries wider when it arrives after them. Not in jsdom
+    let isLeft = false;
+    void document.fonts?.ready.then(() => {
+      if (!isLeft) {
+        shown = null;
+        showCurrent();
+      }
+    });
+
     // A router link sets aria-current itself, so the change is not visible in the properties here
     const observer = new MutationObserver(showCurrent);
     observer.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-current'] });
-    return () => observer.disconnect();
+    return () => {
+      isLeft = true;
+      observer.disconnect();
+    };
   }, [ref]);
 }

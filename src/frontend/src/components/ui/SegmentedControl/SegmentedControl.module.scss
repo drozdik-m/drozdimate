@@ -1,0 +1,77 @@
+@use 'mixins' as *;
+
+.Root {
+  @include brutal-surface(sm);
+
+  display: inline-flex;
+
+  &[data-disabled] {
+    border-color: var(--color-disabled-border);
+  }
+}
+
+.Option {
+  @include focus-ring;
+
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--control-height-lg);
+  min-block-size: var(--control-height-sm);
+  padding: 0 var(--space-3);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  cursor: pointer;
+  transition: background-color var(--duration-fast) var(--easing-standard);
+
+  // Large enough to hit on a touch screen
+  @media (any-pointer: coarse) {
+    min-block-size: var(--touch-target);
+  }
+
+  & + & {
+    border-inline-start: var(--border-width) solid var(--color-border);
+  }
+
+  // Its ring lies above the neighbor
+  &:focus-visible {
+    z-index: 1;
+  }
+
+  @media (hover: hover) {
+    &:hover:not([data-checked], [data-disabled]) {
+      background-color: var(--color-secondary-hover);
+    }
+  }
+
+  &[data-checked] {
+    color: var(--color-on-control-checked);
+    cursor: default;
+    background-color: var(--color-control-checked);
+
+    // Windows high contrast drops background colors, which are all that marks the choice
+    @media (forced-colors: active) {
+      forced-color-adjust: none;
+      color: highlighttext;
+      background-color: highlight;
+    }
+  }
+
+  &[data-disabled] {
+    color: var(--color-disabled-text);
+    cursor: not-allowed;
+    border-color: var(--color-disabled-border);
+  }
+
+  &[data-disabled][data-checked] {
+    color: var(--color-on-control-checked);
+    background-color: var(--color-disabled-border);
+  }
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

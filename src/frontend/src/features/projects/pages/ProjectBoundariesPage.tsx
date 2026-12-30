@@ -1,7 +1,5 @@
 import { useQuery, useQueryClient, useSuspenseQuery } from '@tanstack/react-query';
-import { Link as RouterLink } from '@tanstack/react-router';
 import { useCallback, useDeferredValue, useEffect, useMemo } from 'react';
-import { Link } from '@/components/ui/Link';
 import { SectionBoundary } from '@/components/ui/SectionBoundary';
 import { SortableTree } from '@/components/ui/SortableTree';
 import { useToast } from '@/components/ui/Toast';
@@ -18,7 +16,9 @@ import { BoundaryGroupHeading } from '../components/BoundaryGroupHeading';
 import { BoundaryGroups } from '../components/BoundaryGroups';
 import { BoundaryRow, type BoundaryRowActions } from '../components/BoundaryRow';
 import { NewBoundaryRow } from '../components/NewBoundaryRow';
+import { ProjectGoneNotice } from '../components/ProjectGoneNotice';
 import { UndoDeleteMenu } from '../components/UndoDeleteMenu';
+import { useFocusHeading } from '../hooks/useFocusHeading';
 import { useRevealFromHash } from '../hooks/useRevealFromHash';
 import { useStableActions } from '../hooks/useStableActions';
 import { projectSections } from '../sections';
@@ -33,11 +33,12 @@ export interface ProjectBoundariesPageProps {
 /** The Boundaries section of a project: constraints, assumptions and exclusions, changed in place */
 export function ProjectBoundariesPage({ projectId }: ProjectBoundariesPageProps) {
   const queryClient = useQueryClient();
+  const headingRef = useFocusHeading();
 
   return (
     <section className={styles.Root} aria-labelledby="boundaries-heading">
       <div className={styles.Bar}>
-        <h2 id="boundaries-heading" className={styles.Heading}>
+        <h2 ref={headingRef} id="boundaries-heading" tabIndex={-1} className={styles.Heading}>
           {projectSections.boundaries.text}
         </h2>
         <UndoMenu />
@@ -155,14 +156,7 @@ function BoundariesEditor({ projectId }: ProjectBoundariesPageProps) {
 
   return (
     <>
-      {isProjectGone && (
-        <div role="alert" className={styles.Gone}>
-          <p>This project no longer exists, or you are no longer a member. Nothing more can be saved here.</p>
-          <Link href="/" render={<RouterLink to="/" />}>
-            Go to your projects
-          </Link>
-        </div>
-      )}
+      {isProjectGone && <ProjectGoneNotice />}
       <div ref={list.listRef}>
         <BoundaryGroups
           groups={groups}

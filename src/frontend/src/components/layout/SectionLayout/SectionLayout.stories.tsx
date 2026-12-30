@@ -94,6 +94,21 @@ export const ManyItemsOnMobile: Story = {
   globals: { viewport: { value: 'mobile1', isRotated: false } },
 };
 
+/** The row opens with the current section in sight, and the page stays where it is */
+export const LateSectionMobile: Story = {
+  args: {
+    items: ['Description', 'Settings', 'Members', 'Tasks', 'Calendar', 'Files', 'History', 'Integrations'],
+    current: 'Files',
+  },
+  globals: { viewport: { value: 'mobile1', isRotated: false } },
+  play: async ({ canvas }) => {
+    const menu = canvas.getByRole('navigation').getBoundingClientRect();
+    const entry = canvas.getByRole('link', { name: 'Files' }).getBoundingClientRect();
+    await expect(entry.left).toBeGreaterThanOrEqual(menu.left);
+    await expect(entry.right).toBeLessThanOrEqual(menu.right);
+  },
+};
+
 export const LongName: Story = {
   args: {
     items: ['Description', 'Settings for the south garden redesign and the shared allotment beds'],

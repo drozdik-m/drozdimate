@@ -1,0 +1,36 @@
+.Root {
+  display: grid;
+  gap: var(--space-3);
+  min-inline-size: 0;
+}
+
+.Title {
+  font-size: var(--font-size-md);
+}
+
+.List {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.Entry {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding-block: var(--space-2);
+
+  & + & {
+    border-block-start: var(--border-width) solid var(--color-border-subtle);
+  }
+}
+
+.Text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+// Its icon stands on the first line of the text
+.Info {
+  margin-block: calc((var(--space-5) - var(--info-trigger-size)) / 2);
+}

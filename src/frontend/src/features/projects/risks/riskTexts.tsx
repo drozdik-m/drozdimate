@@ -1,7 +1,6 @@
-import { Link as RouterLink } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { Link } from '@/components/ui/Link';
 import { Prose } from '@/components/ui/Prose';
+import { SettingsLink } from '../components/SettingsLink';
 
 // The exact texts of specs/012-project-risks/risk-texts.md. Change them there first: riskTexts.test.tsx compares both.
 // Except for the note, they are content for `Prose`
@@ -64,7 +63,7 @@ export const reserveText = (
       <code>Reserve = sum of the expected extra effort of all risks</code>
     </p>
     <ul>
-      <li>It is effort to keep aside. It is never added to your estimates.</li>
+      <li>It is effort to keep aside. It is not added to your estimates.</li>
       <li>
         It is an average. A single large risk that happens can cost far more than the whole reserve, so look at the largest ones by themselves.
       </li>
@@ -73,8 +72,8 @@ export const reserveText = (
   </>
 );
 
-/** What the reserve means, opened from the (i) icon beside it (FR-017) */
-export const reserveNote = (projectId: string) => (
+/** What the reserve means, opened from the (i) icon beside it (FR-017). The Summary adds the calculation of its percentage as a last point */
+export const reserveNote = (projectId: string, lastPoint?: ReactNode) => (
   <Prose size="sm">
     <p>The extra effort to keep aside for risks. It is not part of the expected effort of the project.</p>
     <p>
@@ -88,14 +87,10 @@ export const reserveNote = (projectId: string) => (
         Usual ups and downs of the work belong in the optimistic and pessimistic numbers. Counting them here too would count them twice.
       </li>
       <li>Risks that are not rated do not count.</li>
+      {lastPoint && <li>{lastPoint}</li>}
     </ul>
     <p>
-      <Link
-        href={`/projects/${projectId}/settings/risks`}
-        render={<RouterLink to="/projects/$projectId/settings/risks" params={{ projectId }} state={{ focusHeading: true }} />}
-      >
-        How risks are rated
-      </Link>
+      <SettingsLink projectId={projectId} to="risks" />
     </p>
   </Prose>
 );

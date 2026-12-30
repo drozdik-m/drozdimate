@@ -1,0 +1,2414 @@
+{
+  "project": {
+    "id": "01a2c3a4-e4a6-711c-b730-34e535d6be36",
+    "name": "Test project",
+    "version": "01a2c3a4-e4a6-7dfd-bab7-ef0f436ad47f",
+    "estimation": {
+      "correlation": 0.2,
+      "spreadDivisor": 6,
+      "rangeConfidence": 80,
+      "version": "01a2c3a4-e4b2-7ae0-bb19-4e43fde97ffd"
+    },
+    "warranty": 20,
+    "warrantyVersion": "01a2c3a4-e4b4-72ce-b9ae-67b14a1855ae"
+  },
+  "areas": {
+    "version": "01a2c3a4-e4ce-7898-b42b-b5168c249b05",
+    "shareTotal": 100,
+    "sharesComplete": true,
+    "items": [
+      {
+        "id": "01a2c3a4-e4cd-7746-a22c-d6484a161a0f",
+        "name": "Analysis",
+        "description": "Gathering and refining requirements, mapping the current processes of customer care, and agreeing the scope with the utility.",
+        "targetWorkloadShare": 10,
+        "position": 1,
+        "version": "01a2c3a4-e4cd-79bf-9a5e-4aa337de8a39"
+      },
+      {
+        "id": "01a2c3a4-e4ce-75e8-a717-9cb66772a08f",
+        "name": "UX and UI design",
+        "description": "User research, wireframes, visual design and usability tests with real customers.",
+        "targetWorkloadShare": 8,
+        "position": 2,
+        "version": "01a2c3a4-e4ce-70ed-88ad-102cb680f07c"
+      },
+      {
+        "id": "01a2c3a4-e4ce-7ebd-85c8-fa1f403c2f85",
+        "name": "Architecture",
+        "description": "Solution architecture, security concept and technical decisions.",
+        "targetWorkloadShare": 5,
+        "position": 3,
+        "version": "01a2c3a4-e4ce-7f47-9a70-4f2721947cfb"
+      },
+      {
+        "id": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "name": "Backend development",
+        "description": "Business logic, data storage and the API used by the portal.",
+        "targetWorkloadShare": 25,
+        "position": 4,
+        "version": "01a2c3a4-e4ce-7570-a18b-a3d6df931a56"
+      },
+      {
+        "id": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "name": "Frontend development",
+        "description": "The web portal for customers and the back office for customer care.",
+        "targetWorkloadShare": 20,
+        "position": 5,
+        "version": "01a2c3a4-e4ce-772f-8c85-3711e18a74e6"
+      },
+      {
+        "id": "01a2c3a4-e4ce-7604-8687-c98c44b9fab4",
+        "name": "Integrations",
+        "description": "Connections to other systems:\n- billing\n- customer register\n- map server\n- payment gateway",
+        "targetWorkloadShare": 8,
+        "position": 6,
+        "version": "01a2c3a4-e4ce-7636-b42b-644faa4c2d75"
+      },
+      {
+        "id": "01a2c3a4-e4ce-791b-8a83-a0e98c0a40b7",
+        "name": "Data migration",
+        "description": "Moving accounts and reading history from the old web form.",
+        "targetWorkloadShare": 4,
+        "position": 7,
+        "version": "01a2c3a4-e4ce-777d-a6dc-c4b780b30dfc"
+      },
+      {
+        "id": "01a2c3a4-e4ce-755a-81ad-c1215e962ab9",
+        "name": "Testing",
+        "description": "Functional, performance, security and accessibility testing.",
+        "targetWorkloadShare": 8,
+        "position": 8,
+        "version": "01a2c3a4-e4ce-777a-91dd-f17858447869"
+      },
+      {
+        "id": "01a2c3a4-e4ce-7a14-89d6-6aa1f8d9f2fd",
+        "name": "DevOps and infrastructure",
+        "description": "Environments, build and release pipeline, monitoring and backups.",
+        "targetWorkloadShare": 4,
+        "position": 9,
+        "version": "01a2c3a4-e4ce-79f4-8fbc-6d017211d862"
+      },
+      {
+        "id": "01a2c3a4-e4ce-77ca-abd5-9d0ff8bfeb84",
+        "name": "Project management",
+        "description": "Planning, coordination, reporting and risk management.",
+        "targetWorkloadShare": 5,
+        "position": 10,
+        "version": "01a2c3a4-e4ce-7ba1-a525-47e3535e19e1"
+      },
+      {
+        "id": "01a2c3a4-e4ce-7ce6-aaac-132b2857180e",
+        "name": "Documentation, training and handover to customer care",
+        "description": "User guides, administrator manual and training of the call centre.",
+        "targetWorkloadShare": 3,
+        "position": 11,
+        "version": "01a2c3a4-e4ce-7155-aabe-bc6fc3c10b76"
+      },
+      {
+        "id": "01a2c3a4-e4ce-7d63-a3d2-e740b29c6b66",
+        "name": "Others",
+        "description": "",
+        "targetWorkloadShare": 0,
+        "position": 12,
+        "version": "01a2c3a4-e4ce-70ae-8c78-79b074c2dd61"
+      }
+    ]
+  },
+  "workItems": {
+    "items": [
+      {
+        "id": "01a2c3a4-e4d1-7f52-bd05-049ece8a70fc",
+        "areaId": "01a2c3a4-e4cd-7746-a22c-d6484a161a0f",
+        "parentWorkItemId": null,
+        "position": 1,
+        "name": "Interviews with stakeholders",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d1-7224-8999-75c6d57289e3",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d1-7805-8a41-4746d2749cce"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7afb-ab98-f4bf545f9eee",
+        "areaId": "01a2c3a4-e4cd-7746-a22c-d6484a161a0f",
+        "parentWorkItemId": null,
+        "position": 2,
+        "name": "Map the current meter reading process",
+        "description": "Include the paper card and the phone line. Ask for the numbers of the last campaign.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7a92-8597-89a858eaa0c5",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 48
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7b69-95b6-0d7351846535"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7349-a5ca-5f8e98ff6eb9",
+        "areaId": "01a2c3a4-e4cd-7746-a22c-d6484a161a0f",
+        "parentWorkItemId": null,
+        "position": 3,
+        "name": "Requirements document",
+        "description": "Reviewed by the utility in two rounds.",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-7f2f-a5eb-a9c5a4779556",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-754a-ab68-7e0f494620c3"
+      },
+      {
+        "id": "01a2c3a4-e4d5-72f0-b7e1-5b8d9cff8a8c",
+        "areaId": "01a2c3a4-e4cd-7746-a22c-d6484a161a0f",
+        "parentWorkItemId": null,
+        "position": 4,
+        "name": "GDPR assessment",
+        "description": "Check what personal data the portal processes and on what legal basis.\n\nQuestions to answer:\n- How long are meter photos kept?\n- Who can see the consumption of a household?\n- What happens to an account after the contract ends?\n\nOutput: a record of processing activities, approved by the utility's data protection officer.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-753a-8c48-90e774601023",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 32,
+          "pessimistic": 80
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7aea-8d4d-62c0c878ae40"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7458-8314-02ae555ae3b5",
+        "areaId": "01a2c3a4-e4cd-7746-a22c-d6484a161a0f",
+        "parentWorkItemId": null,
+        "position": 5,
+        "name": "Scope sign-off",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-79eb-88b3-53c555a493d9",
+        "estimate": {
+          "optimistic": 4,
+          "mostLikely": 8,
+          "pessimistic": 24
+        },
+        "estimateVersion": "01a2c3a4-e4d5-78ed-b732-a4630a311903"
+      },
+      {
+        "id": "01a2c3a4-e4d2-75af-be40-6368385b3970",
+        "areaId": "01a2c3a4-e4cd-7746-a22c-d6484a161a0f",
+        "parentWorkItemId": "01a2c3a4-e4d1-7f52-bd05-049ece8a70fc",
+        "position": 1,
+        "name": "Customer care",
+        "description": "Two sessions: one with call centre staff, one with the branch office.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d3-7fa0-8d49-0af379847244",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 12,
+          "pessimistic": 24
+        },
+        "estimateVersion": "01a2c3a4-e4d5-724b-b420-9d3a3e7134bc"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7d3e-980e-217721aeb5b9",
+        "areaId": "01a2c3a4-e4cd-7746-a22c-d6484a161a0f",
+        "parentWorkItemId": "01a2c3a4-e4d1-7f52-bd05-049ece8a70fc",
+        "position": 2,
+        "name": "Finance",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-79db-b9dd-3101f1e7f352",
+        "estimate": {
+          "optimistic": 4,
+          "mostLikely": 8,
+          "pessimistic": 16
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7a7e-95fa-1134b687e41c"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7623-a4ff-5140a5307e14",
+        "areaId": "01a2c3a4-e4cd-7746-a22c-d6484a161a0f",
+        "parentWorkItemId": "01a2c3a4-e4d1-7f52-bd05-049ece8a70fc",
+        "position": 3,
+        "name": "Network operations",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-775a-bf2e-213810fcfa1e",
+        "estimate": {
+          "optimistic": 4,
+          "mostLikely": 8,
+          "pessimistic": 16
+        },
+        "estimateVersion": "01a2c3a4-e4d5-712a-bcb1-5d730111d460"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7a70-96d8-654057c82a53",
+        "areaId": "01a2c3a4-e4cd-7746-a22c-d6484a161a0f",
+        "parentWorkItemId": "01a2c3a4-e4d5-7349-a5ca-5f8e98ff6eb9",
+        "position": 1,
+        "name": "Functional requirements",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-71ee-8cae-8e34bd2f649b",
+        "estimate": {
+          "optimistic": 40,
+          "mostLikely": 64,
+          "pessimistic": 120
+        },
+        "estimateVersion": "01a2c3a4-e4d5-73aa-a0da-e7820f932121"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7d2d-b185-f87b9f1aaa01",
+        "areaId": "01a2c3a4-e4cd-7746-a22c-d6484a161a0f",
+        "parentWorkItemId": "01a2c3a4-e4d5-7349-a5ca-5f8e98ff6eb9",
+        "position": 2,
+        "name": "Non-functional requirements",
+        "description": "Response times, availability, accessibility and data retention.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-78d6-8975-b53aa1cdca18",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 48
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7309-83d4-3558155353c9"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7443-8ca5-1cbbe4f11a5d",
+        "areaId": "01a2c3a4-e4cd-7746-a22c-d6484a161a0f",
+        "parentWorkItemId": "01a2c3a4-e4d5-7349-a5ca-5f8e98ff6eb9",
+        "position": 3,
+        "name": "Glossary",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7fe3-8c62-a700f8f1b336",
+        "estimate": {
+          "optimistic": 4,
+          "mostLikely": 8,
+          "pessimistic": 16
+        },
+        "estimateVersion": "01a2c3a4-e4d5-74ef-9699-1e89e4cf4112"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7ae1-a1e9-b608133a4c4b",
+        "areaId": "01a2c3a4-e4ce-755a-81ad-c1215e962ab9",
+        "parentWorkItemId": null,
+        "position": 1,
+        "name": "Test plan",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7eec-8dfe-a5ed9d322184",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 16,
+          "pessimistic": 32
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7033-a6bb-7ae2401274e4"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7ffd-bddf-568ca7ed8814",
+        "areaId": "01a2c3a4-e4ce-755a-81ad-c1215e962ab9",
+        "parentWorkItemId": null,
+        "position": 2,
+        "name": "Test data",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-783c-a083-d8df35d3655e",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 64
+        },
+        "estimateVersion": "01a2c3a4-e4d6-73ea-844e-ea9a33554c4d"
+      },
+      {
+        "id": "01a2c3a4-e4d6-77b6-a8e0-4c3e332d44dc",
+        "areaId": "01a2c3a4-e4ce-755a-81ad-c1215e962ab9",
+        "parentWorkItemId": null,
+        "position": 3,
+        "name": "Automated end-to-end tests",
+        "description": "Sign-in, sending a reading and paying an invoice.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-76cc-8302-5715c8829c47",
+        "estimate": {
+          "optimistic": 40,
+          "mostLikely": 72,
+          "pessimistic": 144
+        },
+        "estimateVersion": "01a2c3a4-e4d6-71ae-a924-8a417d01642d"
+      },
+      {
+        "id": "01a2c3a4-e4d6-763e-b7c1-36d9e6f81b23",
+        "areaId": "01a2c3a4-e4ce-755a-81ad-c1215e962ab9",
+        "parentWorkItemId": null,
+        "position": 4,
+        "name": "Performance test",
+        "description": "2,000 people sending a reading within 10 minutes, as on the last day of the campaign.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7943-9068-08de773f4c99",
+        "estimate": {
+          "optimistic": 24,
+          "mostLikely": 40,
+          "pessimistic": 80
+        },
+        "estimateVersion": "01a2c3a4-e4d6-752f-aa8e-21791ac9a0e3"
+      },
+      {
+        "id": "01a2c3a4-e4d6-72d8-a057-2d4955bd8047",
+        "areaId": "01a2c3a4-e4ce-755a-81ad-c1215e962ab9",
+        "parentWorkItemId": null,
+        "position": 5,
+        "name": "Penetration test",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7c70-bb53-5f26b6f41233",
+        "estimate": {
+          "optimistic": 32,
+          "mostLikely": 48,
+          "pessimistic": 96
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7afd-9621-9b20d5d227e4"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7f77-b828-fe0aa6a99e6b",
+        "areaId": "01a2c3a4-e4ce-755a-81ad-c1215e962ab9",
+        "parentWorkItemId": null,
+        "position": 6,
+        "name": "Accessibility audit",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-728a-be07-ecdf58ba8bdd",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 48
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7784-a27d-0e28b38ec0e3"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7558-aaa1-ae1472628ae6",
+        "areaId": "01a2c3a4-e4ce-755a-81ad-c1215e962ab9",
+        "parentWorkItemId": null,
+        "position": 7,
+        "name": "Acceptance testing with the utility",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7ae0-8f77-7f1721bce9aa",
+        "estimate": {
+          "optimistic": 40,
+          "mostLikely": 80,
+          "pessimistic": 160
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7541-b187-92c02266d380"
+      },
+      {
+        "id": "01a2c3a4-e4d6-711e-817f-0eb69c18872c",
+        "areaId": "01a2c3a4-e4ce-755a-81ad-c1215e962ab9",
+        "parentWorkItemId": null,
+        "position": 8,
+        "name": "Bug fixing",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7f4a-bcf4-49e25a791779",
+        "estimate": {
+          "optimistic": 80,
+          "mostLikely": 160,
+          "pessimistic": 360
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7da0-ace4-b1236023fc57"
+      },
+      {
+        "id": "01a2c3a4-e4d5-70c0-ac51-b7c4474b3451",
+        "areaId": "01a2c3a4-e4ce-75e8-a717-9cb66772a08f",
+        "parentWorkItemId": null,
+        "position": 1,
+        "name": "User research",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-70c1-af1e-6e7dc9e98f92",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-72ae-a4df-13bed1813757"
+      },
+      {
+        "id": "01a2c3a4-e4d5-77fe-a008-ab452b429b7a",
+        "areaId": "01a2c3a4-e4ce-75e8-a717-9cb66772a08f",
+        "parentWorkItemId": null,
+        "position": 2,
+        "name": "Wireframes",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-77d6-b071-7eef1e02359e",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-74f2-8642-891da9c1b20c"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7274-be51-a94a9c9edbe3",
+        "areaId": "01a2c3a4-e4ce-75e8-a717-9cb66772a08f",
+        "parentWorkItemId": null,
+        "position": 3,
+        "name": "Visual design",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-7e71-8302-ab92859943ec",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-715e-a3f9-5f49083d3d23"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7648-b62c-77b9eb2ad841",
+        "areaId": "01a2c3a4-e4ce-75e8-a717-9cb66772a08f",
+        "parentWorkItemId": null,
+        "position": 4,
+        "name": "Usability test",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-79fe-b301-15011468bc1e",
+        "estimate": {
+          "optimistic": 24,
+          "mostLikely": 32,
+          "pessimistic": 64
+        },
+        "estimateVersion": "01a2c3a4-e4d5-749c-8192-ac8ad96a8ead"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7c84-93d5-1f605025e0c9",
+        "areaId": "01a2c3a4-e4ce-75e8-a717-9cb66772a08f",
+        "parentWorkItemId": null,
+        "position": 5,
+        "name": "Usability test",
+        "description": "Second round, after the changes from the first one are in the prototype.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-770d-b42e-2b23311124d1",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-7c97-95a4-929d5b48dafc"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7ca6-a41e-2cd50ec9c11a",
+        "areaId": "01a2c3a4-e4ce-75e8-a717-9cb66772a08f",
+        "parentWorkItemId": "01a2c3a4-e4d5-70c0-ac51-b7c4474b3451",
+        "position": 1,
+        "name": "Interviews with 8 households",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7bf7-8bd4-02316cb8679e",
+        "estimate": {
+          "optimistic": 32,
+          "mostLikely": 48,
+          "pessimistic": 80
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7544-9d18-9cfd173de894"
+      },
+      {
+        "id": "01a2c3a4-e4d5-765f-9bba-1d39ec46c7ee",
+        "areaId": "01a2c3a4-e4ce-75e8-a717-9cb66772a08f",
+        "parentWorkItemId": "01a2c3a4-e4d5-70c0-ac51-b7c4474b3451",
+        "position": 2,
+        "name": "Interviews with 3 property managers",
+        "description": "They look after up to 400 meters each, so they need bulk entry.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7066-afef-14adb43f991a",
+        "estimate": {
+          "optimistic": 12,
+          "mostLikely": 16,
+          "pessimistic": 40
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7b63-9dd1-38d4eb6e0750"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7404-b317-c6eb2c544026",
+        "areaId": "01a2c3a4-e4ce-75e8-a717-9cb66772a08f",
+        "parentWorkItemId": "01a2c3a4-e4d5-7274-be51-a94a9c9edbe3",
+        "position": 1,
+        "name": "Design system",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7149-a72e-29646d3f7c76",
+        "estimate": {
+          "optimistic": 40,
+          "mostLikely": 64,
+          "pessimistic": 120
+        },
+        "estimateVersion": "01a2c3a4-e4d5-750b-8db5-c451f47ce401"
+      },
+      {
+        "id": "01a2c3a4-e4d5-712a-9a5b-e61e69ea6c1d",
+        "areaId": "01a2c3a4-e4ce-75e8-a717-9cb66772a08f",
+        "parentWorkItemId": "01a2c3a4-e4d5-77fe-a008-ab452b429b7a",
+        "position": 1,
+        "name": "Sign-in and registration",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7357-8f4e-37283bb18a9a",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 16,
+          "pessimistic": 24
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7881-8dfa-58c1e313bae5"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7b64-904c-c838c43a1073",
+        "areaId": "01a2c3a4-e4ce-75e8-a717-9cb66772a08f",
+        "parentWorkItemId": "01a2c3a4-e4d5-77fe-a008-ab452b429b7a",
+        "position": 2,
+        "name": "Meter reading",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-77c7-844e-15d46146c6cc",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-7869-ae02-59124b6d4237"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7cda-bf37-3da120c40c85",
+        "areaId": "01a2c3a4-e4ce-75e8-a717-9cb66772a08f",
+        "parentWorkItemId": "01a2c3a4-e4d5-77fe-a008-ab452b429b7a",
+        "position": 3,
+        "name": "Invoices",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7dc5-a465-7a62e6e7a821",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 12,
+          "pessimistic": 24
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7635-8edd-5d099c35d14d"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7124-9771-1eac4fd96f56",
+        "areaId": "01a2c3a4-e4ce-75e8-a717-9cb66772a08f",
+        "parentWorkItemId": "01a2c3a4-e4d5-7b64-904c-c838c43a1073",
+        "position": 1,
+        "name": "Phone",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7dce-95bd-9c577b28fc5d",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 16,
+          "pessimistic": 32
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7ebe-8257-9c39a3d0bb55"
+      },
+      {
+        "id": "01a2c3a4-e4d5-78ee-be24-6af82bcb3416",
+        "areaId": "01a2c3a4-e4ce-75e8-a717-9cb66772a08f",
+        "parentWorkItemId": "01a2c3a4-e4d5-7b64-904c-c838c43a1073",
+        "position": 2,
+        "name": "Desktop",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7e6b-b6a4-ad3515fba1bc",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-7716-83c2-869a267f3e47"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7ff9-866c-6b6ee8c098ac",
+        "areaId": "01a2c3a4-e4ce-7604-8687-c98c44b9fab4",
+        "parentWorkItemId": null,
+        "position": 1,
+        "name": "Billing system",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d6-7199-935e-d32486df94c5",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d6-7675-bcb4-5aa4d139935d"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7f5f-94af-1a13030ba09e",
+        "areaId": "01a2c3a4-e4ce-7604-8687-c98c44b9fab4",
+        "parentWorkItemId": null,
+        "position": 2,
+        "name": "Customer register",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d6-746c-b2b9-13245b1339ab",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d6-7dcb-947e-bcc0e7fd1262"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7291-9f87-c3c2bc5f4e9e",
+        "areaId": "01a2c3a4-e4ce-7604-8687-c98c44b9fab4",
+        "parentWorkItemId": null,
+        "position": 3,
+        "name": "Map server",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-726f-be9c-659e18dff573",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d6-78b1-82e6-e3762376b1d4"
+      },
+      {
+        "id": "01a2c3a4-e4d6-729e-b5b6-804a981b5616",
+        "areaId": "01a2c3a4-e4ce-7604-8687-c98c44b9fab4",
+        "parentWorkItemId": null,
+        "position": 4,
+        "name": "Payment gateway",
+        "description": "Test environment: https://payments.example.com/sandbox",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d6-7edd-9df1-3bf6ec6aa2a2",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d6-789a-921d-107e5d61a1f9"
+      },
+      {
+        "id": "01a2c3a4-e4d6-77a5-96d8-e6b963f20375",
+        "areaId": "01a2c3a4-e4ce-7604-8687-c98c44b9fab4",
+        "parentWorkItemId": "01a2c3a4-e4d6-729e-b5b6-804a981b5616",
+        "position": 1,
+        "name": "Start a payment",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7f57-9e9d-ed592fb9b148",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 16,
+          "pessimistic": 40
+        },
+        "estimateVersion": "01a2c3a4-e4d6-73dc-8249-a3925780da1e"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7720-80be-9e2212dd9ecb",
+        "areaId": "01a2c3a4-e4ce-7604-8687-c98c44b9fab4",
+        "parentWorkItemId": "01a2c3a4-e4d6-729e-b5b6-804a981b5616",
+        "position": 2,
+        "name": "Process the callback",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7421-8852-9ae91d06d13f",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 72
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7571-94fb-d12b91f57366"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7437-a7fc-d5f3ceceb441",
+        "areaId": "01a2c3a4-e4ce-7604-8687-c98c44b9fab4",
+        "parentWorkItemId": "01a2c3a4-e4d6-729e-b5b6-804a981b5616",
+        "position": 3,
+        "name": "Daily reconciliation",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7dd3-9eac-d60eb55aff23",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d6-7129-98a7-1f8ca7a3fad2"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7f20-9135-261ed9db31fb",
+        "areaId": "01a2c3a4-e4ce-7604-8687-c98c44b9fab4",
+        "parentWorkItemId": "01a2c3a4-e4d6-7f5f-94af-1a13030ba09e",
+        "position": 1,
+        "name": "Read customers and meters",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7b41-91ac-aa4be369c1ee",
+        "estimate": {
+          "optimistic": 24,
+          "mostLikely": 40,
+          "pessimistic": 96
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7336-8ded-31af901ac528"
+      },
+      {
+        "id": "01a2c3a4-e4d6-700d-a205-0e2641193594",
+        "areaId": "01a2c3a4-e4ce-7604-8687-c98c44b9fab4",
+        "parentWorkItemId": "01a2c3a4-e4d6-7ff9-866c-6b6ee8c098ac",
+        "position": 1,
+        "name": "Send accepted readings",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7098-9be3-31b40cae8465",
+        "estimate": {
+          "optimistic": 24,
+          "mostLikely": 40,
+          "pessimistic": 96
+        },
+        "estimateVersion": "01a2c3a4-e4d6-73e5-9c6c-ac73a4d366bd"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7878-aee3-7a41718e5198",
+        "areaId": "01a2c3a4-e4ce-7604-8687-c98c44b9fab4",
+        "parentWorkItemId": "01a2c3a4-e4d6-7ff9-866c-6b6ee8c098ac",
+        "position": 2,
+        "name": "Receive invoices",
+        "description": "Nightly export at 02:00. Late files must not block the portal.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-76c1-9d90-59a2e7ddc8e5",
+        "estimate": {
+          "optimistic": 32,
+          "mostLikely": 56,
+          "pessimistic": 144
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7d5b-b5eb-e7378bb37b94"
+      },
+      {
+        "id": "01a2c3a4-e4d6-78a3-b7aa-2eb6971cf700",
+        "areaId": "01a2c3a4-e4ce-7604-8687-c98c44b9fab4",
+        "parentWorkItemId": "01a2c3a4-e4d6-7ff9-866c-6b6ee8c098ac",
+        "position": 3,
+        "name": "Retry failed transfers",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-77a3-9d5d-8e88a77076ba",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 16,
+          "pessimistic": 48
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7f64-acc8-1d3eb8e6bc35"
+      },
+      {
+        "id": "01a2c3a4-e4d5-727c-a437-537a429aa9d8",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": null,
+        "position": 1,
+        "name": "Application shell",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-70e1-8763-f49e02d38002",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-7d64-a053-b6f5811b4edd"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7c8c-88fd-9532e7eb10fc",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": null,
+        "position": 2,
+        "name": "Pages",
+        "description": "One item per page. Loading, empty and error states are part of each.",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-7115-87f9-e05dc0d82f2d",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-71a5-859a-e5603b6fa823"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7ab1-bf9c-96481b13423a",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": null,
+        "position": 3,
+        "name": "Back office for customer care",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-76d4-925d-eb9aa92de465",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-7d4d-85c0-3b006562fcf5"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7b72-8973-eb149d9fce27",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": null,
+        "position": 4,
+        "name": "Show customer texts safely, e.g. \"<b>Novák & Sons</b>\"",
+        "description": "A name such as <script>alert('hi')</script> must appear as text.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7d6c-99e4-d1d651130c62",
+        "estimate": {
+          "optimistic": 4,
+          "mostLikely": 8,
+          "pessimistic": 16
+        },
+        "estimateVersion": "01a2c3a4-e4d6-743d-aea5-8ff37d06aa59"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7fb1-9661-ab60476b3163",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": null,
+        "position": 5,
+        "name": "Czech, English and Ukrainian (Українська) texts",
+        "description": "Příliš žluťoučký kůň úpěl ďábelské ódy. Use this sentence to check fonts. 💧",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7b03-9fca-92d2f4431a3d",
+        "estimate": {
+          "optimistic": 24,
+          "mostLikely": 40,
+          "pessimistic": 96
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7113-b253-6736ac9d656b"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7d9e-a78b-c05dca20cc67",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-727c-a437-537a429aa9d8",
+        "position": 1,
+        "name": "Navigation",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7f5c-a7b9-4e8693eadce0",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 16,
+          "pessimistic": 32
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7bd4-afe3-aa79ba7368dc"
+      },
+      {
+        "id": "01a2c3a4-e4d5-746c-8e53-3e4efff26b26",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-727c-a437-537a429aa9d8",
+        "position": 2,
+        "name": "Error pages",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-779c-a312-e6b8fe472804",
+        "estimate": {
+          "optimistic": 4,
+          "mostLikely": 8,
+          "pessimistic": 16
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7660-9b78-f392005ee15a"
+      },
+      {
+        "id": "01a2c3a4-e4d5-76a4-ae11-02062eb19abb",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7a3b-970f-1cfd81cf813b",
+        "position": 1,
+        "name": "Filter & sort",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-701d-9d4a-98af7835e892",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 16,
+          "pessimistic": 32
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7989-a177-76c3b92731f4"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7c8a-a24f-0eb296ddb227",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7a3b-970f-1cfd81cf813b",
+        "position": 2,
+        "name": "Approve or return with a comment",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7090-9f7c-b6b226199eed",
+        "estimate": {
+          "optimistic": 12,
+          "mostLikely": 20,
+          "pessimistic": 40
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7143-bc7b-0c3feebfcc56"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7a54-88e3-57e9b309ba01",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7ab1-bf9c-96481b13423a",
+        "position": 1,
+        "name": "Customer search",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7049-9537-3c52c80550f3",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 56
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7969-895b-8b8f20b1281d"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7a3b-970f-1cfd81cf813b",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7ab1-bf9c-96481b13423a",
+        "position": 2,
+        "name": "Queue of rejected readings",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-735d-a428-76b0f9c30ef3",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-7df7-8699-83037a93b534"
+      },
+      {
+        "id": "01a2c3a4-e4d5-77b1-86a1-d36f0291bb32",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7ab1-bf9c-96481b13423a",
+        "position": 3,
+        "name": "Outage editor",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7b10-b02a-618d973efed5",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-7ba4-96e8-7c64104f3d0f"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7041-9a0e-493c01f6eddd",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7c8c-88fd-9532e7eb10fc",
+        "position": 1,
+        "name": "Overview",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-733d-b8db-36ec58c91222",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 48
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7574-8032-bae09b0adc61"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7e16-b509-6a6a6d4d928d",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7c8c-88fd-9532e7eb10fc",
+        "position": 2,
+        "name": "Sign-in",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-72d8-b069-df36e68aa9eb",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 12,
+          "pessimistic": 24
+        },
+        "estimateVersion": "01a2c3a4-e4d5-71fe-a170-ed3ab016dfa1"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7b94-b251-e299d2e0e03b",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7c8c-88fd-9532e7eb10fc",
+        "position": 3,
+        "name": "Registration",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7bd1-a5ce-8b3a647d6806",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 48
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7b98-a45f-73899164514e"
+      },
+      {
+        "id": "01a2c3a4-e4d5-795c-82c3-2aa9cd968be1",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7c8c-88fd-9532e7eb10fc",
+        "position": 4,
+        "name": "Password reset",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7a83-a116-efd626933860",
+        "estimate": {
+          "optimistic": 4,
+          "mostLikely": 8,
+          "pessimistic": 16
+        },
+        "estimateVersion": "01a2c3a4-e4d5-77a1-a671-5e049141c523"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7bbc-9da9-d0ffeacbfdab",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7c8c-88fd-9532e7eb10fc",
+        "position": 5,
+        "name": "Send a reading",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7e88-b439-6b5d8887e8d8",
+        "estimate": {
+          "optimistic": 32,
+          "mostLikely": 48,
+          "pessimistic": 112
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7825-b4ba-a2fd2a348098"
+      },
+      {
+        "id": "01a2c3a4-e4d5-72bb-96f8-8d47dee47641",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7c8c-88fd-9532e7eb10fc",
+        "position": 6,
+        "name": "Reading history",
+        "description": "Chart and table. The table is the accessible alternative.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-704c-b6b5-7c011a6cf747",
+        "estimate": {
+          "optimistic": 24,
+          "mostLikely": 40,
+          "pessimistic": 72
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7def-bad5-057be0833fae"
+      },
+      {
+        "id": "01a2c3a4-e4d5-73ea-bbf3-7bf18af25250",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7c8c-88fd-9532e7eb10fc",
+        "position": 7,
+        "name": "Invoices",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7d2f-bc6c-a2497d1189a6",
+        "estimate": {
+          "optimistic": 12,
+          "mostLikely": 20,
+          "pessimistic": 40
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7061-95eb-468b54bb00ea"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7c79-b439-dee5b638d611",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7c8c-88fd-9532e7eb10fc",
+        "position": 8,
+        "name": "Invoice detail",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7a38-b479-beac4d7d66f7",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 16,
+          "pessimistic": 32
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7057-b3f9-27eb7ef7beba"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7f31-a0ed-c189f1aafb92",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7c8c-88fd-9532e7eb10fc",
+        "position": 9,
+        "name": "Payment result",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7df8-a5fd-8ac91d2b2540",
+        "estimate": {
+          "optimistic": 4,
+          "mostLikely": 8,
+          "pessimistic": 16
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7ca9-9e20-b4db70f8e162"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7304-987a-f87a71983362",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7c8c-88fd-9532e7eb10fc",
+        "position": 10,
+        "name": "Contracts",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-79bd-9a26-2f9ad94061d4",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 16,
+          "pessimistic": 32
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7a00-a35d-b7f3ec20411c"
+      },
+      {
+        "id": "01a2c3a4-e4d5-72ed-85a3-df820ccdfc44",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7c8c-88fd-9532e7eb10fc",
+        "position": 11,
+        "name": "Moving house",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7b27-98a0-eae1382928c7",
+        "estimate": {
+          "optimistic": 24,
+          "mostLikely": 40,
+          "pessimistic": 96
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7155-90e5-d2bb9e819dd8"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7735-ac51-211f130fbdf2",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7c8c-88fd-9532e7eb10fc",
+        "position": 12,
+        "name": "Outage map",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7fb0-b53f-fcf0e3b3d726",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-75d0-b2ca-7a7c53807396"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7803-9685-afad4c0de97a",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7c8c-88fd-9532e7eb10fc",
+        "position": 13,
+        "name": "Outage detail",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7cc0-9317-9fc086360218",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-7141-b49a-55f2e49965e3"
+      },
+      {
+        "id": "01a2c3a4-e4d5-727f-8ae1-95b784b2edfe",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7c8c-88fd-9532e7eb10fc",
+        "position": 14,
+        "name": "Notification settings",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7552-b172-fc1d83709938",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 16,
+          "pessimistic": 32
+        },
+        "estimateVersion": "01a2c3a4-e4d5-788b-82cd-bb97091e0a2b"
+      },
+      {
+        "id": "01a2c3a4-e4d5-71a4-a148-79e960a0e3b6",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7c8c-88fd-9532e7eb10fc",
+        "position": 15,
+        "name": "Household members",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7aaf-8fb5-b97ee8d0166a",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 48
+        },
+        "estimateVersion": "01a2c3a4-e4d5-760e-8cc2-e9ab094a7df8"
+      },
+      {
+        "id": "01a2c3a4-e4d5-77af-ba04-d88d828e6b0d",
+        "areaId": "01a2c3a4-e4ce-76aa-9daa-269a71dfcd7d",
+        "parentWorkItemId": "01a2c3a4-e4d5-7c8c-88fd-9532e7eb10fc",
+        "position": 16,
+        "name": "Help and contact",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7806-860a-48a339100a41",
+        "estimate": {
+          "optimistic": 4,
+          "mostLikely": 8,
+          "pessimistic": 12
+        },
+        "estimateVersion": "01a2c3a4-e4d5-73f8-ad20-d35bc898eb25"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7596-84a4-782dc4af4a02",
+        "areaId": "01a2c3a4-e4ce-77ca-abd5-9d0ff8bfeb84",
+        "parentWorkItemId": null,
+        "position": 1,
+        "name": "Kick-off",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7245-9078-f275fe70474a",
+        "estimate": {
+          "optimistic": 2.25,
+          "mostLikely": 4,
+          "pessimistic": 8
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7fc1-9e15-828664b59891"
+      },
+      {
+        "id": "01a2c3a4-e4d6-717b-be14-294b82aa536f",
+        "areaId": "01a2c3a4-e4ce-77ca-abd5-9d0ff8bfeb84",
+        "parentWorkItemId": null,
+        "position": 2,
+        "name": "Weekly status meetings",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-74db-9c0a-9997e508a5dc",
+        "estimate": {
+          "optimistic": 96,
+          "mostLikely": 96,
+          "pessimistic": 96
+        },
+        "estimateVersion": "01a2c3a4-e4d6-70ea-b402-496ff208d57f"
+      },
+      {
+        "id": "01a2c3a4-e4d6-76e5-8515-0e8895c7512d",
+        "areaId": "01a2c3a4-e4ce-77ca-abd5-9d0ff8bfeb84",
+        "parentWorkItemId": null,
+        "position": 3,
+        "name": "Risk register",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7b0e-9335-49cf1d36ee99",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 16,
+          "pessimistic": 32
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7ef3-a7c0-6709aafb6697"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7c00-928b-5ef4609db68a",
+        "areaId": "01a2c3a4-e4ce-77ca-abd5-9d0ff8bfeb84",
+        "parentWorkItemId": null,
+        "position": 4,
+        "name": "Bug fixing",
+        "description": "Reserve for coordination of fixes after launch.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-703c-81b5-6a66218793a3",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 32,
+          "pessimistic": 80
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7025-a2bc-a9526a65ee86"
+      },
+      {
+        "id": "01a2c3a4-e4d6-73cf-9d9f-12134f48bbfb",
+        "areaId": "01a2c3a4-e4ce-791b-8a83-a0e98c0a40b7",
+        "parentWorkItemId": null,
+        "position": 1,
+        "name": "Migrate accounts and seven years of meter reading history from the old web form, including duplicate registrations, closed contracts and readings that were corrected by hand in customer care last year",
+        "description": "The old form stored each reading as free text, so values need parsing.\n\nKnown problems:\n- about 1,900 people registered more than once\n- readings before 2023 have no time, only a date\n- closed contracts are marked by the word \"ENDED\" in the name",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-781a-9689-7007b1072deb",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d6-78a3-874f-097413db72be"
+      },
+      {
+        "id": "01a2c3a4-e4d6-74e1-8b59-385efa758d67",
+        "areaId": "01a2c3a4-e4ce-791b-8a83-a0e98c0a40b7",
+        "parentWorkItemId": null,
+        "position": 2,
+        "name": "Clean up duplicate accounts",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7124-b90a-af6e2861475b",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d6-70f7-b0c4-cfdf74da1a3c"
+      },
+      {
+        "id": "01a2c3a4-e4d6-71b3-8f15-7fde024457a4",
+        "areaId": "01a2c3a4-e4ce-791b-8a83-a0e98c0a40b7",
+        "parentWorkItemId": null,
+        "position": 3,
+        "name": "Trial migration",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7ba0-bb02-e1dc5b745005",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d6-7b39-a7a0-25f29c7088bb"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7c6e-967e-6d1c0ca827ae",
+        "areaId": "01a2c3a4-e4ce-791b-8a83-a0e98c0a40b7",
+        "parentWorkItemId": null,
+        "position": 4,
+        "name": "Production migration",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7e3e-80d5-c9b2f15c7662",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d6-78d0-ae3f-e4a9a9f7ffd3"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7479-a10e-22ea68569da0",
+        "areaId": "01a2c3a4-e4ce-7a14-89d6-6aa1f8d9f2fd",
+        "parentWorkItemId": null,
+        "position": 1,
+        "name": "Environments",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d6-7d43-83cf-6a5582f6a6a7",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d6-7b5c-ac74-466b2c85dbde"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7c5d-b597-b9aa0a29b6de",
+        "areaId": "01a2c3a4-e4ce-7a14-89d6-6aa1f8d9f2fd",
+        "parentWorkItemId": null,
+        "position": 2,
+        "name": "Build and release pipeline",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-717c-93f4-6c5fa523ae90",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 64
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7070-9839-7899561954a7"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7433-9901-037a6ca50c38",
+        "areaId": "01a2c3a4-e4ce-7a14-89d6-6aa1f8d9f2fd",
+        "parentWorkItemId": null,
+        "position": 3,
+        "name": "Monitoring and alerts",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-70f5-ab44-3cb5c9a4e7de",
+        "estimate": {
+          "optimistic": 12,
+          "mostLikely": 24,
+          "pessimistic": 48
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7ebc-86d1-ca456551776b"
+      },
+      {
+        "id": "01a2c3a4-e4d6-790d-ac25-d13f7c17290b",
+        "areaId": "01a2c3a4-e4ce-7a14-89d6-6aa1f8d9f2fd",
+        "parentWorkItemId": null,
+        "position": 4,
+        "name": "Backups",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d6-78e5-be72-b55fa2079c9f",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d6-7cbb-89b8-ef5e4f45b7c0"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7b21-88a6-d9b45a63b6cb",
+        "areaId": "01a2c3a4-e4ce-7a14-89d6-6aa1f8d9f2fd",
+        "parentWorkItemId": "01a2c3a4-e4d6-7479-a10e-22ea68569da0",
+        "position": 1,
+        "name": "Test",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-783c-b293-1526c0fd7a13",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 16,
+          "pessimistic": 32
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7304-82fb-58bf0c668b01"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7592-a919-743de0fbda5a",
+        "areaId": "01a2c3a4-e4ce-7a14-89d6-6aa1f8d9f2fd",
+        "parentWorkItemId": "01a2c3a4-e4d6-7479-a10e-22ea68569da0",
+        "position": 2,
+        "name": "Staging",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-74f2-97d7-d738739d7552",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 12,
+          "pessimistic": 32
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7157-b289-5f8a7ac4214d"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7ddb-b669-3cab5065c4fa",
+        "areaId": "01a2c3a4-e4ce-7a14-89d6-6aa1f8d9f2fd",
+        "parentWorkItemId": "01a2c3a4-e4d6-7479-a10e-22ea68569da0",
+        "position": 3,
+        "name": "Production",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7ade-8302-e3307c6aec97",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 64
+        },
+        "estimateVersion": "01a2c3a4-e4d6-7f57-8f63-7b802e608ebd"
+      },
+      {
+        "id": "01a2c3a4-e4d6-7196-87c1-7ab3bc70d0db",
+        "areaId": "01a2c3a4-e4ce-7a14-89d6-6aa1f8d9f2fd",
+        "parentWorkItemId": "01a2c3a4-e4d6-790d-ac25-d13f7c17290b",
+        "position": 1,
+        "name": "Restore drill",
+        "description": "A backup counts only after it was restored once.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7681-9345-8fba924aaaa6",
+        "estimate": {
+          "optimistic": 4,
+          "mostLikely": 8,
+          "pessimistic": 24
+        },
+        "estimateVersion": "01a2c3a4-e4d6-72e5-b86b-0a565aedb0b5"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7dac-9592-402889e0bbad",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": null,
+        "position": 1,
+        "name": "Accounts and sign-in",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-73a3-920d-c1934a0bb1a7",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-7370-8b5f-3c006e87c627"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7720-b785-6e056ce6257b",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": null,
+        "position": 2,
+        "name": "Meter readings",
+        "description": "The core of the portal. Everything here must work before the October campaign.",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-74d9-9935-0e9a7e482f58",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-73d6-8fd4-8f541c598bcb"
+      },
+      {
+        "id": "01a2c3a4-e4d5-711e-a02d-62f56456f9cf",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": null,
+        "position": 3,
+        "name": "Invoices",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-7831-9f29-c122c68bfbdb",
+        "estimate": {
+          "optimistic": 32,
+          "mostLikely": 48,
+          "pessimistic": 112
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7568-817b-1bc50341a6b6"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7693-9fbe-5988af61e8cc",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": null,
+        "position": 4,
+        "name": "Contracts",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-7a3a-a737-f7d49b83b7bd",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-79fd-b4a8-2b746c9a5b85"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7385-a5e6-565498e95b75",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": null,
+        "position": 5,
+        "name": "Notifications",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-7d90-a577-129293129f54",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-7b2a-aff2-70fde32db7f6"
+      },
+      {
+        "id": "01a2c3a4-e4d5-721e-b6f6-6a1c13e607cc",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": null,
+        "position": 6,
+        "name": "Audit log",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7875-9586-f3f10af77bfb",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 56
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7a7d-8a54-30d8fbcdbfd7"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7b7c-8810-f8897911d6d6",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-706b-ba43-6e44173d933e",
+        "position": 1,
+        "name": "Seasonal limits",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-7a10-ade3-553a7672c6ed",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-7435-9a1b-9bbf2e05f25c"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7811-bd0e-3da621c3dc32",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-706b-ba43-6e44173d933e",
+        "position": 2,
+        "name": "Suspected leak",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-75de-97ff-ae84c09ac17d",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 24,
+          "pessimistic": 120
+        },
+        "estimateVersion": "01a2c3a4-e4d5-745c-9430-6c29e9c98add"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7102-9ca9-67056e24765d",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-70e4-9fc0-57d83e74579d",
+        "position": 1,
+        "name": "Load limits from the yearly table",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7c3b-9b71-32599968dcf1",
+        "estimate": {
+          "optimistic": 4,
+          "mostLikely": 8,
+          "pessimistic": 24
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7ef7-9f96-c65cb077274b"
+      },
+      {
+        "id": "01a2c3a4-e4d5-76e3-a5d0-e5a4e39f2ddc",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-70e4-9fc0-57d83e74579d",
+        "position": 2,
+        "name": "Let customer care override the limit for a single meter and record who changed it and why",
+        "description": "The override ends with the next accepted reading.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7ffe-b383-8ba3eddd0a35",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-72c0-9c3f-2d7e0c77f2e1"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7d5e-ad60-bcbb1a3f30ad",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-711e-a02d-62f56456f9cf",
+        "position": 1,
+        "name": "Invoice list",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-780f-91de-59e42296a0c7",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 48
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7160-8974-67fb204219af"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7d14-b2cb-3a2232465fa4",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-711e-a02d-62f56456f9cf",
+        "position": 2,
+        "name": "Download as PDF",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7b2a-b54d-420db1dbeda4",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 16,
+          "pessimistic": 40
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7072-9104-2f10b019a16c"
+      },
+      {
+        "id": "01a2c3a4-e4d5-706b-ba43-6e44173d933e",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7168-8336-fa46b0c9f4ef",
+        "position": 1,
+        "name": "Detect unusual consumption",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-7b3b-be2c-ac7100d917ef",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-7081-824f-a19b7e7bfeeb"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7b79-af01-6cbd5f02537c",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7385-a5e6-565498e95b75",
+        "position": 1,
+        "name": "E-mail templates",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-747c-a614-0eb4c6f8fc9e",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-7430-baa3-4daf2751bcdd"
+      },
+      {
+        "id": "01a2c3a4-e4d5-71b8-836f-f3d1f4154e0a",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7385-a5e6-565498e95b75",
+        "position": 2,
+        "name": "Text messages",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-73a3-b9c0-783bf93f42c3",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 32,
+          "pessimistic": 72
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7b52-ac18-b0372015b1f6"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7935-90d1-f7220c404887",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7693-9fbe-5988af61e8cc",
+        "position": 1,
+        "name": "Change of contact details",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7488-8ade-47f8970049c2",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 16,
+          "pessimistic": 32
+        },
+        "estimateVersion": "01a2c3a4-e4d5-73e2-9dee-864455a1c847"
+      },
+      {
+        "id": "01a2c3a4-e4d5-748d-9cbd-100da520f350",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7693-9fbe-5988af61e8cc",
+        "position": 2,
+        "name": "Moving house",
+        "description": "Closes the contract at the old address and opens one at the new address.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7123-bc4a-226d1655183e",
+        "estimate": {
+          "optimistic": 32,
+          "mostLikely": 56,
+          "pessimistic": 128
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7b49-873b-c53b9615e0ce"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7647-9fdd-cb9eb9415592",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7693-9fbe-5988af61e8cc",
+        "position": 3,
+        "name": "Change of payment method",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7ad5-8364-4d28edd78c91",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 64
+        },
+        "estimateVersion": "01a2c3a4-e4d5-75f6-af37-51d0fef70ca8"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7f15-b543-712ac15ddb57",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7720-b785-6e056ce6257b",
+        "position": 1,
+        "name": "Accept a reading",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-788f-9c53-fe452b0dacda",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-70cd-b14d-da0023fb10db"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7395-bfa4-2514ab7e268d",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7720-b785-6e056ce6257b",
+        "position": 2,
+        "name": "Reading history",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7a42-95c2-42b21ed97d02",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 48
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7429-9ac9-26622799a220"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7ef0-92ed-f69653e5cda8",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7720-b785-6e056ce6257b",
+        "position": 3,
+        "name": "Bulk import for property managers",
+        "description": "Property managers look after tens to hundreds of meters and will not type readings one by one. They upload a spreadsheet instead.\n\nExpected columns:\n1. Meter number (WM-000000-00)\n2. Date of the reading\n3. Value in cubic metres, up to 3 decimal places\n4. Note (optional)\n\nSteps:\n1. The manager uploads the file.\n2. The portal checks every row and shows the result before anything is stored.\n3. The manager fixes the rows in the portal or uploads a corrected file.\n4. The manager confirms and the valid rows are stored.\n\nRules:\n- A file has at most 1,000 rows.\n- A meter that the manager does not look after is reported as unknown. The message must not reveal whether the meter exists.\n- Two rows for the same meter and day are an error, even if the values are equal.\n- A reading far above the usual consumption is a warning. The manager can confirm it.\n- Dates are accepted as 4.10.2026 and 2026-10-04.\n- Both a decimal comma and a decimal point are accepted.\n\nOpen questions:\n- Do managers want to download the result of the check as a file?\n- Should the portal remember the order of columns from the last upload?\n- Two managers asked for photos in bulk. Customer care thinks the photo can stay optional for them, because their readings have been reliable so far.\n\nNot included: a direct connection to the managers' own software. Three of them asked for it, and it is planned for the second phase.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7135-98a8-365da262f015",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-796b-96e2-19c9d9f1163e"
+      },
+      {
+        "id": "01a2c3a4-e4d5-77a0-8282-404eb0155f63",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7a88-85c3-e7eac225e0c8",
+        "position": 1,
+        "name": "Invite by e-mail",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7982-90fa-f436d05707bd",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 48
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7119-b37b-1b486cd86b46"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7cb7-bd8c-d3825b0486d8",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7a88-85c3-e7eac225e0c8",
+        "position": 2,
+        "name": "Revoke access",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7112-a103-3e01ed0d62eb",
+        "estimate": {
+          "optimistic": 4,
+          "mostLikely": 8,
+          "pessimistic": 16
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7550-ae55-a7f30d28aff6"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7a07-b94a-bc02c261ed13",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7b79-af01-6cbd5f02537c",
+        "position": 1,
+        "name": "Reminder to send a reading",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7501-9b6c-2a0451530948",
+        "estimate": {
+          "optimistic": 4,
+          "mostLikely": 8,
+          "pessimistic": 16
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7a25-be6a-691ce2e82e33"
+      },
+      {
+        "id": "01a2c3a4-e4d5-78b4-bb78-8c1847b387bd",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7b79-af01-6cbd5f02537c",
+        "position": 2,
+        "name": "New invoice",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-759d-bbaa-97fdad377bd7",
+        "estimate": {
+          "optimistic": 4,
+          "mostLikely": 8,
+          "pessimistic": 16
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7ccf-81e9-37024a34f7e2"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7377-b42a-978f1d2b73b8",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7b79-af01-6cbd5f02537c",
+        "position": 3,
+        "name": "Planned outage",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-77fc-b085-9ac819e57209",
+        "estimate": {
+          "optimistic": 4,
+          "mostLikely": 8,
+          "pessimistic": 16
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7c96-af34-f70947c5db0a"
+      },
+      {
+        "id": "01a2c3a4-e4d5-70e4-9fc0-57d83e74579d",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7b7c-8810-f8897911d6d6",
+        "position": 1,
+        "name": "Limits for gardens and swimming pools",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-79ae-824d-0d1719b06c73",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-78a6-a573-736e9d6eb42c"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7d7e-80a2-cc8034e49e3c",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7dac-9592-402889e0bbad",
+        "position": 1,
+        "name": "Registration with customer number",
+        "description": "The customer number and the number of any past invoice must match.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-776d-8e1e-8f3defe9cf04",
+        "estimate": {
+          "optimistic": 24,
+          "mostLikely": 40,
+          "pessimistic": 80
+        },
+        "estimateVersion": "01a2c3a4-e4d5-760f-b85b-88248fa3f4e7"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7e46-a111-6e73ea4990ca",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7dac-9592-402889e0bbad",
+        "position": 2,
+        "name": "Sign-in",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7bac-9615-3cd6e43c8a96",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 64
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7ad8-983c-568814a4c51c"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7e50-a8bc-d96acf45957d",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7dac-9592-402889e0bbad",
+        "position": 3,
+        "name": "Password reset",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-78e9-81cb-385a8ebb0e50",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 16,
+          "pessimistic": 32
+        },
+        "estimateVersion": "01a2c3a4-e4d5-72ae-bcb2-a8c84c478c3a"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7a88-85c3-e7eac225e0c8",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7dac-9592-402889e0bbad",
+        "position": 4,
+        "name": "Shared access for household members",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-7373-9090-bada6cc8230b",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-776d-825a-456a500228e6"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7168-8336-fa46b0c9f4ef",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7de9-8887-82fea3f80aef",
+        "position": 1,
+        "name": "Compare with previous readings",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-74c7-a2e6-c4d28c69d75e",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-7997-b85f-f9c4d7601ffd"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7047-a5ea-231a7bdd0be8",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7de9-8887-82fea3f80aef",
+        "position": 2,
+        "name": "Reject readings lower than the last one",
+        "description": "Except after a meter replacement.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7973-8fca-09469da99e05",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 12,
+          "pessimistic": 32
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7cfa-b7a6-f39c025f41c2"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7de9-8887-82fea3f80aef",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7f15-b543-712ac15ddb57",
+        "position": 1,
+        "name": "Validate a reading",
+        "description": "",
+        "isBranch": true,
+        "version": "01a2c3a4-e4d5-7094-98e3-ae1a9999cd9b",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d5-7f33-850d-b76933d422b2"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7422-bf88-ceca68bc06da",
+        "areaId": "01a2c3a4-e4ce-7bbb-a9b6-885a73952b82",
+        "parentWorkItemId": "01a2c3a4-e4d5-7f15-b543-712ac15ddb57",
+        "position": 2,
+        "name": "Store the meter photo",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7ea0-9967-f64220c07157",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 64
+        },
+        "estimateVersion": "01a2c3a4-e4d5-75d9-9f5a-2f152f612f7e"
+      },
+      {
+        "id": "01a2c3a4-e4d6-70a8-ba13-11d38cbe8ad8",
+        "areaId": "01a2c3a4-e4ce-7ce6-aaac-132b2857180e",
+        "parentWorkItemId": null,
+        "position": 1,
+        "name": "Training for call centre staff",
+        "description": "Two groups, half a day each.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d6-7efd-aca0-1ec471e9ae71",
+        "estimate": null,
+        "estimateVersion": "01a2c3a4-e4d6-71a7-b3f5-596831c8b353"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7304-bb18-ccd98dc753b1",
+        "areaId": "01a2c3a4-e4ce-7ebd-85c8-fa1f403c2f85",
+        "parentWorkItemId": null,
+        "position": 1,
+        "name": "Context and container diagrams",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7869-adc5-f7f9d672fda2",
+        "estimate": {
+          "optimistic": 8,
+          "mostLikely": 16,
+          "pessimistic": 32
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7d88-882e-57ae29d0154d"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7b5d-b573-2952905948b5",
+        "areaId": "01a2c3a4-e4ce-7ebd-85c8-fa1f403c2f85",
+        "parentWorkItemId": null,
+        "position": 2,
+        "name": "Security concept",
+        "description": "Threat model, roles, session handling and audit log.",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-79fe-98eb-38820e71a205",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 32,
+          "pessimistic": 64
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7a4e-a9a8-9dc5aef9390f"
+      },
+      {
+        "id": "01a2c3a4-e4d5-722d-b04a-a3e3b1b2083b",
+        "areaId": "01a2c3a4-e4ce-7ebd-85c8-fa1f403c2f85",
+        "parentWorkItemId": null,
+        "position": 3,
+        "name": "Decision: how to store meter photos",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-79d9-ae12-adb303392b44",
+        "estimate": {
+          "optimistic": 4,
+          "mostLikely": 8,
+          "pessimistic": 24
+        },
+        "estimateVersion": "01a2c3a4-e4d5-79c1-b56b-946c39975cda"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7a63-b816-c1da0d8295ec",
+        "areaId": "01a2c3a4-e4ce-7ebd-85c8-fa1f403c2f85",
+        "parentWorkItemId": null,
+        "position": 4,
+        "name": "SSO",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-7df6-a074-64e01d422dd1",
+        "estimate": {
+          "optimistic": 16,
+          "mostLikely": 24,
+          "pessimistic": 80
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7074-a93b-1a524c0b2e70"
+      },
+      {
+        "id": "01a2c3a4-e4d5-7635-89ef-b0b7f93b1ad4",
+        "areaId": "01a2c3a4-e4ce-7ebd-85c8-fa1f403c2f85",
+        "parentWorkItemId": null,
+        "position": 5,
+        "name": "Proof of concept: billing API",
+        "description": "",
+        "isBranch": false,
+        "version": "01a2c3a4-e4d5-70ee-a2c2-186437b45191",
+        "estimate": {
+          "optimistic": 0,
+          "mostLikely": 0,
+          "pessimistic": 0
+        },
+        "estimateVersion": "01a2c3a4-e4d5-7c52-b7fd-fe811b0540ab"
+      }
+    ]
+  },
+  "risks": {
+    "items": [
+      {
+        "id": "01a2c3a4-e4da-7d30-abea-d481bf61922f",
+        "position": 1,
+        "text": "Because the call centre loses two people in summer, nobody may have time for our tests, which means mistakes are found late.",
+        "description": "",
+        "rating": null,
+        "impactMh": null,
+        "response": null,
+        "responseNote": "",
+        "workItemId": null,
+        "boundaryId": null,
+        "version": "01a2c3a4-e4dc-7c5d-ac76-8f15ee093df1"
+      },
+      {
+        "id": "01a2c3a4-e4dc-78d2-9a59-3c820e7c833c",
+        "position": 2,
+        "text": "Because finance changes its bank in spring, the payment gateway may change too, which means writing the integration again.",
+        "description": "Finance mentioned the new bank at the kick-off meeting. Nobody has decided yet whether the payment gateway changes with it.\n\nWhat would have to be done again:\n\n- The redirect to the payment page and the callback with the result, because every provider has its own format and signature.\n- The states of a payment. The current gateway knows six, and the portal shows three of them.\n- The nightly comparison of payments with billing.\n- The tests with real cards, and the test cards have to be ordered in advance.\n\nWhat stays the same: the list of invoices, the way a customer chooses what to pay, and the rule that the portal never stores card numbers.\n\nWhere the 120 MH come from: we changed a payment gateway in an earlier project, and it took three weeks.\n\nHow we find out: finance expects the decision of the bank at the end of February. The project manager asks about it in every weekly meeting until then.",
+        "rating": {
+          "likelihood": "possible",
+          "impact": "moderate"
+        },
+        "impactMh": 120,
+        "response": "reduce",
+        "responseNote": "Keep everything that knows the provider in one place, and build payments last.",
+        "workItemId": "01a2c3a4-e4d6-729e-b5b6-804a981b5616",
+        "boundaryId": "01a2c3a4-e4c3-720a-9803-b02d61d0d34e",
+        "version": "01a2c3a4-e4e0-79af-9c03-c8f78fc7d9da"
+      },
+      {
+        "id": "01a2c3a4-e4e0-7abd-8ec5-9132baf000b8",
+        "position": 3,
+        "text": "Because the map server is ten years old, it may refuse requests from the internet, which means we have to put a server of our own in front of it.",
+        "description": "",
+        "rating": {
+          "likelihood": "possible",
+          "impact": "minor"
+        },
+        "impactMh": null,
+        "response": "avoid",
+        "responseNote": "Network operations test the server from outside before we start with the outage map.",
+        "workItemId": null,
+        "boundaryId": "01a2c3a4-e4c3-754c-b229-edc2f047c914",
+        "version": "01a2c3a4-e4e0-7264-bbec-ff06d2e7917d"
+      },
+      {
+        "id": "01a2c3a4-e4e0-772f-9eb3-808b2bd52bac",
+        "position": 4,
+        "text": "Because we still have no access to the test environment of billing, we may build against its description only, which means a second round of changes.",
+        "description": "",
+        "rating": {
+          "likelihood": "likely",
+          "impact": "major"
+        },
+        "impactMh": null,
+        "response": "reduce",
+        "responseNote": "Ask for the access every week. Until then, we test against a copy of the interface that we build ourselves.",
+        "workItemId": "01a2c3a4-e4d6-7ff9-866c-6b6ee8c098ac",
+        "boundaryId": null,
+        "version": "01a2c3a4-e4e0-7abd-9282-54367ee74cec"
+      },
+      {
+        "id": "01a2c3a4-e4e0-77fe-8a8d-716ba90c9c39",
+        "position": 5,
+        "text": "Because billing accepts readings only one by one, the queue may not empty in time during the campaign, which means a new way of sending them.",
+        "description": "",
+        "rating": {
+          "likelihood": "rare",
+          "impact": "severe"
+        },
+        "impactMh": null,
+        "response": "accept",
+        "responseNote": "",
+        "workItemId": "01a2c3a4-e4d6-7ff9-866c-6b6ee8c098ac",
+        "boundaryId": null,
+        "version": "01a2c3a4-e4e0-7231-9c76-8c9ef596dc8f"
+      },
+      {
+        "id": "01a2c3a4-e4e0-7f6c-9b32-0975ee6c8491",
+        "position": 6,
+        "text": "Because about 1,900 people registered more than once, the clean-up may take much longer, which means the production migration has to wait.",
+        "description": "",
+        "rating": {
+          "likelihood": "possible",
+          "impact": "major"
+        },
+        "impactMh": null,
+        "response": "transfer",
+        "responseNote": "The utility cleans up the duplicates. We deliver the list and the rules.",
+        "workItemId": "01a2c3a4-e4d6-74e1-8b59-385efa758d67",
+        "boundaryId": null,
+        "version": "01a2c3a4-e4e0-7a4c-bff7-f81e92d8ea40"
+      },
+      {
+        "id": "01a2c3a4-e4e0-78f1-8826-6b235b2d7a05",
+        "position": 7,
+        "text": "Because nobody has started the translations, they may arrive late, which means testing the Ukrainian pages twice.",
+        "description": "",
+        "rating": {
+          "likelihood": "likely",
+          "impact": "minor"
+        },
+        "impactMh": null,
+        "response": "accept",
+        "responseNote": "",
+        "workItemId": null,
+        "boundaryId": "01a2c3a4-e4c3-7b02-ad4f-a9cf4e7c6d9e",
+        "version": "01a2c3a4-e4e0-780c-8775-16d12a636a93"
+      },
+      {
+        "id": "01a2c3a4-e4e0-7dbf-b607-edd3fc839383",
+        "position": 8,
+        "text": "Because the launch date is fixed, any delay may push us past October, which means the call centre retypes the readings for another year.",
+        "description": "",
+        "rating": {
+          "likelihood": "unlikely",
+          "impact": "severe"
+        },
+        "impactMh": 0,
+        "response": "reduce",
+        "responseNote": "",
+        "workItemId": null,
+        "boundaryId": null,
+        "version": "01a2c3a4-e4e0-7c9b-adb8-550001f69dba"
+      },
+      {
+        "id": "01a2c3a4-e4e0-7c55-a852-946fef37470f",
+        "position": 9,
+        "text": "Because nobody has said how long meter photos may be kept, we may have to delete old ones, which means another nightly job.",
+        "description": "",
+        "rating": null,
+        "impactMh": 40,
+        "response": null,
+        "responseNote": "",
+        "workItemId": null,
+        "boundaryId": null,
+        "version": "01a2c3a4-e4e0-7ea1-a6a0-4412eec1df2d"
+      },
+      {
+        "id": "01a2c3a4-e4e0-78b2-b086-ad8d712ba0b3",
+        "position": 10,
+        "text": "Because property managers send their spreadsheets in many different forms, the import may refuse a large part although the readings are correct, which means that customer care must answer the same questions again and again, that we have to add a step in which a manager says what each column contains, that this step has to be designed, translated into three languages and tested with real sheets, and that the managers who tried it in the first week and gave up have to be asked to try it once more.",
+        "description": "",
+        "rating": {
+          "likelihood": "unlikely",
+          "impact": "moderate"
+        },
+        "impactMh": null,
+        "response": null,
+        "responseNote": "",
+        "workItemId": null,
+        "boundaryId": null,
+        "version": "01a2c3a4-e4e0-7389-a7d0-29260a4b7a1c"
+      },
+      {
+        "id": "01a2c3a4-e4e0-735f-9091-3a90727b5806",
+        "position": 11,
+        "text": "Výpadek <b>SMS</b> brány 💧",
+        "description": "",
+        "rating": {
+          "likelihood": "rare",
+          "impact": "moderate"
+        },
+        "impactMh": null,
+        "response": "accept",
+        "responseNote": "",
+        "workItemId": null,
+        "boundaryId": null,
+        "version": "01a2c3a4-e4e0-7fcc-aa44-a8d2b484d225"
+      }
+    ]
+  },
+  "boundaries": {
+    "items": [
+      {
+        "id": "01a2c3a4-e4c0-7505-8563-de67317e5df7",
+        "type": "constraint",
+        "position": 1,
+        "text": "Personal data must be stored within the EU.",
+        "description": "",
+        "sourceDocumentId": "01a2c3a4-e4bc-777e-b8a4-ef9fdb508c4d",
+        "version": "01a2c3a4-e4c2-7d19-a22a-a328e205ad63"
+      },
+      {
+        "id": "01a2c3a4-e4c2-7e6f-90b0-ffc877cecf49",
+        "type": "constraint",
+        "position": 2,
+        "text": "The portal must be in use before the meter reading campaign in October.",
+        "description": "About 60 % of all readings of the year arrive within three weeks of October.\nIf the launch is late, the call centre retypes them by hand for another year.",
+        "sourceDocumentId": "01a2c3a4-e4ba-71a7-a9d0-6deb4fdbebb5",
+        "version": "01a2c3a4-e4c3-7a04-b099-7cdcf313b8fb"
+      },
+      {
+        "id": "01a2c3a4-e4c3-7140-8b66-c283f3ae4901",
+        "type": "constraint",
+        "position": 3,
+        "text": "Billing accepts readings only one by one, at most 20 per second, and has no connection from 1:30 to 3:00 every night. The portal must therefore keep readings in a queue, send them again after an interruption, and show the customer that a reading is being processed instead of an error. In the campaign the queue must not lose a single reading, and customer care must be able to see how many readings are waiting, which ones were refused and for what reason, without asking the people who run billing.",
+        "description": "",
+        "sourceDocumentId": "01a2c3a4-e4bd-781f-b5a8-5d822a8a6276",
+        "version": "01a2c3a4-e4c3-711c-b498-c1d7e46a8f02"
+      },
+      {
+        "id": "01a2c3a4-e4c3-792a-9c77-1445baba06f4",
+        "type": "constraint",
+        "position": 4,
+        "text": "WCAG 2.2, level AA",
+        "description": "",
+        "sourceDocumentId": "01a2c3a4-e4bc-777e-b8a4-ef9fdb508c4d",
+        "version": "01a2c3a4-e4c3-760d-b277-61bb8df9eefe"
+      },
+      {
+        "id": "01a2c3a4-e4c3-7c6c-8def-81c8482d7920",
+        "type": "constraint",
+        "position": 5,
+        "text": "Employees of the utility sign in with their company account, never with a password of the portal.",
+        "description": "",
+        "sourceDocumentId": "01a2c3a4-e4bc-777e-b8a4-ef9fdb508c4d",
+        "version": "01a2c3a4-e4c3-7484-b840-363a2a86d028"
+      },
+      {
+        "id": "01a2c3a4-e4c3-7b02-ad4f-a9cf4e7c6d9e",
+        "type": "assumption",
+        "position": 1,
+        "text": "The utility supplies all texts of the portal, also the translations.",
+        "description": "",
+        "sourceDocumentId": "01a2c3a4-e4bd-77ec-9aea-fe54235cfd0f",
+        "version": "01a2c3a4-e4c3-745c-b34a-e58dcd7a9f9f"
+      },
+      {
+        "id": "01a2c3a4-e4c3-724b-9c30-3649e1486b54",
+        "type": "assumption",
+        "position": 2,
+        "text": "Old accounts can be moved automatically.",
+        "description": "Only accounts that were registered more than once need work by hand.",
+        "sourceDocumentId": null,
+        "version": "01a2c3a4-e4c3-77bb-9524-d89c0454c9c9"
+      },
+      {
+        "id": "01a2c3a4-e4c3-720a-9803-b02d61d0d34e",
+        "type": "assumption",
+        "position": 3,
+        "text": "The payment gateway stays the same during the project.",
+        "description": "Finance changes its bank in spring. They mentioned at the kick-off meeting that the payment gateway may change with it, but nobody has decided anything yet.\n\nThe estimate counts on the current gateway. It covers one redirect to the payment page, one callback with the result, and the nightly comparison of payments with billing.\n\nWhat a change would mean:\n\n- The redirect and the callback have to be written again, because every provider has its own format and its own signature.\n- The states of a payment have to be mapped again. The current gateway knows six, and the portal shows three of them.\n- Refunds work differently with each provider. Some of them send no message when a refund is finished, so the portal would have to ask for it.\n- The tests with real cards have to be repeated, and the test cards of the new provider have to be ordered in advance.\n- Finance has to sign a new contract. The last time this took them eleven weeks.\n\nWhat stays the same: the list of invoices, the way a customer chooses what to pay, and the rule that the portal never stores card numbers.\n\nHow we find out: finance expects the decision of the bank at the end of February. The project manager asks about it in every weekly meeting until then.\n\nIf the gateway changes before we start with payments, only the estimate of the integration has to be made again. If it changes later, the finished work is lost and the launch before October is at risk. In that case we suggest launching with the old gateway and changing it after the campaign.",
+        "sourceDocumentId": "01a2c3a4-e4bc-7339-922d-642aa9087454",
+        "version": "01a2c3a4-e4c3-7916-802e-ef70c891533b"
+      },
+      {
+        "id": "01a2c3a4-e4c3-754c-b229-edc2f047c914",
+        "type": "assumption",
+        "position": 4,
+        "text": "The map server can answer requests from the internet.",
+        "description": "",
+        "sourceDocumentId": null,
+        "version": "01a2c3a4-e4c3-7056-959c-8f487ead0620"
+      },
+      {
+        "id": "01a2c3a4-e4c3-79a1-84d7-3f4679657a2b",
+        "type": "assumption",
+        "position": 5,
+        "text": "An external company does the penetration test.",
+        "description": "Our estimate covers the repairs, not the test.",
+        "sourceDocumentId": null,
+        "version": "01a2c3a4-e4c3-7f8b-998d-903a5da7b08b"
+      },
+      {
+        "id": "01a2c3a4-e4c3-73fc-ae6a-a92c2ca2b9b3",
+        "type": "exclusion",
+        "position": 1,
+        "text": "A direct connection to the software of property managers.",
+        "description": "Version 1 of the requirements asked for it. It was moved to the second phase.\nUntil then, property managers upload a spreadsheet.",
+        "sourceDocumentId": "01a2c3a4-e4bc-7a3d-afae-6108075228cf",
+        "version": "01a2c3a4-e4c3-74a7-aee2-a32179413d2c"
+      },
+      {
+        "id": "01a2c3a4-e4c3-73c7-95ce-e4e681d9c71f",
+        "type": "exclusion",
+        "position": 2,
+        "text": "A native mobile app.",
+        "description": "",
+        "sourceDocumentId": null,
+        "version": "01a2c3a4-e4c3-7df1-97a8-349ce398ba9e"
+      },
+      {
+        "id": "01a2c3a4-e4c3-7a85-bd8c-8f3cc4f2b2fa",
+        "type": "exclusion",
+        "position": 3,
+        "text": "Calculating or correcting invoices. The billing system stays the source of truth.",
+        "description": "",
+        "sourceDocumentId": "01a2c3a4-e4ba-71a7-a9d0-6deb4fdbebb5",
+        "version": "01a2c3a4-e4c3-72ee-9569-24ffbc1ec1b8"
+      },
+      {
+        "id": "01a2c3a4-e4c3-7098-80a7-9c068e9a774a",
+        "type": "exclusion",
+        "position": 4,
+        "text": "Cleaning up old texts with markup, such as <b>důležité</b> 💧. The portal shows them exactly as they are stored.",
+        "description": "",
+        "sourceDocumentId": "01a2c3a4-e4bd-7d1d-a6a9-d9280bd3f3b4",
+        "version": "01a2c3a4-e4c3-7cf7-928e-cfaefc5602dc"
+      }
+    ]
+  },
+  "documents": {
+    "version": "01a2c3a4-e4bd-737e-960e-1f8336644985",
+    "items": [
+      {
+        "id": "01a2c3a4-e4ba-71a7-a9d0-6deb4fdbebb5",
+        "name": "Project brief",
+        "shortDescription": "What the utility wants and why. **Read this first.**",
+        "origin": "Tender documents, part A",
+        "state": "current",
+        "position": 1,
+        "lastChangedAt": "2026-12-29T21:11:33.2854264+00:00",
+        "lastChangedBy": "Dev Admin",
+        "version": "01a2c3a4-e4ba-72ec-84a8-35257b9b0dca"
+      },
+      {
+        "id": "01a2c3a4-e4bc-777e-b8a4-ef9fdb508c4d",
+        "name": "Requirements v2",
+        "shortDescription": "Agreed with customer care and finance after two rounds of review. Replaces version 1.",
+        "origin": "https://files.example.com/portal/requirements-v2.docx, sent by customer care",
+        "state": "current",
+        "position": 2,
+        "lastChangedAt": "2026-12-29T21:11:33.2854264+00:00",
+        "lastChangedBy": "Dev Admin",
+        "version": "01a2c3a4-e4bc-7bf3-9dc3-15c505455e02"
+      },
+      {
+        "id": "01a2c3a4-e4bc-7a3d-afae-6108075228cf",
+        "name": "Requirements v1",
+        "shortDescription": "The first version from the tender. Kept because the offer refers to it.",
+        "origin": "Attachment of the tender, printed and scanned",
+        "state": "outdated",
+        "position": 3,
+        "lastChangedAt": "2026-12-29T21:11:33.2854264+00:00",
+        "lastChangedBy": "Dev Admin",
+        "version": "01a2c3a4-e4bc-799c-a144-29f48d50b05a"
+      },
+      {
+        "id": "01a2c3a4-e4bc-7339-922d-642aa9087454",
+        "name": "Kick-off meeting",
+        "shortDescription": "",
+        "origin": "Own notes from the kick-off meeting",
+        "state": "current",
+        "position": 4,
+        "lastChangedAt": "2026-12-29T21:11:33.2854264+00:00",
+        "lastChangedBy": "Dev Admin",
+        "version": "01a2c3a4-e4bc-75ce-ae80-8a897483f2f7"
+      },
+      {
+        "id": "01a2c3a4-e4bd-781f-b5a8-5d822a8a6276",
+        "name": "Billing interface: how meter readings are sent, corrected or refused, and how invoices are read back",
+        "shortDescription": "Summary of the 60-page manual, only the parts the portal needs.",
+        "origin": "https://billing.example.com/docs/interface (needs an account of the utility)",
+        "state": "current",
+        "position": 5,
+        "lastChangedAt": "2026-12-29T21:11:33.2854264+00:00",
+        "lastChangedBy": "Dev Admin",
+        "version": "01a2c3a4-e4bd-70b5-81f5-d185e9c147ff"
+      },
+      {
+        "id": "01a2c3a4-e4bd-74ae-bc7e-ffa81a4ac6c4",
+        "name": "Glossary",
+        "shortDescription": "Words the utility uses, and what they mean in this project.",
+        "origin": "",
+        "state": "current",
+        "position": 6,
+        "lastChangedAt": "2026-12-29T21:11:33.2854264+00:00",
+        "lastChangedBy": "Dev Admin",
+        "version": "01a2c3a4-e4bd-7ccd-9eb3-8c959ed623e1"
+      },
+      {
+        "id": "01a2c3a4-e4bd-77ec-9aea-fe54235cfd0f",
+        "name": "Assumptions and open questions",
+        "shortDescription": "What the estimate relies on. If an assumption turns out to be wrong, the affected work items have to be estimated again.",
+        "origin": "Our team, updated after every weekly meeting",
+        "state": "current",
+        "position": 7,
+        "lastChangedAt": "2026-12-29T21:11:33.2854264+00:00",
+        "lastChangedBy": "Dev Admin",
+        "version": "01a2c3a4-e4bd-7873-aedd-a5eb8ed765dd"
+      },
+      {
+        "id": "01a2c3a4-e4bd-7d1d-a6a9-d9280bd3f3b4",
+        "name": "Texts in three languages",
+        "shortDescription": "Approved wording of the most important messages in Czech, English and Ukrainian.",
+        "origin": "Customer care 💧, e-mail with the subject \"Texty na web – příloha č. 3\"",
+        "state": "current",
+        "position": 8,
+        "lastChangedAt": "2026-12-29T21:11:33.2854264+00:00",
+        "lastChangedBy": "Dev Admin",
+        "version": "01a2c3a4-e4bd-7f52-8286-a65bc65fbafb"
+      },
+      {
+        "id": "01a2c3a4-e4bd-76b5-98e5-f9c23e4d171f",
+        "name": "Accessibility statement",
+        "shortDescription": "",
+        "origin": "",
+        "state": "current",
+        "position": 9,
+        "lastChangedAt": "2026-12-29T21:11:33.2854264+00:00",
+        "lastChangedBy": "Dev Admin",
+        "version": "01a2c3a4-e4bd-7b49-8693-9cb386a8fc25"
+      }
+    ]
+  }
+}

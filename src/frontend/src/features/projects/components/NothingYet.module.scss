@@ -1,0 +1,10 @@
+// Dashed like every empty place, but slim, because the other parts of the page go on around it
+.Root {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  align-items: baseline;
+  padding: var(--space-4);
+  border: var(--border-width) dashed var(--color-border);
+  border-radius: var(--radius-sm);
+}

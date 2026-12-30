@@ -8,8 +8,8 @@ import viteConfig from './vite.config.ts';
 export default mergeConfig(
   viteConfig,
   defineConfig({
-    // keycloakTheme.test.ts reads the Keycloak theme CSS and texts.test.tsx and riskTexts.test.tsx the texts of their specs; all live outside the frontend folder
-    server: { fs: { allow: ['.', '../Drozdimate.AppHost/keycloak/themes', '../../specs/008-pert-estimates', '../../specs/012-project-risks'] } },
+    // keycloakTheme.test.ts reads the Keycloak theme CSS and texts.test.tsx, riskTexts.test.tsx and notes.test.tsx the texts of their specs; all live outside the frontend folder
+    server: { fs: { allow: ['.', '../Drozdimate.AppHost/keycloak/themes', '../../specs/008-pert-estimates', '../../specs/012-project-risks', '../../specs/015-project-summary'] } },
     test: {
       projects: [
         {

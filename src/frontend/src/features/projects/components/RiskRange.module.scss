@@ -1,0 +1,70 @@
+@use 'mixins' as *;
+
+.Root {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+.Title {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+
+  h4 {
+    font-size: var(--font-size-md);
+  }
+}
+
+// Lines instead of a raised box, so it does not compete with the final numbers
+.Table {
+  inline-size: 100%;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--line-height-snug);
+  border-spacing: 0;
+  border-collapse: collapse;
+
+  @include container-up(sm) {
+    font-size: var(--font-size-md);
+  }
+
+  th,
+  td {
+    padding: var(--space-2) var(--space-1);
+    text-align: end;
+    vertical-align: baseline;
+    border-block-end: var(--border-width) solid var(--color-border-subtle);
+
+    @include container-up(sm) {
+      padding-inline: var(--space-3);
+    }
+  }
+
+  thead > tr > * {
+    font-size: var(--font-size-sm);
+    font-weight: var(--font-weight-medium);
+    color: var(--color-text-muted);
+    vertical-align: bottom;
+    border-block-end-color: var(--color-border);
+  }
+
+  tbody th {
+    font-weight: var(--font-weight-medium);
+    text-align: start;
+  }
+
+  tr > :first-child {
+    padding-inline-start: 0;
+  }
+}
+
+.Unit {
+  white-space: nowrap;
+}
+
+.Details {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
