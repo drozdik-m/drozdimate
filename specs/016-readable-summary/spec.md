@@ -12,6 +12,12 @@ people use different formatting. The sections look monotone, I prefer to distinc
 
 The design was agreed on 2026-12-30 in a [mockup](https://claude.ai/artifact/BxczzeAZV9WBx92SvUX1mH) (private to the developer). This spec describes everything that matters from it.
 
+Copies of the mockup are in this folder. They show the design as it was agreed, before the reviews changed parts of it (see [Clarifications](#clarifications)):
+
+- the page [before this feature](./mockup/before.png)
+- the proposal [on a wide screen](./mockup/proposal.png), [on a phone](./mockup/proposal-phone.png) and [as a page](./mockup/proposal.html), whose buttons do nothing
+- the [details](./mockup/details.png): cells with many risks, and the number formats
+
 ## Clarifications
 
 ### Session 2026-12-30
