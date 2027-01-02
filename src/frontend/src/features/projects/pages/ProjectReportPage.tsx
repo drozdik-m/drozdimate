@@ -1,10 +1,12 @@
-import { useQuery } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useRouter } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { loadMarkdownRenderer } from '@/components/ui/MarkdownView';
+import { useToast } from '@/components/ui/Toast';
 import { useCurrentUser } from '@/features/auth';
 import { ApiError } from '@/lib/api/errors';
-import { projectExportQuery } from '../api';
+import { projectExportQuery, projectKeys } from '../api';
+import { isVariantGone } from '../api/errors';
 import { ProjectGoneNotice } from '../components/ProjectGoneNotice';
 import { ReportBar, type ReportState } from '../components/ReportBar';
 import { ReportHeader } from '../components/ReportHeader';
@@ -13,7 +15,7 @@ import type { ExportContent } from '../export/blocks';
 import { buildExport } from '../export/exportContent';
 import { useExport } from '../export/exportContext';
 import { partsFromText } from '../export/exportParts';
-import { exportDayForFile } from '../export/exportTexts';
+import { exportDayForFile, exportTexts } from '../export/exportTexts';
 import { useHoldSession } from '../hooks/useHoldSession';
 import { useEffortUnit } from '../summary/useEffortUnit';
 import styles from './ProjectReportPage.module.scss';
@@ -22,10 +24,12 @@ export interface ProjectReportPageProps {
   projectId: string;
   /** Ids of parts separated by commas, as in the address (017 R-12) */
   parts: string;
+  /** The id of a variant, as in the address. `null` for all work */
+  variantId: string | null;
 }
 
 /** The chosen parts as a document for paper. Opened by "Export PDF", it prints once, as soon as everything is on the page (017 FR-022) */
-export function ProjectReportPage({ projectId, parts }: ProjectReportPageProps) {
+export function ProjectReportPage({ projectId, parts, variantId }: ProjectReportPageProps) {
   const [unit] = useEffortUnit();
   const { note, printRequest, setPrintRequest } = useExport();
   const { displayName } = useCurrentUser();
@@ -38,7 +42,7 @@ export function ProjectReportPage({ projectId, parts }: ProjectReportPageProps) 
 
   const chosen = useMemo(() => partsFromText(parts), [parts]);
   const hasDocuments = chosen.has('documents');
-  const answer = useQuery(projectExportQuery(projectId, hasDocuments));
+  const answer = useQuery(projectExportQuery(projectId, variantId, hasDocuments));
   const renderer = useQuery({ ...markdownRendererQuery, enabled: hasDocuments });
 
   // Built once: with new documents in every render, each of them would be formatted again
@@ -46,7 +50,12 @@ export function ProjectReportPage({ projectId, parts }: ProjectReportPageProps) 
   const documentCount = content ? documentCountOf(content) : 0;
   const [shownCount, setShownCount] = useState(0);
 
+  const isLeaving = useLeaveWithoutVariant(projectId, isVariantGone(answer.error, variantId));
+
   const state = ((): ReportState => {
+    if (isLeaving) {
+      return { kind: 'loading' };
+    }
     if (answer.isError || renderer.isError) {
       return {
         kind: 'failed',
@@ -65,7 +74,7 @@ export function ProjectReportPage({ projectId, parts }: ProjectReportPageProps) 
   const isShown = state.kind === 'preparing' || state.kind === 'ready';
 
   usePrintOnce(request !== undefined && state.kind === 'ready');
-  usePageTitle(isShown && content ? `${content.projectName} - estimate - ${exportDayForFile(content.exportedAt)}` : undefined);
+  usePageTitle(isShown && content ? fileNameOf(content) : undefined);
   const headingRef = useFocusWhenShown(isShown);
 
   return (
@@ -96,8 +105,33 @@ const markdownRendererQuery = {
   networkMode: 'always',
 } as const;
 
+const fileNameOf = ({ projectName, variantName, exportedAt }: ExportContent) =>
+  [projectName, ...(variantName === undefined ? [] : [variantName]), 'estimate', exportDayForFile(exportedAt)].join(' - ');
+
 const documentCountOf = ({ sections }: ExportContent) =>
   sections.flatMap(({ blocks }) => blocks).reduce((count, block) => count + (block.kind === 'documents' ? block.documents.length : 0), 0);
+
+/** A variant that is gone leads to Export, where another one can be chosen (018 FR-031). Returns whether that happens */
+function useLeaveWithoutVariant(projectId: string, isGone: boolean): boolean {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+  // The toasts change with each message, which must not send another one
+  const hasLeft = useRef(false);
+
+  useEffect(() => {
+    if (!isGone || hasLeft.current) {
+      return;
+    }
+    hasLeft.current = true;
+    // Deleted by someone else, it may still be offered
+    void queryClient.invalidateQueries({ queryKey: projectKeys.variants(projectId) });
+    toast.error({ title: exportTexts.variantGone });
+    void navigate({ to: '/projects/$projectId/export', params: { projectId }, replace: true });
+  }, [isGone, projectId, navigate, queryClient, toast]);
+
+  return isGone;
+}
 
 /** Opens the print dialog the first time `isReady` is true, when the fonts are there too */
 function usePrintOnce(isReady: boolean) {

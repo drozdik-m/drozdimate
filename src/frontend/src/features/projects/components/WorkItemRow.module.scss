@@ -5,7 +5,12 @@
   @include stacked-item(var(--work-item-lines));
 }
 
-// name | O | M | P | E | actions. The columns after the name are equally wide in every row,
+// Its module may stand on a second line
+.withModule {
+  --work-item-lines: var(--work-item-module-lines);
+}
+
+// name | module | O | M | P | E | actions. The module has a column only in wide lists of projects with modules. The columns after the name are equally wide in every row,
 // so they line up on all levels and in all areas (FR-013). A narrow list has the name and the actions, and E below them
 .Row {
   position: relative;
@@ -19,7 +24,7 @@
 
   &[data-estimates] {
     @include container-up(sm) {
-      grid-template-columns: minmax(0, 1fr) repeat(4, var(--work-item-number-width)) var(--work-item-actions-width);
+      grid-template-columns: minmax(0, 1fr) var(--work-item-module-column) repeat(4, var(--work-item-number-width)) [actions] var(--work-item-actions-width);
     }
   }
 
@@ -30,9 +35,17 @@
 
   @include quiet-actions(var(--work-item-action));
 
+  // "+ Module" shows where the pointer or the focus is
+  &:hover,
+  &:focus-within {
+    --module-chip-empty-opacity: 1;
+  }
+
   &[data-branch]::before {
     background-color: var(--color-branch-surface);
   }
+
+  @include outside-row;
 
   @for $level from 1 through 8 {
     &[data-level='#{$level}'] {
@@ -131,6 +144,23 @@
   overflow-wrap: anywhere;
 }
 
+// Beside the name. In a narrow list on the second line, before the module, because a name on level 8 needs all of the first one
+.Outside {
+  [data-estimates] & {
+    position: absolute;
+    inset-block-start: calc(var(--work-item-control) + var(--border-width));
+    inset-inline-start: calc(var(--sortable-tree-start) + (var(--work-item-level) - 1) * var(--sortable-tree-indent) + var(--border-width));
+    display: flex;
+    justify-content: center;
+    inline-size: var(--work-item-control);
+
+    @include container-up(sm) {
+      position: static;
+      inline-size: auto;
+    }
+  }
+}
+
 .HiddenCount {
   flex-shrink: 0;
   padding-inline: var(--space-1);
@@ -151,7 +181,61 @@
 
   [data-estimates] > & {
     @include container-up(sm) {
-      grid-area: 1 / 6;
+      grid-area: 1 / actions;
+    }
+  }
+}
+
+.Module {
+  display: flex;
+  grid-area: var(--work-item-module-area);
+  align-items: center;
+  min-inline-size: 0;
+
+  // On a second line, the chip starts where the text of the name does
+  padding-inline: var(
+      --work-item-module-start,
+      calc(var(--sortable-tree-start) + (var(--work-item-level) - 1) * var(--sortable-tree-indent) + var(--work-item-control) + var(--space-2))
+    )
+    var(--space-1);
+
+  // The expected effort stands at the end of this line in a narrow list
+  [data-estimates] > & {
+    margin-inline-end: calc(var(--work-item-number-width) - var(--work-item-actions-width));
+
+    @include container-up(sm) {
+      margin-inline-end: 0;
+    }
+  }
+
+  // Below the open numbers of a narrow list and their buttons
+  [data-estimates]:has([data-open]) > & {
+    grid-row: 4;
+
+    @include container-up(sm) {
+      grid-area: var(--work-item-module-area);
+    }
+  }
+}
+
+// Every row keeps its columns, so nothing moves when it starts. Only what the button over the row replaces is out of sight
+.assigning {
+  --assign-target-start: calc(var(--sortable-tree-start) + (var(--work-item-level) - 1) * var(--sortable-tree-indent));
+
+  .Handle,
+  .Actions {
+    visibility: hidden;
+  }
+
+  // Above the button over the row
+  .ExpandButton {
+    position: relative;
+    z-index: 2;
+  }
+
+  @media (hover: hover) {
+    &:hover::before {
+      background-color: var(--color-ghost-hover);
     }
   }
 }

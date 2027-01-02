@@ -72,6 +72,22 @@ public class ProjectRisk : IDomainEntity<Guid>
     public Guid ConcurrencyToken { get; private set; } = Guid.CreateVersion7();
 
     /// <summary>
+    /// Gets the risk's own module, or <see langword="null"/>.
+    /// </summary>
+    /// <remarks>
+    /// While the linked work item has or follows a module, the risk follows it too, and its own has no effect. It applies again when there is nothing to follow.
+    /// </remarks>
+    public Guid? ModuleId { get; private set; }
+
+    /// <summary>
+    /// Gets the version of the own module, regenerated whenever it is set or removed.
+    /// </summary>
+    /// <remarks>
+    /// It is separate from <see cref="ConcurrencyToken"/>, so an assignment never refuses another member's edit, nor the other way round.
+    /// </remarks>
+    public Guid ModuleConcurrencyToken { get; private set; } = Guid.CreateVersion7();
+
+    /// <summary>
     /// Calculates the extra effort of the risk.
     /// </summary>
     /// <remarks>
@@ -112,6 +128,7 @@ public class ProjectRisk : IDomainEntity<Guid>
         ResponseNote = content.ResponseNote,
         WorkItemId = content.WorkItemId,
         BoundaryId = content.BoundaryId,
+        ModuleId = content.ModuleId,
     };
 
     /// <summary>
@@ -120,7 +137,7 @@ public class ProjectRisk : IDomainEntity<Guid>
     /// <param name="previousRiskIds">The risks before this one, the nearest first.</param>
     /// <returns>What is needed to create the risk again.</returns>
     internal DeletedRisk Copy(IReadOnlyList<Guid> previousRiskIds)
-        => new(previousRiskIds, Text, Description, Rating, ImpactMh, Response, ResponseNote, WorkItemId, BoundaryId);
+        => new(previousRiskIds, Text, Description, Rating, ImpactMh, Response, ResponseNote, WorkItemId, BoundaryId, ModuleId);
 
     /// <summary>
     /// Changes the place; the version stays.
@@ -229,4 +246,19 @@ public class ProjectRisk : IDomainEntity<Guid>
     /// </summary>
     /// <param name="boundaryId">The new id of the boundary.</param>
     internal void RememberBoundary(Guid boundaryId) => BoundaryId = boundaryId;
+
+    /// <summary>
+    /// Sets or removes the own module and regenerates its version. The module it already has changes nothing.
+    /// </summary>
+    /// <param name="moduleId">A module of the project, or <see langword="null"/> for none.</param>
+    internal void AssignTo(Guid? moduleId)
+    {
+        if (ModuleId == moduleId)
+        {
+            return;
+        }
+
+        ModuleId = moduleId;
+        ModuleConcurrencyToken = Guid.CreateVersion7();
+    }
 }

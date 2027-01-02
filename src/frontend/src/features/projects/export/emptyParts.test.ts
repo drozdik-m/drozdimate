@@ -4,7 +4,7 @@ import type { ProjectExport } from '../api/projectExport';
 import { summarize } from '../summary/projectSummary';
 import { areasWith, exactly, riskOf, sourcesOf, testProjectSources, workItem, type SampleLists } from '../summary/summarySamples';
 import { emptyParts, factsOfExport, factsOfScreen, type PartFacts, type ScreenLists } from './emptyParts';
-import { exportParts } from './exportParts';
+import { allExportParts, type ExportPartId } from './exportParts';
 
 const everything: PartFacts = {
   isEstimated: true,
@@ -16,12 +16,16 @@ const everything: PartFacts = {
   hasRisks: true,
   hasBoundaries: true,
   hasBoundaryDetails: true,
+  hasLeftOutModules: true,
   hasCurrentDocuments: true,
 };
 
 const nothing = Object.fromEntries(Object.keys(everything).map((fact) => [fact, false])) as unknown as PartFacts;
 const notKnown = Object.fromEntries(Object.keys(everything).map((fact) => [fact, undefined])) as unknown as PartFacts;
-const allIds = exportParts.map(({ id }) => id);
+const allIds = allExportParts.map(({ id }) => id);
+const noTicks: ReadonlySet<ExportPartId> = new Set();
+/** With the modules that a variant leaves out */
+const withModules: ReadonlySet<ExportPartId> = new Set(['boundaries', 'left-out-modules']);
 
 describe('emptyParts', () => {
   it.each<[keyof PartFacts, string[]]>([
@@ -34,21 +38,42 @@ describe('emptyParts', () => {
     ['hasRisks', ['risk-overview', 'risk-list']],
     ['hasBoundaries', ['boundaries']],
     ['hasBoundaryDetails', ['boundary-details']],
+    ['hasLeftOutModules', ['left-out-modules']],
     ['hasCurrentDocuments', ['documents']],
   ])('without %s', (fact, expected) => {
-    expect([...emptyParts({ ...everything, [fact]: false })]).toEqual(expected);
-    expect(emptyParts({ ...everything, [fact]: undefined }).size).toBe(0);
+    expect([...emptyParts({ ...everything, [fact]: false }, noTicks)]).toEqual(expected);
+    expect(emptyParts({ ...everything, [fact]: undefined }, noTicks).size).toBe(0);
   });
 
   it('has none in a full project, and none while nothing is known', () => {
-    expect(emptyParts(everything).size).toBe(0);
-    expect(emptyParts(notKnown).size).toBe(0);
+    expect(emptyParts(everything, noTicks).size).toBe(0);
+    expect(emptyParts(notKnown, noTicks).size).toBe(0);
   });
 
   it('has every part in a project that has only to-dos', () => {
-    expect([...emptyParts({ ...nothing, hasTodos: true })]).toEqual(allIds);
+    expect([...emptyParts({ ...nothing, hasTodos: true }, noTicks)]).toEqual(allIds);
     // Something else may still come
-    expect(emptyParts({ ...nothing, hasTodos: true, hasCurrentDocuments: undefined }).has('to-do')).toBe(false);
+    expect(emptyParts({ ...nothing, hasTodos: true, hasCurrentDocuments: undefined }, noTicks).has('to-do')).toBe(false);
+  });
+});
+
+describe('Boundaries', () => {
+  it.each<[hasBoundaries: boolean | undefined, hasLeftOutModules: boolean | undefined, ticks: ReadonlySet<ExportPartId>, isEmpty: boolean]>([
+    [false, true, withModules, false],
+    [false, false, withModules, true],
+    [false, undefined, withModules, false],
+    [undefined, false, withModules, false],
+    [true, false, withModules, false],
+    // The detail has content, but nobody wants it
+    [false, true, new Set<ExportPartId>(['boundaries']), true],
+  ])('with boundaries: %s and modules that are left out: %s', (hasBoundaries, hasLeftOutModules, ticks, isEmpty) => {
+    expect(emptyParts({ ...everything, hasBoundaries, hasLeftOutModules }, ticks).has('boundaries')).toBe(isEmpty);
+  });
+
+  it('can be the only content of a project, which then has to-dos as well', () => {
+    const empty = emptyParts({ ...nothing, hasTodos: true, hasLeftOutModules: true }, withModules);
+
+    expect(allIds.filter((id) => !empty.has(id))).toEqual(['to-do', 'boundaries', 'left-out-modules']);
   });
 });
 
@@ -60,20 +85,21 @@ const screenOf = (lists: SampleLists, more: Partial<ScreenLists> = {}): ScreenLi
     areas: sources.areas,
     workItems: lists.workItems ?? [],
     boundaries: [],
+    leftOutCount: 0,
     documents: [],
     isEverythingLoaded: true,
     ...more,
   };
 };
 
-const emptyOnScreen = (lists: SampleLists, more?: Partial<ScreenLists>) => [...emptyParts(factsOfScreen(screenOf(lists, more)))];
+const emptyOnScreen = (lists: SampleLists, more?: Partial<ScreenLists>) => [...emptyParts(factsOfScreen(screenOf(lists, more)), noTicks)];
 
 describe('the lists on screen', () => {
   it('have everything in the Test Project', () => {
     const { areas, workItems, boundaries, documents } = testProject;
-    const lists = { summary: summarize(testProjectSources), areas, workItems, boundaries, documents: documents.items, isEverythingLoaded: true };
+    const lists = { summary: summarize(testProjectSources), areas, workItems, boundaries, leftOutCount: 1, documents: documents.items, isEverythingLoaded: true };
 
-    expect(emptyParts(factsOfScreen(lists)).size).toBe(0);
+    expect(emptyParts(factsOfScreen(lists), noTicks).size).toBe(0);
   });
 
   it('are empty in a new project, although it has to-dos', () => {
@@ -117,13 +143,13 @@ describe('the lists on screen', () => {
     const summary = summarize({ ...sourcesOf({}), areas: undefined, workItems: undefined, risks: undefined, boundaries: undefined, documents: undefined });
     const notLoaded = { summary, areas: undefined, workItems: undefined, boundaries: undefined, documents: undefined, isEverythingLoaded: false };
 
-    expect(emptyParts(factsOfScreen(notLoaded)).size).toBe(0);
+    expect(emptyParts(factsOfScreen(notLoaded), noTicks).size).toBe(0);
   });
 });
 
 describe('the answer for an export', () => {
   const answer = testProject.export;
-  const emptyIn = (values: Partial<ProjectExport>) => [...emptyParts(factsOfExport({ ...answer, ...values }))];
+  const emptyIn = (values: Partial<ProjectExport>) => [...emptyParts(factsOfExport({ ...answer, leftOutModules: [{ name: 'M', description: '' }], ...values }), noTicks)];
 
   it('is judged like the lists', () => {
     expect(emptyIn({})).toEqual([]);
@@ -142,6 +168,6 @@ describe('the answer for an export', () => {
   });
 
   it('is empty when only to-dos are left', () => {
-    expect(emptyIn({ estimate: null, riskCases: [], workItems: [], widestEstimates: [], risks: [], boundaries: [], documents: [] })).toEqual(allIds);
+    expect(emptyIn({ estimate: null, riskCases: [], workItems: [], widestEstimates: [], risks: [], boundaries: [], leftOutModules: [], documents: [] })).toEqual(allIds);
   });
 });

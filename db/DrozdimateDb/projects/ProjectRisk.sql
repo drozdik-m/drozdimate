@@ -27,16 +27,21 @@ CREATE TABLE [projects].[ProjectRisk]
     [WorkItemId]             UNIQUEIDENTIFIER  NULL,
     [BoundaryId]             UNIQUEIDENTIFIER  NULL,
 
-    -- Concurrency token
+    -- The risk's own module; inactive while the linked work item has one
+    [ModuleId]               UNIQUEIDENTIFIER  NULL,
+
+    -- Concurrency tokens
     [ConcurrencyToken]       UNIQUEIDENTIFIER  NOT NULL,
+    [ModuleConcurrencyToken] UNIQUEIDENTIFIER  NOT NULL,
 
     CONSTRAINT [CK_ProjectRisk_Rating] CHECK (
         ([Likelihood] IS NULL AND [Impact] IS NULL)
         OR ([Likelihood] IS NOT NULL AND [Impact] IS NOT NULL)),
     CONSTRAINT [FK_ProjectRisk_RiskList_RiskListId] FOREIGN KEY ([RiskListId]) REFERENCES [projects].[RiskList] ([Id]) ON DELETE CASCADE,
-    -- No cascade on the next two: SQL Server refuses a second cascade path from Project (error 1785), so the domain clears the links of a deleted entry
+    -- No cascade on the next three: SQL Server refuses a second cascade path from Project (error 1785), so the domain clears the links of a deleted entry or module
     CONSTRAINT [FK_ProjectRisk_ProjectWorkItem_WorkItemId] FOREIGN KEY ([WorkItemId]) REFERENCES [projects].[ProjectWorkItem] ([Id]),
     CONSTRAINT [FK_ProjectRisk_ProjectBoundary_BoundaryId] FOREIGN KEY ([BoundaryId]) REFERENCES [projects].[ProjectBoundary] ([Id]),
+    CONSTRAINT [FK_ProjectRisk_ProjectModule_ModuleId] FOREIGN KEY ([ModuleId]) REFERENCES [projects].[ProjectModule] ([Id]),
 );
 GO
 
@@ -53,3 +58,8 @@ GO
 -- Serves the check of the FK when a boundary is deleted
 CREATE INDEX [IX_ProjectRisk_BoundaryId]
     ON [projects].[ProjectRisk] ([BoundaryId]);
+GO
+
+-- Serves the check of the FK when a module is deleted
+CREATE INDEX [IX_ProjectRisk_ModuleId]
+    ON [projects].[ProjectRisk] ([ModuleId]);

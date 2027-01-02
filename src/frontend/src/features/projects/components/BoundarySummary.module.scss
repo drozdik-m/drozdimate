@@ -23,6 +23,21 @@
   list-style: none;
 }
 
+.Subheading {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-snug);
+  overflow-wrap: anywhere;
+}
+
+.Module {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 .Row {
   display: flex;
   flex-wrap: wrap;
@@ -33,6 +48,17 @@
 
   & + & {
     border-block-start: var(--border-width) solid var(--color-border);
+  }
+}
+
+// What nobody wrote but the variant adds. The lines between its rows are quieter than those between written ones
+.LeftOut {
+  .Rows {
+    background-color: var(--color-surface-sunken);
+  }
+
+  .Row + .Row {
+    border-block-start: var(--border-width) dashed var(--color-border-subtle);
   }
 }
 

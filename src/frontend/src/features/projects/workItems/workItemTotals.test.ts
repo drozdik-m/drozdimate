@@ -36,6 +36,8 @@ const item = (id: string, areaId: string, parentWorkItemId: string | null, own: 
   version: `${id}-v1`,
   estimate: own,
   estimateVersion: `${id}-e1`,
+  moduleId: null,
+  moduleVersion: 'm1',
 });
 
 const sample = tree(`

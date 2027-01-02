@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { canBeTicked, changeTick, choosePreset, firstChoice } from './exportChoice';
-import { exportParts, presetParts } from './exportParts';
+import { canBeTicked, changeTick, choosePreset, firstChoice, offeredTicks } from './exportChoice';
+import { allExportParts, exportGroups, exportGroupsWithVariants, presetParts } from './exportParts';
 
 describe('the choice', () => {
   it('starts with Client', () => {
@@ -22,7 +22,7 @@ describe('the choice', () => {
     const back = choosePreset(choosePreset(choosePreset(own, 'client'), 'developer'), 'custom');
 
     expect(back).toEqual(own);
-    expect([...back.ticks].sort()).toEqual(['boundaries', 'documents', 'final-numbers']);
+    expect([...back.ticks].sort()).toEqual(['boundaries', 'documents', 'final-numbers', 'left-out-modules']);
   });
 });
 
@@ -38,11 +38,11 @@ describe('a changed tick', () => {
   it('starts from the preset that is chosen', () => {
     const { ticks, ownTicks } = changeTick(choosePreset(firstChoice, 'developer'), 'documents', false);
 
-    expect(ticks.size).toBe(13);
+    expect(ticks.size).toBe(14);
     expect(ownTicks).toEqual(ticks);
   });
 
-  it.each(exportParts.filter(({ detailOf }) => detailOf !== undefined))('of a part takes its detail $id with it, but does not bring it back', ({ id, detailOf }) => {
+  it.each(allExportParts.filter(({ detailOf }) => detailOf !== undefined))('of a part takes its detail $id with it, but does not bring it back', ({ id, detailOf }) => {
     const all = choosePreset(firstChoice, 'developer');
     const without = changeTick(all, detailOf!, false);
     const again = changeTick(without, detailOf!, true);
@@ -62,5 +62,12 @@ describe('a changed tick', () => {
     changeTick(firstChoice, 'final-numbers', false);
 
     expect(presetParts.client.has('final-numbers')).toBe(true);
+  });
+});
+
+describe('the ticks that are offered', () => {
+  it('have the modules that are left out only in a project with a variant', () => {
+    expect([...offeredTicks(firstChoice.ticks, exportGroups)]).toEqual(['final-numbers', 'boundaries']);
+    expect([...offeredTicks(firstChoice.ticks, exportGroupsWithVariants)]).toEqual(['final-numbers', 'boundaries', 'left-out-modules']);
   });
 });

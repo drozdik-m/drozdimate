@@ -1,6 +1,7 @@
 using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Tests.Projects.Documents;
+using Drozdimate.Domain.Tests.Projects.Variants;
 using MartinDrozdik.DDD.Exceptions;
 
 namespace Drozdimate.Domain.Tests.Projects.Boundaries;
@@ -29,13 +30,15 @@ public class DuplicateBoundaryTests
     }
 
     [Fact]
-    public void Everything_but_the_id_the_version_and_the_place_is_copied()
+    public void Everything_but_the_id_the_versions_and_the_place_is_copied()
     {
         // Arrange: no value is a default, so a property that is not copied shows
         var project = BoundarySamples.ProjectWithAllTypes();
         var original = BoundarySamples.SetSource(project, "E2", "Brief");
         project.DescribeBoundary(original.Id, BoundaryDescription.CreateOrThrow("Why"), original.ConcurrencyToken);
-        string[] notCopied = [nameof(ProjectBoundary.Id), nameof(ProjectBoundary.ConcurrencyToken), nameof(ProjectBoundary.Position)];
+        VariantSamples.AddModules(project, "M1");
+        VariantSamples.AssignBoundary(project, original, "M1");
+        string[] notCopied = [nameof(ProjectBoundary.Id), nameof(ProjectBoundary.ConcurrencyToken), nameof(ProjectBoundary.ModuleConcurrencyToken), nameof(ProjectBoundary.Position)];
 
         // Act
         var copy = project.DuplicateBoundary(original.Id);

@@ -1,4 +1,5 @@
 using Drozdimate.Business.Api.Projects.Estimation;
+using Drozdimate.Business.Api.Projects.Variants;
 
 namespace Drozdimate.Business.Api.Projects.WorkItems;
 
@@ -58,4 +59,15 @@ public class ProjectWorkItemModel
     /// Gets the version of the estimate. A change of the estimate sends it back. Nothing else changes it.
     /// </summary>
     public required Guid EstimateVersion { get; init; }
+
+    /// <summary>
+    /// Gets the own module of the item, or <see langword="null"/>. An item without one follows the nearest item above it that has one.
+    /// </summary>
+    public required Guid? ModuleId { get; init; }
+
+    /// <summary>
+    /// Gets the version of the own module. An assignment sends it back; the server refuses it with <see cref="ProjectVariantErrorCodes.EntryModuleChanged"/>
+    /// when someone changed the module in between. No other change of the item needs it.
+    /// </summary>
+    public required Guid ModuleVersion { get; init; }
 }

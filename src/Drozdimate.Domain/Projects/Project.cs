@@ -4,6 +4,7 @@ using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.Risks;
 using Drozdimate.Domain.Projects.Summary;
+using Drozdimate.Domain.Projects.Variants;
 using Drozdimate.Domain.Projects.WorkItems;
 using MartinDrozdik.DDD.Errors;
 using MartinDrozdik.DDD.Exceptions;
@@ -23,7 +24,7 @@ namespace Drozdimate.Domain.Projects;
 /// Documents work the same way, with <see cref="DocumentsConcurrencyToken"/> for the list and <see cref="ProjectDocument.ConcurrencyToken"/> for the texts of each document. They are loaded only when needed.
 /// The <see cref="EstimationSettings"/> and the <see cref="Warranty"/> have one each for the same reason: <see cref="EstimationConcurrencyToken"/> and <see cref="WarrantyConcurrencyToken"/>.
 /// The work items are in the <see cref="WorkBreakdown"/>, which has its own versions too and is loaded only when needed.
-/// So are the constraints, assumptions and exclusions in the <see cref="BoundaryList"/>, and the risks in the <see cref="RiskList"/>.
+/// So are the constraints, assumptions and exclusions in the <see cref="BoundaryList"/>, the risks in the <see cref="RiskList"/>, and the modules and variants in the <see cref="VariantPlan"/>.
 /// </remarks>
 public class Project : IAggregateRoot<Guid>
 {
@@ -227,6 +228,15 @@ public class Project : IAggregateRoot<Guid>
     public RiskList? RiskList { get; private set; }
 
     /// <summary>
+    /// Gets the project's modules and the variants composed of them; <see langword="null"/> when they were not loaded.
+    /// </summary>
+    /// <remarks>
+    /// Work items, risks and boundaries hold the id of their own module.
+    /// The methods that need the plan throw <see cref="InvalidOperationException"/> when it is missing, because a plan that only looks empty would take every module for a deleted one.
+    /// </remarks>
+    public VariantPlan? VariantPlan { get; private set; }
+
+    /// <summary>
     /// Gets the project's documents in their order, never more than <see cref="MaxDocuments"/>; <see langword="null"/> when they were not loaded.
     /// </summary>
     /// <remarks>
@@ -252,11 +262,14 @@ public class Project : IAggregateRoot<Guid>
     private RiskList LoadedRiskList
         => RiskList ?? throw new InvalidOperationException("The project was loaded without its risks.");
 
+    private VariantPlan LoadedVariantPlan
+        => VariantPlan ?? throw new InvalidOperationException("The project was loaded without its modules and variants.");
+
     private List<ProjectDocument> LoadedDocuments
         => _documents ?? throw new InvalidOperationException("The project was loaded without its documents.");
 
     /// <summary>
-    /// Creates a project without areas, documents, boundaries and risks whose only member is its creator.
+    /// Creates a project without areas, documents, boundaries, risks, modules and variants whose only member is its creator.
     /// </summary>
     /// <param name="name">The name.</param>
     /// <param name="creatorUserId">The user record of the person creating the project.</param>
@@ -275,6 +288,7 @@ public class Project : IAggregateRoot<Guid>
             WorkBreakdown = WorkBreakdown.Create(),
             BoundaryList = BoundaryList.Create(),
             RiskList = RiskList.Create(),
+            VariantPlan = VariantPlan.Create(),
             _documents = [],
         };
         project._members.Add(ProjectMember.Create(creatorUserId));
@@ -284,46 +298,37 @@ public class Project : IAggregateRoot<Guid>
     /// <summary>
     /// The error for a save based on an older version of the project.
     /// </summary>
-    /// <remarks>
-    /// The domain throws it when the version a person sent is not the current one. The business layer throws it too
-    /// when the database finds that someone else saved in between (a concurrency conflict on save).
-    /// The web layer answers it with 409 Conflict.
-    /// </remarks>
-    /// <param name="cause">The database's concurrency exception, when the conflict was found on save.</param>
-    /// <returns>The exception, with code <see cref="ChangedErrorCode"/>.</returns>
-    public static BusinessConflictException ChangedException(Exception? cause = null)
-    {
-        var builder = new ErrorBuilder()
+    /// <returns>The exception, with code <see cref="ChangedErrorCode"/>; the web layer answers it with 409 Conflict.</returns>
+    public static BusinessConflictException ChangedException()
+        => new ErrorBuilder()
             .WithCode(ChangedErrorCode)
-            .WithMessage("Someone changed the project since it was loaded.");
-        if (cause is not null)
-        {
-            builder.WithCause(cause);
-        }
-
-        return builder.BuildConflictException();
-    }
+            .WithMessage("Someone changed the project since it was loaded.")
+            .BuildConflictException();
 
     /// <summary>
-    /// The error for a move based on an older version of the area list, or for an area save that lost a race.
+    /// The error for a move based on an older version of the area list.
     /// </summary>
-    /// <remarks>
-    /// The domain throws it when the list version a person sent is not the current one. The business layer throws it too
-    /// when the database finds that someone else saved the project in between. The web layer answers it with 409 Conflict.
-    /// </remarks>
-    /// <param name="cause">The database's concurrency exception, when the conflict was found on save.</param>
-    /// <returns>The exception, with code <see cref="AreasChangedErrorCode"/>.</returns>
-    public static BusinessConflictException AreasChangedException(Exception? cause = null)
-    {
-        var builder = new ErrorBuilder()
+    /// <returns>The exception, with code <see cref="AreasChangedErrorCode"/>; the web layer answers it with 409 Conflict.</returns>
+    public static BusinessConflictException AreasChangedException()
+        => new ErrorBuilder()
             .WithCode(AreasChangedErrorCode)
-            .WithMessage("Someone changed the areas of the project since they were loaded.");
-        if (cause is not null)
-        {
-            builder.WithCause(cause);
-        }
+            .WithMessage("Someone changed the areas of the project since they were loaded.")
+            .BuildConflictException();
 
-        return builder.BuildConflictException();
+    /// <summary>
+    /// The error for an area name that only the database takes for the one of another area, such as "Strasse" and "Straße".
+    /// </summary>
+    /// <param name="cause">The database's exception.</param>
+    /// <returns>The exception, with code <see cref="AreaNameTakenErrorCode"/>; the web layer answers it with 400 Bad Request.</returns>
+    public static BusinessRuleValidationException AreaNameTakenException(Exception cause)
+    {
+        const string message = "Another area of this project already has this name.";
+        return new ErrorBuilder()
+            .WithCode(AreaNameTakenErrorCode)
+            .WithMessage(message)
+            .WithDetail(nameof(ProjectArea.Name), message)
+            .WithCause(cause)
+            .BuildValidationException();
     }
 
     /// <summary>
@@ -913,7 +918,7 @@ public class Project : IAggregateRoot<Guid>
     }
 
     /// <summary>
-    /// Copies a boundary with its text, description and source. The copy follows it in the same type; the original and its version stay.
+    /// Copies a boundary with its text, description, source and module. The copy follows it in the same type; the original and its version stay.
     /// </summary>
     /// <param name="boundaryId">The boundary.</param>
     /// <returns>The copy, a new boundary with a new id.</returns>
@@ -935,23 +940,24 @@ public class Project : IAggregateRoot<Guid>
     }
 
     /// <summary>
-    /// Puts a removed boundary back, as a new one with a new id. The documents have to be loaded.
+    /// Puts a removed boundary back, as a new one with a new id. The documents and the modules have to be loaded.
     /// </summary>
     /// <remarks>
-    /// It returns after the nearest former neighbor that is still in its type, else to the first place. A source that no longer exists is left out.
+    /// It returns after the nearest former neighbor that is still in its type, else to the first place. A source or a module that no longer exists is left out.
     /// Risks that were linked to it are linked again, unless they are gone or have another boundary by now.
     /// </remarks>
     /// <param name="deleted">The copy.</param>
-    /// <returns>The new boundary, and whether its source was left out.</returns>
+    /// <returns>The new boundary, and whether its source or its module was left out.</returns>
     /// <exception cref="BusinessRuleValidationException">The project would have too many boundaries: code <see cref="Boundaries.BoundaryList.LimitReachedErrorCode"/>.</exception>
     public RestoredBoundary RestoreBoundary(DeletedBoundary deleted)
     {
         ArgumentNullException.ThrowIfNull(deleted);
-        var (boundaryList, riskList) = (LoadedBoundaryList, LoadedRiskList);
+        var (boundaryList, riskList, variantPlan) = (LoadedBoundaryList, LoadedRiskList, LoadedVariantPlan);
         var isSourceGone = deleted.SourceDocumentId is not null && !HasDocument(deleted.SourceDocumentId.Value);
-        var boundary = boundaryList.Restore(deleted, isSourceGone ? null : deleted.SourceDocumentId);
+        var isModuleGone = deleted.ModuleId is not null && !variantPlan.HasModule(deleted.ModuleId.Value);
+        var boundary = boundaryList.Restore(deleted, isSourceGone ? null : deleted.SourceDocumentId, isModuleGone ? null : deleted.ModuleId);
         riskList.RememberBoundary(deleted.LinkedRiskIds, boundary.Id);
-        return new RestoredBoundary(boundary, isSourceGone);
+        return new RestoredBoundary(boundary, isSourceGone, isModuleGone);
     }
 
     /// <summary>
@@ -1139,26 +1145,28 @@ public class Project : IAggregateRoot<Guid>
     public DeletedRisk RemoveRisk(Guid riskId) => LoadedRiskList.Remove(riskId);
 
     /// <summary>
-    /// Puts a removed risk back, as a new one with a new id. The work items and the boundaries have to be loaded.
+    /// Puts a removed risk back, as a new one with a new id. The work items, the boundaries and the modules have to be loaded.
     /// </summary>
     /// <remarks>
-    /// It returns after the nearest former neighbor that still exists, else to the first place. A link to an entry that no longer exists is left out.
+    /// It returns after the nearest former neighbor that still exists, else to the first place. A link to an entry that no longer exists is left out, and so is such a module.
     /// </remarks>
     /// <param name="deleted">The copy.</param>
-    /// <returns>The new risk, and which links were left out.</returns>
+    /// <returns>The new risk, and what was left out.</returns>
     /// <exception cref="BusinessRuleValidationException">The project would have too many risks: code <see cref="Risks.RiskList.LimitReachedErrorCode"/>.</exception>
     public RestoredRisk RestoreRisk(DeletedRisk deleted)
     {
         ArgumentNullException.ThrowIfNull(deleted);
-        var (riskList, items, boundaries) = (LoadedRiskList, LoadedWorkBreakdown.Items, LoadedBoundaryList.Boundaries);
+        var (riskList, items, boundaries, variantPlan) = (LoadedRiskList, LoadedWorkBreakdown.Items, LoadedBoundaryList.Boundaries, LoadedVariantPlan);
         var isItemGone = deleted.WorkItemId is not null && items.All(e => e.Id != deleted.WorkItemId);
         var isBoundaryGone = deleted.BoundaryId is not null && boundaries.All(e => e.Id != deleted.BoundaryId);
+        var isModuleGone = deleted.ModuleId is not null && !variantPlan.HasModule(deleted.ModuleId.Value);
         var risk = riskList.Restore(deleted with
         {
             WorkItemId = isItemGone ? null : deleted.WorkItemId,
             BoundaryId = isBoundaryGone ? null : deleted.BoundaryId,
+            ModuleId = isModuleGone ? null : deleted.ModuleId,
         });
-        return new RestoredRisk(risk, isItemGone, isBoundaryGone);
+        return new RestoredRisk(risk, isItemGone, isBoundaryGone, isModuleGone);
     }
 
     /// <summary>
@@ -1228,18 +1236,19 @@ public class Project : IAggregateRoot<Guid>
     /// <remarks>
     /// The place is relative to a neighbor, so it keeps its meaning when others change the tree in between.
     /// A move to the item's current place changes nothing, not even the version of the breakdown.
+    /// The items keep their own modules, unless the new parent has or follows one; then they follow it too.
     /// </remarks>
     /// <param name="itemId">The item.</param>
     /// <param name="areaId">The target area.</param>
     /// <param name="parentWorkItemId">The target parent, or <see langword="null"/> for the top level of the area.</param>
     /// <param name="afterItemId">The child of the target parent to follow, or <see langword="null"/> for the first place.</param>
-    /// <returns>The moved item.</returns>
+    /// <returns>The moved item, and the own modules the move removed.</returns>
     /// <exception cref="BusinessNotFoundException">The project has no such item or area.</exception>
     /// <exception cref="BusinessConflictException">The parent or the neighbor is no longer there: code <see cref="WorkItems.WorkBreakdown.MoveTargetChangedErrorCode"/>.</exception>
     /// <exception cref="BusinessRuleValidationException">
     /// The target is the item itself or below it (<see cref="WorkItems.WorkBreakdown.MoveIntoItselfErrorCode"/>), or the tree would get too deep (<see cref="WorkItems.WorkBreakdown.TooDeepErrorCode"/>).
     /// </exception>
-    public ProjectWorkItem MoveWorkItem(Guid itemId, Guid areaId, Guid? parentWorkItemId, Guid? afterItemId)
+    public MovedWorkItem MoveWorkItem(Guid itemId, Guid areaId, Guid? parentWorkItemId, Guid? afterItemId)
     {
         var workBreakdown = LoadedWorkBreakdown;
         return workBreakdown.Move(itemId, FindArea(areaId).Id, parentWorkItemId, afterItemId);
@@ -1268,12 +1277,13 @@ public class Project : IAggregateRoot<Guid>
     }
 
     /// <summary>
-    /// Puts removed work items back, as new items with new ids.
+    /// Puts removed work items back, as new items with new ids. The modules have to be loaded.
     /// </summary>
     /// <remarks>
     /// They return after the nearest former sibling that is still there.
     /// When their former parent is gone or can no longer hold them, they go to the end of the area's top level.
     /// Risks that were linked to them are linked again, unless they are gone or have another work item by now.
+    /// Their own modules return too, except those that no longer exist, and all of them when the parent has or follows a module by now.
     /// </remarks>
     /// <param name="deleted">The copy.</param>
     /// <returns>The new items, their ids by the former ones, and where they went.</returns>
@@ -1284,12 +1294,281 @@ public class Project : IAggregateRoot<Guid>
     public RestoredWorkItems RestoreWorkItems(DeletedWorkItems deleted)
     {
         ArgumentNullException.ThrowIfNull(deleted);
-        var (workBreakdown, riskList) = (LoadedWorkBreakdown, LoadedRiskList);
+        var (workBreakdown, riskList, variantPlan) = (LoadedWorkBreakdown, LoadedRiskList, LoadedVariantPlan);
         FindArea(deleted.AreaId);
-        var restored = workBreakdown.Restore(deleted);
+        var restored = workBreakdown.Restore(deleted, variantPlan);
         riskList.RememberWorkItems(deleted.RiskLinks, restored.NewIds);
         return restored;
     }
+
+    /// <summary>
+    /// Adds a module after the last one, in the first color that the fewest modules have.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The new module.</returns>
+    /// <exception cref="BusinessRuleValidationException">
+    /// The project has <see cref="Variants.VariantPlan.MaxModules"/> modules (<see cref="Variants.VariantPlan.ModuleLimitReachedErrorCode"/>), or another one has the name (<see cref="Variants.VariantPlan.ModuleNameTakenErrorCode"/>).
+    /// </exception>
+    public ProjectModule AddModule(ModuleName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return LoadedVariantPlan.AddModule(name);
+    }
+
+    /// <summary>
+    /// Renames a module.
+    /// </summary>
+    /// <param name="moduleId">The module.</param>
+    /// <param name="name">The new name.</param>
+    /// <param name="expectedVersion">The module's <see cref="ProjectModule.ConcurrencyToken"/> the person saw when they started editing.</param>
+    /// <returns>The module, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such module.</exception>
+    /// <exception cref="BusinessConflictException">The module changed since that version: code <see cref="Variants.VariantPlan.ModuleChangedErrorCode"/>.</exception>
+    /// <exception cref="BusinessRuleValidationException">Another module has the name: code <see cref="Variants.VariantPlan.ModuleNameTakenErrorCode"/>.</exception>
+    public ProjectModule RenameModule(Guid moduleId, ModuleName name, Guid expectedVersion)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return LoadedVariantPlan.RenameModule(moduleId, name, expectedVersion);
+    }
+
+    /// <summary>
+    /// Replaces the description of a module.
+    /// </summary>
+    /// <param name="moduleId">The module.</param>
+    /// <param name="description">The new description.</param>
+    /// <param name="expectedVersion">The module's <see cref="ProjectModule.ConcurrencyToken"/> the person saw when they started editing.</param>
+    /// <returns>The module, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such module.</exception>
+    /// <exception cref="BusinessConflictException">The module changed since that version: code <see cref="Variants.VariantPlan.ModuleChangedErrorCode"/>.</exception>
+    public ProjectModule DescribeModule(Guid moduleId, ModuleDescription description, Guid expectedVersion)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+        return LoadedVariantPlan.DescribeModule(moduleId, description, expectedVersion);
+    }
+
+    /// <summary>
+    /// Replaces the color of a module.
+    /// </summary>
+    /// <param name="moduleId">The module.</param>
+    /// <param name="color">The new color, which other modules may have too.</param>
+    /// <param name="expectedVersion">The module's <see cref="ProjectModule.ConcurrencyToken"/> the person saw.</param>
+    /// <returns>The module, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such module.</exception>
+    /// <exception cref="BusinessConflictException">The module changed since that version: code <see cref="Variants.VariantPlan.ModuleChangedErrorCode"/>.</exception>
+    public ProjectModule RecolorModule(Guid moduleId, ModuleColor color, Guid expectedVersion)
+    {
+        ArgumentNullException.ThrowIfNull(color);
+        return LoadedVariantPlan.RecolorModule(moduleId, color, expectedVersion);
+    }
+
+    /// <summary>
+    /// Moves a module. The place it already has changes nothing.
+    /// </summary>
+    /// <param name="moduleId">The module.</param>
+    /// <param name="afterModuleId">The module to follow, or <see langword="null"/> for the first place.</param>
+    /// <returns>The module, in its former version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such module.</exception>
+    /// <exception cref="BusinessConflictException">The module to follow no longer exists: code <see cref="Variants.VariantPlan.ModuleMoveTargetChangedErrorCode"/>.</exception>
+    public ProjectModule MoveModule(Guid moduleId, Guid? afterModuleId) => LoadedVariantPlan.MoveModule(moduleId, afterModuleId);
+
+    /// <summary>
+    /// Counts the entries that have a module, their own or one they follow.
+    /// </summary>
+    /// <remarks>
+    /// Work items with children do not count. Neither does a risk whose own module has no effect, because its work item has another one.
+    /// </remarks>
+    /// <param name="moduleId">The module.</param>
+    /// <returns>The numbers.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such module.</exception>
+    public ModuleEntryCounts CountEntries(Guid moduleId)
+    {
+        var (workBreakdown, riskList, boundaryList) = (LoadedWorkBreakdown, LoadedRiskList, LoadedBoundaryList);
+        LoadedVariantPlan.FindModule(moduleId);
+
+        var modulesOfItems = workBreakdown.ModulesOfItems();
+        return new ModuleEntryCounts(
+            workBreakdown.LeavesOf().Count(e => modulesOfItems[e.Id] == moduleId),
+            riskList.Risks.Count(e => ((e.WorkItemId is not null ? modulesOfItems[e.WorkItemId.Value] : null) ?? e.ModuleId) == moduleId),
+            boundaryList.Boundaries.Count(e => e.ModuleId == moduleId));
+    }
+
+    /// <summary>
+    /// Removes a module from the project, its variants and all entries that have it; the modules after it move up by one. The entries stay.
+    /// </summary>
+    /// <param name="moduleId">The module.</param>
+    /// <param name="expected">The numbers of entries the person agreed to. Fewer than that is fine.</param>
+    /// <exception cref="BusinessNotFoundException">The project has no such module.</exception>
+    /// <exception cref="BusinessConflictException">More entries have it by now: code <see cref="Variants.VariantPlan.ModuleEntriesChangedErrorCode"/>.</exception>
+    public void RemoveModule(Guid moduleId, ModuleEntryCounts expected)
+    {
+        ArgumentNullException.ThrowIfNull(expected);
+
+        var counts = CountEntries(moduleId);
+        if (counts.WorkItems > expected.WorkItems || counts.Risks > expected.Risks || counts.Boundaries > expected.Boundaries)
+        {
+            throw new ErrorBuilder()
+                .WithCode(VariantPlan.ModuleEntriesChangedErrorCode)
+                .WithMessage("More entries have the module by now.")
+                .BuildConflictException();
+        }
+
+        LoadedWorkBreakdown.ForgetModule(moduleId);
+        LoadedRiskList.ForgetModule(moduleId);
+        LoadedBoundaryList.ForgetModule(moduleId);
+        LoadedVariantPlan.RemoveModule(moduleId);
+    }
+
+    /// <summary>
+    /// Sets or removes the own module of a work item. Everything below follows it, so the own modules there are removed.
+    /// </summary>
+    /// <param name="itemId">The item.</param>
+    /// <param name="moduleId">A module of this project, or <see langword="null"/> for none.</param>
+    /// <param name="expectedVersion">The item's <see cref="ProjectWorkItem.ModuleConcurrencyToken"/> the person saw.</param>
+    /// <returns>Every own module that changed, that of the item first. Empty when the item has this module already.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such item.</exception>
+    /// <exception cref="BusinessRuleValidationException">The project has no such module: code <see cref="Variants.VariantPlan.ModuleNotFoundErrorCode"/>.</exception>
+    /// <exception cref="BusinessConflictException">
+    /// The module of the item changed since that version (<see cref="Variants.VariantPlan.EntryModuleChangedErrorCode"/>), or the item follows one above it (<see cref="WorkItems.WorkBreakdown.FollowsModuleErrorCode"/>).
+    /// </exception>
+    public IReadOnlyList<ModuleChange> AssignWorkItem(Guid itemId, Guid? moduleId, Guid expectedVersion)
+    {
+        var (workBreakdown, variantPlan) = (LoadedWorkBreakdown, LoadedVariantPlan);
+        return workBreakdown.AssignModule(itemId, moduleId, expectedVersion, variantPlan);
+    }
+
+    /// <summary>
+    /// Undoes an assignment or a move: gives a work item and the items below it the own modules they had before.
+    /// </summary>
+    /// <remarks>
+    /// An item below is left alone when it is gone, moved away or was assigned again, when its module no longer exists, or when another item on its way has a module by now.
+    /// </remarks>
+    /// <param name="itemId">The item.</param>
+    /// <param name="moduleId">The module it had, or <see langword="null"/>. A module that no longer exists counts as none.</param>
+    /// <param name="expectedVersion">The item's <see cref="ProjectWorkItem.ModuleConcurrencyToken"/> after the change that is undone.</param>
+    /// <param name="below">The modules the items below it had.</param>
+    /// <returns>Every own module that changed.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such item.</exception>
+    /// <exception cref="BusinessConflictException">
+    /// The module of the item changed since that version (<see cref="Variants.VariantPlan.EntryModuleChangedErrorCode"/>), or the item follows one above it (<see cref="WorkItems.WorkBreakdown.FollowsModuleErrorCode"/>).
+    /// </exception>
+    public IReadOnlyList<ModuleChange> RestoreWorkItemModules(Guid itemId, Guid? moduleId, Guid expectedVersion, IReadOnlyList<ModuleToRestore> below)
+    {
+        ArgumentNullException.ThrowIfNull(below);
+        var (workBreakdown, variantPlan) = (LoadedWorkBreakdown, LoadedVariantPlan);
+        return workBreakdown.RestoreModules(itemId, moduleId, expectedVersion, below, variantPlan);
+    }
+
+    /// <summary>
+    /// Sets or removes the own module of a risk. The work items have to be loaded, because a risk that follows its work item cannot be assigned.
+    /// </summary>
+    /// <param name="riskId">The risk.</param>
+    /// <param name="moduleId">A module of this project, or <see langword="null"/> for none.</param>
+    /// <param name="expectedVersion">The risk's <see cref="ProjectRisk.ModuleConcurrencyToken"/> the person saw.</param>
+    /// <returns>The risk. It keeps its version when it has this module already.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such risk.</exception>
+    /// <exception cref="BusinessRuleValidationException">The project has no such module: code <see cref="Variants.VariantPlan.ModuleNotFoundErrorCode"/>.</exception>
+    /// <exception cref="BusinessConflictException">
+    /// The module of the risk changed since that version (<see cref="Variants.VariantPlan.EntryModuleChangedErrorCode"/>), or the risk follows its work item (<see cref="Risks.RiskList.FollowsWorkItemErrorCode"/>).
+    /// </exception>
+    public ProjectRisk AssignRisk(Guid riskId, Guid? moduleId, Guid expectedVersion)
+    {
+        var (workBreakdown, riskList, variantPlan) = (LoadedWorkBreakdown, LoadedRiskList, LoadedVariantPlan);
+        var risk = riskList.FindForAssignment(riskId, expectedVersion);
+        if (risk.WorkItemId is not null && workBreakdown.ModuleOf(risk.WorkItemId.Value) is not null)
+        {
+            throw new ErrorBuilder()
+                .WithCode(RiskList.FollowsWorkItemErrorCode)
+                .WithMessage("The risk follows the module of its work item.")
+                .BuildConflictException();
+        }
+
+        variantPlan.EnsureHasModule(moduleId);
+        risk.AssignTo(moduleId);
+        return risk;
+    }
+
+    /// <summary>
+    /// Sets or removes the own module of a boundary.
+    /// </summary>
+    /// <param name="boundaryId">The boundary.</param>
+    /// <param name="moduleId">A module of this project, or <see langword="null"/> for none.</param>
+    /// <param name="expectedVersion">The boundary's <see cref="ProjectBoundary.ModuleConcurrencyToken"/> the person saw.</param>
+    /// <returns>The boundary. It keeps its version when it has this module already.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such boundary.</exception>
+    /// <exception cref="BusinessRuleValidationException">The project has no such module: code <see cref="Variants.VariantPlan.ModuleNotFoundErrorCode"/>.</exception>
+    /// <exception cref="BusinessConflictException">The module of the boundary changed since that version: code <see cref="Variants.VariantPlan.EntryModuleChangedErrorCode"/>.</exception>
+    public ProjectBoundary AssignBoundary(Guid boundaryId, Guid? moduleId, Guid expectedVersion)
+    {
+        var (boundaryList, variantPlan) = (LoadedBoundaryList, LoadedVariantPlan);
+        return boundaryList.AssignModule(boundaryId, moduleId, expectedVersion, variantPlan);
+    }
+
+    /// <summary>
+    /// Adds a variant without modules after the last one.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The new variant.</returns>
+    /// <exception cref="BusinessRuleValidationException">
+    /// The project has <see cref="Variants.VariantPlan.MaxVariants"/> variants (<see cref="Variants.VariantPlan.VariantLimitReachedErrorCode"/>), or another one has the name (<see cref="Variants.VariantPlan.VariantNameTakenErrorCode"/>).
+    /// </exception>
+    public ProjectVariant AddVariant(VariantName name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return LoadedVariantPlan.AddVariant(name);
+    }
+
+    /// <summary>
+    /// Renames a variant.
+    /// </summary>
+    /// <param name="variantId">The variant.</param>
+    /// <param name="name">The new name.</param>
+    /// <param name="expectedVersion">The variant's <see cref="ProjectVariant.ConcurrencyToken"/> the person saw when they started editing.</param>
+    /// <returns>The variant, with its new version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such variant.</exception>
+    /// <exception cref="BusinessConflictException">The variant changed since that version: code <see cref="Variants.VariantPlan.VariantChangedErrorCode"/>.</exception>
+    /// <exception cref="BusinessRuleValidationException">Another variant has the name: code <see cref="Variants.VariantPlan.VariantNameTakenErrorCode"/>.</exception>
+    public ProjectVariant RenameVariant(Guid variantId, VariantName name, Guid expectedVersion)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return LoadedVariantPlan.RenameVariant(variantId, name, expectedVersion);
+    }
+
+    /// <summary>
+    /// Adds a module to a variant or removes it. The state it already has changes nothing.
+    /// </summary>
+    /// <param name="variantId">The variant.</param>
+    /// <param name="moduleId">The module.</param>
+    /// <param name="isIncluded">Whether the variant contains the module afterwards.</param>
+    /// <returns>The variant, in its former version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such variant.</exception>
+    /// <exception cref="BusinessRuleValidationException">The project has no such module: code <see cref="Variants.VariantPlan.ModuleNotFoundErrorCode"/>.</exception>
+    public ProjectVariant IncludeModule(Guid variantId, Guid moduleId, bool isIncluded) => LoadedVariantPlan.IncludeModule(variantId, moduleId, isIncluded);
+
+    /// <summary>
+    /// Moves a variant. The place it already has changes nothing.
+    /// </summary>
+    /// <param name="variantId">The variant.</param>
+    /// <param name="afterVariantId">The variant to follow, or <see langword="null"/> for the first place.</param>
+    /// <returns>The variant, in its former version.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such variant.</exception>
+    /// <exception cref="BusinessConflictException">The variant to follow no longer exists: code <see cref="Variants.VariantPlan.VariantMoveTargetChangedErrorCode"/>.</exception>
+    public ProjectVariant MoveVariant(Guid variantId, Guid? afterVariantId) => LoadedVariantPlan.MoveVariant(variantId, afterVariantId);
+
+    /// <summary>
+    /// Copies a variant with its modules, directly after the original and with the next free number in its name.
+    /// </summary>
+    /// <param name="variantId">The variant.</param>
+    /// <returns>The copy, a new variant with a new id.</returns>
+    /// <exception cref="BusinessNotFoundException">The project has no such variant.</exception>
+    /// <exception cref="BusinessRuleValidationException">The project has <see cref="Variants.VariantPlan.MaxVariants"/> variants: code <see cref="Variants.VariantPlan.VariantLimitReachedErrorCode"/>.</exception>
+    public ProjectVariant DuplicateVariant(Guid variantId) => LoadedVariantPlan.DuplicateVariant(variantId);
+
+    /// <summary>
+    /// Removes a variant; those after it move up by one. Modules and entries stay.
+    /// </summary>
+    /// <param name="variantId">The variant.</param>
+    /// <exception cref="BusinessNotFoundException">The project has no such variant.</exception>
+    public void RemoveVariant(Guid variantId) => LoadedVariantPlan.RemoveVariant(variantId);
 
     /// <summary>
     /// Calculates the effort of the whole project from its work items without children.
@@ -1325,21 +1604,46 @@ public class Project : IAggregateRoot<Guid>
     /// Calculates everything an overview of the project shows: totals by area, the final numbers, the risk range, what stands out and what is left to do.
     /// </summary>
     /// <remarks>
-    /// The work items, risks, boundaries and documents have to be loaded, the documents without their contents. Nothing in the project changes.
+    /// The work items, risks, boundaries, modules, variants and documents have to be loaded, the documents without their contents. Nothing in the project changes.
     /// </remarks>
+    /// <param name="variantId">The variant whose entries count, or <see langword="null"/> for all work.</param>
     /// <returns>The summary, with exact numbers in man-hours.</returns>
-    public ProjectSummary CalculateSummary()
-        => SummaryCalculator.Calculate(this, LoadedWorkBreakdown, LoadedRiskList, LoadedBoundaryList, LoadedDocuments);
+    /// <exception cref="BusinessRuleValidationException">The project has no such variant: code <see cref="Variants.VariantPlan.ExportVariantNotFoundErrorCode"/>.</exception>
+    public ProjectSummary CalculateSummary(Guid? variantId = null)
+        => SummaryCalculator.Calculate(this, ContentOf(variantId), LoadedWorkBreakdown, LoadedRiskList, LoadedBoundaryList, LoadedVariantPlan, LoadedDocuments);
 
     /// <summary>
-    /// Compares names of areas or documents the way the database's unique indexes do: ignoring letter case and character width.
+    /// Finds the entries that a variant contains. The work items, risks, boundaries, modules and variants have to be loaded.
+    /// </summary>
+    /// <param name="variantId">The variant, or <see langword="null"/> for all work.</param>
+    /// <returns>The entries.</returns>
+    /// <exception cref="BusinessRuleValidationException">The project has no such variant: code <see cref="Variants.VariantPlan.ExportVariantNotFoundErrorCode"/>.</exception>
+    public VariantContent ContentOf(Guid? variantId)
+    {
+        var (workBreakdown, riskList, boundaryList, variantPlan) = (LoadedWorkBreakdown, LoadedRiskList, LoadedBoundaryList, LoadedVariantPlan);
+        return VariantContent.Of(variantPlan.FindForContent(variantId), variantPlan, workBreakdown, riskList.Risks, boundaryList.Boundaries);
+    }
+
+    /// <summary>
+    /// Compares names of areas, documents, modules or variants the way the database's unique indexes do: ignoring letter case and character width.
     /// </summary>
     /// <remarks>
     /// The collation of the indexes also ignores case and width, so this check refuses a duplicate before an index could.
     /// Names are already trimmed by their value objects.
     /// </remarks>
-    private static bool IsSameName(string a, string b)
+    /// <param name="a">The one name.</param>
+    /// <param name="b">The other name.</param>
+    /// <returns><see langword="true"/> when the database would refuse them together.</returns>
+    internal static bool IsSameName(string a, string b)
         => string.Compare(a, b, CultureInfo.InvariantCulture, CompareOptions.IgnoreCase | CompareOptions.IgnoreWidth) == 0;
+
+    /// <summary>
+    /// Adds up work items with the settings of the project.
+    /// </summary>
+    /// <param name="leaves">The items, none of which has children.</param>
+    /// <returns>The total.</returns>
+    internal EffortTotal TotalOf(IEnumerable<ProjectWorkItem> leaves)
+        => EffortTotal.Of(leaves.Select(e => e.Estimate?.ToEffort(EstimationSettings.SpreadDivisor)), EstimationSettings);
 
     private static BusinessRuleValidationException LimitReachedException()
         => new ErrorBuilder()
@@ -1349,7 +1653,7 @@ public class Project : IAggregateRoot<Guid>
 
     private static BusinessRuleValidationException NameTakenException(ProjectAreaName name, string detailKey)
     {
-        var message = $"Another area of this project is already called \"{name.Value}\".";
+        var message = $"Another area of this project is already called “{name.Value}”.";
         return new ErrorBuilder()
             .WithCode(AreaNameTakenErrorCode)
             .WithMessage(message)
@@ -1412,9 +1716,6 @@ public class Project : IAggregateRoot<Guid>
             throw NameTakenException(name, nameof(ProjectArea.Name));
         }
     }
-
-    private EffortTotal TotalOf(IEnumerable<ProjectWorkItem> leaves)
-        => EffortTotal.Of(leaves.Select(e => e.Estimate?.ToEffort(EstimationSettings.SpreadDivisor)), EstimationSettings);
 
     private ProjectArea FindArea(Guid areaId)
         => _areas.Find(e => e.Id == areaId) ?? throw new BusinessNotFoundException("The area does not exist.");

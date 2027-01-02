@@ -1,3 +1,5 @@
+using Drozdimate.Business.Api.Projects.Variants;
+
 namespace Drozdimate.Business.Api.Projects.Boundaries;
 
 /// <summary>
@@ -40,4 +42,15 @@ public class ProjectBoundaryModel
     /// <see cref="ProjectBoundaryErrorCodes.BoundaryChanged"/> when someone changed the boundary in between. A move does not change it.
     /// </summary>
     public required Guid Version { get; init; }
+
+    /// <summary>
+    /// Gets the own module of the boundary, or <see langword="null"/>. Without one, it counts in every variant.
+    /// </summary>
+    public required Guid? ModuleId { get; init; }
+
+    /// <summary>
+    /// Gets the version of the own module. An assignment sends it back; the server refuses it with <see cref="ProjectVariantErrorCodes.EntryModuleChanged"/>
+    /// when someone changed the module in between. No other change of the boundary needs it.
+    /// </summary>
+    public required Guid ModuleVersion { get; init; }
 }

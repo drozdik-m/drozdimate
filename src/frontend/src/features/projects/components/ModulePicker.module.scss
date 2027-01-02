@@ -1,0 +1,144 @@
+@use 'mixins' as *;
+
+.Positioner {
+  z-index: var(--z-popover);
+}
+
+.Popup {
+  @include brutal-surface(sm);
+
+  box-sizing: border-box;
+  inline-size: min(calc(var(--space-8) * 5), var(--available-width));
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
+  color: var(--color-text);
+  transition: opacity var(--duration-fast) var(--easing-standard);
+
+  &:focus-visible {
+    outline: none;
+  }
+
+  &[data-starting-style],
+  &[data-ending-style] {
+    opacity: 0;
+  }
+}
+
+.Search {
+  padding: var(--space-2);
+  border-block-end: var(--border-width) solid var(--color-border-subtle);
+
+  input {
+    @include focus-ring($offset: 0);
+
+    box-sizing: border-box;
+    inline-size: 100%;
+    min-block-size: var(--control-height-sm);
+    padding-inline: var(--space-2);
+    font: inherit;
+    color: inherit;
+    background-color: var(--color-surface);
+    border: var(--border-width) solid var(--color-border);
+    border-radius: var(--radius-sm);
+
+    &::placeholder {
+      color: var(--color-text-placeholder);
+      opacity: 1;
+    }
+
+    // Anything smaller makes iOS zoom in
+    @media (any-pointer: coarse) {
+      min-block-size: var(--touch-target);
+      font-size: var(--font-size-md);
+    }
+  }
+}
+
+.List {
+  max-block-size: min(calc(var(--space-8) * 5), calc(var(--available-height) - var(--space-8)));
+  padding-block: var(--space-1);
+  overflow-y: auto;
+}
+
+.Item {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-block-size: var(--control-height-sm);
+  padding: var(--space-1) var(--space-3);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  user-select: none;
+
+  @media (any-pointer: coarse) {
+    min-block-size: var(--touch-target);
+  }
+
+  // The highlighted option shows where the keyboard is
+  &[data-highlighted] {
+    background-color: var(--color-ghost-hover);
+    outline: var(--border-width) solid var(--color-focus);
+    outline-offset: calc(-1 * var(--border-width));
+  }
+
+  &[data-disabled] {
+    color: var(--color-text-muted);
+    cursor: not-allowed;
+  }
+
+  // "No module" and "New module…" stand apart from the modules
+  &[data-first-action] {
+    margin-block-start: var(--space-1);
+    border-block-start: var(--border-width) solid var(--color-border-subtle);
+  }
+
+  svg {
+    flex-shrink: 0;
+    inline-size: var(--space-3);
+    block-size: var(--space-3);
+  }
+}
+
+.Text {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.Note {
+  display: block;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+// As wide as a dot, so all texts line up
+.Space {
+  flex-shrink: 0;
+  inline-size: var(--space-3);
+}
+
+.Panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  align-items: start;
+  padding: var(--space-3);
+
+  p {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.Title {
+  font-weight: var(--font-weight-bold);
+}
+
+.NewName {
+  --inline-edit-height: var(--control-height-sm);
+
+  align-self: stretch;
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

@@ -18,4 +18,4 @@ export function shortText(text: string, maxLength = 60): string {
 export const partOf = (part: string, text: string) => `the ${part} of ${shortText(text)}`;
 
 /** Names an entry in a message */
-export const quote = (text: string) => `"${shortText(text)}"`;
+export const quote = (text: string) => `“${shortText(text)}”`;

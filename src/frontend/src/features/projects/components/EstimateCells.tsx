@@ -34,7 +34,7 @@ export interface EstimateActions {
 export interface EstimateCellsProps {
   item: WorkItem;
   /** What the leaves below a branch add up to; a leaf has none. Pass the same object while the numbers stay the same */
-  sums?: EffortSums;
+  sums?: EffortSums | 'unknown';
   /** The inputs are open, and this number had the focus first */
   openAt?: EstimateField;
   /** The item is not stored yet, so it cannot be estimated */
@@ -46,6 +46,8 @@ export interface EstimateCellsProps {
   /** Why the confirmed numbers cannot be stored, `undefined` once they can */
   onProblem: (message: string | undefined) => void;
   actions: EstimateActions;
+  /** Nothing in it can be reached, as while several items are being assigned */
+  inert?: boolean;
 }
 
 const inManHours = (text: string) => `${text} ${text === '1' ? 'man-hour' : 'man-hours'}`;
@@ -61,7 +63,7 @@ function expectedOf(texts: EstimateTexts): number | undefined {
  * One set of inputs for every width: a narrow list hides O, M and P, and shows them below the name while they are open (research R-10).
  * Closed cells are plain elements, because there can be a thousand rows (research R-17).
  */
-export function EstimateCells({ item, sums, openAt, locked = false, typed, actions, ...problem }: EstimateCellsProps) {
+export function EstimateCells({ item, sums, openAt, locked = false, typed, actions, inert, ...problem }: EstimateCellsProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   /** The number that had the focus when a key closed the inputs */
   const returnTo = useRef<EstimateField>(undefined);
@@ -87,8 +89,10 @@ export function EstimateCells({ item, sums, openAt, locked = false, typed, actio
   }, [isOpen]);
 
   return (
-    <div ref={rootRef} className={styles.Root} data-open={isOpen || undefined}>
-      {sums ? (
+    <div ref={rootRef} className={styles.Root} inert={inert} data-open={isOpen || undefined}>
+      {sums === 'unknown' ? (
+        <UnknownCells />
+      ) : sums ? (
         <BranchCells item={item} sums={sums} />
       ) : isOpen ? (
         <OpenCells
@@ -303,6 +307,28 @@ function OpenCells({ item, openAt, typed, problemId, onProblem, onReturnTo, acti
 }
 
 const estimateText = (estimate: ThreePointEstimate) => estimateFields.map((field) => effortText(estimate[field])).join(' / ');
+
+/** A branch has sums, but nobody knows yet which of its items count */
+function UnknownCells() {
+  return (
+    <>
+      <div className={styles.Numbers}>
+        {estimateFields.map((field) => (
+          <Cell key={field} column={field}>
+            <span className={styles.Sum}>
+              <None text="not known" />
+            </span>
+          </Cell>
+        ))}
+      </div>
+      <Cell column="expected">
+        <span className={styles.Sum}>
+          <None text="not known" />
+        </span>
+      </Cell>
+    </>
+  );
+}
 
 /** Grey sums that open no input. Missing and kept estimates have signs of their own, with a note */
 function BranchCells({ item: { name, estimate }, sums }: { item: WorkItem; sums: EffortSums }) {

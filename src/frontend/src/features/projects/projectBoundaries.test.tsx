@@ -73,7 +73,7 @@ async function start(items: readonly Boundary[] = [], { documents = [brief, oldN
   );
   const app = renderWithRouter(routeTree, { initialPath: path + hash });
   // With a gate, the page appears only when the router stops waiting for the loader, after one second
-  await screen.findByRole('heading', { level: 1, name: 'Shop' }, { timeout: 3000 });
+  await screen.findByRole('heading', { level: 1, name: 'Shop' });
   if (ready) {
     await screen.findByRole('button', { name: 'Constraints' });
   }
@@ -319,9 +319,9 @@ describe('User Story 1: listing boundaries', () => {
     await screen.findByRole('heading', { level: 2, name: 'Documents' });
     await goToSection('Boundaries');
     await screen.findByRole('button', { name: 'Undo delete (3)' });
-    await undo('"No import"');
-    await undo('"Texts supplied"');
-    await undo('"One currency"');
+    await undo('“No import”');
+    await undo('“Texts supplied”');
+    await undo('“One currency”');
 
     await waitFor(() => expect(fake.texts('assumption')).toEqual(['Texts supplied', 'One currency', 'No import']));
     await waitFor(() => expect(handleOf('One currency')).toHaveFocus());
@@ -459,7 +459,7 @@ describe('User Story 2: resolving assumptions', () => {
       await userEvent.keyboard('{Enter}');
       const next = names[index + 1];
       await waitFor(() => expect(next ? action(`Actions for ${next}`) : action('Add assumption')).toHaveFocus());
-      expect(await screen.findByText(`"${name}"`)).toBeInTheDocument();
+      expect(await screen.findByText(`“${name}”`)).toBeInTheDocument();
       await waitFor(() => expect(screen.getAllByText('Moved to Constraints')).toHaveLength(1));
     }
 
@@ -491,7 +491,7 @@ describe('User Story 2: resolving assumptions', () => {
     fake.fail('type', { status: 409, code: 'ProjectBusy' });
     await moveTo('One currency', 'Constraints');
 
-    expect(await screen.findByText('"One currency" was not moved')).toBeInTheDocument();
+    expect(await screen.findByText('“One currency” was not moved')).toBeInTheDocument();
     expect(shown('Assumptions')).toEqual(['Texts supplied', 'One currency', 'No import']);
     await waitFor(() => expect(screen.queryByText('Moved to Constraints')).not.toBeInTheDocument());
   });
@@ -518,7 +518,7 @@ describe('User Story 2: resolving assumptions', () => {
     fake.byOther.changeType('Two languages', 'exclusion');
     act(() => tree.root?.onMove({ id: fake.byText('No import').id, groupId: 'constraint', parentId: null, afterId: target }));
 
-    expect(await screen.findByText('"No import" was not moved')).toBeInTheDocument();
+    expect(await screen.findByText('“No import” was not moved')).toBeInTheDocument();
     await waitFor(() => expect(shown('Exclusions')).toEqual(['Two languages']));
     expect(shown('Assumptions')).toContain('No import');
   });
@@ -611,7 +611,7 @@ describe('User Story 3: details and source', () => {
     docs.byOther.remove('Brief');
     await choose('Two languages', /Brief/);
 
-    expect(await screen.findByText('The source of "Two languages" was not changed')).toBeInTheDocument();
+    expect(await screen.findByText('The source of “Two languages” was not changed')).toBeInTheDocument();
     expect(screen.getByText('The document no longer exists.')).toBeInTheDocument();
     expect(await source('Two languages')).toHaveTextContent('No source');
     await waitFor(() => expect(docs.state.reads.list).toBeGreaterThan(1));
@@ -633,7 +633,7 @@ describe('User Story 3: details and source', () => {
     await click('Delete EU hosting');
     await waitFor(() => expect(fake.actions()).toEqual(['remove']));
     docs.byOther.remove('Brief');
-    await undo('"EU hosting"');
+    await undo('“EU hosting”');
 
     expect(await screen.findByText('Its source document no longer exists.')).toBeInTheDocument();
     expect(fake.byText('EU hosting').sourceDocumentId).toBeNull();
@@ -687,7 +687,7 @@ describe('Duplicating', () => {
     await userEvent.keyboard('EU backups{Enter}');
 
     expect(shown()).toEqual(['EU hosting', 'EU backups', 'Two languages']);
-    expect(await screen.findByText('Duplicated "EU hosting"')).toBeInTheDocument();
+    expect(await screen.findByText('Duplicated “EU hosting”')).toBeInTheDocument();
     await waitFor(() => expect(fake.texts('constraint')).toEqual(['EU hosting', 'EU backups', 'Two languages']));
     expect(fake.byText('EU backups')).toMatchObject({ description: 'The law asks for it.\n\nAnd the client.', sourceDocumentId: brief.id });
   });
@@ -723,9 +723,9 @@ describe('Duplicating', () => {
     fake.fail('duplicate', { status: 400, code: 'BoundaryLimitReached' });
     await click('Duplicate Two languages');
 
-    expect(await screen.findByText('"Two languages" was not duplicated')).toBeInTheDocument();
+    expect(await screen.findByText('“Two languages” was not duplicated')).toBeInTheDocument();
     expect(screen.getByText('A project can have at most 500 boundaries.')).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText('Duplicated "Two languages"')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Duplicated “Two languages”')).not.toBeInTheDocument());
     expect(shown()).toEqual(['EU hosting', 'Two languages']);
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
   });
@@ -750,7 +750,7 @@ describe('Duplicating', () => {
     fake.byOther.remove('Two languages');
     await click('Duplicate Two languages');
 
-    expect(await screen.findByText('"Two languages" was not duplicated')).toBeInTheDocument();
+    expect(await screen.findByText('“Two languages” was not duplicated')).toBeInTheDocument();
     expect(screen.getByText('It no longer exists.')).toBeInTheDocument();
     await waitFor(() => expect(shown()).toEqual(['EU hosting']));
   });
@@ -801,7 +801,7 @@ describe('Duplicating', () => {
 
     await click('Duplicate EU hosting');
     expect(fake.actions()).not.toContain('duplicate');
-    expect(screen.queryByText('Duplicated "EU hosting"')).not.toBeInTheDocument();
+    expect(screen.queryByText('Duplicated “EU hosting”')).not.toBeInTheDocument();
   });
 });
 
@@ -853,7 +853,7 @@ describe('risks linked to boundaries (feature 012)', () => {
     const { fake } = await start(items, { risks });
     await click('Delete One currency');
     await waitFor(() => expect(fake.actions()).toEqual(['remove']));
-    await undo('"One currency"');
+    await undo('“One currency”');
     await waitFor(() => expect(fake.actions()).toEqual(['remove', 'restore']));
 
     const { id } = fake.byText('One currency');

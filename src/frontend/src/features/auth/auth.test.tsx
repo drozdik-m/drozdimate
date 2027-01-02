@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -26,7 +26,7 @@ describe('signed-in area', () => {
 
     renderWithRouter(routeTree, { initialPath: '/?tab=roles' });
 
-    await vi.waitFor(() => expect(navigateToSignIn).toHaveBeenCalled());
+    await waitFor(() => expect(navigateToSignIn).toHaveBeenCalled());
     expect(navigateToSignIn).toHaveBeenCalledExactlyOnceWith('/api/auth/login?returnUrl=%2F%3Ftab%3Droles');
     expect(screen.queryByRole('heading', { name: 'Projects' })).not.toBeInTheDocument();
   });
@@ -36,7 +36,7 @@ describe('signed-in area', () => {
 
     renderWithRouter(routeTree, { initialPath: '/' });
 
-    await vi.waitFor(() => expect(navigateToSignIn).toHaveBeenCalledExactlyOnceWith('/api/auth/login?returnUrl=%2F'));
+    await waitFor(() => expect(navigateToSignIn).toHaveBeenCalledExactlyOnceWith('/api/auth/login?returnUrl=%2F'));
   });
 
   it('shows the projects home page to a signed-in person, with their name in the header', async () => {
@@ -72,7 +72,7 @@ describe('signed-in area', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
 
-    await vi.waitFor(() => expect(navigateTo).toHaveBeenCalledWith('https://idp.test/logout?client_id=drozdimate-web'));
+    await waitFor(() => expect(navigateTo).toHaveBeenCalledWith('https://idp.test/logout?client_id=drozdimate-web'));
     expect(csrf).toBe('1');
   });
 

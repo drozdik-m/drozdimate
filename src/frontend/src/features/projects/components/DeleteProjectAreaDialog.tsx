@@ -56,7 +56,7 @@ export function DeleteProjectAreaDialog({
       }}
     >
       <AlertDialog.Popup tone="danger">
-        <AlertDialog.Title>Delete the area &quot;{areaName}&quot;?</AlertDialog.Title>
+        <AlertDialog.Title>Delete the area “{areaName}”?</AlertDialog.Title>
         <AlertDialog.Description>
           The area is deleted for every member of the project.
           {workItemCount === 1 && ' The work item in it is deleted too.'}

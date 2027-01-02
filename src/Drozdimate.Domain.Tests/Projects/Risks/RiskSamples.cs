@@ -2,6 +2,7 @@ using Drozdimate.Domain.Projects;
 using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Risks;
 using Drozdimate.Domain.Tests.Projects.Boundaries;
+using Drozdimate.Domain.Tests.Projects.Variants;
 using Drozdimate.Domain.Tests.Projects.WorkItems;
 
 namespace Drozdimate.Domain.Tests.Projects.Risks;
@@ -54,7 +55,7 @@ internal static class RiskSamples
         => Add(project, [.. Enumerable.Range(1, total - ListOf(project).Risks.Count()).Select(e => $"Filler {e}")]);
 
     /// <summary>
-    /// Gives a risk every value it can have: a rating, an impact in man-hours, a response with its note, a description, and links to a work item and a boundary.
+    /// Gives a risk every value it can have: a rating, an impact in man-hours, a response with its note, a description, links to a work item and a boundary, and a new module of its own.
     /// </summary>
     /// <param name="tree">The work items with their project.</param>
     /// <param name="text">The text of the risk.</param>
@@ -70,6 +71,8 @@ internal static class RiskSamples
         project.RespondToRisk(risk.Id, RiskResponse.Reduce, risk.ConcurrencyToken);
         project.NoteRiskResponse(risk.Id, RiskResponseNote.CreateOrThrow("How"), risk.ConcurrencyToken);
         project.LinkRiskToWorkItem(risk.Id, tree[itemName].Id, risk.ConcurrencyToken);
+        VariantSamples.AddModules(project, $"Module of {text}");
+        VariantSamples.AssignRisk(project, text, $"Module of {text}");
         return project.LinkRiskToBoundary(risk.Id, BoundarySamples.Find(project, boundaryText).Id, risk.ConcurrencyToken);
     }
 
@@ -135,13 +138,13 @@ internal static class RiskSamples
     public static ProjectRisk Find(Project project, string text) => ListOf(project).Risks.Single(e => e.Text.Value == text);
 
     /// <summary>
-    /// Gets everything a risk says, without its id, place and version.
+    /// Gets everything a risk says, without its id, place and versions.
     /// </summary>
     /// <param name="risk">The risk.</param>
     /// <returns>The values by the names of their properties.</returns>
     public static Dictionary<string, object?> ContentOf(ProjectRisk risk)
     {
-        string[] notContent = [nameof(ProjectRisk.Id), nameof(ProjectRisk.Position), nameof(ProjectRisk.ConcurrencyToken)];
+        string[] notContent = [nameof(ProjectRisk.Id), nameof(ProjectRisk.Position), nameof(ProjectRisk.ConcurrencyToken), nameof(ProjectRisk.ModuleConcurrencyToken)];
         return typeof(ProjectRisk).GetProperties().Where(e => !notContent.Contains(e.Name)).ToDictionary(e => e.Name, e => e.GetValue(risk));
     }
 

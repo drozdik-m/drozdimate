@@ -6,6 +6,7 @@ namespace Drozdimate.Business.Api.Projects.Export;
 /// <remarks>
 /// All numbers are exact and in man-hours, all shares in percent. The browser rounds them, picks the unit and decides which parts to show.
 /// Nothing here is sent back, so there are no versions.
+/// For a variant, every list and number has only its entries, apart from the areas and the modules it leaves out.
 /// </remarks>
 public class ProjectExportModel
 {
@@ -18,6 +19,16 @@ public class ProjectExportModel
     /// Gets the name of the project.
     /// </summary>
     public required string Name { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Gets the variant; <see langword="null"/> for all work.
+    /// </summary>
+    public required ExportVariantModel? Variant { get; init; }
+
+    /// <summary>
+    /// Gets the modules that the variant does not contain, in their order. All work leaves out none.
+    /// </summary>
+    public required IReadOnlyList<LeftOutModuleModel> LeftOutModules { get; init; } = [];
 
     /// <summary>
     /// Gets the warranty in percent.

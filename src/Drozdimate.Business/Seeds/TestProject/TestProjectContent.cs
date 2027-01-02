@@ -19,6 +19,17 @@ internal static class TestProjectContent
     public const string Name = "Test project";
 
     // Every kind of formatting the preview supports
+    private const string BackOfficeModule = """
+        Pages for the employees of the utility: search for a customer, check unusual readings and announce outages.
+        The search also finds names typed without accents, such as "Dvorakova" for Dvořáková.
+        """;
+
+    private const string MapServerRisk = "Because the map server is ten years old, it may refuse requests from the internet, which means we have to put a server of our own in front of it.";
+
+    private const string PhotoRetentionRisk = "Because nobody has said how long meter photos may be kept, we may have to delete old ones, which means another nightly job.";
+
+    private const string SpreadsheetRisk = "Because property managers send their spreadsheets in many different forms, the import may refuse a large part although the readings are correct, which means that customer care must answer the same questions again and again, that we have to add a step in which a manager says what each column contains, that this step has to be designed, translated into three languages and tested with real sheets, and that the managers who tried it in the first week and gave up have to be asked to try it once more.";
+
     private const string ProjectBrief = """
         # Customer portal for a regional water utility
 
@@ -529,7 +540,7 @@ internal static class TestProjectContent
             WorkItem = ["Integrations", "Payment gateway"],
             Boundary = "The payment gateway stays the same during the project.",
         },
-        new("Because the map server is ten years old, it may refuse requests from the internet, which means we have to put a server of our own in front of it.")
+        new(MapServerRisk)
         {
             Rating = RiskRating.Create(RiskLikelihood.Possible, RiskImpact.Minor),
             Response = RiskResponse.Avoid,
@@ -568,11 +579,11 @@ internal static class TestProjectContent
             ImpactMh = 0,
             Response = RiskResponse.Reduce,
         },
-        new("Because nobody has said how long meter photos may be kept, we may have to delete old ones, which means another nightly job.")
+        new(PhotoRetentionRisk)
         {
             ImpactMh = 40,
         },
-        new("Because property managers send their spreadsheets in many different forms, the import may refuse a large part although the readings are correct, which means that customer care must answer the same questions again and again, that we have to add a step in which a manager says what each column contains, that this step has to be designed, translated into three languages and tested with real sheets, and that the managers who tried it in the first week and gave up have to be asked to try it once more.")
+        new(SpreadsheetRisk)
         {
             Rating = RiskRating.Create(RiskLikelihood.Unlikely, RiskImpact.Moderate),
         },
@@ -581,6 +592,90 @@ internal static class TestProjectContent
             Rating = RiskRating.Create(RiskLikelihood.Rare, RiskImpact.Moderate),
             Response = RiskResponse.Accept,
         },
+    ];
+
+    /// <summary>
+    /// Gets the modules, in their order. What has them is among <see cref="Areas"/>, <see cref="Risks"/> and <see cref="Boundaries"/>.
+    /// </summary>
+    public static IReadOnlyList<SeedModule> Modules =>
+    [
+        new("Online payments", "Paying invoices by card, the result of a payment, a change of the payment method and the daily comparison with billing.")
+        {
+            WorkItems =
+            [
+                ["Integrations", "Payment gateway"],
+                ["Backend development", "Contracts", "Change of payment method"],
+                ["Frontend development", "Pages", "Payment result"],
+            ],
+            Boundaries = ["The payment gateway stays the same during the project."],
+        },
+        new("Back office for customer care", BackOfficeModule)
+        {
+            WorkItems =
+            [
+                ["Frontend development", "Back office for customer care"],
+                ["Architecture", "SSO"],
+            ],
+            Boundaries = ["Employees of the utility sign in with their company account, never with a password of the portal."],
+        },
+        new("Meter photos", "Adding a photo of the meter to a reading, and storing it.")
+        {
+            WorkItems =
+            [
+                ["Architecture", "Decision: how to store meter photos"],
+                ["Backend development", "Meter readings", "Accept a reading", "Store the meter photo"],
+            ],
+            Risks = [PhotoRetentionRisk],
+        },
+        new("Bulk readings for property managers", "Sending the readings of many meters at once in a spreadsheet.")
+        {
+            WorkItems =
+            [
+                ["UX and UI design", "User research", "Interviews with 3 property managers"],
+                ["Backend development", "Meter readings", "Bulk import for property managers"],
+            ],
+            Risks = [SpreadsheetRisk],
+            Boundaries = ["A direct connection to the software of property managers."],
+        },
+        new("Outage map and notices")
+        {
+            WorkItems =
+            [
+                ["Integrations", "Map server"],
+                ["Frontend development", "Pages", "Outage map"],
+                ["Frontend development", "Pages", "Outage detail"],
+                ["Backend development", "Notifications", "E-mail templates", "Planned outage"],
+            ],
+            Risks = [MapServerRisk],
+            Boundaries = ["The map server can answer requests from the internet."],
+        },
+        new("Shared access for household members", "Inviting other people of a household to an account by e-mail, and ending their access.")
+        {
+            WorkItems =
+            [
+                ["Backend development", "Accounts and sign-in", "Shared access for household members"],
+                ["Frontend development", "Pages", "Household members"],
+            ],
+        },
+        new("Moving house", "Ending a contract at the old address and starting one at the new address.")
+        {
+            WorkItems =
+            [
+                ["Backend development", "Contracts", "Moving house"],
+                ["Frontend development", "Pages", "Moving house"],
+            ],
+        },
+        new("Smart water meters that send their readings by radio network", "Receiving readings from meters that send them by themselves."),
+    ];
+
+    /// <summary>
+    /// Gets the variants, in their order.
+    /// </summary>
+    public static IReadOnlyList<SeedVariant> Variants { get; } =
+    [
+        new("Basic portal", ["Meter photos"]),
+        new("Portal with payments", ["Online payments", "Back office for customer care", "Meter photos", "Shared access for household members"]),
+        new("Complete portal", [.. Modules.Select(e => e.Name)]),
     ];
 
     private static SeedArea Analysis => new(

@@ -175,6 +175,21 @@ public sealed class DuplicateProjectBoundaryTests(ITestOutputHelper testOutputHe
         await scenario.AssertTextsAsync(BoundaryType.Constraint, "A", "A", "B");
     }
 
+    [Fact]
+    public async Task The_copy_has_the_own_module_with_a_version_of_its_own()
+    {
+        // Arrange
+        await using var scenario = await BoundaryScenario.CreateAsync(_data, BoundaryScenario.Of(BoundaryType.Exclusion, "A"), (project, _) => ProjectTestData.Assign(project, "M1", "A"));
+
+        // Act
+        var copy = await ReadAsync(await DuplicateAsync(scenario, "A"));
+
+        // Assert
+        Assert.Equal(scenario.Module("M1"), copy.ModuleId);
+        Assert.NotEqual(scenario["A"].ModuleConcurrencyToken, copy.ModuleVersion);
+        Assert.Equal(copy.ModuleVersion, (await scenario.ReadStoredAsync(copy.Id)).ModuleConcurrencyToken);
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _data.DisposeAsync();
 

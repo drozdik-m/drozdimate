@@ -1,5 +1,6 @@
 using System.Net.Mime;
 using Drozdimate.Business.Api.Projects.Risks;
+using Drozdimate.Business.Api.Projects.Variants;
 using Drozdimate.Business.Projects.Risks;
 using Drozdimate.Server.Authentication;
 using Drozdimate.Server.Idempotency;
@@ -319,4 +320,26 @@ public class ProjectRisksController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<RestoredProjectRiskModel> RestoreAsync(Guid projectId, RestoreProjectRiskRequest request, CancellationToken cancellationToken)
         => mediator.SendCommand<RestoreProjectRiskCommand, RestoredProjectRiskModel>(new RestoreProjectRiskCommand(projectId, CurrentUserId, IdempotencyKeyHeader.Read(Request), request), cancellationToken);
+
+    /// <summary>
+    /// Sets or removes the own module of a risk. A risk whose work item has a module follows that one and cannot have its own.
+    /// </summary>
+    /// <param name="projectId">The project id.</param>
+    /// <param name="riskId">The risk id.</param>
+    /// <param name="request">The module, or none, and the version of the module it replaces.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The risk, with the new version of its module.</returns>
+    [HttpPut("{riskId:guid}/module")]
+    [RequiresIdempotencyKey]
+    [EndpointName("AssignProjectRiskToModule")]
+    [EndpointSummary("Assign a risk to a module")]
+    [ProducesResponseType<ProjectRiskModel>(StatusCodes.Status200OK, MediaTypeNames.Application.Json)]
+    [ProducesResponseType<HttpValidationProblemDetails>(StatusCodes.Status400BadRequest, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
+    public Task<ProjectRiskModel> AssignAsync(Guid projectId, Guid riskId, AssignModuleRequest request, CancellationToken cancellationToken)
+        => mediator.SendCommand<AssignProjectRiskToModuleCommand, ProjectRiskModel>(new AssignProjectRiskToModuleCommand(projectId, riskId, CurrentUserId, IdempotencyKeyHeader.Read(Request), request), cancellationToken);
 }

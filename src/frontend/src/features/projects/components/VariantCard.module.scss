@@ -1,0 +1,159 @@
+@use 'mixins' as *;
+@use './rowStyles' as *;
+
+.Group {
+  display: contents;
+}
+
+// Each part takes one row of the line of cards, so the same module stands at the same height on all of them
+.Card {
+  @include brutal-surface(sm);
+  @include quiet-actions(var(--variant-card-control));
+
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-row: 1 / -1;
+  min-inline-size: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.Name {
+  --sortable-handle-size: var(--variant-card-control);
+  --inline-edit-height: var(--variant-card-control);
+
+  display: flex;
+  align-items: start;
+
+  // The grip stands at the edge of the card
+  margin-inline-start: calc(-1 * var(--space-2));
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.NameText,
+.GoneName {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.GoneName {
+  padding: var(--space-1) var(--space-2);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.Actions {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  justify-content: flex-end;
+  min-block-size: var(--variant-card-control);
+  padding-block-end: var(--space-2);
+  border-block-end: var(--border-width) solid var(--color-border);
+}
+
+.ShownFirst {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-end: auto;
+}
+
+.Saving {
+  display: inline-flex;
+  inline-size: var(--icon-size-sm);
+}
+
+.Shared {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  padding-block: var(--space-3) var(--space-1);
+  margin: 0;
+}
+
+// As wide as the checkboxes below it, but nothing to press
+.SharedIcon {
+  box-sizing: border-box;
+  flex-shrink: 0;
+  inline-size: var(--checkbox-size);
+  block-size: var(--checkbox-size);
+  padding: var(--space-1);
+  color: var(--color-text-muted);
+}
+
+.Module {
+  padding-block: var(--space-1);
+
+  // The name of the checkbox fills the card, so the efforts stand below each other
+  label {
+    font-size: var(--font-size-sm);
+  }
+
+  label > :last-child {
+    flex: 1;
+  }
+}
+
+.ModuleText {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.ModuleName {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.Effort {
+  white-space: nowrap;
+}
+
+.Totals {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+  padding-block-start: var(--space-3);
+  margin: 0;
+  margin-block-start: var(--space-2);
+  border-block-start: var(--border-width) solid var(--color-border);
+}
+
+.Total {
+  display: flex;
+  gap: var(--space-3);
+  justify-content: space-between;
+  padding-block: var(--space-1);
+
+  dd {
+    margin: 0;
+    font-weight: var(--font-weight-bold);
+    text-align: end;
+  }
+}
+
+.Range {
+  display: block;
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-muted);
+}
+
+.quiet,
+.Missing {
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-muted);
+}
+
+.Missing {
+  margin: 0;
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

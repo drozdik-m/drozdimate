@@ -6,7 +6,7 @@ import type { RiskLinkTarget, RiskRowActions } from './RiskRow';
 
 // Stories only: risks, what they can be linked to, and actions
 
-export const demoRisk = (id: string, risk: Partial<Risk> = {}): Risk => ({ ...riskRules.create(id, id, undefined), version: 'v1', ...risk });
+export const demoRisk = (id: string, risk: Partial<Risk> = {}): Risk => ({ ...riskRules.create(id, id, undefined, []), version: 'v1', ...risk });
 
 /** The expected effort of the project in the stories */
 export const demoEffort = 2529;
@@ -43,4 +43,5 @@ export const demoRiskActions: RiskRowActions = {
   onDiscard: fn(),
   onLoadLatest: fn(),
   onSaveAsNew: fn(),
+  onModule: fn(),
 };

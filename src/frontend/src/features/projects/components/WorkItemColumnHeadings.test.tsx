@@ -24,6 +24,15 @@ describe('WorkItemColumnHeadings', () => {
     ]);
   });
 
+  it('names the column of modules in a project with modules', async () => {
+    renderWithRouter(createRootRoute({ staticData: { breadcrumb: 'none' }, component: () => <WorkItemColumnHeadings projectId="p1" modules /> }));
+
+    const row = await screen.findByRole('row');
+    const headings = within(row).getAllByRole('columnheader', { hidden: true });
+    expect(headings).toHaveLength(7);
+    expect(headings[1]).toHaveTextContent('Module');
+  });
+
   it('explains a column, with the link of its own project', async () => {
     renderWithRouter(createRootRoute({ staticData: { breadcrumb: 'none' }, component: () => <WorkItemColumnHeadings projectId="p1" /> }));
 

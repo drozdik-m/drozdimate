@@ -62,4 +62,9 @@ public sealed class SummaryTodoKind(EnumerationName name) : StaticEnumeration<Su
     /// The project does not say what its price leaves out.
     /// </summary>
     public static readonly SummaryTodoKind AddExclusions = new(new EnumerationName("add-exclusions"));
+
+    /// <summary>
+    /// Modules have no description, which a client reads when a variant leaves them out.
+    /// </summary>
+    public static readonly SummaryTodoKind DescribeModules = new(new EnumerationName("describe-modules"));
 }

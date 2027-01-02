@@ -1,4 +1,4 @@
-import { Copy, Ellipsis, NotebookPen, Trash2 } from 'lucide-react';
+import { Blocks, Copy, Ellipsis, NotebookPen, Trash2 } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import type { z } from 'zod';
 import { Button, IconButton, type IconButtonProps } from '@/components/ui/Button';
@@ -12,7 +12,10 @@ import { toSingleLine } from '../schemas';
 import type { TextField, TextStatus } from '../textList/pendingTexts';
 import { partOf, shortText } from '../textList/shortText';
 import type { TextItem } from '../textList/textList';
+import { AssignTarget } from './AssignTarget';
 import { FailureActions, RowProblem, type FailureHandlers } from './FailureActions';
+import { ModuleChip, type RowModule } from './ModuleChip';
+import { OutsideMark } from './OutsideMark';
 import { RowSaving } from './RowSaving';
 import styles from './TextRow.module.scss';
 
@@ -32,6 +35,10 @@ export interface TextRowActions<Item extends TextItem = TextItem, Field extends 
   onDuplicate: (id: string) => void;
   onDelete: (id: string) => void;
   onSaveAsNew: (id: string) => void;
+  /** Opens the choice of a module, or the note of a followed one, beside this button. Only in a project with modules */
+  onModule?: (id: string, button: HTMLElement) => void;
+  /** The row was pressed while several entries are being assigned. The list knows the picked module */
+  onAssign?: (id: string) => void;
 }
 
 /** What is the same for all rows of one kind */
@@ -39,6 +46,10 @@ export interface TextRowKind<Field extends string> {
   /** One entry within a sentence, such as "boundary" */
   noun: string;
   plural: string;
+  /** What the text is called, "text" by default */
+  textWord?: string;
+  /** Off when an entry cannot be duplicated */
+  canDuplicate?: boolean;
   /** Checks a text and gives it back as it is stored */
   schema: z.ZodType<string, string>;
   /** What can hold text that is not stored after someone else deleted the entry */
@@ -56,8 +67,16 @@ export interface TextRowProps<Item extends TextItem, Field extends string> {
   detailsOpen: boolean;
   /** Places the columns */
   className: string;
+  /** Before the text, such as a color */
+  textStart?: ReactNode;
   /** More columns between the information icon and the actions */
   columns?: ReactNode;
+  /** The project has modules, so the menu of narrow lists offers the choice */
+  hasModules?: boolean;
+  /** Several entries are being assigned: the row is one button for that, instead of its controls. Only in a project with modules */
+  assigning?: boolean;
+  /** The name of the chosen variant when it does not contain the entry, which is then dimmed */
+  outsideOf?: string;
   /** An action before the others, where there is room for all of them */
   firstAction?: ReactNode;
   /** The same action for the menu of narrow lists */
@@ -75,6 +94,24 @@ export function RowAction(props: Omit<IconButtonProps, 'size' | 'className' | 'f
   return <IconButton variant="ghost" {...props} size="sm" className={styles.Action} focusableWhenDisabled />;
 }
 
+export interface TextRowModuleProps {
+  /** The id and the text of the entry */
+  id: string;
+  text: string;
+  /** `null` for none */
+  module: RowModule | null;
+  onModule: TextRowActions['onModule'];
+}
+
+/** The module of an entry, one of the `columns` of its row */
+export function TextRowModule({ id, text, module, onModule }: TextRowModuleProps) {
+  return (
+    <div className={cx(styles.Module, module === null && styles.noModule)}>
+      <ModuleChip entry={shortText(text)} module={module} onPress={(button) => onModule?.(id, button)} />
+    </div>
+  );
+}
+
 const normalizeText = (text: string) => toSingleLine(text).trim();
 
 /**
@@ -89,7 +126,11 @@ export function TextRow<Item extends TextItem, Field extends string>({
   textOpen = false,
   detailsOpen,
   className,
+  textStart,
   columns,
+  hasModules = false,
+  assigning = false,
+  outsideOf,
   firstAction,
   firstMenuItems,
   goneMessage = (status.textFailure ?? status.descriptionFailure)?.message,
@@ -100,8 +141,12 @@ export function TextRow<Item extends TextItem, Field extends string>({
   const [resumed] = useState(() => actions.resumeText(id));
   const [textEditing, setTextEditing] = useState(resumed !== undefined);
   const versionAtStart = useRef(resumed?.version ?? item.version);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const { textWord = 'text', canDuplicate = true } = kind;
   const name = shortText(text);
   const locked = status.isNew || status.isGone;
+  // The text is read by the button over the row, and nothing else can be reached
+  const inert = assigning || undefined;
 
   const validateText = (value: string) => kind.schema.safeParse(value).error?.issues[0]?.message;
 
@@ -115,18 +160,20 @@ export function TextRow<Item extends TextItem, Field extends string>({
 
   return (
     <SortableTree.Item id={id} label={name} disabled={locked} className={styles.Item}>
-      <div className={cx(styles.Row, className)} data-text-row={id}>
-        <div className={styles.Handle} data-part="handle">
+      <div className={cx(styles.Row, assigning && styles.assigning, className)} data-text-row={id} data-outside={outsideOf !== undefined || undefined}>
+        {assigning && !status.isGone && <AssignTarget entry={name} onPress={() => actions.onAssign?.(id)} />}
+        <div className={styles.Handle} data-part="handle" inert={inert}>
           <SortableTree.Handle />
         </div>
-        <div className={styles.Text} data-part="text">
+        <div className={styles.Text} data-part="text" inert={inert}>
+          {textStart && <span className={styles.TextStart}>{textStart}</span>}
           {status.isGone ? (
             // Plain text, which can be selected and copied
             <p className={styles.GoneText}>{text}</p>
           ) : (
             <InlineEdit
               value={text}
-              label={`Text of ${name}`}
+              label={`${textWord.charAt(0).toUpperCase()}${textWord.slice(1)} of ${name}`}
               wrap
               editing={textOpen || textEditing}
               onEditingChange={changeEditing}
@@ -139,20 +186,25 @@ export function TextRow<Item extends TextItem, Field extends string>({
               invalid={status.textFailure !== undefined}
             />
           )}
+          {outsideOf !== undefined && <OutsideMark variant={outsideOf} />}
         </div>
         {/* These spaces stay reserved, so a text never breaks differently while it is being stored */}
         <span className={styles.Saving}>{status.isSaving && <RowSaving />}</span>
-        <span className={styles.Info}>
+        <span className={styles.Info} inert={inert}>
           {description !== '' && !status.isGone && (
             <Popover label={`Description of ${name}`} trigger={<InfoTrigger label={`Show the description of ${name}`} />}>
               {description}
             </Popover>
           )}
         </span>
-        {!status.isGone && columns}
+        {!status.isGone && (
+          <div className={styles.Columns} inert={inert}>
+            {columns}
+          </div>
+        )}
 
         {!status.isGone && (
-          <div className={styles.Actions}>
+          <div className={styles.Actions} inert={inert}>
             <div className={styles.Wide}>
               {firstAction}
               <RowAction
@@ -163,7 +215,9 @@ export function TextRow<Item extends TextItem, Field extends string>({
                 disabled={locked}
                 onClick={() => actions.onDetails(id)}
               />
-              <RowAction label={`Duplicate ${name}`} icon={<Copy />} disabled={locked || status.isDuplicating} onClick={() => actions.onDuplicate(id)} />
+              {canDuplicate && (
+                <RowAction label={`Duplicate ${name}`} icon={<Copy />} disabled={locked || status.isDuplicating} onClick={() => actions.onDuplicate(id)} />
+              )}
               <RowAction
                 label={`Delete ${name}`}
                 icon={<Trash2 />}
@@ -173,15 +227,30 @@ export function TextRow<Item extends TextItem, Field extends string>({
                 onClick={() => actions.onDelete(id)}
               />
             </div>
-            <div className={styles.Narrow} data-part="menu">
+            <div ref={menuRef} className={styles.Narrow} data-part="menu">
               <Menu actionsMoveFocus trigger={<RowAction label={`Actions for ${name}`} icon={<Ellipsis />} disabled={locked} />}>
                 {firstMenuItems}
+                {hasModules && (
+                  <MenuItem
+                    icon={<Blocks />}
+                    onSelect={() => {
+                      const button = menuRef.current?.querySelector('button');
+                      if (button) {
+                        actions.onModule?.(id, button);
+                      }
+                    }}
+                  >
+                    Module
+                  </MenuItem>
+                )}
                 <MenuItem icon={<NotebookPen />} onSelect={() => actions.onDetails(id)}>
                   Details
                 </MenuItem>
-                <MenuItem icon={<Copy />} disabled={status.isDuplicating} onSelect={() => actions.onDuplicate(id)}>
-                  Duplicate
-                </MenuItem>
+                {canDuplicate && (
+                  <MenuItem icon={<Copy />} disabled={status.isDuplicating} onSelect={() => actions.onDuplicate(id)}>
+                    Duplicate
+                  </MenuItem>
+                )}
                 <MenuItem icon={<Trash2 />} danger onSelect={() => actions.onDelete(id)}>
                   Delete
                 </MenuItem>
@@ -207,7 +276,7 @@ export function TextRow<Item extends TextItem, Field extends string>({
       {!status.isGone && status.textFailure && !status.uncertain && (
         <FailureActions
           id={id}
-          what={partOf('text', text)}
+          what={partOf(textWord, text)}
           field="text"
           failure={status.textFailure}
           canRetry={validateText(text) === undefined}

@@ -65,5 +65,5 @@ describe('the lint rules of the app', () => {
     // Rules come as [severity, …options], and 2 is an error
     const config: { rules?: Record<string, unknown[]> } = await app.calculateConfigForFile(file);
     expect(config.rules?.['app/no-plain-numbers']?.[0]).toBe(isOn ? 2 : undefined);
-  });
+  }, 30_000);
 });

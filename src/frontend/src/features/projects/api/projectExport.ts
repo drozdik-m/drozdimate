@@ -86,6 +86,10 @@ export interface ProjectExport {
   /** ISO 8601, by the clock of the server */
   exportedAt: string;
   name: string;
+  /** `null` for all work. Then everything is in here, and no module is left out */
+  variant: { id: string; name: string } | null;
+  /** In their order */
+  leftOutModules: readonly { name: string; description: string }[];
   warranty: number;
   rangeConfidence: number;
   leafCount: number;
@@ -141,6 +145,7 @@ const todoKinds: Readonly<Record<Schemas['SummaryTodoKindModel'], SummaryTodoKin
   'confirm-assumptions': 'confirmAssumptions',
   'check-outdated-sources': 'checkOutdatedSources',
   'add-exclusions': 'addExclusions',
+  'describe-modules': 'describeModules',
 };
 
 const numberOrNull = (value: number | string | null): number | null => (value === null ? null : Number(value));
@@ -175,6 +180,8 @@ export function toProjectExport(model: Schemas['ProjectExportModel']): ProjectEx
   return {
     exportedAt: model.exportedAt,
     name: model.name,
+    variant: model.variant,
+    leftOutModules: model.leftOutModules,
     warranty: Number(model.warranty),
     rangeConfidence: Number(model.rangeConfidence),
     leafCount: Number(model.leafCount),
@@ -240,16 +247,16 @@ export function toProjectExport(model: Schemas['ProjectExportModel']): ProjectEx
 }
 
 /**
- * `GET /api/projects/{id}/export`: everything an export can contain, at one moment. The contents of documents can be large, so they come only on request.
+ * `GET /api/projects/{id}/export`: everything an export of a variant can contain, or of all work for `null`, at one moment. The contents of documents can be large, so they come only on request.
  * A report must not change while someone reads or prints it, so nothing loads the answer again by itself. It is forgotten with the page
  * that shows it, so every export starts with what is stored then (017 R-09).
  */
-export const projectExportQuery = (projectId: string, withDocuments: boolean) =>
+export const projectExportQuery = (projectId: string, variantId: string | null, withDocuments: boolean) =>
   queryOptions({
-    queryKey: projectKeys.export(projectId, withDocuments),
+    queryKey: projectKeys.export(projectId, variantId, withDocuments),
     queryFn: async ({ signal }): Promise<ProjectExport> => {
       const { data, response } = await api.GET('/api/projects/{id}/export', {
-        params: { path: { id: projectId }, query: { documents: withDocuments } },
+        params: { path: { id: projectId }, query: { documents: withDocuments, ...(variantId !== null && { variantId }) } },
         signal,
       });
       if (!data) {

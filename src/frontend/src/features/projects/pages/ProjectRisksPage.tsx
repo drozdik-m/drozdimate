@@ -6,8 +6,11 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { SectionBoundary } from '@/components/ui/SectionBoundary';
 import { SortableTree } from '@/components/ui/SortableTree';
 import { projectKeys, projectRisksQuery, type Risk } from '../api';
+import { presentRows } from '../changes/presentRows';
 import { useQueueState } from '../changes/useQueueState';
+import { AssignSeveralArea, AssignSeveralButton } from '../components/AssignSeveral';
 import { EffortSummary } from '../components/EffortSummary';
+import { ModulePicker } from '../components/ModulePicker';
 import { NewRiskRow } from '../components/NewRiskRow';
 import { ProjectGoneNotice } from '../components/ProjectGoneNotice';
 import { RiskDetailsPanel } from '../components/RiskDetailsPanel';
@@ -15,6 +18,7 @@ import { RiskRow, type RiskRowActions } from '../components/RiskRow';
 import { RiskRows } from '../components/RiskRows';
 import { RiskReserveSummary } from '../components/RiskReserveSummary';
 import { UndoDeleteMenu } from '../components/UndoDeleteMenu';
+import { VariantSwitch } from '../components/VariantSwitch';
 import { TotalNote } from '../estimation/notes';
 import { useFocusHeading } from '../hooks/useFocusHeading';
 import { useRevealFromHash } from '../hooks/useRevealFromHash';
@@ -27,8 +31,16 @@ import { useRiskLinks } from '../risks/useRiskLinks';
 import { projectSections } from '../sections';
 import { draggableGroup } from '../textList/draggableGroup';
 import { statusOf } from '../textList/pendingTexts';
+import { shortText } from '../textList/shortText';
 import { useTextListPage } from '../textList/useTextListPage';
+import { moduleOfRisk, modulesOfWorkItems } from '../variants/entryModules';
+import { useAssigning } from '../variants/useAssigning';
+import { useChosenVariant, type ChosenVariant } from '../variants/useChosenVariant';
+import { withItemKeys } from '../variants/useProjectLists';
+import { contentOf } from '../variants/variantContent';
 import { expectedEffortOf, useProjectEffort } from '../workItems/useProjectEffort';
+import { useWorkItemsView } from '../workItems/useWorkItemsView';
+import { useWorkItemQueue } from '../workItems/workItemsContext';
 import styles from './ProjectRisksPage.module.scss';
 
 export interface ProjectRisksPageProps {
@@ -39,6 +51,7 @@ export interface ProjectRisksPageProps {
 export function ProjectRisksPage({ projectId }: ProjectRisksPageProps) {
   const queryClient = useQueryClient();
   const headingRef = useFocusHeading();
+  const { chosen, switchProps } = useChosenVariant(projectId);
 
   return (
     <section className={styles.Root} aria-labelledby="risks-heading">
@@ -48,8 +61,9 @@ export function ProjectRisksPage({ projectId }: ProjectRisksPageProps) {
         </h2>
         <UndoMenu />
       </div>
+      {switchProps && <VariantSwitch {...switchProps} />}
       <SectionBoundary message="The risks could not be shown." onRetry={() => void queryClient.resetQueries({ queryKey: projectKeys.risks(projectId) })}>
-        <RisksEditor key={projectId} projectId={projectId} />
+        <RisksEditor key={projectId} projectId={projectId} chosen={chosen} />
       </SectionBoundary>
     </section>
   );
@@ -70,7 +84,7 @@ const listId = 'risks';
 const listLabel = projectSections.risks.text;
 const detailFields = ['impactMh', 'responseNote', 'description'] as const;
 
-function RisksEditor({ projectId }: ProjectRisksPageProps) {
+function RisksEditor({ projectId, chosen }: ProjectRisksPageProps & { chosen: ChosenVariant }) {
   const queue = useRiskQueue();
   // The route loader fetched them, so this never suspends on the first render
   const { data: storedItems } = useSuspenseQuery(projectRisksQuery(projectId));
@@ -80,13 +94,47 @@ function RisksEditor({ projectId }: ProjectRisksPageProps) {
   const links = useRiskLinks(projectId, items);
   useRevealFromHash('risk-', queue);
 
-  const projectEffort = useProjectEffort(projectId);
+  const { variant } = chosen;
+  const projectEffort = useProjectEffort(projectId, chosen);
   const expectedEffort = expectedEffortOf(projectEffort);
   // Rows of risks that someone else deleted only hold typed text
-  const present = useMemo(() => items.filter((risk) => !statusOf(statuses, risk.id).isGone), [items, statuses]);
+  const present = useMemo(() => presentRows({ items, statuses }), [items, statuses]);
+  const workItemQueue = useWorkItemQueue();
+  const { view: workItemsView } = useWorkItemsView(projectId);
+  const workItems = useMemo(() => workItemsView && presentRows(workItemsView), [workItemsView]);
+  // Which ones the variant has follows from their work items. Until those are there, no risk is dimmed and there is no reserve
+  const counted = useMemo(
+    () =>
+      variant && workItems
+        ? contentOf(variant.moduleIds, { workItems, risks: withItemKeys(present, workItemQueue), boundaries: [] }).risks
+        : present,
+    [variant, workItems, present, workItemQueue],
+  );
+  const countedKeys = useMemo(() => new Set(counted.map(({ id }) => id)), [counted]);
+
+  // The module of a linked risk follows from its work item, so there are none until the work items are known
+  const itemNames = useMemo(() => new Map(workItems?.map(({ id, name }) => [id, name])), [workItems]);
+  const modulesByRisk = useMemo(() => {
+    const ofWorkItems = workItems && modulesOfWorkItems(workItems);
+    return ofWorkItems && new Map(withItemKeys(items, workItemQueue).map((risk) => [risk.id, moduleOfRisk(risk, ofWorkItems)]));
+  }, [items, workItems, workItemQueue]);
+  const ownModuleIds = useMemo(() => storedItems.map(({ moduleId }) => moduleId), [storedItems]);
+  const { hasModules, rowModuleOf, openPicker, pickerProps, several } = useAssigning({
+    projectId,
+    queue,
+    entryOf: (key) => {
+      const risk = items.find(({ id }) => id === key);
+      return risk && { name: shortText(risk.text), module: modulesByRisk?.get(key) };
+    },
+    nameOfWorkItem: (key) => itemNames.get(key),
+    ownModuleIds,
+    ready: modulesByRisk !== undefined,
+    canAssign: list.count > 0 && !isProjectGone,
+    onStartSeveral: list.closeInputs,
+  });
 
   const groups = useMemo(() => [draggableGroup({ id: listId, label: listLabel }, items, statuses)], [items, statuses]);
-  const actions = useStableActions<RiskRowActions>(list.handlers);
+  const actions = useStableActions<RiskRowActions>({ ...list.handlers, onModule: openPicker, onAssign: several.press });
 
   const addButton = (
     <Button size="sm" variant="secondary" iconStart={<Plus />} data-part="add" onClick={() => list.startAdding(undefined)}>
@@ -97,7 +145,7 @@ function RisksEditor({ projectId }: ProjectRisksPageProps) {
   const renderRow = (risk: Risk) => {
     const key = risk.id;
     const status = statusOf(statuses, key);
-    const isOpen = list.isDetailsOpen(key);
+    const isOpen = !several.active && list.isDetailsOpen(key);
     return (
       <RiskRow
         key={key}
@@ -106,10 +154,13 @@ function RisksEditor({ projectId }: ProjectRisksPageProps) {
         effort={effortOfRisk(risk, expectedEffort).expected}
         workItem={links.targetOf('workItem', risk.workItemId)}
         boundary={links.targetOf('boundary', risk.boundaryId)}
+        module={hasModules ? rowModuleOf(modulesByRisk?.get(key)) : undefined}
+        assigning={several.active}
         status={status}
         actions={actions}
         textOpen={list.openTextKey === key}
         detailsOpen={isOpen}
+        outsideOf={variant && !status.isGone && !countedKeys.has(key) ? variant.name : undefined}
       >
         {isOpen && (
           <RiskDetailsPanel
@@ -138,7 +189,8 @@ function RisksEditor({ projectId }: ProjectRisksPageProps) {
   return (
     <>
       {isProjectGone && <ProjectGoneNotice />}
-      {present.length > 0 && (
+      {/* While the variant is not known, the switch says why there are no totals */}
+      {present.length > 0 && variant !== undefined && (
         <div className={styles.Summary}>
           {projectEffort.state === 'loaded' && projectEffort.total.leafCount > 0 && (
             <EffortSummary
@@ -146,11 +198,13 @@ function RisksEditor({ projectId }: ProjectRisksPageProps) {
               kind="project"
               name="the project"
               confidence={projectEffort.settings.rangeConfidence}
-              note={<TotalNote of="project" projectId={projectId} settings={projectEffort.settings} />}
+              variantName={variant?.name}
+              note={<TotalNote of="project" variantName={variant?.name} projectId={projectId} settings={projectEffort.settings} />}
             />
           )}
           <RiskReserveSummary
-            reserve={projectEffort.state === 'loaded' ? { state: 'loaded', ...reserveOf(present, expectedEffort ?? null) } : projectEffort}
+            reserve={projectEffort.state === 'loaded' ? { state: 'loaded', ...reserveOf(counted, expectedEffort ?? null) } : projectEffort}
+            variantName={variant?.name}
             note={reserveNote(projectId)}
           />
         </div>
@@ -158,29 +212,37 @@ function RisksEditor({ projectId }: ProjectRisksPageProps) {
       <div ref={list.listRef}>
         <div className={styles.Intro}>
           <p>What may happen during the project and would cost extra effort.</p>
-          {(items.length > 0 || adding) && addButton}
+          {(items.length > 0 || adding) && !several.active && (
+            <div className={styles.Actions}>
+              {several.canStart && <AssignSeveralButton {...several.buttonProps} />}
+              {addButton}
+            </div>
+          )}
         </div>
         {items.length === 0 && !adding && (
           <EmptyState title="No risks yet" level={3} action={addButton}>
             A risk is something that may or may not happen. Ask yourself: the project went badly, so what was the reason?
           </EmptyState>
         )}
-        <RiskRows groups={groups} disabled={isProjectGone} onDraggingChange={list.holdView} onMove={({ id, afterId }) => queue.move(id, undefined, afterId)}>
-          <SortableTree.Group
-            id={listId}
-            label={listLabel}
-            heading={null}
-            footer={
-              adding && (
-                <div data-new-text-row="">
-                  <NewRiskRow key={adding.key} count={list.count} {...list.newRowProps(adding)} />
-                </div>
-              )
-            }
-          >
-            {items.length > 0 && items.map(renderRow)}
-          </SortableTree.Group>
-        </RiskRows>
+        <AssignSeveralArea {...several}>
+          <RiskRows modules={hasModules} groups={groups} disabled={isProjectGone} onDraggingChange={list.holdView} onMove={({ id, afterId }) => queue.move(id, undefined, afterId)}>
+            <SortableTree.Group
+              id={listId}
+              label={listLabel}
+              heading={null}
+              footer={
+                adding && (
+                  <div data-new-text-row="">
+                    <NewRiskRow key={adding.key} count={list.count} {...list.newRowProps(adding)} />
+                  </div>
+                )
+              }
+            >
+              {items.length > 0 && items.map(renderRow)}
+            </SortableTree.Group>
+          </RiskRows>
+        </AssignSeveralArea>
+        {hasModules && <ModulePicker {...pickerProps} />}
       </div>
     </>
   );

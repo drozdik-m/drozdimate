@@ -191,6 +191,48 @@ public sealed class RenameProjectTests(ITestOutputHelper testOutputHelper) : IAs
         Assert.Equal("Shared garden", (await ProjectTestData.FindProjectAsync(firstApp, project.Id))?.Name.Value);
     }
 
+    [Fact]
+    public async Task A_rename_survives_another_change_of_the_project_at_the_same_moment()
+    {
+        // Arrange: both changes write the row of the project, but only one of them its name
+        var me = await _data.CreateUserAsync();
+        await using var app = _data.AppFor(me);
+        var project = await ProjectTestData.CreateProjectAsync(app, "Garden", me);
+        await using var appWithRace = RaceInterceptor.AppWithRace(
+            testOutputHelper,
+            me,
+            () => ProjectTestData.ClientOf(app).PutAsJsonAsync(
+                $"/api/projects/{project.Id}/warranty",
+                new { warranty = 35, version = project.WarrantyConcurrencyToken },
+                TestContext.Current.CancellationToken));
+
+        // Act
+        var response = await PutAsync(appWithRace, project.Id, "Garden 2027", project.ConcurrencyToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var stored = await ProjectTestData.FindProjectAsync(app, project.Id);
+        Assert.Equal(("Garden 2027", 35), (stored?.Name.Value, stored?.Warranty.Value));
+    }
+
+    [Fact]
+    public async Task Of_two_people_renaming_at_once_one_gets_409()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = _data.AppFor(me);
+        var project = await ProjectTestData.CreateProjectAsync(app, "Garden", me);
+        await using var appWithRace = RaceInterceptor.AppWithRace(testOutputHelper, me, () => PutAsync(app, project.Id, "Theirs", project.ConcurrencyToken));
+
+        // Act
+        var response = await PutAsync(appWithRace, project.Id, "Mine", project.ConcurrencyToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(ProjectErrorCodes.Changed, (await ProjectTestData.ReadProblemAsync(response)).Code);
+        Assert.Equal("Theirs", (await ProjectTestData.FindProjectAsync(app, project.Id))?.Name.Value);
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _data.DisposeAsync();
 

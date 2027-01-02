@@ -13,6 +13,7 @@ export type ExportPartId =
   | 'risk-list'
   | 'boundaries'
   | 'boundary-details'
+  | 'left-out-modules'
   | 'documents';
 
 export interface ExportPart {
@@ -105,23 +106,46 @@ export const exportGroups: readonly ExportGroup[] = [
 
 export const exportParts: readonly ExportPart[] = exportGroups.flatMap(({ parts }) => parts);
 
+/** The parts to choose from in a project with a variant. Boundaries has one more detail there (018 FR-028) */
+export const exportGroupsWithVariants: readonly ExportGroup[] = exportGroups.map((group) => ({
+  ...group,
+  parts: group.parts.flatMap((part): ExportPart[] =>
+    part.id === 'boundary-details'
+      ? [
+          part,
+          {
+            id: 'left-out-modules',
+            name: 'Modules not included',
+            description: 'Adds the modules that this variant leaves out to the exclusions, with their descriptions.',
+            detailOf: 'boundaries',
+            isForClient: true,
+          },
+        ]
+      : [part],
+  ),
+}));
+
+/** Every part there is, whether it is offered or not */
+export const allExportParts: readonly ExportPart[] = exportGroupsWithVariants.flatMap(({ parts }) => parts);
+
 /** A choice of parts that people send often */
 export type ExportPresetId = 'developer' | 'client';
 
+/** They also tick the detail that only a project with a variant offers */
 export const presetParts: Readonly<Record<ExportPresetId, ReadonlySet<ExportPartId>>> = {
-  developer: new Set(exportParts.map(({ id }) => id)),
-  client: new Set(exportParts.filter(({ isForClient }) => isForClient).map(({ id }) => id)),
+  developer: new Set(allExportParts.map(({ id }) => id)),
+  client: new Set(allExportParts.filter(({ isForClient }) => isForClient).map(({ id }) => id)),
 };
 
 /** The parts of an address, such as "final-numbers,boundaries". Unknown ones and details without their part are left out */
 export function partsFromText(text: string): Set<ExportPartId> {
   const named = new Set(text.split(','));
-  return new Set(exportParts.filter(({ id, detailOf }) => named.has(id) && (detailOf === undefined || named.has(detailOf))).map(({ id }) => id));
+  return new Set(allExportParts.filter(({ id, detailOf }) => named.has(id) && (detailOf === undefined || named.has(detailOf))).map(({ id }) => id));
 }
 
 /** The same the other way round, always in the order of the export */
 export const partsToText = (parts: ReadonlySet<ExportPartId>): string =>
-  exportParts
+  allExportParts
     .map(({ id }) => id)
     .filter((id) => parts.has(id))
     .join(',');

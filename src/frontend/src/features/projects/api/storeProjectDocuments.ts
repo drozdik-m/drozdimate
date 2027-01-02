@@ -35,7 +35,7 @@ export async function storeProjectDocument(
   } else {
     // A new document is the last one. It also changes the version of the list, which only the list itself tells
     if (list) {
-      queryClient.setQueryData<ProjectDocuments>(listKey, { ...list, items: [...list.items, item] });
+      queryClient.setQueryData<ProjectDocuments>(listKey, { version: undefined, items: [...list.items, item] });
     }
     void queryClient.invalidateQueries({ queryKey: listKey });
   }

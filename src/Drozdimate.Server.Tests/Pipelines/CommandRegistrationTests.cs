@@ -2,6 +2,7 @@ using System.Reflection;
 using Drozdimate.Business;
 using Drozdimate.Business.Idempotency;
 using Drozdimate.Business.Pipelines;
+using Drozdimate.Business.Projects;
 using Drozdimate.Domain.Users;
 using Drozdimate.Infrastructure;
 using MartinDrozdik.DDD.Mediator.Commands;
@@ -60,6 +61,24 @@ public class CommandRegistrationTests
         Assert.Empty(StepsByCommand.Keys.Where(e => withKey.Contains(e.Name) && !e.IsAssignableTo(typeof(IIdempotentCommand))).Select(e => e.Name));
         Assert.Empty(withKey.Intersect(notIdempotent));
         Assert.Empty(withKey.Intersect(notRetried));
+    }
+
+    [Fact]
+    public void Every_change_of_a_project_starts_over_after_a_lost_race_and_explains_the_last_one()
+    {
+        // Arrange: a new project has nobody to race against
+        var changes = StepsByCommand
+            .Where(e => e.Key.Namespace?.StartsWith(typeof(RenameProjectCommand).Namespace!, StringComparison.Ordinal) == true && e.Key != typeof(CreateProjectCommand))
+            .ToList();
+
+        // Act
+        var unprotected = changes
+            .Where(e => !e.Value.Contains(typeof(ExceptionTranslationPipeline<>)) || !e.Value.Contains(typeof(RetryPipeline<>)))
+            .Select(e => e.Key.Name);
+
+        // Assert
+        Assert.NotEmpty(changes);
+        Assert.Empty(unprotected);
     }
 
     [Fact]

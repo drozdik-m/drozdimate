@@ -23,6 +23,19 @@
   }
 }
 
+// The same with the module after the text. On touch screens its column has no width, and it stands on the line `below`
+.withModules {
+  @include container-up(md) {
+    grid-template-areas:
+      'handle text saving info module level effort response actions'
+      'handle below below below below below below below below'
+      'handle links links links links links links links links';
+    grid-template-columns:
+      var(--sortable-handle-size) minmax(0, 1fr) var(--icon-size-sm) var(--text-row-control) var(--text-row-module-width)
+      calc(var(--space-8) * 1.5) calc(var(--space-8) * 1.75) calc(var(--space-8) * 1.25) var(--text-row-actions-width);
+  }
+}
+
 .Values {
   display: flex;
   flex-wrap: wrap;

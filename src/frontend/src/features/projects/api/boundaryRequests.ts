@@ -12,6 +12,7 @@ export type DescribeBoundaryBody = components['schemas']['DescribeProjectBoundar
 export type SetBoundarySourceBody = components['schemas']['SetProjectBoundarySourceRequest'];
 export type MoveBoundaryBody = components['schemas']['MoveProjectBoundaryRequest'];
 export type ChangeBoundaryTypeBody = components['schemas']['ChangeProjectBoundaryTypeRequest'];
+export type AssignBoundaryBody = components['schemas']['AssignModuleRequest'];
 export type RestoreBoundaryBody = components['schemas']['RestoreProjectBoundaryRequest'];
 
 /** What an undo of a delete answered with */
@@ -19,6 +20,8 @@ export interface RestoredBoundary {
   boundary: Boundary;
   /** Its source no longer exists, so it came back without it */
   sourceRemoved: boolean;
+  /** Its own module no longer exists */
+  moduleRemoved: boolean;
 }
 
 const pathOf = (projectId: string, key: string, boundaryId: string) => ({ path: { projectId, boundaryId }, header: idempotencyHeader(key) });
@@ -57,6 +60,11 @@ export async function sendChangeType(projectId: string, key: string, boundaryId:
   bodyOf(await api.PUT('/api/projects/{projectId}/boundaries/{boundaryId}/type', { params: pathOf(projectId, key, boundaryId), body }));
 }
 
+/** `PUT …/boundaries/{boundaryId}/module`: the own module, or none */
+export async function sendAssignBoundary(projectId: string, key: string, boundaryId: string, body: AssignBoundaryBody): Promise<Boundary> {
+  return toBoundary(bodyOf(await api.PUT('/api/projects/{projectId}/boundaries/{boundaryId}/module', { params: pathOf(projectId, key, boundaryId), body })));
+}
+
 /** `POST …/boundaries/{boundaryId}/duplicate`: answers with the copy, which follows the original */
 export async function sendDuplicateBoundary(projectId: string, key: string, boundaryId: string): Promise<Boundary> {
   const result = await api.POST('/api/projects/{projectId}/boundaries/{boundaryId}/duplicate', { params: pathOf(projectId, key, boundaryId) });
@@ -71,6 +79,6 @@ export async function sendDeleteBoundary(projectId: string, key: string, boundar
 /** `POST …/boundaries/restore`: undoes a delete. The boundary comes back with a new id */
 export async function sendRestoreBoundary(projectId: string, key: string, body: RestoreBoundaryBody): Promise<RestoredBoundary> {
   const result = await api.POST('/api/projects/{projectId}/boundaries/restore', { params: { path: { projectId }, header: idempotencyHeader(key) }, body });
-  const { boundary, sourceRemoved } = bodyOf(result);
-  return { boundary: toBoundary(boundary), sourceRemoved };
+  const { boundary, ...removed } = bodyOf(result);
+  return { boundary: toBoundary(boundary), ...removed };
 }

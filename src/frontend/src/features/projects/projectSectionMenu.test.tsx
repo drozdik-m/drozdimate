@@ -54,7 +54,7 @@ describe('the sections', () => {
           within(await menu())
             .getAllByRole('link')
             .map((entry) => entry.textContent),
-        ).toEqual(['Summary', 'Documents', 'Boundaries', 'Areas', 'Work items', 'Risks', 'Export', 'Settings']),
+        ).toEqual(['Summary', 'Documents', 'Boundaries', 'Areas', 'Work items', 'Risks', 'Variants', 'Export', 'Settings']),
       // The first page of this file also loads the app, which takes longer on a busy computer
       { timeout: 4000 },
     );
@@ -69,6 +69,15 @@ describe('the sections', () => {
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Export' })).toBeInTheDocument();
     expect(sectionLink('Export')).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('opens Variants from its entry', async () => {
+    start('risks');
+    await menu();
+    await goToSection('Variants');
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Variants' })).toBeInTheDocument();
+    expect(sectionLink('Variants')).toHaveAttribute('aria-current', 'page');
   });
 
   it('opens Risks from its entry', async () => {

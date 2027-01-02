@@ -31,7 +31,7 @@ const body = (element: HTMLElement) => within(element.ownerDocument.body);
 
 export const Default: Story = {
   play: async ({ canvasElement }) => {
-    await expect(await body(canvasElement).findByRole('alertdialog', { name: 'Delete the area "Design"?' })).toBeVisible();
+    await expect(await body(canvasElement).findByRole('alertdialog', { name: 'Delete the area “Design”?' })).toBeVisible();
   },
 };
 

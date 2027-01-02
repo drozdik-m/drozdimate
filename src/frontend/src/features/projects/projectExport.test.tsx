@@ -4,13 +4,16 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { routeTree } from '@/app/router/routes';
-import { boundariesServer } from '@/test/boundariesServer';
+import { boundariesServer, boundary } from '@/test/boundariesServer';
 import { anonymousUser, currentUser, problem, projectList, server } from '@/test/msw';
 import { plainSpaces } from '@/test/plainSpaces';
 import { goToSection } from '@/test/projectMenu';
+import { projectId as shopId, projectServers, type ProjectContent } from '@/test/projectServers';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { risksServer } from '@/test/risksServer';
 import { testProject, testProjectAnswers, testProjectExportAnswer } from '@/test/testProject';
+import { variantExample } from '@/test/variantExample';
+import { module, variant } from '@/test/variantsServer';
 import { workItemsServer } from '@/test/workItemsServer';
 
 // A request without an answer is repeated at once instead of after seconds
@@ -58,8 +61,9 @@ async function start({ at = `${base}/export`, isEmpty = false, isHeld = false }:
   });
 
   server.use(
-    http.get('*/api/projects/:id/:read', async () => {
-      if (isHeld) {
+    http.get('*/api/projects/:id/:read', async ({ params }) => {
+      // What to export is known only with the variants
+      if (isHeld && params.read !== 'variants') {
         await gate;
       }
     }),
@@ -77,6 +81,9 @@ async function start({ at = `${base}/export`, isEmpty = false, isHeld = false }:
   );
   const app = renderWithRouter(routeTree, { initialPath: at });
   await screen.findByRole('heading', { level: 1, name: 'Test project' });
+  if (!isHeld) {
+    await app.settled();
+  }
   return { ...app, items, risks, boundaries, release };
 }
 
@@ -98,10 +105,27 @@ async function startSlowChange() {
 
   void router.navigate({ to: '/projects/$projectId/export', params: { projectId } });
   // Asked after two seconds of waiting for the change
-  await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }, { timeout: 3_000 }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Leave without saving' }));
   await screen.findByRole('heading', { level: 2, name: 'Export' });
   return { boundaries, finish: (status: number) => finish(status) };
 }
+
+/** The page Export, or another section, of the project "Shop", which has modules and variants */
+async function startShop(content: ProjectContent, section: 'export' | 'variants' = 'export', prepare?: (fake: ReturnType<typeof projectServers>) => void) {
+  const fake = projectServers(content);
+  prepare?.(fake);
+  const app = renderWithRouter(routeTree, { initialPath: `/projects/${shopId}/${section}` });
+  await screen.findByRole('heading', { level: 2, name: section === 'export' ? 'Export' : 'Variants' });
+  return { ...app, fake };
+}
+
+const findSwitch = () => screen.findByRole('combobox', { name: 'Variant' });
+const expectChosen = async (name: string) => waitFor(async () => expect(await findSwitch()).toHaveTextContent(name));
+const choose = async (name: string) => {
+  await userEvent.click(await findSwitch());
+  await userEvent.click(await screen.findByRole('option', { name }));
+  await expectChosen(name);
+};
 
 const checkbox = (name: string) => screen.getByRole('checkbox', { name });
 const preset = (name: string) => screen.getByRole('radio', { name });
@@ -114,6 +138,99 @@ beforeEach(() => {
   window.localStorage.clear();
   // jsdom has no layout, and the router scrolls to the part that the address names
   Element.prototype.scrollIntoView = vi.fn();
+});
+
+describe('the variant on the page Export', () => {
+  beforeEach(() => {
+    // For the report, as jsdom prints nothing and loads no fonts
+    vi.stubGlobal('print', vi.fn());
+    Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: Promise.resolve() } });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(document, 'fonts');
+  });
+
+  const details = 'Modules not included';
+  /** Whether the row of a part says that it has no content */
+  const isEmptyPart = (name: string) => checkbox(name).closest('li, [data-part], div')?.textContent?.includes('Nothing here yet.') ?? false;
+
+  it('has no switch and no detail without a variant, and names nothing in the address', async () => {
+    const { modules, workItems, boundaries } = variantExample();
+    const { router } = await startShop({ modules, workItems, boundaries });
+    await screen.findByRole('button', { name: 'Export PDF' });
+
+    expect(screen.queryByRole('combobox', { name: 'Variant' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: details })).not.toBeInTheDocument();
+    await click(screen.getByRole('button', { name: 'Export PDF' }));
+    await waitFor(() => expect(router.state.location.searchStr).toBe('?parts=final-numbers%2Cboundaries'));
+  });
+
+  it('offers what the variant leaves out as a detail, ticked in both presets', async () => {
+    await startShop(variantExample());
+
+    expect(await screen.findByRole('checkbox', { name: details })).toBeChecked();
+    expect(checkbox(details)).toHaveAccessibleDescription(/Adds the modules that this variant leaves out to the exclusions, with their descriptions\./);
+    await click(preset('Developer'));
+    expect(checkbox(details)).toBeChecked();
+  });
+
+  it('follows the switch of the other sections', async () => {
+    await startShop(variantExample());
+    await choose('Full user management');
+
+    await goToSection('Summary');
+    await expectChosen('Full user management');
+  });
+
+  it('says that nothing is left out for all work', async () => {
+    await startShop({ ...variantExample(), boundaries: [] });
+    await waitFor(() => expect(checkbox(details)).toBeChecked());
+    await waitFor(() => expect(isEmptyPart('Boundaries')).toBe(false));
+
+    await choose('All work');
+    await waitFor(() => expect(isEmptyPart('Boundaries')).toBe(true));
+    expect(isEmptyPart(details)).toBe(true);
+  });
+
+  it('counts the detail as content of Boundaries only while it is ticked', async () => {
+    // The only boundary belongs to a module that is left out
+    await startShop(variantExample());
+    await expectChosen('Basic user');
+    await waitFor(() => expect(isEmptyPart('Boundaries')).toBe(false));
+
+    await click(checkbox(details));
+    await waitFor(() => expect(isEmptyPart('Boundaries')).toBe(true));
+  });
+
+  it('cannot export while the variants are not known', async () => {
+    await startShop(variantExample(), 'export', ({ variants }) => {
+      variants.state.variantsReadStatus = 500;
+    });
+
+    expect(await screen.findByText('The variants could not be loaded.', { selector: '[id]' }, { timeout: 4000 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export PDF' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('puts the variant into the address of the report', async () => {
+    const content = variantExample();
+    const { router } = await startShop(content);
+    await choose('Full user management');
+    await click(screen.getByRole('button', { name: 'Export PDF' }));
+
+    await waitFor(() => expect(router.state.location.search).toEqual({ parts: 'final-numbers,boundaries,left-out-modules', variant: content.variants[1].id }));
+  });
+
+  it('can export a variant that leaves out nothing but has no other content', async () => {
+    const alone = module('Alone');
+    await startShop({ modules: [alone], variants: [variant('Everything', [alone]), variant('Less')] });
+    await expectChosen('Everything');
+    await screen.findByText('There is nothing to export yet.');
+
+    await choose('Less');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Copy Markdown' })).not.toHaveAttribute('aria-disabled', 'true'));
+  });
 });
 
 describe('the page Export', () => {
@@ -321,6 +438,75 @@ describe('Copy Markdown', () => {
   const copy = () => act(() => button().click());
   const answerExport = (answer: () => Response | Promise<Response>) => server.use(http.get('*/api/projects/:id/export', answer));
   const exportAnswer = () => HttpResponse.json(testProjectExportAnswer(false));
+
+  describe('of a variant', () => {
+    it('has only its entries, its name and what it leaves out', async () => {
+      const content = variantExample();
+      const { fake } = await startShop(content);
+      await expectChosen('Basic user');
+
+      copy();
+
+      expect(await screen.findByText('Markdown copied')).toBeInTheDocument();
+      expect(fake.api.exported).toEqual([content.variants[0].id]);
+      expect(written).toMatch(/^# Shop\n\nVariant: Basic user\n\nExported on /);
+      expect(written).toMatch(/Profile picture[\s\S]*Uploading and storing a photo\.[\s\S]*Single sign-on/);
+      expect(written).not.toContain('No video');
+    });
+
+    it('leaves the modules out without the tick', async () => {
+      await startShop({ ...variantExample(), boundaries: [boundary('exclusion', 'No app')] });
+      await click(await screen.findByRole('checkbox', { name: 'Modules not included' }));
+
+      copy();
+
+      await screen.findByText('Markdown copied');
+      expect(written).toContain('No app');
+      expect(written).not.toMatch(/Profile picture|Single sign-on/);
+    });
+
+    it('mentions no variant for all work', async () => {
+      const { fake } = await startShop(variantExample());
+      await choose('All work');
+
+      copy();
+
+      await screen.findByText('Markdown copied');
+      expect(fake.api.exported).toEqual([null]);
+      expect(written).toContain('No video');
+      expect(written).not.toMatch(/variant|all work/i);
+    });
+
+    it('says when the variant was deleted meanwhile, and offers it no longer', async () => {
+      const { fake } = await startShop(variantExample());
+      await expectChosen('Basic user');
+      fake.variants.byOther.removeVariant('Basic user');
+
+      copy();
+
+      expect(await screen.findByText('This variant no longer exists.')).toBeInTheDocument();
+      expect(written).toBeUndefined();
+      await expectChosen('Full user management');
+    });
+
+    it('waits for a module that is being added to the variant', async () => {
+      const { fake } = await startShop(variantExample(), 'variants');
+      const release = fake.variants.hold();
+      const card = await screen.findByRole('group', { name: 'Basic user' });
+      await click(within(card).getByRole('checkbox', { name: /^Single sign-on/ }));
+      await goToSection('Export');
+      await expectChosen('Basic user');
+
+      copy();
+      await screen.findByText('Preparing the Markdown…');
+      expect(fake.api.exported).toEqual([]);
+      release();
+
+      await screen.findByText('Markdown copied');
+      expect(written).toContain('Profile picture');
+      expect(written).not.toContain('Single sign-on');
+    });
+  });
 
   it('copies the ticked parts with the note, and says how many characters', async () => {
     await start();

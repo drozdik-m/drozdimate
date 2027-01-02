@@ -1,3 +1,4 @@
+import { waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw/http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { anonymousUser, currentUser, defaultCurrentUser, problem, server } from '@/test/msw';
@@ -44,7 +45,7 @@ describe('api client', () => {
     void get('/api/probe');
     void get('/api/probe');
 
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalled());
+    await waitFor(() => expect(navigate).toHaveBeenCalled());
     // Give the second response time to arrive before counting
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(navigate).toHaveBeenCalledExactlyOnceWith('/api/auth/login?returnUrl=%2Fx%3Fy%3D1');

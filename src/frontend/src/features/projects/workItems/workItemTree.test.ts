@@ -27,7 +27,7 @@ function tree(areaId: string, text: string): WorkItem[] {
       path.length = depth;
       const parentWorkItemId = path[depth - 1] ?? null;
       path.push(id);
-      return { id, areaId, parentWorkItemId, name: id, description: `${id}!`, version: `${id}-v1`, estimate: null, estimateVersion: `${id}-e1` };
+      return { id, areaId, parentWorkItemId, name: id, description: `${id}!`, version: `${id}-v1`, estimate: null, estimateVersion: `${id}-e1`, moduleId: null, moduleVersion: `${id}-m1` };
     });
 }
 

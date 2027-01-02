@@ -32,6 +32,8 @@ internal static class ProjectWorkItemMapping
         Version = item.ConcurrencyToken,
         Estimate = ToModel(item.Estimate),
         EstimateVersion = item.EstimateConcurrencyToken,
+        ModuleId = item.ModuleId,
+        ModuleVersion = item.ModuleConcurrencyToken,
     };
 
     /// <summary>
@@ -100,7 +102,7 @@ internal static class ProjectWorkItemMapping
         request.AreaId,
         request.ParentWorkItemId,
         request.PreviousSiblingIds,
-        [.. request.Items.Select(e => new DeletedWorkItem(e.Id, e.ParentWorkItemId, WorkItemName.CreateOrThrow(e.Name), WorkItemDescription.CreateOrThrow(e.Description), ToEstimate(e.Estimate)))],
+        [.. request.Items.Select(e => new DeletedWorkItem(e.Id, e.ParentWorkItemId, WorkItemName.CreateOrThrow(e.Name), WorkItemDescription.CreateOrThrow(e.Description), ToEstimate(e.Estimate), e.ModuleId))],
         [.. request.RiskLinks.Select(e => new RiskLink(e.RiskId, e.WorkItemId))]);
 
     private static DeletedWorkItemModel ToItemModel(DeletedWorkItem item) => new()
@@ -110,5 +112,6 @@ internal static class ProjectWorkItemMapping
         Name = item.Name.Value,
         Description = item.Description.Value,
         Estimate = ToModel(item.Estimate),
+        ModuleId = item.ModuleId,
     };
 }

@@ -86,7 +86,7 @@ describe('Toast', () => {
     function DeleteButton() {
       const toast = useToast();
       return (
-        <button type="button" onClick={() => toast.success({ title: 'Deleted "Login"', action: { label: 'Undo', onClick }, timeout: 0 })}>
+        <button type="button" onClick={() => toast.success({ title: 'Deleted “Login”', action: { label: 'Undo', onClick }, timeout: 0 })}>
           Delete
         </button>
       );
@@ -104,7 +104,7 @@ describe('Toast', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
 
     expect(onClick).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(screen.queryByText('Deleted "Login"')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Deleted “Login”')).not.toBeInTheDocument());
   });
 
   it('waits while the pointer or the focus is on it', () => {

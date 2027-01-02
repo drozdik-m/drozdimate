@@ -2,6 +2,7 @@ import { ApiError } from '@/lib/api/errors';
 import { formatNumber } from '@/lib/numbers';
 import { projectBusyMessage } from '../api';
 import { maxWorkItemLevels, maxWorkItems } from '../limits';
+import { assignRefusals } from '../variants/assignMessages';
 import type { WorkItemField } from './pendingWorkItems';
 
 /** Why the estimate of an item that got children is not saved */
@@ -15,6 +16,8 @@ const messages: Readonly<Partial<Record<string, string>>> = {
   WorkItemEstimateChanged: 'Someone changed this estimate after you opened it, so your numbers were not saved.',
   WorkItemIsBranch: isBranchMessage,
   WorkItemMoveTargetChanged: 'Someone changed the place the item was moved to.',
+  ...assignRefusals,
+  WorkItemFollowsModule: 'Its module now comes from another item.',
   WorkItemMoveIntoItself: 'An item cannot be moved into itself.',
 };
 
@@ -31,3 +34,19 @@ const fieldNames: Readonly<Record<WorkItemField, string>> = { name: 'the name', 
 
 /** Names a part of an item for screen readers, such as "the estimate of Login" */
 export const fieldWords = (field: WorkItemField, name: string) => `${fieldNames[field]} ${name}`;
+
+const counted = (count: number, one: string, many: string) => (count === 1 ? `1 item ${one}` : `${formatNumber(count)} items ${many}`);
+
+/** What an assignment did to the items below that had modules of their own */
+export const nowFollowMessage = (count: number, moduleName: string) => `${counted(count, 'below now follows', 'below now follow')} “${moduleName}”.`;
+
+/** How many own modules a move removed */
+export const lostModulesMessage = (count: number) => counted(count, 'lost its own module.', 'lost their own module.');
+
+/** Where a moved item counts now. `moduleName` is `null` for no module */
+export const movedModuleMessage = (name: string, moduleName: string | null) =>
+  moduleName === null ? `“${name}” now counts in every variant.` : `“${name}” now belongs to “${moduleName}”.`;
+
+/** How many own modules an undo could not bring back */
+export const skippedModulesMessage = (count: number) =>
+  count === 1 ? '1 item was changed meanwhile and stays as it is.' : `${formatNumber(count)} items were changed meanwhile and stay as they are.`;

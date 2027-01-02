@@ -24,6 +24,8 @@ internal static class ProjectBoundaryMapping
         Description = boundary.Description.Value,
         SourceDocumentId = boundary.SourceDocumentId,
         Version = boundary.ConcurrencyToken,
+        ModuleId = boundary.ModuleId,
+        ModuleVersion = boundary.ModuleConcurrencyToken,
     };
 
     /// <summary>
@@ -45,6 +47,7 @@ internal static class ProjectBoundaryMapping
         Text = deleted.Text.Value,
         Description = deleted.Description.Value,
         SourceDocumentId = deleted.SourceDocumentId,
+        ModuleId = deleted.ModuleId,
         LinkedRiskIds = deleted.LinkedRiskIds,
     };
 
@@ -60,5 +63,6 @@ internal static class ProjectBoundaryMapping
         BoundaryText.CreateOrThrow(request.Text),
         BoundaryDescription.CreateOrThrow(request.Description),
         request.SourceDocumentId,
+        request.ModuleId,
         request.LinkedRiskIds);
 }

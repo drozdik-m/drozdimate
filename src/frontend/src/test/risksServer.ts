@@ -20,7 +20,7 @@ const valuePaths = {
 } as const;
 
 /** The changes of the API */
-export type RiskAction = keyof typeof valuePaths | 'add' | 'move' | 'duplicate' | 'remove' | 'restore';
+export type RiskAction = keyof typeof valuePaths | 'add' | 'move' | 'assign' | 'duplicate' | 'remove' | 'restore';
 
 /** One received request */
 export interface SentRiskRequest {
@@ -48,7 +48,7 @@ const createId = () => `0193f0e9-0000-7000-8000-${String(nextId++).padStart(12, 
 /** A stored risk with fresh ids */
 export function risk(text: string, values: Partial<Risk> = {}): Risk {
   const id = createId();
-  return { ...riskRules.create(id, text, undefined), version: `${id}-v1`, ...values };
+  return { ...riskRules.create(id, text, undefined, []), version: `${id}-v1`, moduleVersion: `${id}-m1`, ...values };
 }
 
 type LinkProperty = 'workItemId' | 'boundaryId';
@@ -60,10 +60,14 @@ export interface RisksServerOptions {
   /** The entries risks can be linked to; every one by default */
   workItemIds?: () => readonly string[];
   boundaryIds?: () => readonly string[];
+  /** The modules of the project; every one by default */
+  moduleIds?: () => readonly string[];
+  /** Whether a work item has or follows a module, which its risks then follow; none by default */
+  hasModule?: (workItemId: string) => boolean;
 }
 
 /** The risks of one project as the server holds them, with its refusals, idempotency keys, versions and new ids after an undo */
-export function risksServer(initial: readonly Risk[] = [], { workItemIds, boundaryIds }: RisksServerOptions = {}) {
+export function risksServer(initial: readonly Risk[] = [], { workItemIds, boundaryIds, moduleIds, hasModule }: RisksServerOptions = {}) {
   const state = {
     items: [...initial] as readonly Risk[],
     sent: [] as SentRiskRequest[],
@@ -101,13 +105,15 @@ export function risksServer(initial: readonly Risk[] = [], { workItemIds, bounda
       }
       const workItemRemoved = isMissing(values.workItemId, workItemIds);
       const boundaryRemoved = isMissing(values.boundaryId, boundaryIds);
+      const moduleRemoved = isMissing(values.moduleId, moduleIds);
       const restored = risk(values.text, {
         ...(values as Partial<Risk>),
         ...(workItemRemoved && { workItemId: null }),
         ...(boundaryRemoved && { boundaryId: null }),
+        ...(moduleRemoved && { moduleId: null }),
       });
       state.items = insertItem(state.items, restored, previousRiskIds, grouping);
-      return { risk: toModel(restored), workItemRemoved, boundaryRemoved };
+      return { risk: toModel(restored), workItemRemoved, boundaryRemoved, moduleRemoved };
     }
 
     const item = find(id);
@@ -123,12 +129,26 @@ export function risksServer(initial: readonly Risk[] = [], { workItemIds, bounda
         state.items = moveItem(state.items, id, undefined, afterRiskId === null ? [] : [afterRiskId], grouping);
         break;
       }
+      case 'assign': {
+        const { moduleId, version } = body as Schemas['AssignModuleRequest'];
+        if (item.moduleVersion !== version) {
+          return problem(409, { code: 'EntryModuleChanged' });
+        }
+        if (item.workItemId !== null && hasModule?.(item.workItemId)) {
+          return problem(409, { code: 'RiskFollowsWorkItem' });
+        }
+        if (isMissing(moduleId, moduleIds)) {
+          return problem(400, { code: 'ModuleNotFound' });
+        }
+        state.items = editItem(state.items, id, { moduleId, moduleVersion: `${id}-${createId()}` });
+        break;
+      }
       case 'duplicate': {
         if (state.items.length >= maxRisks) {
           return problem(400, { code: 'RiskLimitReached' });
         }
         const copyId = createId();
-        state.items = editItem(duplicateItem(state.items, id, copyId, grouping), copyId, { version: `${copyId}-v1` });
+        state.items = editItem(duplicateItem(state.items, id, copyId, grouping), copyId, { version: `${copyId}-v1`, moduleVersion: `${copyId}-m1` });
         return toModel(find(copyId) as Risk);
       }
       case 'remove': {
@@ -201,6 +221,7 @@ export function risksServer(initial: readonly Risk[] = [], { workItemIds, bounda
     http.post(root, handle('add')),
     ...Object.entries(valuePaths).map(([action, path]) => http.put(`${root}/:riskId/${path}`, handle(action as RiskAction))),
     http.put(`${root}/:riskId/place`, handle('move')),
+    http.put(`${root}/:riskId/module`, handle('assign')),
     http.post(`${root}/:riskId/duplicate`, handle('duplicate')),
     http.delete(`${root}/:riskId`, handle('remove')),
   ];
@@ -229,6 +250,10 @@ export function risksServer(initial: readonly Risk[] = [], { workItemIds, bounda
     relink: (property: LinkProperty, riskId: string, entryId: string) => {
       state.items = state.items.map((item) => (item.id === riskId && item[property] === null ? { ...item, [property]: entryId } : item));
     },
+    /** The module was deleted */
+    forgetModule: (moduleId: string) => {
+      state.items = state.items.map((item) => (item.moduleId === moduleId ? { ...item, moduleId: null, moduleVersion: createId() } : item));
+    },
     actions: () => state.sent.map(({ action }) => action),
     /** Makes the next requests of an action go wrong, one fault each */
     fail: (action: RiskAction, ...next: Fault[]) => faults.push(...next.map((fault) => ({ action, fault }))),
@@ -237,6 +262,10 @@ export function risksServer(initial: readonly Risk[] = [], { workItemIds, bounda
       edit: (text: string, values: Partial<Omit<Risk, 'id'>>) => {
         const { id } = byText(text);
         state.items = editItem(state.items, id, { ...values, version: `${id}-${createId()}` });
+      },
+      assign: (text: string, moduleId: string | null) => {
+        const { id } = byText(text);
+        state.items = editItem(state.items, id, { moduleId, moduleVersion: `${id}-${createId()}` });
       },
       remove: (text: string) => {
         state.items = removeItem(state.items, byText(text).id);

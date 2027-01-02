@@ -14,6 +14,8 @@ const form: WorkItem = {
   version: 'v1',
   estimate: null,
   estimateVersion: 'e1',
+  moduleId: null,
+  moduleVersion: 'm1',
 };
 
 function renderPanel() {

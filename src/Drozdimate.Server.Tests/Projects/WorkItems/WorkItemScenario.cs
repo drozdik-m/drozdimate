@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using Drozdimate.Business.Api.Projects.Variants;
 using Drozdimate.Domain.Projects;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.WorkItems;
@@ -202,7 +203,52 @@ internal sealed class WorkItemScenario : IAsyncDisposable
     }
 
     /// <summary>
-    /// Asserts that no request changed the breakdown, an item or an estimate since the project was stored.
+    /// Finds a module as it was first stored.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The id.</returns>
+    public Guid Module(string name) => ProjectTestData.ModuleOf(Project, name).Id;
+
+    /// <summary>
+    /// Assigns an item to a module, by default based on the version the project was stored with.
+    /// </summary>
+    /// <param name="item">The name of the item.</param>
+    /// <param name="moduleId">The module, or <see langword="null"/> for none.</param>
+    /// <param name="version">The version of the module the member saw.</param>
+    /// <param name="app">Another app, such as one with a race.</param>
+    /// <returns>The answer.</returns>
+    public Task<HttpResponseMessage> AssignAsync(string item, Guid? moduleId, Guid? version = null, TestedApp<Program>? app = null)
+        => SendAsync(HttpMethod.Put, $"/{this[item].Id}/module", new { moduleId, version = version ?? this[item].ModuleConcurrencyToken }, app: app);
+
+    /// <summary>
+    /// Asserts the own modules of all items that have one, as <c>A: M1</c>, ordered by the name of the item.
+    /// </summary>
+    /// <param name="expected">The expected lines.</param>
+    /// <returns>A task.</returns>
+    public async Task AssertOwnModulesAsync(params string[] expected)
+    {
+        var project = await ProjectTestData.FindProjectWithModulesAsync(App, Project.Id);
+        Assert.NotNull(project?.VariantPlan);
+        var names = project.VariantPlan.Modules.ToDictionary(e => e.Id, e => e.Name.Value);
+        Assert.Equal(
+            expected,
+            (project.WorkBreakdown?.Items ?? []).Where(e => e.ModuleId is not null).Select(e => $"{e.Name.Value}: {names[e.ModuleId.GetValueOrDefault()]}").Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// Describes the changes of an answer by the names the project was stored with, as <c>A: M1 > M2</c>.
+    /// </summary>
+    /// <param name="changes">The changes.</param>
+    /// <returns>One line per change, with <c>-</c> for no module.</returns>
+    public IEnumerable<string> Describe(IEnumerable<WorkItemModuleChangeModel> changes)
+    {
+        return changes.Select(e => $"{BreakdownOf(Project).Items.Single(item => item.Id == e.WorkItemId).Name.Value}: {NameOf(e.PreviousModuleId)} > {NameOf(e.ModuleId)}");
+
+        string NameOf(Guid? id) => id is null ? "-" : Project.VariantPlan?.Modules.Single(module => module.Id == id).Name.Value ?? throw new InvalidOperationException("Not loaded.");
+    }
+
+    /// <summary>
+    /// Asserts that no request changed the breakdown, an item, an estimate or an own module since the project was stored.
     /// </summary>
     /// <returns>A task.</returns>
     public async Task AssertUnchangedAsync()
@@ -210,8 +256,8 @@ internal sealed class WorkItemScenario : IAsyncDisposable
         var stored = await ReadStoredAsync();
         Assert.Equal(BreakdownOf(Project).ConcurrencyToken, stored.ConcurrencyToken);
         Assert.Equal(
-            BreakdownOf(Project).Items.Select(e => (e.Id, e.ConcurrencyToken, e.EstimateConcurrencyToken)).Order(),
-            stored.Items.Select(e => (e.Id, e.ConcurrencyToken, e.EstimateConcurrencyToken)).Order());
+            BreakdownOf(Project).Items.Select(e => (e.Id, e.ConcurrencyToken, e.EstimateConcurrencyToken, e.ModuleConcurrencyToken)).Order(),
+            stored.Items.Select(e => (e.Id, e.ConcurrencyToken, e.EstimateConcurrencyToken, e.ModuleConcurrencyToken)).Order());
     }
 
     /// <inheritdoc />

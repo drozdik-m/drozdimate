@@ -151,20 +151,58 @@ public sealed class RestoreProjectRiskTests(ITestOutputHelper testOutputHelper) 
         await scenario.AssertStoredAsync(restored.Risk, expected, new TestRisk("B"), new TestRisk("C"));
     }
 
+    [Fact]
+    public async Task An_own_module_returns_while_it_exists()
+    {
+        // Arrange
+        await using var scenario = await RiskScenario.CreateAsync(_data, RiskScenario.Of("A", "B"), project => ProjectTestData.Assign(project, "M1", "A"));
+        var deleted = await DeleteAsync(scenario, "A");
+
+        // Act
+        var restored = await RestoreAsync(scenario, deleted);
+        var again = await DeleteAsync(scenario, restored.Risk.Id);
+        Assert.Equal(HttpStatusCode.NoContent, (await scenario.DeleteModuleAsync("M1", 0)).StatusCode);
+        var without = await RestoreAsync(scenario, again);
+
+        // Assert
+        Assert.Equal(scenario.Module("M1"), deleted.ModuleId);
+        Assert.Equal((scenario.Module("M1"), false), (restored.Risk.ModuleId, restored.ModuleRemoved));
+        Assert.Equal((null, true), (without.Risk.ModuleId, without.ModuleRemoved));
+        Assert.Null((await scenario.ReadStoredAsync(without.Risk.Id)).ModuleId);
+    }
+
+    [Fact]
+    public async Task A_module_of_another_project_is_left_out()
+    {
+        // Arrange
+        await using var scenario = await RiskScenario.CreateAsync(_data, RiskScenario.Of("A", "B"), project => ProjectTestData.Assign(project, "M1", "A"));
+        var foreign = await ProjectTestData.StoreForeignModuleAsync(scenario.App, scenario.Me);
+        var deleted = await DeleteAsync(scenario, "A");
+
+        // Act
+        var restored = await WorkItemScenario.ReadAsync<RestoredProjectRiskModel>(await SendCopyAsync(scenario, moduleId: foreign.Id));
+
+        // Assert
+        Assert.NotNull(deleted.ModuleId);
+        Assert.Equal((null, true), (restored.Risk.ModuleId, restored.ModuleRemoved));
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _data.DisposeAsync();
 
-    private static async Task<DeletedProjectRiskModel> DeleteAsync(RiskScenario scenario, string text)
-        => await WorkItemScenario.ReadAsync<DeletedProjectRiskModel>(await scenario.SendAsync(HttpMethod.Delete, $"/{scenario[text].Id}"));
+    private static Task<DeletedProjectRiskModel> DeleteAsync(RiskScenario scenario, string text) => DeleteAsync(scenario, scenario[text].Id);
+
+    private static async Task<DeletedProjectRiskModel> DeleteAsync(RiskScenario scenario, Guid id)
+        => await WorkItemScenario.ReadAsync<DeletedProjectRiskModel>(await scenario.SendAsync(HttpMethod.Delete, $"/{id}"));
 
     // The answer of the delete is sent back as it is
     private static async Task<RestoredProjectRiskModel> RestoreAsync(RiskScenario scenario, DeletedProjectRiskModel deleted)
         => await WorkItemScenario.ReadAsync<RestoredProjectRiskModel>(await scenario.SendAsync(HttpMethod.Post, "/restore", deleted));
 
     private static Task<HttpResponseMessage> SendCopyAsync(
-        RiskScenario scenario, string text = "Text", string description = "", object? rating = null, decimal? impactMh = null, string? response = null, string responseNote = "")
+        RiskScenario scenario, string text = "Text", string description = "", object? rating = null, decimal? impactMh = null, string? response = null, string responseNote = "", Guid? moduleId = null)
         => scenario.SendAsync(
             HttpMethod.Post,
             "/restore",
-            new { previousRiskIds = Array.Empty<Guid>(), text, description, rating, impactMh, response, responseNote, workItemId = (Guid?)null, boundaryId = (Guid?)null });
+            new { previousRiskIds = Array.Empty<Guid>(), text, description, rating, impactMh, response, responseNote, workItemId = (Guid?)null, boundaryId = (Guid?)null, moduleId });
 }

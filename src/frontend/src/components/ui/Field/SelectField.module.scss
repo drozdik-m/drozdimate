@@ -20,6 +20,13 @@
   overflow-wrap: anywhere;
 }
 
+// Below each other at the end of the lines, also beside the arrow
+.Signs {
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+
 .Placeholder {
   color: var(--color-text-placeholder);
 }

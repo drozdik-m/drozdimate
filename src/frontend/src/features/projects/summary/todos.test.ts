@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import variantsSpecification from '../../../../../../specs/018-modules-variants/spec.md?raw';
 import contract from '../../../../../../specs/016-readable-summary/contracts/frontend.md?raw';
 import specification from '../../../../../../specs/016-readable-summary/spec.md?raw';
 import { plainSpaces } from '@/test/plainSpaces';
@@ -14,6 +15,8 @@ const boundaryOf = (type: Boundary['type'], sourceDocumentId: string | null = nu
   description: '',
   sourceDocumentId,
   version: 'v1',
+  moduleId: null,
+  moduleVersion: 'm1',
 });
 
 const documentOf = (id: string, state: 'current' | 'outdated') => ({
@@ -83,7 +86,25 @@ describe('the to-dos', () => {
       { kind: 'checkWorkItems', count: 9 },
       { kind: 'confirmAssumptions', count: 5 },
       { kind: 'checkOutdatedSources', count: 1 },
+      { kind: 'describeModules', count: 1 },
     ]);
+  });
+
+  it('look at the whole project for what is missing, and at the variant for the rest (018 FR-034)', () => {
+    const inside = exactly(100, { areaId: 'area-1' });
+    const outside = workItem('Outside', null, { areaId: 'area-2', moduleId: 'M1' });
+    const sources = {
+      ...sourcesOf({ areas: areasWith(50, 40, 10), workItems: [inside, outside], risks: [riskOf('Outside', null, { moduleId: 'M1' })] }),
+      boundaries: { items: [{ ...boundaryOf('exclusion'), moduleId: 'M1' }, { ...boundaryOf('assumption'), moduleId: 'M1' }], idOf },
+      modules: [{ description: '' }, { description: 'Known' }],
+    };
+
+    expect(todosFrom({ ...sources, variant: { moduleIds: [] } })).toEqual([
+      { kind: 'fillAreas', count: 1 },
+      { kind: 'checkAreasFarOff', count: 1 },
+      { kind: 'describeModules', count: 1 },
+    ]);
+    expect(todosFrom(sources).map(({ kind }) => kind)).toEqual(['estimateWorkItems', 'fillAreas', 'rateRisks', 'checkAreasFarOff', 'confirmAssumptions', 'describeModules']);
   });
 
   it('ask for areas in a project without any', () => {
@@ -96,9 +117,10 @@ describe('the to-dos', () => {
   it('leave out checks whose data is missing', () => {
     const kindsWithout = (list: keyof SummarySources) => todosFrom({ ...testProjectSources, [list]: undefined }).map(({ kind }) => kind);
 
-    expect(kindsWithout('workItems')).toEqual(['rateRisks', 'confirmAssumptions', 'checkOutdatedSources']);
-    expect(kindsWithout('risks')).toEqual(['estimateWorkItems', 'checkAreasFarOff', 'checkWorkItems', 'confirmAssumptions', 'checkOutdatedSources']);
-    expect(kindsWithout('boundaries')).toEqual(['estimateWorkItems', 'rateRisks', 'checkAreasFarOff', 'checkWorkItems']);
+    expect(kindsWithout('workItems')).toEqual(['rateRisks', 'confirmAssumptions', 'checkOutdatedSources', 'describeModules']);
+    expect(kindsWithout('risks')).toEqual(['estimateWorkItems', 'checkAreasFarOff', 'checkWorkItems', 'confirmAssumptions', 'checkOutdatedSources', 'describeModules']);
+    expect(kindsWithout('boundaries')).toEqual(['estimateWorkItems', 'rateRisks', 'checkAreasFarOff', 'checkWorkItems', 'describeModules']);
+    expect(kindsWithout('modules')).not.toContain('describeModules');
     expect(kindsWithout('documents')).not.toContain('checkOutdatedSources');
     expect(todosFrom({ ...testProjectSources, areas: undefined }).map(({ kind }) => kind)).not.toContain('completeShares');
   });
@@ -131,10 +153,11 @@ describe('the texts of the to-dos', () => {
       ['9', { count: 5 }],
       ['10', { count: 3 }],
       ['11', { count: 0 }],
+      ['12', { count: 2 }],
     ];
 
-    expect(kinds).toHaveLength(11);
-    expect(todos.map(([name, todo]) => rowOf(name, { kind: kinds[Number.parseInt(name) - 1], ...todo }))).toEqual(rowsOf(specification));
+    expect(kinds).toHaveLength(12);
+    expect(todos.map(([name, todo]) => rowOf(name, { kind: kinds[Number.parseInt(name) - 1], ...todo }))).toEqual([...rowsOf(specification), ...rowsOf(variantsSpecification)]);
   });
 
   it('have the other forms of the contract beside a 1, or beside more', () => {
@@ -151,6 +174,10 @@ describe('the texts of the to-dos', () => {
   it('say "of 1" where there is only one in all', () => {
     expect(sentence({ kind: 'estimateWorkItems', count: 1, outOf: 1 })).toBe('1 of 1 work item has no estimate. The price is too low without it.');
     expect(sentence({ kind: 'rateRisks', count: 1, outOf: 1 })).toBe('1 of 1 risk is not rated. The risk range is too low without it.');
+  });
+
+  it('have a singular for one module (018 FR-034)', () => {
+    expect(sentence({ kind: 'describeModules', count: 1 })).toBe('1 module has no description. The client reads it when a variant leaves it out.');
   });
 
   it('separate thousands', () => {

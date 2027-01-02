@@ -10,7 +10,7 @@ const meta = {
   args: {
     name: 'Test Project',
     description:
-      'Creates a project called "Test project" with documents, boundaries, areas, over 100 work items and risks covering the situations the project pages handle. You become its only member. Each run creates another project.',
+      'Creates a project called “Test project” with documents, boundaries, areas, over 100 work items, risks, modules and variants covering the situations the project pages handle. You become its only member. Each run creates another project.',
     onSeed: fn(() => Promise.resolve()),
   },
   decorators: [

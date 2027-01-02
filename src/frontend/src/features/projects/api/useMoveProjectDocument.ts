@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
 import { projectKeys } from './projectKeys';
+import { loadProjectDocuments } from './projectQueries';
 import { storeProjectDocuments } from './storeProjectDocuments';
 import { type ProjectDocuments, toProjectDocuments } from './types';
 
@@ -9,8 +10,8 @@ export interface MoveProjectDocumentInput {
   documentId: string;
   /** The document's new place, counted from 0 */
   toIndex: number;
-  /** The list version the move was made in */
-  version: string;
+  /** The list version the move was made in, `undefined` when the list does not know it */
+  version: string | undefined;
 }
 
 /**
@@ -22,7 +23,10 @@ export function useMoveProjectDocument(projectId: string) {
   const queryKey = projectKeys.documentList(projectId);
 
   return useMutation({
-    mutationFn: async ({ documentId, toIndex, version }: MoveProjectDocumentInput): Promise<ProjectDocuments> => {
+    mutationFn: async ({ documentId, toIndex, version: knownVersion }: MoveProjectDocumentInput): Promise<ProjectDocuments> => {
+      // `onMutate` has moved it in the cache already
+      const moved = queryClient.getQueryData<ProjectDocuments>(queryKey);
+      const version = knownVersion ?? (await readVersion(projectId, documentId, toIndex, moved));
       const { data, response } = await api.PUT('/api/projects/{projectId}/documents/{documentId}/position', {
         params: { path: { projectId, documentId } },
         body: { position: toIndex + 1, version },
@@ -51,6 +55,19 @@ export function useMoveProjectDocument(projectId: string) {
     },
     onSuccess: (documents) => storeProjectDocuments(queryClient, projectId, documents),
   });
+}
+
+/**
+ * The version of the stored list, when moving the document in it gives the order on screen.
+ * Otherwise someone else changed the list, so it is refused as the server refuses an old version.
+ */
+async function readVersion(projectId: string, documentId: string, toIndex: number, moved: ProjectDocuments | undefined) {
+  const stored = await loadProjectDocuments(projectId);
+  const order = (documents: ProjectDocuments | undefined) => documents?.items.map(({ id }) => id).join();
+  if (stored.version === undefined || order(reorder(stored, documentId, toIndex)) !== order(moved)) {
+    throw new ApiError(409);
+  }
+  return stored.version;
 }
 
 /** The list with one document moved and the positions renumbered; the list version stays until the server answers */

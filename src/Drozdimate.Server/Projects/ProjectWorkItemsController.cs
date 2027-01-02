@@ -1,4 +1,5 @@
 using System.Net.Mime;
+using Drozdimate.Business.Api.Projects.Variants;
 using Drozdimate.Business.Api.Projects.WorkItems;
 using Drozdimate.Business.Projects.WorkItems;
 using Drozdimate.Server.Authentication;
@@ -135,20 +136,20 @@ public class ProjectWorkItemsController(IMediator mediator) : ApiControllerBase
     /// <param name="itemId">The work item id.</param>
     /// <param name="request">The new place, relative to a neighbor.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>The moved item.</returns>
+    /// <returns>The moved item, and the own modules it and those below it lost.</returns>
     [HttpPut("{itemId:guid}/place")]
     [RequiresIdempotencyKey]
     [EndpointName("MoveProjectWorkItem")]
     [EndpointSummary("Move a work item")]
-    [ProducesResponseType<ProjectWorkItemModel>(StatusCodes.Status200OK, MediaTypeNames.Application.Json)]
+    [ProducesResponseType<MovedWorkItemModel>(StatusCodes.Status200OK, MediaTypeNames.Application.Json)]
     [ProducesResponseType<HttpValidationProblemDetails>(StatusCodes.Status400BadRequest, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
-    public Task<ProjectWorkItemModel> MoveAsync(Guid projectId, Guid itemId, MoveWorkItemRequest request, CancellationToken cancellationToken)
-        => mediator.SendCommand<MoveProjectWorkItemCommand, ProjectWorkItemModel>(new MoveProjectWorkItemCommand(projectId, itemId, CurrentUserId, IdempotencyKeyHeader.Read(Request), request), cancellationToken);
+    public Task<MovedWorkItemModel> MoveAsync(Guid projectId, Guid itemId, MoveWorkItemRequest request, CancellationToken cancellationToken)
+        => mediator.SendCommand<MoveProjectWorkItemCommand, MovedWorkItemModel>(new MoveProjectWorkItemCommand(projectId, itemId, CurrentUserId, IdempotencyKeyHeader.Read(Request), request), cancellationToken);
 
     /// <summary>
     /// Copies a work item with everything below it, as its next sibling.
@@ -212,4 +213,48 @@ public class ProjectWorkItemsController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<RestoredWorkItemsModel> RestoreAsync(Guid projectId, RestoreWorkItemsRequest request, CancellationToken cancellationToken)
         => mediator.SendCommand<RestoreProjectWorkItemsCommand, RestoredWorkItemsModel>(new RestoreProjectWorkItemsCommand(projectId, CurrentUserId, IdempotencyKeyHeader.Read(Request), request), cancellationToken);
+
+    /// <summary>
+    /// Sets or removes the own module of a work item. Items below it then follow it and lose their own.
+    /// </summary>
+    /// <param name="projectId">The project id.</param>
+    /// <param name="itemId">The work item id.</param>
+    /// <param name="request">The module, or none, and the version of the module it replaces.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Every item whose own module changed.</returns>
+    [HttpPut("{itemId:guid}/module")]
+    [RequiresIdempotencyKey]
+    [EndpointName("AssignProjectWorkItemToModule")]
+    [EndpointSummary("Assign a work item to a module")]
+    [ProducesResponseType<WorkItemModuleChangesModel>(StatusCodes.Status200OK, MediaTypeNames.Application.Json)]
+    [ProducesResponseType<HttpValidationProblemDetails>(StatusCodes.Status400BadRequest, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
+    public Task<WorkItemModuleChangesModel> AssignAsync(Guid projectId, Guid itemId, AssignModuleRequest request, CancellationToken cancellationToken)
+        => mediator.SendCommand<AssignProjectWorkItemToModuleCommand, WorkItemModuleChangesModel>(new AssignProjectWorkItemToModuleCommand(projectId, itemId, CurrentUserId, IdempotencyKeyHeader.Read(Request), request), cancellationToken);
+
+    /// <summary>
+    /// Brings back the own modules that an assignment or a move removed.
+    /// </summary>
+    /// <param name="projectId">The project id.</param>
+    /// <param name="itemId">The work item id.</param>
+    /// <param name="request">The former modules, with the versions of the answer that removed them.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Every item whose own module changed. Those that are missing in it were skipped.</returns>
+    [HttpPut("{itemId:guid}/module/restore")]
+    [RequiresIdempotencyKey]
+    [EndpointName("RestoreProjectWorkItemModules")]
+    [EndpointSummary("Undo the assignment of a work item to a module")]
+    [ProducesResponseType<WorkItemModuleChangesModel>(StatusCodes.Status200OK, MediaTypeNames.Application.Json)]
+    [ProducesResponseType<HttpValidationProblemDetails>(StatusCodes.Status400BadRequest, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
+    public Task<WorkItemModuleChangesModel> RestoreModulesAsync(Guid projectId, Guid itemId, RestoreWorkItemModulesRequest request, CancellationToken cancellationToken)
+        => mediator.SendCommand<RestoreProjectWorkItemModulesCommand, WorkItemModuleChangesModel>(new RestoreProjectWorkItemModulesCommand(projectId, itemId, CurrentUserId, IdempotencyKeyHeader.Read(Request), request), cancellationToken);
 }

@@ -11,19 +11,29 @@ import { assumptionsHash, boundaryTypes } from '../boundaries/boundaryTypes';
 import { boundaryRules } from '../boundaries/pendingBoundaries';
 import { useCollapsedIds } from '../changes/useCollapsedIds';
 import { useQueueState } from '../changes/useQueueState';
+import { AssignSeveralArea, AssignSeveralButton } from '../components/AssignSeveral';
 import { BoundaryDetailsPanel, type SourceDocuments } from '../components/BoundaryDetailsPanel';
 import { BoundaryGroupHeading } from '../components/BoundaryGroupHeading';
 import { BoundaryGroups } from '../components/BoundaryGroups';
 import { BoundaryRow, type BoundaryRowActions } from '../components/BoundaryRow';
+import { LeftOutModules } from '../components/LeftOutModules';
+import { ModulePicker } from '../components/ModulePicker';
 import { NewBoundaryRow } from '../components/NewBoundaryRow';
 import { ProjectGoneNotice } from '../components/ProjectGoneNotice';
 import { UndoDeleteMenu } from '../components/UndoDeleteMenu';
+import { VariantSwitch } from '../components/VariantSwitch';
 import { useFocusHeading } from '../hooks/useFocusHeading';
 import { useIdFromHash, useRevealFromHash } from '../hooks/useRevealFromHash';
 import { useStableActions } from '../hooks/useStableActions';
 import { projectSections } from '../sections';
 import { statusOf } from '../textList/pendingTexts';
-import { useTextListPage } from '../textList/useTextListPage';
+import { shortText } from '../textList/shortText';
+import { openTextMessage, useTextListPage } from '../textList/useTextListPage';
+import { moduleOfBoundary } from '../variants/entryModules';
+import { useAssigning } from '../variants/useAssigning';
+import { useChosenVariant, type ChosenVariant } from '../variants/useChosenVariant';
+import { useLeftOutModules } from '../variants/useLeftOutModules';
+import { contentOf } from '../variants/variantContent';
 import styles from './ProjectBoundariesPage.module.scss';
 
 export interface ProjectBoundariesPageProps {
@@ -34,6 +44,7 @@ export interface ProjectBoundariesPageProps {
 export function ProjectBoundariesPage({ projectId }: ProjectBoundariesPageProps) {
   const queryClient = useQueryClient();
   const headingRef = useFocusHeading();
+  const { chosen, switchProps } = useChosenVariant(projectId);
 
   return (
     <section className={styles.Root} aria-labelledby="boundaries-heading">
@@ -43,11 +54,18 @@ export function ProjectBoundariesPage({ projectId }: ProjectBoundariesPageProps)
         </h2>
         <UndoMenu />
       </div>
+      {switchProps && (
+        <VariantSwitch
+          {...switchProps}
+          effect="The modules it leaves out are listed below the exclusions."
+          failedMessage="The variants could not be loaded."
+        />
+      )}
       <SectionBoundary
         message="The boundaries could not be shown."
         onRetry={() => void queryClient.resetQueries({ queryKey: projectKeys.boundaries(projectId) })}
       >
-        <BoundariesEditor key={projectId} projectId={projectId} />
+        <BoundariesEditor key={projectId} projectId={projectId} chosen={chosen} />
       </SectionBoundary>
     </section>
   );
@@ -66,7 +84,7 @@ function UndoMenu() {
 
 const detailFields = ['description'] as const;
 
-function BoundariesEditor({ projectId }: ProjectBoundariesPageProps) {
+function BoundariesEditor({ projectId, chosen: { variant } }: ProjectBoundariesPageProps & { chosen: ChosenVariant }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const queue = useBoundaryQueue();
@@ -113,15 +131,38 @@ function BoundariesEditor({ projectId }: ProjectBoundariesPageProps) {
 
   const toggleGroup = (type: BoundaryType) => {
     if (list.isTypingIn(type) && !collapsedIds.has(type)) {
-      // An open input holds a text that is too long. Hiding it would lose it
-      toast.error({ title: 'Finish the open text first', description: 'It cannot be stored as it is.' });
+      toast.error(openTextMessage);
       return;
     }
     toggle(type);
   };
 
+  // Nothing is outside while the variant is not known
+  const insideKeys = useMemo(
+    () => variant && new Set(contentOf(variant.moduleIds, { workItems: [], risks: [], boundaries: items }).boundaries.map(({ id }) => id)),
+    [variant, items],
+  );
+  const leftOutModules = useLeftOutModules(projectId, variant);
+
+  const ownModuleIds = useMemo(() => storedItems.map(({ moduleId }) => moduleId), [storedItems]);
+  const { hasModules, rowModuleOf, openPicker, pickerProps, several } = useAssigning({
+    projectId,
+    queue,
+    entryOf: (key) => {
+      const boundary = items.find(({ id }) => id === key);
+      return boundary && { name: shortText(boundary.text), module: moduleOfBoundary(boundary) };
+    },
+    // A boundary follows nothing
+    nameOfWorkItem: () => undefined,
+    ownModuleIds,
+    canAssign: list.count > 0 && !isProjectGone,
+    onStartSeveral: list.closeInputs,
+  });
+
   const actions = useStableActions<BoundaryRowActions>({
     ...list.handlers,
+    onModule: openPicker,
+    onAssign: several.press,
     onChangeType: (key, type) => {
       if (!isProjectGone) {
         list.focusNeighbors(key, 'move');
@@ -133,17 +174,20 @@ function BoundariesEditor({ projectId }: ProjectBoundariesPageProps) {
   const renderRow = (boundary: Boundary) => {
     const key = boundary.id;
     const status = statusOf(statuses, key);
-    const isOpen = list.isDetailsOpen(key);
+    const isOpen = !several.active && list.isDetailsOpen(key);
     return (
       <BoundaryRow
         key={key}
         boundary={boundary}
         projectId={projectId}
         source={sourceOf(boundary.sourceDocumentId)}
+        module={hasModules ? rowModuleOf(moduleOfBoundary(boundary)) : undefined}
+        assigning={several.active}
         status={status}
         actions={actions}
         textOpen={list.openTextKey === key}
         detailsOpen={isOpen}
+        outsideOf={variant && !status.isGone && !insideKeys?.has(key) ? variant.name : undefined}
       >
         {isOpen && (
           <BoundaryDetailsPanel
@@ -166,51 +210,64 @@ function BoundariesEditor({ projectId }: ProjectBoundariesPageProps) {
   return (
     <>
       {isProjectGone && <ProjectGoneNotice />}
-      <div ref={listRef}>
-        <BoundaryGroups
-          groups={groups}
-          disabled={isProjectGone}
-          onDraggingChange={list.holdView}
-          onMove={({ id, groupId, afterId }) => {
-            const target = boundaryTypes.find(({ type }) => type === groupId);
-            if (target) {
-              queue.move(id, target.type, afterId);
-            }
-          }}
-        >
-          {boundaryTypes.map(({ type, heading }) => {
-            const ofType = items.filter((item) => item.type === type);
-            const isShown = ofType.length > 0 && !shownCollapsedIds.has(type);
-            return (
-              <SortableTree.Group
-                key={type}
-                id={type}
-                label={heading}
-                heading={
-                  <div data-group={type}>
-                    <BoundaryGroupHeading
-                      type={type}
-                      count={ofType.filter((item) => !statusOf(statuses, item.id).isGone).length}
-                      collapsed={collapsedIds.has(type)}
-                      onToggle={() => toggleGroup(type)}
-                      onAdd={() => list.startAdding(type)}
-                    />
-                  </div>
-                }
-                footer={
-                  adding?.group === type && (
-                    <div data-new-text-row="">
-                      <NewBoundaryRow key={adding.key} type={type} count={list.count} {...list.newRowProps(adding)} />
+      {several.canStart && (
+        <div className={styles.ListActions}>
+          <AssignSeveralButton {...several.buttonProps} />
+        </div>
+      )}
+      <AssignSeveralArea {...several}>
+        <div ref={listRef}>
+          <BoundaryGroups
+            modules={hasModules}
+            groups={groups}
+            disabled={isProjectGone}
+            onDraggingChange={list.holdView}
+            onMove={({ id, groupId, afterId }) => {
+              const target = boundaryTypes.find(({ type }) => type === groupId);
+              if (target) {
+                queue.move(id, target.type, afterId);
+              }
+            }}
+          >
+            {boundaryTypes.map(({ type, heading }) => {
+              const ofType = items.filter((item) => item.type === type);
+              const isShown = ofType.length > 0 && !shownCollapsedIds.has(type);
+              return (
+                <SortableTree.Group
+                  key={type}
+                  id={type}
+                  label={heading}
+                  heading={
+                    <div data-group={type}>
+                      <BoundaryGroupHeading
+                        type={type}
+                        count={ofType.filter((item) => !statusOf(statuses, item.id).isGone).length}
+                        collapsed={collapsedIds.has(type)}
+                        onToggle={() => toggleGroup(type)}
+                        onAdd={() => {
+                          several.leave();
+                          list.startAdding(type);
+                        }}
+                      />
                     </div>
-                  )
-                }
-              >
-                {isShown && ofType.map(renderRow)}
-              </SortableTree.Group>
-            );
-          })}
-        </BoundaryGroups>
-      </div>
+                  }
+                  footer={
+                    adding?.group === type && (
+                      <div data-new-text-row="">
+                        <NewBoundaryRow key={adding.key} type={type} count={list.count} {...list.newRowProps(adding)} />
+                      </div>
+                    )
+                  }
+                >
+                  {isShown && ofType.map(renderRow)}
+                </SortableTree.Group>
+              );
+            })}
+          </BoundaryGroups>
+        </div>
+      </AssignSeveralArea>
+      {variant && leftOutModules && leftOutModules.length > 0 && <LeftOutModules projectId={projectId} variantName={variant.name} modules={leftOutModules} />}
+      {hasModules && <ModulePicker {...pickerProps} />}
     </>
   );
 }

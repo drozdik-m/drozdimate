@@ -69,6 +69,22 @@ public class ProjectWorkItem : IDomainEntity<Guid>
     public Guid EstimateConcurrencyToken { get; private set; } = Guid.CreateVersion7();
 
     /// <summary>
+    /// Gets the item's own module, or <see langword="null"/>.
+    /// </summary>
+    /// <remarks>
+    /// Everything below the item follows it, so no item below has one of its own. <see cref="WorkBreakdown.ModuleOf"/> also finds the module an item follows.
+    /// </remarks>
+    public Guid? ModuleId { get; private set; }
+
+    /// <summary>
+    /// Gets the version of the own module, regenerated whenever it is set or removed.
+    /// </summary>
+    /// <remarks>
+    /// It is separate from <see cref="ConcurrencyToken"/> and <see cref="EstimateConcurrencyToken"/>, so an assignment never refuses another member's edit, nor the other way round.
+    /// </remarks>
+    public Guid ModuleConcurrencyToken { get; private set; } = Guid.CreateVersion7();
+
+    /// <summary>
     /// Creates an item at a place in the tree.
     /// </summary>
     /// <param name="areaId">The area.</param>
@@ -77,9 +93,10 @@ public class ProjectWorkItem : IDomainEntity<Guid>
     /// <param name="name">The name.</param>
     /// <param name="description">The description.</param>
     /// <param name="estimate">The estimate, or <see langword="null"/> when the item is not estimated.</param>
+    /// <param name="moduleId">The own module, or <see langword="null"/>.</param>
     /// <returns>The item.</returns>
     internal static ProjectWorkItem Create(
-        Guid areaId, Guid? parentWorkItemId, int position, WorkItemName name, WorkItemDescription description, ThreePointEstimate? estimate) => new()
+        Guid areaId, Guid? parentWorkItemId, int position, WorkItemName name, WorkItemDescription description, ThreePointEstimate? estimate, Guid? moduleId) => new()
     {
         AreaId = areaId,
         ParentWorkItemId = parentWorkItemId,
@@ -87,6 +104,7 @@ public class ProjectWorkItem : IDomainEntity<Guid>
         Name = name,
         Description = description,
         Estimate = estimate,
+        ModuleId = moduleId,
     };
 
     /// <summary>
@@ -117,6 +135,21 @@ public class ProjectWorkItem : IDomainEntity<Guid>
     {
         Estimate = estimate;
         EstimateConcurrencyToken = Guid.CreateVersion7();
+    }
+
+    /// <summary>
+    /// Sets or removes the own module and regenerates its version. The module it already has changes nothing.
+    /// </summary>
+    /// <param name="moduleId">A module of the project, or <see langword="null"/> for none.</param>
+    internal void AssignTo(Guid? moduleId)
+    {
+        if (ModuleId == moduleId)
+        {
+            return;
+        }
+
+        ModuleId = moduleId;
+        ModuleConcurrencyToken = Guid.CreateVersion7();
     }
 
     /// <summary>

@@ -16,7 +16,7 @@ function Demo() {
       <Button
         variant="secondary"
         onClick={() =>
-          toast.success({ title: 'Deleted "Login" and 7 items under it', timeout: 10_000, action: { label: 'Undo', onClick: () => toast.success({ title: 'Restored "Login"' }) } })
+          toast.success({ title: 'Deleted “Login” and 7 items under it', timeout: 10_000, action: { label: 'Undo', onClick: () => toast.success({ title: 'Restored “Login”' }) } })
         }
       >
         With action
@@ -64,7 +64,7 @@ export const WithAction: Story = {
   play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'With action' }));
     const page = within(canvasElement.ownerDocument.body);
-    const title = await page.findByText('Deleted "Login" and 7 items under it');
+    const title = await page.findByText('Deleted “Login” and 7 items under it');
     await waitFor(() => expect(title).toBeVisible());
     await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
   },

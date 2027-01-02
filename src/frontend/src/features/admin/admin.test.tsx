@@ -224,8 +224,9 @@ describe('seeding the test project', () => {
 
   it('shows the no-permission page when the role was removed meanwhile', async () => {
     const { user } = setupSeed(() => problem(403));
-    renderWithRouter(routeTree, { initialPath: '/admin' });
+    const { settled } = renderWithRouter(routeTree, { initialPath: '/admin' });
     const dialog = await openDialog(user);
+    await settled();
     server.use(http.get('*/api/admin/summary', () => problem(403)));
 
     await user.click(dialog.getByRole('button', { name: 'Seed' }));

@@ -228,6 +228,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/boundaries/{boundaryId}/module": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Assign a boundary to a module */
+        put: operations["AssignProjectBoundaryToModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{projectId}/documents": {
         parameters: {
             query?: never;
@@ -294,6 +311,109 @@ export interface paths {
         put: operations["MoveProjectDocument"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The modules of a project */
+        get: operations["GetProjectModules"];
+        put?: never;
+        /** Add a module */
+        post: operations["AddProjectModule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/modules/{moduleId}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename a module */
+        put: operations["RenameProjectModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/modules/{moduleId}/description": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the description of a module */
+        put: operations["DescribeProjectModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/modules/{moduleId}/color": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change the color of a module */
+        put: operations["RecolorProjectModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/modules/{moduleId}/place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Move a module */
+        put: operations["MoveProjectModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/modules/{moduleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a module */
+        delete: operations["DeleteProjectModule"];
         options?: never;
         head?: never;
         patch?: never;
@@ -521,6 +641,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/risks/{riskId}/module": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Assign a risk to a module */
+        put: operations["AssignProjectRiskToModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects": {
         parameters: {
             query?: never;
@@ -620,6 +757,109 @@ export interface paths {
         put: operations["UpdateProjectWarranty"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The variants of a project */
+        get: operations["GetProjectVariants"];
+        put?: never;
+        /** Add a variant */
+        post: operations["AddProjectVariant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/variants/{variantId}/name": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename a variant */
+        put: operations["RenameProjectVariant"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/variants/{variantId}/modules/{moduleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Add a module to a variant or remove it */
+        put: operations["IncludeModuleInVariant"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/variants/{variantId}/place": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Move a variant */
+        put: operations["MoveProjectVariant"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/variants/{variantId}/duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Duplicate a variant */
+        post: operations["DuplicateProjectVariant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/variants/{variantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a variant */
+        delete: operations["DeleteProjectVariant"];
         options?: never;
         head?: never;
         patch?: never;
@@ -762,6 +1002,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{projectId}/work-items/{itemId}/module": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Assign a work item to a module */
+        put: operations["AssignProjectWorkItemToModule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{projectId}/work-items/{itemId}/module/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Undo the assignment of a work item to a module */
+        put: operations["RestoreProjectWorkItemModules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -866,9 +1140,17 @@ export interface components {
             origin: string;
             content: string;
         };
+        /** AddProjectModuleRequest */
+        AddProjectModuleRequest: {
+            name: string;
+        };
         /** AddProjectRisksRequest */
         AddProjectRisksRequest: {
             texts: string[];
+        };
+        /** AddProjectVariantRequest */
+        AddProjectVariantRequest: {
+            name: string;
         };
         /** AddWorkItemRequest */
         AddWorkItemRequest: {
@@ -882,6 +1164,13 @@ export interface components {
         AdminSummaryModel: {
             /** Format: int32 */
             userCount: number | string;
+        };
+        /** AssignModuleRequest */
+        AssignModuleRequest: {
+            /** Format: uuid */
+            moduleId: null | string;
+            /** Format: uuid */
+            version: string;
         };
         /** CostliestRiskModel */
         CostliestRiskModel: {
@@ -910,6 +1199,8 @@ export interface components {
             description: string;
             /** Format: uuid */
             sourceDocumentId: null | string;
+            /** Format: uuid */
+            moduleId: null | string;
             linkedRiskIds: string[];
         };
         /** DeletedProjectRiskModel */
@@ -926,6 +1217,8 @@ export interface components {
             workItemId: null | string;
             /** Format: uuid */
             boundaryId: null | string;
+            /** Format: uuid */
+            moduleId: null | string;
         };
         /** DeletedWorkItemModel */
         DeletedWorkItemModel: {
@@ -936,6 +1229,8 @@ export interface components {
             name: string;
             description: string;
             estimate: null | components["schemas"]["ThreePointEstimateModel"];
+            /** Format: uuid */
+            moduleId: null | string;
         };
         /** DeletedWorkItemsModel */
         DeletedWorkItemsModel: {
@@ -949,6 +1244,12 @@ export interface components {
         };
         /** DescribeProjectBoundaryRequest */
         DescribeProjectBoundaryRequest: {
+            description: string;
+            /** Format: uuid */
+            version: string;
+        };
+        /** DescribeProjectModuleRequest */
+        DescribeProjectModuleRequest: {
             description: string;
             /** Format: uuid */
             version: string;
@@ -1084,6 +1385,12 @@ export interface components {
             /** Format: int32 */
             outOf: null | number | string;
         };
+        /** ExportVariantModel */
+        ExportVariantModel: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
         /** ExportWorkItemModel */
         ExportWorkItemModel: {
             /** Format: uuid */
@@ -1140,6 +1447,15 @@ export interface components {
             /** Format: uuid */
             version: string;
         };
+        /** IncludeModuleRequest */
+        IncludeModuleRequest: {
+            isIncluded: boolean;
+        };
+        /** LeftOutModuleModel */
+        LeftOutModuleModel: {
+            name: string;
+            description: string;
+        };
         /** LinkProjectRiskToBoundaryRequest */
         LinkProjectRiskToBoundaryRequest: {
             /** Format: uuid */
@@ -1162,6 +1478,13 @@ export interface components {
         MarkProjectDocumentRequest: {
             state: components["schemas"]["ProjectDocumentStateModel"];
         };
+        /** @enum {unknown} */
+        ModuleColorModel: "violet" | "indigo" | "blue" | "cyan" | "teal" | "olive" | "orange" | "brown" | "pink" | "gray";
+        /** MovedWorkItemModel */
+        MovedWorkItemModel: {
+            item: components["schemas"]["ProjectWorkItemModel"];
+            moduleChanges: components["schemas"]["WorkItemModuleChangeModel"][];
+        };
         /** MoveProjectAreaRequest */
         MoveProjectAreaRequest: {
             /** Format: int32 */
@@ -1182,10 +1505,20 @@ export interface components {
             /** Format: uuid */
             version: string;
         };
+        /** MoveProjectModuleRequest */
+        MoveProjectModuleRequest: {
+            /** Format: uuid */
+            afterModuleId: null | string;
+        };
         /** MoveProjectRiskRequest */
         MoveProjectRiskRequest: {
             /** Format: uuid */
             afterRiskId: null | string;
+        };
+        /** MoveProjectVariantRequest */
+        MoveProjectVariantRequest: {
+            /** Format: uuid */
+            afterVariantId: null | string;
         };
         /** MoveWorkItemRequest */
         MoveWorkItemRequest: {
@@ -1257,6 +1590,10 @@ export interface components {
             sourceDocumentId: null | string;
             /** Format: uuid */
             version: string;
+            /** Format: uuid */
+            moduleId: null | string;
+            /** Format: uuid */
+            moduleVersion: string;
         };
         /** @enum {unknown} */
         ProjectBoundaryTypeModel: "constraint" | "assumption" | "exclusion";
@@ -1306,6 +1643,8 @@ export interface components {
             /** Format: date-time */
             exportedAt: string;
             name: string;
+            variant: null | components["schemas"]["ExportVariantModel"];
+            leftOutModules: components["schemas"]["LeftOutModuleModel"][];
             /** Format: int32 */
             warranty: number | string;
             /** Format: int32 */
@@ -1348,6 +1687,22 @@ export interface components {
             /** Format: uuid */
             warrantyVersion: string;
         };
+        /** ProjectModuleModel */
+        ProjectModuleModel: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            position: number | string;
+            name: string;
+            color: components["schemas"]["ModuleColorModel"];
+            description: string;
+            /** Format: uuid */
+            version: string;
+        };
+        /** ProjectModulesModel */
+        ProjectModulesModel: {
+            items: components["schemas"]["ProjectModuleModel"][];
+        };
         /** ProjectRiskModel */
         ProjectRiskModel: {
             /** Format: uuid */
@@ -1367,10 +1722,29 @@ export interface components {
             boundaryId: null | string;
             /** Format: uuid */
             version: string;
+            /** Format: uuid */
+            moduleId: null | string;
+            /** Format: uuid */
+            moduleVersion: string;
         };
         /** ProjectRisksModel */
         ProjectRisksModel: {
             items: components["schemas"]["ProjectRiskModel"][];
+        };
+        /** ProjectVariantModel */
+        ProjectVariantModel: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            position: number | string;
+            name: string;
+            moduleIds: string[];
+            /** Format: uuid */
+            version: string;
+        };
+        /** ProjectVariantsModel */
+        ProjectVariantsModel: {
+            items: components["schemas"]["ProjectVariantModel"][];
         };
         /** ProjectWorkItemModel */
         ProjectWorkItemModel: {
@@ -1390,6 +1764,10 @@ export interface components {
             estimate: null | components["schemas"]["ThreePointEstimateModel"];
             /** Format: uuid */
             estimateVersion: string;
+            /** Format: uuid */
+            moduleId: null | string;
+            /** Format: uuid */
+            moduleVersion: string;
         };
         /** ProjectWorkItemsModel */
         ProjectWorkItemsModel: {
@@ -1401,8 +1779,26 @@ export interface components {
             /** Format: uuid */
             version: string;
         };
+        /** RecolorProjectModuleRequest */
+        RecolorProjectModuleRequest: {
+            color: components["schemas"]["ModuleColorModel"];
+            /** Format: uuid */
+            version: string;
+        };
+        /** RenameProjectModuleRequest */
+        RenameProjectModuleRequest: {
+            name: string;
+            /** Format: uuid */
+            version: string;
+        };
         /** RenameProjectRequest */
         RenameProjectRequest: {
+            name: string;
+            /** Format: uuid */
+            version: string;
+        };
+        /** RenameProjectVariantRequest */
+        RenameProjectVariantRequest: {
             name: string;
             /** Format: uuid */
             version: string;
@@ -1423,12 +1819,14 @@ export interface components {
         RestoredProjectBoundaryModel: {
             boundary: components["schemas"]["ProjectBoundaryModel"];
             sourceRemoved: boolean;
+            moduleRemoved: boolean;
         };
         /** RestoredProjectRiskModel */
         RestoredProjectRiskModel: {
             risk: components["schemas"]["ProjectRiskModel"];
             workItemRemoved: boolean;
             boundaryRemoved: boolean;
+            moduleRemoved: boolean;
         };
         /** RestoredWorkItemIdModel */
         RestoredWorkItemIdModel: {
@@ -1442,6 +1840,7 @@ export interface components {
             items: components["schemas"]["ProjectWorkItemModel"][];
             ids: components["schemas"]["RestoredWorkItemIdModel"][];
             atTopLevel: boolean;
+            moduleRemoved: boolean;
         };
         /** RestoreProjectBoundaryRequest */
         RestoreProjectBoundaryRequest: {
@@ -1451,6 +1850,8 @@ export interface components {
             description: string;
             /** Format: uuid */
             sourceDocumentId: null | string;
+            /** Format: uuid */
+            moduleId: null | string;
             linkedRiskIds: string[];
         };
         /** RestoreProjectRiskRequest */
@@ -1467,6 +1868,25 @@ export interface components {
             workItemId: null | string;
             /** Format: uuid */
             boundaryId: null | string;
+            /** Format: uuid */
+            moduleId: null | string;
+        };
+        /** RestoreWorkItemModuleRequest */
+        RestoreWorkItemModuleRequest: {
+            /** Format: uuid */
+            workItemId: string;
+            /** Format: uuid */
+            moduleId: string;
+            /** Format: uuid */
+            version: string;
+        };
+        /** RestoreWorkItemModulesRequest */
+        RestoreWorkItemModulesRequest: {
+            /** Format: uuid */
+            moduleId: null | string;
+            /** Format: uuid */
+            version: string;
+            below: components["schemas"]["RestoreWorkItemModuleRequest"][];
         };
         /** RestoreWorkItemRequest */
         RestoreWorkItemRequest: {
@@ -1477,6 +1897,8 @@ export interface components {
             name: string;
             description: string;
             estimate: null | components["schemas"]["ThreePointEstimateModel"];
+            /** Format: uuid */
+            moduleId: null | string;
         };
         /** RestoreWorkItemsRequest */
         RestoreWorkItemsRequest: {
@@ -1544,7 +1966,7 @@ export interface components {
         /** @enum {unknown} */
         ShareStatusModel: "on-target" | "bit-off" | "far-off" | null;
         /** @enum {unknown} */
-        SummaryTodoKindModel: "estimate-work-items" | "fill-areas" | "rate-risks" | "complete-shares" | "check-areas-far-off" | "check-work-items" | "respond-to-risks" | "add-risks" | "confirm-assumptions" | "check-outdated-sources" | "add-exclusions";
+        SummaryTodoKindModel: "estimate-work-items" | "fill-areas" | "rate-risks" | "complete-shares" | "check-areas-far-off" | "check-work-items" | "respond-to-risks" | "add-risks" | "confirm-assumptions" | "check-outdated-sources" | "add-exclusions" | "describe-modules";
         /** ThreePointEstimateModel */
         ThreePointEstimateModel: {
             /** Format: double */
@@ -1598,6 +2020,21 @@ export interface components {
             gap: number | string;
             /** Format: double */
             shareOfProject: number | string;
+        };
+        /** WorkItemModuleChangeModel */
+        WorkItemModuleChangeModel: {
+            /** Format: uuid */
+            workItemId: string;
+            /** Format: uuid */
+            moduleId: null | string;
+            /** Format: uuid */
+            previousModuleId: null | string;
+            /** Format: uuid */
+            moduleVersion: string;
+        };
+        /** WorkItemModuleChangesModel */
+        WorkItemModuleChangesModel: {
+            changes: components["schemas"]["WorkItemModuleChangeModel"][];
         };
     };
     responses: never;
@@ -2894,6 +3331,92 @@ export interface operations {
             };
         };
     };
+    AssignProjectBoundaryToModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                boundaryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignModuleRequest"];
+                "text/json": components["schemas"]["AssignModuleRequest"];
+                "application/*+json": components["schemas"]["AssignModuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectBoundaryModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetProjectDocuments: {
         parameters: {
             query?: never;
@@ -3367,6 +3890,575 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProjectDocumentsModel"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetProjectModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectModulesModel"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddProjectModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddProjectModuleRequest"];
+                "text/json": components["schemas"]["AddProjectModuleRequest"];
+                "application/*+json": components["schemas"]["AddProjectModuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectModuleModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RenameProjectModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                moduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameProjectModuleRequest"];
+                "text/json": components["schemas"]["RenameProjectModuleRequest"];
+                "application/*+json": components["schemas"]["RenameProjectModuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectModuleModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DescribeProjectModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                moduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DescribeProjectModuleRequest"];
+                "text/json": components["schemas"]["DescribeProjectModuleRequest"];
+                "application/*+json": components["schemas"]["DescribeProjectModuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectModuleModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RecolorProjectModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                moduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecolorProjectModuleRequest"];
+                "text/json": components["schemas"]["RecolorProjectModuleRequest"];
+                "application/*+json": components["schemas"]["RecolorProjectModuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectModuleModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MoveProjectModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                moduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveProjectModuleRequest"];
+                "text/json": components["schemas"]["MoveProjectModuleRequest"];
+                "application/*+json": components["schemas"]["MoveProjectModuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectModuleModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteProjectModule: {
+        parameters: {
+            query: {
+                workItems: number | string;
+                risks: number | string;
+                boundaries: number | string;
+            };
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                moduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {
@@ -4586,6 +5678,92 @@ export interface operations {
             };
         };
     };
+    AssignProjectRiskToModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                riskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignModuleRequest"];
+                "text/json": components["schemas"]["AssignModuleRequest"];
+                "application/*+json": components["schemas"]["AssignModuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRiskModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
     GetProjectList: {
         parameters: {
             query?: never;
@@ -4831,6 +6009,7 @@ export interface operations {
         parameters: {
             query?: {
                 documents?: boolean;
+                variantId?: string;
             };
             header?: never;
             path: {
@@ -5085,6 +6264,566 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ProjectModel"];
                 };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    GetProjectVariants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectVariantsModel"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AddProjectVariant: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddProjectVariantRequest"];
+                "text/json": components["schemas"]["AddProjectVariantRequest"];
+                "application/*+json": components["schemas"]["AddProjectVariantRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectVariantModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RenameProjectVariant: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                variantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameProjectVariantRequest"];
+                "text/json": components["schemas"]["RenameProjectVariantRequest"];
+                "application/*+json": components["schemas"]["RenameProjectVariantRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectVariantModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    IncludeModuleInVariant: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                variantId: string;
+                moduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncludeModuleRequest"];
+                "text/json": components["schemas"]["IncludeModuleRequest"];
+                "application/*+json": components["schemas"]["IncludeModuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectVariantModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    MoveProjectVariant: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                variantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveProjectVariantRequest"];
+                "text/json": components["schemas"]["MoveProjectVariantRequest"];
+                "application/*+json": components["schemas"]["MoveProjectVariantRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectVariantModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DuplicateProjectVariant: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                variantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectVariantModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    DeleteProjectVariant: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                variantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Bad Request */
             400: {
@@ -5570,7 +7309,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ProjectWorkItemModel"];
+                    "application/json": components["schemas"]["MovedWorkItemModel"];
                 };
             };
             /** @description Bad Request */
@@ -5816,6 +7555,178 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RestoredWorkItemsModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    AssignProjectWorkItemToModule: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssignModuleRequest"];
+                "text/json": components["schemas"]["AssignModuleRequest"];
+                "application/*+json": components["schemas"]["AssignModuleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemModuleChangesModel"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["HttpValidationProblemDetails"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+        };
+    };
+    RestoreProjectWorkItemModules: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Created once per action. Repeating the request with the same key returns the first answer and changes nothing. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                projectId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RestoreWorkItemModulesRequest"];
+                "text/json": components["schemas"]["RestoreWorkItemModulesRequest"];
+                "application/*+json": components["schemas"]["RestoreWorkItemModulesRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkItemModuleChangesModel"];
                 };
             };
             /** @description Bad Request */

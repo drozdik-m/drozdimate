@@ -7,7 +7,18 @@ export interface TextItem {
   text: string;
   description: string;
   version: string;
+  /** The own module, only of entries that can have one */
+  moduleId?: string | null;
+  /** Changes only with the own module */
+  moduleVersion?: string;
 }
+
+/** An entry as it is before the server gives it versions of its own: a copy, or one that an undo brings back */
+export const withoutVersions = <Item extends TextItem>(item: Item): Item => ({
+  ...item,
+  version: '',
+  ...(item.moduleVersion !== undefined && { moduleVersion: '' }),
+});
 
 /** How a list is divided into groups */
 export interface Grouping<Item, Group> {
@@ -61,7 +72,7 @@ export function duplicateItem<Item extends TextItem, Group>(
   grouping: Grouping<Item, Group>,
 ): readonly Item[] {
   const original = items.find((item) => item.id === id);
-  return original ? insertItem(items, { ...original, id: copyId, version: '' }, [id], grouping) : items;
+  return original ? insertItem(items, { ...withoutVersions(original), id: copyId }, [id], grouping) : items;
 }
 
 /** Moves an entry after the first of these that is in the group, else to its first place */

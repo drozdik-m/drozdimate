@@ -5,8 +5,10 @@ export {
   projectDocumentsQuery,
   projectKeys,
   projectListQuery,
+  projectModulesQuery,
   projectQuery,
   projectRisksQuery,
+  projectVariantsQuery,
   projectWorkItemsQuery,
   toProject,
   type Project,
@@ -31,6 +33,7 @@ export { ProjectLayout, type ProjectLayoutProps } from './pages/ProjectLayout';
 export { ProjectRisksPage, type ProjectRisksPageProps } from './pages/ProjectRisksPage';
 export { ProjectSettingsPage, type ProjectSettingsPageProps } from './pages/ProjectSettingsPage';
 export { ProjectSummaryPage, type ProjectSummaryPageProps } from './pages/ProjectSummaryPage';
+export { ProjectVariantsPage, type ProjectVariantsPageProps } from './pages/ProjectVariantsPage';
 export { ProjectWorkItemsPage, type ProjectWorkItemsPageProps } from './pages/ProjectWorkItemsPage';
 export { RisksSettingsPage, type RisksSettingsPageProps } from './pages/RisksSettingsPage';
 export { WarrantySettingsPage, type WarrantySettingsPageProps } from './pages/WarrantySettingsPage';

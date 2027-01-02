@@ -49,6 +49,9 @@ export function exportDayForFile(exportedAt: string): string {
 export const lastChangeDay = (lastChangedAt: string): string => new Date(lastChangedAt).toISOString().slice(0, 10);
 
 export const exportTexts = {
+  /** Below the name of the project (018 FR-027) */
+  variant: (name: string) => `Variant: ${name}`,
+  variantGone: 'This variant no longer exists.',
   /** The report names the member who made it, by name only (017 FR-013) */
   exportedOn: (day: string, memberName?: string) => `Exported on ${day}${memberName ? ` by ${memberName}` : ''}`,
   /** The only number a client gets. It contains the warranty, which stays internal (017 FR-014) */

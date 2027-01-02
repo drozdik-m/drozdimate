@@ -11,6 +11,8 @@ export interface DescriptionEditorProps {
   name: string;
   /** Names the text box */
   label?: string;
+  /** What to write, below the text box */
+  hint?: string;
   description: string;
   version: string;
   schema: typeof workItemDescriptionFormSchema;
@@ -42,6 +44,7 @@ export interface DescriptionEditorProps {
 export function DescriptionEditor({
   name,
   label = 'Description',
+  hint,
   description,
   version,
   schema,
@@ -109,6 +112,7 @@ export function DescriptionEditor({
           <field.TextAreaField
             label={label}
             labelContext={name}
+            description={hint}
             rows={3}
             maxLength={maxLength}
             className={styles.Field}

@@ -4,6 +4,7 @@ using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.Risks;
+using Drozdimate.Domain.Projects.Variants;
 using Drozdimate.Infrastructure;
 using Drozdimate.Infrastructure.Databases;
 using Drozdimate.Infrastructure.Idempotency;
@@ -191,6 +192,87 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
     }
 
     /// <summary>
+    /// Adds modules to a project that is not stored yet, through the domain.
+    /// </summary>
+    /// <param name="project">The project.</param>
+    /// <param name="names">The names in their order.</param>
+    public static void AddModules(Project project, params string[] names)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(names);
+        Array.ForEach(names, e => project.AddModule(ModuleName.CreateOrThrow(e)));
+    }
+
+    /// <summary>
+    /// Adds a variant to a project that is not stored yet, through the domain.
+    /// </summary>
+    /// <param name="project">The project.</param>
+    /// <param name="name">The name.</param>
+    /// <param name="modules">The names of the modules it contains.</param>
+    public static void AddVariant(Project project, string name, params string[] modules)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(modules);
+        var variant = project.AddVariant(VariantName.CreateOrThrow(name));
+        Array.ForEach(modules, e => project.IncludeModule(variant.Id, ModuleOf(project, e).Id, isIncluded: true));
+    }
+
+    /// <summary>
+    /// Stores another project of the same person with one module, which no other project may use.
+    /// </summary>
+    /// <param name="app">Any app.</param>
+    /// <param name="memberId">The member.</param>
+    /// <returns>The module.</returns>
+    public static async Task<ProjectModule> StoreForeignModuleAsync(TestedApp<Program> app, Guid memberId)
+    {
+        var project = Project.Create(ProjectName.CreateOrThrow("Other"), memberId);
+        AddModules(project, "Foreign");
+        await StoreAsync(app, project);
+        return ModuleOf(project, "Foreign");
+    }
+
+    /// <summary>
+    /// Gives work items, risks and boundaries of a project that is not stored yet their own module, through the domain.
+    /// </summary>
+    /// <param name="project">The project.</param>
+    /// <param name="module">The name of the module.</param>
+    /// <param name="entries">The names or texts of the entries.</param>
+    public static void Assign(Project project, string module, params string[] entries)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        ArgumentNullException.ThrowIfNull(entries);
+        var moduleId = ModuleOf(project, module).Id;
+        foreach (var entry in entries)
+        {
+            if (project.WorkBreakdown?.Items.SingleOrDefault(e => e.Name.Value == entry) is { } item)
+            {
+                project.AssignWorkItem(item.Id, moduleId, item.ModuleConcurrencyToken);
+            }
+            else if (project.RiskList?.Risks.SingleOrDefault(e => e.Text.Value == entry) is { } risk)
+            {
+                project.AssignRisk(risk.Id, moduleId, risk.ModuleConcurrencyToken);
+            }
+            else
+            {
+                var boundary = project.BoundaryList?.Boundaries.Single(e => e.Text.Value == entry) ?? throw new InvalidOperationException("Not loaded.");
+                project.AssignBoundary(boundary.Id, moduleId, boundary.ModuleConcurrencyToken);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Finds a module by its name.
+    /// </summary>
+    /// <param name="project">The project, with its modules.</param>
+    /// <param name="name">The name.</param>
+    /// <returns>The module.</returns>
+    public static ProjectModule ModuleOf(Project project, string name)
+    {
+        ArgumentNullException.ThrowIfNull(project);
+        return project.VariantPlan?.Modules.Single(e => e.Name.Value == name) ?? throw new InvalidOperationException("Not loaded.");
+    }
+
+    /// <summary>
     /// The texts of a document that has all of them.
     /// </summary>
     /// <param name="name">The name.</param>
@@ -349,6 +431,25 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
     }
 
     /// <summary>
+    /// Reads a project as stored now, with its modules and variants and everything that can have a module, untracked.
+    /// </summary>
+    /// <param name="app">The app under test.</param>
+    /// <param name="id">The project id.</param>
+    /// <returns>The project, or <see langword="null"/> when it does not exist.</returns>
+    public static Task<Project?> FindProjectWithModulesAsync(TestedApp<Program> app, Guid id)
+    {
+        ArgumentNullException.ThrowIfNull(app);
+        return app.GetScopedService<AppDomainContext>().AllProjects()
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(e => e.VariantPlan)
+            .Include(e => e.WorkBreakdown)
+            .Include(e => e.RiskList)
+            .Include(e => e.BoundaryList)
+            .SingleOrDefaultAsync(e => e.Id == id, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
     /// Counts stored risks, whose project may be deleted.
     /// </summary>
     /// <param name="app">The app under test.</param>
@@ -394,7 +495,7 @@ public sealed class ProjectTestData(ITestOutputHelper testOutputHelper) : IAsync
     /// Deletes a project with one SQL statement, which relies on the cascade of the database alone.
     /// </summary>
     /// <remarks>
-    /// Test classes delete projects in parallel, and the cascade to members, areas, work items, documents, boundaries and risks can deadlock two of them.
+    /// Test classes delete projects in parallel, and the cascade to members, areas, work items, documents, boundaries, risks, modules and variants can deadlock two of them.
     /// On small tables SQL Server prefers to scan the items of every project for the cascade. The hint, which EF cannot express,
     /// makes it look the rows up by key, so the locks stay on this project. A victim may still try again.
     /// </remarks>

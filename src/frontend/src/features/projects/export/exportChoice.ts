@@ -1,4 +1,4 @@
-import { exportParts, presetParts, type ExportPartId, type ExportPresetId } from './exportParts';
+import { allExportParts, presetParts, type ExportGroup, type ExportPartId, type ExportPresetId } from './exportParts';
 
 export type ExportPreset = ExportPresetId | 'custom';
 
@@ -26,12 +26,16 @@ export function changeTick(choice: ExportChoice, id: ExportPartId, isTicked: boo
   if (isTicked) {
     ticks.add(id);
   } else {
-    exportParts.filter((part) => part.id === id || part.detailOf === id).forEach((part) => ticks.delete(part.id));
+    allExportParts.filter((part) => part.id === id || part.detailOf === id).forEach((part) => ticks.delete(part.id));
   }
   return { preset: 'custom', ticks, ownTicks: ticks };
 }
 
+/** The ticks of the parts that are offered. The choice keeps the others, for when the project gets a variant */
+export const offeredTicks = (ticks: ReadonlySet<ExportPartId>, groups: readonly ExportGroup[]): ReadonlySet<ExportPartId> =>
+  new Set(groups.flatMap(({ parts }) => parts.map(({ id }) => id)).filter((id) => ticks.has(id)));
+
 export function canBeTicked(ticks: ReadonlySet<ExportPartId>, id: ExportPartId): boolean {
-  const { detailOf } = exportParts.find((part) => part.id === id) ?? {};
+  const { detailOf } = allExportParts.find((part) => part.id === id) ?? {};
   return detailOf === undefined || ticks.has(detailOf);
 }

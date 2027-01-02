@@ -22,14 +22,17 @@ import {
   ProjectDocumentsPage,
   ProjectExportPage,
   ProjectLayout,
+  projectModulesQuery,
   ProjectName,
   projectQuery,
   ProjectReportPage,
   ProjectRisksPage,
   projectRisksQuery,
+  projectVariantsQuery,
   projectSections,
   ProjectSettingsPage,
   ProjectSummaryPage,
+  ProjectVariantsPage,
   ProjectWorkItemsPage,
   projectWorkItemsQuery,
   RisksSettingsPage,
@@ -116,6 +119,9 @@ export const projectRoute = createRoute({
   loader: async ({ context, params }) => {
     // For the menu, which shows the documents when they arrive. No section waits for them, and the overview reports a failure
     context.queryClient.ensureQueryData(projectDocumentsQuery(params.projectId)).catch(() => undefined);
+    // For every section, because entries can have a module and a chosen variant counts everywhere (018 research R-16)
+    void context.queryClient.prefetchQuery(projectModulesQuery(params.projectId));
+    void context.queryClient.prefetchQuery(projectVariantsQuery(params.projectId));
     try {
       await context.queryClient.ensureQueryData(projectQuery(params.projectId));
     } catch (error) {
@@ -282,6 +288,23 @@ function startSummaryReads({ context: { queryClient }, params: { projectId } }: 
   void queryClient.prefetchQuery(projectBoundariesQuery(projectId));
 }
 
+const projectVariantsRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: 'variants',
+  staticData: { breadcrumb: projectSections.variants },
+  loader: ({ context, params }) => {
+    // Only for the numbers, which appear when they are there
+    startSummaryReads({ context, params });
+    return context.queryClient.ensureQueryData(projectModulesQuery(params.projectId));
+  },
+  pendingComponent: () => <LoadingState label="Loading the modules…" />,
+  errorComponent: SectionErrorComponent,
+  component: function ProjectVariantsRoute() {
+    const { projectId } = projectVariantsRoute.useParams();
+    return <ProjectVariantsPage projectId={projectId} />;
+  },
+});
+
 const projectSummaryRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: 'summary',
@@ -316,12 +339,15 @@ const projectExportIndexRoute = createRoute({
   },
 });
 
-/** The parts stand in the address, so a reload and a link show the same ones. The note never does (017 R-12) */
+/** The parts and the variant stand in the address, so a reload and a link show the same ones. Without a variant, it is all work. The note never does (017 R-12) */
 const projectReportRoute = createRoute({
   getParentRoute: () => projectExportRoute,
   path: 'report',
   staticData: { breadcrumb: { icon: Printer, text: 'Report' } },
-  validateSearch: (search: Record<string, unknown>) => ({ parts: typeof search.parts === 'string' ? search.parts : '' }),
+  validateSearch: (search: Record<string, unknown>) => ({
+    parts: typeof search.parts === 'string' ? search.parts : '',
+    ...(typeof search.variant === 'string' && { variant: search.variant }),
+  }),
   beforeLoad: ({ params, search }) => {
     if (partsFromText(search.parts).size === 0) {
       throw redirect({ to: '/projects/$projectId/export', params: { projectId: params.projectId }, replace: true });
@@ -329,8 +355,8 @@ const projectReportRoute = createRoute({
   },
   component: function ProjectReportRoute() {
     const { projectId } = projectReportRoute.useParams();
-    const { parts } = projectReportRoute.useSearch();
-    return <ProjectReportPage projectId={projectId} parts={parts} />;
+    const { parts, variant = null } = projectReportRoute.useSearch();
+    return <ProjectReportPage projectId={projectId} parts={parts} variantId={variant} />;
   },
 });
 
@@ -424,6 +450,7 @@ export const routeTree = rootRoute.addChildren([
       projectAreasRoute,
       projectWorkItemsRoute,
       projectRisksRoute,
+      projectVariantsRoute,
       projectSummaryRoute,
       projectExportRoute.addChildren([projectExportIndexRoute, projectReportRoute]),
       projectSettingsRoute.addChildren([

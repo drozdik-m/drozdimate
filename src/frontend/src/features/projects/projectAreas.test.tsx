@@ -225,7 +225,7 @@ describe('the Areas section', () => {
 
     const nav = await screen.findByRole('navigation', { name: 'Project sections' });
     const links = within(nav).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(['Summary', 'Documents', 'Boundaries', 'Areas', 'Work items', 'Risks', 'Export', 'Settings']);
+    expect(links.map((link) => link.textContent)).toEqual(['Summary', 'Documents', 'Boundaries', 'Areas', 'Work items', 'Risks', 'Variants', 'Export', 'Settings']);
 
     await userEvent.click(within(nav).getByRole('link', { name: 'Areas' }));
 
@@ -362,7 +362,15 @@ const share = (row: string) => screen.getByRole('textbox', { name: `Share (%) of
 async function renderRows(fake: ReturnType<typeof areasServer>) {
   const rendered = renderAreas(fake);
   await screen.findByRole('list', { name: 'Areas' });
+  await rendered.settled();
   return rendered;
+}
+
+/** Confirms the open dialog, once the page knows what goes with the area */
+async function confirmDelete() {
+  const confirm = within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete area' });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  await userEvent.click(confirm);
 }
 
 describe('saving a row', () => {
@@ -533,7 +541,7 @@ describe('deleting an area', () => {
     await renderRows(fake);
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete Design' }));
-    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete area' }));
+    await confirmDelete();
 
     await waitFor(async () => expect(await rowNames()).toEqual(['Analysis', 'Delivery']));
     expect(fake.state.sent).toEqual([{ method: 'DELETE', areaId: design.id, version: design.version, workItemCount: 0 }]);
@@ -545,11 +553,11 @@ describe('deleting an area', () => {
     await renderRows(fake);
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete Design' }));
-    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete area' }));
+    await confirmDelete();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Move Analysis' })).toHaveFocus());
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete Analysis' }));
-    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete area' }));
+    await confirmDelete();
 
     expect(await screen.findByRole('list', { name: 'Templates' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('heading', { level: 2, name: 'Areas' })).toHaveFocus());
@@ -567,11 +575,11 @@ describe('deleting an area', () => {
 
     // Someone else adds one while the dialog is open
     fake.state.workItems = [...fake.state.workItems, workItem('Fonts', design.id)];
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Delete area' }));
+    await confirmDelete();
     await waitFor(() => expect(screen.getByRole('alertdialog')).toHaveTextContent(/3 work items/));
     expect(fake.state.areas).toHaveLength(1);
 
-    await userEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete area' }));
+    await confirmDelete();
     await waitFor(() => expect(fake.state.areas).toHaveLength(0));
     expect(fake.state.sent.map((sent) => sent.workItemCount)).toEqual([2, 3]);
   });
@@ -849,12 +857,12 @@ describe('moving an area', () => {
     const release = holdAnswers('delete', '*/api/projects/:id/areas/:areaId');
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete Design' }));
-    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete area' }));
+    await confirmDelete();
 
     await waitFor(() => expect(sortable.root?.disabled).toBe(true));
     release();
     await waitFor(async () => expect(await rowNames()).toEqual(['Analysis']));
-    expect(sortable.root?.disabled).toBe(false);
+    await waitFor(() => expect(sortable.root?.disabled).toBe(false));
   });
 
   it('keeps unsaved values in the rows through a move', async () => {
@@ -950,7 +958,7 @@ describe('a read that arrives after a change', () => {
     const deliver = await startLateRead(fake, queryClient);
 
     await userEvent.click(screen.getByRole('button', { name: 'Delete Design' }));
-    await userEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete area' }));
+    await confirmDelete();
     await waitFor(async () => expect(await rowNames()).toEqual(['Analysis']));
     await deliver();
 

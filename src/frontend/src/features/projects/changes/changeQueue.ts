@@ -41,6 +41,8 @@ export interface QueueNotice {
   description?: string;
   /** Offers "Undo" for ten seconds */
   undo?: () => void;
+  /** Offers "Try again" */
+  retry?: () => void;
   /** Closes the message that was shown before with the same key */
   key?: string;
 }
@@ -92,6 +94,19 @@ export interface LinkingList {
   reload: () => void;
 }
 
+/** The modules of the project, which the entries of a list can have */
+export interface ModuleLookup {
+  /** `undefined` while the modules are not known, or when it is gone */
+  nameOf: (moduleId: string) => string | undefined;
+  /** Fetches the modules again, after one turned out to be gone */
+  reload: () => void;
+}
+
+/** What was added could not be stored, or was discarded before */
+export class NotStoredError extends Error {
+  override name = 'NotStoredError';
+}
+
 export const noAnswerMessage = 'The server gave no clear answer.';
 
 export const isNotFound = (error: unknown) => error instanceof ApiError && error.status === 404;
@@ -128,6 +143,8 @@ export abstract class ChangeQueue<T extends QueueTypes> {
 
   /** Set by the provider that knows both lists */
   linkedFrom?: LinkingList;
+  /** Set by the provider that knows the modules */
+  modules?: ModuleLookup;
 
   constructor(options: ChangeQueueOptions<T['item']>) {
     this.options = options;
@@ -336,6 +353,27 @@ export abstract class ChangeQueue<T extends QueueTypes> {
   async whenIdle(timeout: number): Promise<boolean> {
     await this.waitFor(() => this.isIdle, timeout);
     return this.isSettled;
+  }
+
+  /** Waits until a row made here is stored, and resolves with its id. Rejects with `NotStoredError` when it is refused or discarded (018 research R-11) */
+  whenStored(key: string): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const look = () => {
+        const id = this.idOf(key);
+        const waiting = this.state.operations.find((operation) => this.keysOf(operation).includes(key));
+        if (id === undefined && waiting && waiting.state !== 'failed' && !this.state.isProjectGone) {
+          return;
+        }
+        unsubscribe();
+        if (id === undefined) {
+          reject(new NotStoredError(waiting?.failure?.message ?? 'It was not stored.'));
+        } else {
+          resolve(id);
+        }
+      };
+      const unsubscribe = this.subscribe(look);
+      look();
+    });
   }
 
   /** Resolves when `isDone` says so, at the latest after `timeout` milliseconds */
@@ -716,10 +754,10 @@ export abstract class ChangeQueue<T extends QueueTypes> {
       tone: 'error',
       title: `${entry.title} was not restored`,
       description: isUnknown
-        ? `${noAnswerMessage} Try again with "Undo".`
+        ? `${noAnswerMessage} Try again with “Undo”.`
         : isNotFound(error)
           ? this.texts.restorePlaceGone
-          : `${this.texts.refusal(error)} You can try again with "Undo".`,
+          : `${this.texts.refusal(error)} You can try again with “Undo”.`,
     });
   }
 }

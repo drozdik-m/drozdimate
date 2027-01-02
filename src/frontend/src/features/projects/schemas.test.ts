@@ -8,21 +8,25 @@ import {
   documentNameMaxLength,
   documentOriginMaxLength,
   documentShortDescriptionMaxLength,
+  moduleDescriptionMaxLength,
+  moduleNameMaxLength,
   nameMaxLength,
   riskDescriptionMaxLength,
   riskResponseNoteMaxLength,
   riskTextMaxLength,
+  variantNameMaxLength,
   workItemDescriptionMaxLength,
   workItemNameMaxLength,
 } from './limits';
 import {
   areaShareRangeMessage,
   areaShareRequiredMessage,
-  correlationMessage,
-  estimationSettingsFormSchema,
-  spreadDivisorMessage,
   boundaryDescriptionFormSchema,
   boundaryTextSchema,
+  correlationMessage,
+  estimationSettingsFormSchema,
+  moduleDescriptionFormSchema,
+  moduleNameSchema,
   projectAreaFormSchema,
   projectDocumentFormSchema,
   projectNameSchema,
@@ -32,6 +36,8 @@ import {
   riskImpactMhSchema,
   riskResponseNoteFormSchema,
   riskTextSchema,
+  spreadDivisorMessage,
+  variantNameSchema,
   warrantyFormSchema,
   warrantyMessage,
   workItemDescriptionFormSchema,
@@ -247,6 +253,39 @@ describe('the description of a risk and the note about its response', () => {
     expect(schema.safeParse({ description: '' }).success).toBe(true);
     expect(schema.safeParse({ description: 'n'.repeat(maxLength) }).success).toBe(true);
     expect(schema.safeParse({ description: 'n'.repeat(maxLength + 1) }).error?.issues[0]?.message).toBe(message);
+  });
+});
+
+describe.each([
+  ['module', moduleNameSchema, moduleNameMaxLength],
+  ['variant', variantNameSchema, variantNameMaxLength],
+])('the name of a %s', (noun, schemaOf, maxLength) => {
+  const messageOf = (name: string, others: string[] = []) => schemaOf(others).safeParse(name).error?.issues[0]?.message;
+
+  it('joins lines and trims', () => {
+    expect(schemaOf([]).parse('  Online\r\npayments\u2028now ')).toBe('Online payments now');
+  });
+
+  it('has 1 to 60 characters, counted after trimming', () => {
+    expect(messageOf(` ${'n'.repeat(maxLength)} `)).toBeUndefined();
+    expect(messageOf('n'.repeat(maxLength + 1))).toBe(`The name of a ${noun} cannot be longer than 60 characters.`);
+    expect(messageOf(' \n ')).toBe(`The name of a ${noun} cannot be empty.`);
+  });
+
+  it('differs from all others in more than the letter case', () => {
+    expect(messageOf(' ONLINE payments ', ['Sign-in', 'Online Payments'])).toBe(`Another ${noun} of this project is already called “ONLINE payments”.`);
+    expect(messageOf('Online payment', ['Online Payments'])).toBeUndefined();
+  });
+});
+
+describe('moduleDescriptionFormSchema', () => {
+  it('is any text up to the limit, kept exactly', () => {
+    expect(moduleDescriptionFormSchema.parse({ description: ' a\n\nb ' })).toEqual({ description: ' a\n\nb ' });
+    expect(moduleDescriptionFormSchema.safeParse({ description: '' }).success).toBe(true);
+    expect(moduleDescriptionFormSchema.safeParse({ description: 'd'.repeat(moduleDescriptionMaxLength) }).success).toBe(true);
+    expect(moduleDescriptionFormSchema.safeParse({ description: 'd'.repeat(moduleDescriptionMaxLength + 1) }).error?.issues[0]?.message).toBe(
+      'The description of a module cannot be longer than 1,000 characters.',
+    );
   });
 });
 

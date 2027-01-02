@@ -11,6 +11,7 @@ namespace Drozdimate.Domain.Projects.Boundaries;
 /// <param name="Text">The statement.</param>
 /// <param name="Description">The background.</param>
 /// <param name="SourceDocumentId">The document it came from, or <see langword="null"/>.</param>
+/// <param name="ModuleId">The own module, or <see langword="null"/>.</param>
 /// <param name="LinkedRiskIds">The risks that lost their link to the boundary.</param>
 public sealed record DeletedBoundary(
     BoundaryType Type,
@@ -18,4 +19,5 @@ public sealed record DeletedBoundary(
     BoundaryText Text,
     BoundaryDescription Description,
     Guid? SourceDocumentId,
+    Guid? ModuleId,
     IReadOnlyList<Guid> LinkedRiskIds);

@@ -3,6 +3,7 @@ using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.Risks;
+using Drozdimate.Domain.Projects.Variants;
 using Drozdimate.Domain.Projects.WorkItems;
 
 namespace Drozdimate.Business.Seeds.TestProject;
@@ -20,7 +21,7 @@ internal static class TestProjectSeed
     /// </summary>
     /// <param name="userId">The user record of the person who becomes the only member.</param>
     /// <param name="now">The current time.</param>
-    /// <returns>The project with its documents, boundaries, areas, work items and risks.</returns>
+    /// <returns>The project with its documents, boundaries, areas, work items, risks, modules and variants.</returns>
     public static Project Create(Guid userId, DateTimeOffset now)
     {
         var project = Project.Create(ProjectName.CreateOrThrow(TestProjectContent.Name), userId);
@@ -41,10 +42,21 @@ internal static class TestProjectSeed
             AddItems(project, area.Id, null, seedArea.Items);
         }
 
-        // Last, because they are linked to work items and boundaries
+        // After the work items and boundaries they are linked to
         foreach (var risk in TestProjectContent.Risks)
         {
             AddRisk(project, risk);
+        }
+
+        // After everything that gets a module
+        foreach (var module in TestProjectContent.Modules)
+        {
+            AddModule(project, module);
+        }
+
+        foreach (var variant in TestProjectContent.Variants)
+        {
+            AddVariant(project, variant);
         }
 
         return project;
@@ -123,7 +135,7 @@ internal static class TestProjectSeed
 
         if (seedRisk.WorkItem.Count > 0)
         {
-            project.LinkRiskToWorkItem(risk.Id, FindItem(project, seedRisk.WorkItem), risk.ConcurrencyToken);
+            project.LinkRiskToWorkItem(risk.Id, FindItem(project, seedRisk.WorkItem).Id, risk.ConcurrencyToken);
         }
 
         if (seedRisk.Boundary is not null)
@@ -133,19 +145,56 @@ internal static class TestProjectSeed
         }
     }
 
+    private static void AddModule(Project project, SeedModule seedModule)
+    {
+        var module = project.AddModule(ModuleName.CreateOrThrow(seedModule.Name));
+        if (seedModule.Description.Length > 0)
+        {
+            project.DescribeModule(module.Id, ModuleDescription.CreateOrThrow(Normalize(seedModule.Description)), module.ConcurrencyToken);
+        }
+
+        foreach (var path in seedModule.WorkItems)
+        {
+            var item = FindItem(project, path);
+            project.AssignWorkItem(item.Id, module.Id, item.ModuleConcurrencyToken);
+        }
+
+        foreach (var text in seedModule.Risks)
+        {
+            var risk = (project.RiskList?.Risks ?? []).Single(e => e.Text.Value == text);
+            project.AssignRisk(risk.Id, module.Id, risk.ModuleConcurrencyToken);
+        }
+
+        foreach (var text in seedModule.Boundaries)
+        {
+            var boundary = (project.BoundaryList?.Boundaries ?? []).Single(e => e.Text.Value == text);
+            project.AssignBoundary(boundary.Id, module.Id, boundary.ModuleConcurrencyToken);
+        }
+    }
+
+    private static void AddVariant(Project project, SeedVariant seedVariant)
+    {
+        var variant = project.AddVariant(VariantName.CreateOrThrow(seedVariant.Name));
+        foreach (var name in seedVariant.Modules)
+        {
+            var module = (project.VariantPlan?.Modules ?? []).Single(e => e.Name.Value == name);
+            project.IncludeModule(variant.Id, module.Id, isIncluded: true);
+        }
+    }
+
     /// <summary>
     /// Finds a work item by the names that lead to it, from its area down.
     /// </summary>
-    private static Guid? FindItem(Project project, IReadOnlyList<string> path)
+    private static ProjectWorkItem FindItem(Project project, IReadOnlyList<string> path)
     {
         var area = project.Areas.Single(e => e.Name.Value == path[0]);
-        Guid? itemId = null;
+        ProjectWorkItem? item = null;
         foreach (var name in path.Skip(1))
         {
-            itemId = project.WorkBreakdown?.Items.Single(e => e.AreaId == area.Id && e.ParentWorkItemId == itemId && e.Name.Value == name).Id;
+            item = (project.WorkBreakdown?.Items ?? []).Single(e => e.AreaId == area.Id && e.ParentWorkItemId == item?.Id && e.Name.Value == name);
         }
 
-        return itemId;
+        return item ?? throw new ArgumentException("The path names only an area.", nameof(path));
     }
 
     private static ThreePointEstimate ToEstimate(SeedEstimate estimate)

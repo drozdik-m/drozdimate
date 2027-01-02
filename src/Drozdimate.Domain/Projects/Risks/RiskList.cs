@@ -1,3 +1,4 @@
+using Drozdimate.Domain.Projects.Variants;
 using MartinDrozdik.DDD.Errors;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Extensions;
@@ -10,7 +11,7 @@ namespace Drozdimate.Domain.Projects.Risks;
 /// </summary>
 /// <remarks>
 /// After every change, the positions run from 1 without gaps, and there are at most <see cref="MaxRisks"/> risks.
-/// Changes go through <see cref="Project"/>, which checks that linked work items and boundaries exist.
+/// Changes go through <see cref="Project"/>, which checks that linked work items, boundaries and modules exist.
 /// </remarks>
 public class RiskList : IDomainEntity<Guid>
 {
@@ -43,6 +44,11 @@ public class RiskList : IDomainEntity<Guid>
     /// The code of a link to a boundary that the project does not have.
     /// </summary>
     public const string BoundaryNotFoundErrorCode = "RiskBoundaryNotFound";
+
+    /// <summary>
+    /// The code of giving an own module to a risk that follows the module of its linked work item.
+    /// </summary>
+    public const string FollowsWorkItemErrorCode = "RiskFollowsWorkItem";
 
     private readonly List<ProjectRisk> _risks = [];
 
@@ -113,6 +119,30 @@ public class RiskList : IDomainEntity<Guid>
     }
 
     /// <summary>
+    /// Finds a risk whose own module a member is about to change.
+    /// </summary>
+    /// <param name="riskId">The risk.</param>
+    /// <param name="expectedVersion">The <see cref="ProjectRisk.ModuleConcurrencyToken"/> the person saw.</param>
+    /// <returns>The risk in that version.</returns>
+    internal ProjectRisk FindForAssignment(Guid riskId, Guid expectedVersion)
+    {
+        var risk = Find(riskId);
+        return risk.ModuleConcurrencyToken == expectedVersion ? risk : throw VariantPlan.EntryModuleChangedException();
+    }
+
+    /// <summary>
+    /// Removes a module that is being deleted from all risks. The version of the list stays, because no rule spans several risks.
+    /// </summary>
+    /// <param name="moduleId">The module.</param>
+    internal void ForgetModule(Guid moduleId)
+    {
+        foreach (var risk in _risks.Where(e => e.ModuleId == moduleId))
+        {
+            risk.AssignTo(null);
+        }
+    }
+
+    /// <summary>
     /// Moves a risk. The place it already has changes nothing, so other people's saves are not repeated.
     /// </summary>
     /// <param name="riskId">The risk.</param>
@@ -146,7 +176,7 @@ public class RiskList : IDomainEntity<Guid>
     /// Copies a risk with everything it has; the copy follows it.
     /// </summary>
     /// <remarks>
-    /// The links need no check: the entries of the original exist, and it loses its links when they are deleted.
+    /// The links and the module need no check: those of the original exist, and it loses them when they are deleted.
     /// </remarks>
     /// <param name="riskId">The risk.</param>
     /// <returns>The copy.</returns>
@@ -176,7 +206,7 @@ public class RiskList : IDomainEntity<Guid>
     /// <summary>
     /// Puts a removed risk back as a new one, after its nearest former neighbor that still exists, else to the first place.
     /// </summary>
-    /// <param name="deleted">The copy; its links must exist in the project.</param>
+    /// <param name="deleted">The copy; its links and its module must exist in the project.</param>
     /// <returns>The new risk.</returns>
     internal ProjectRisk Restore(DeletedRisk deleted)
     {

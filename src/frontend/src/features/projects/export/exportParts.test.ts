@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { exportGroups, exportParts, partsFromText, partsToText, presetParts, type ExportPartId } from './exportParts';
+import { allExportParts, exportGroups, exportGroupsWithVariants, exportParts, partsFromText, partsToText, presetParts, type ExportPartId } from './exportParts';
 
 describe('the parts', () => {
   it('stand in the order of FR-004 with their details and tags', () => {
@@ -26,17 +26,28 @@ describe('the parts', () => {
   });
 });
 
+describe('the parts of a project with a variant', () => {
+  it('have one more detail of Boundaries, after the other one', () => {
+    const added = allExportParts.filter((part) => !exportParts.includes(part));
+
+    expect(added).toMatchObject([{ id: 'left-out-modules', name: 'Modules not included', detailOf: 'boundaries', isForClient: true }]);
+    expect(added[0].isInternal).toBeUndefined();
+    expect(exportGroupsWithVariants.map(({ parts }) => parts.length)).toEqual([6, 3, 2, 4]);
+    expect(exportGroupsWithVariants[3].parts.map(({ id }) => id)).toEqual(['boundaries', 'boundary-details', 'left-out-modules', 'documents']);
+  });
+});
+
 describe('the presets', () => {
-  it('have the final number and the boundaries for a client', () => {
-    expect([...presetParts.client]).toEqual(['final-numbers', 'boundaries']);
+  it('have the final number, the boundaries and the modules that are left out for a client', () => {
+    expect([...presetParts.client]).toEqual(['final-numbers', 'boundaries', 'left-out-modules']);
   });
 
   it('have everything for a developer', () => {
-    expect(presetParts.developer.size).toBe(14);
+    expect(presetParts.developer.size).toBe(15);
   });
 
   it('never have an internal part for a client', () => {
-    expect(exportParts.filter(({ isInternal, isForClient }) => isInternal && isForClient)).toEqual([]);
+    expect(allExportParts.filter(({ isInternal, isForClient }) => isInternal && isForClient)).toEqual([]);
   });
 });
 
@@ -48,6 +59,8 @@ describe('the parts of an address', () => {
     // A detail alone would add to a part that is not there
     ['boundary-details', []],
     ['boundary-details,boundaries', ['boundaries', 'boundary-details']],
+    ['left-out-modules,final-numbers', ['final-numbers']],
+    ['left-out-modules,boundaries', ['boundaries', 'left-out-modules']],
     ['', []],
   ])('are read from "%s"', (text, expected) => {
     expect([...partsFromText(text)]).toEqual(expected);

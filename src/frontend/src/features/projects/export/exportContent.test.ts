@@ -8,7 +8,7 @@ import { testProjectSources } from '../summary/summarySamples';
 import { todosOf } from '../summary/todos';
 import type { EntriesBlock, ExportBlock, ExportContent, ExportSection, ExportText, MatrixBlock, TableBlock, TreeBlock } from './blocks';
 import { buildExport } from './exportContent';
-import { exportParts, presetParts, type ExportPartId } from './exportParts';
+import { allExportParts, exportParts, presetParts, type ExportPartId } from './exportParts';
 import { emptyExport, exportArea, exportBoundary, exportDocument, exportEstimate, exportRisk, exportWorkItem } from './exportSamples';
 
 const answer = testProject.export;
@@ -259,7 +259,7 @@ describe('To do before you send it', () => {
     expect(groups.map(({ title }) => title)).toEqual(['Numbers are incomplete', 'Worth a check']);
     expect(groups.map(({ key }) => rowsOf(blockOf(content, key, 'table')).map(([finding]) => finding))).toEqual([
       ['14 of 100 work items have no estimate.', '2 of 11 risks are not rated.'],
-      ['1 area is far off its target.', '9 work items could blow up.', '5 assumptions are not confirmed.', '1 boundary comes from an outdated document.'],
+      ['1 area is far off its target.', '9 work items could blow up.', '5 assumptions are not confirmed.', '1 boundary comes from an outdated document.', '1 module has no description.'],
     ]);
   });
 });
@@ -448,6 +448,47 @@ describe('Boundaries', () => {
   });
 });
 
+describe('a variant (018 FR-027 to FR-030)', () => {
+  const ofVariant: ProjectExport = {
+    ...emptyExport,
+    variant: { id: 'v1', name: 'Basic portal' },
+    leftOutModules: [
+      { name: 'Profile picture', description: 'Users cannot upload a photo.\nInitials are shown instead.' },
+      { name: 'Single sign-on', description: '' },
+    ],
+    boundaries: [exportBoundary('No support at night'), exportBoundary('The client has a server', { type: 'assumption' })],
+  };
+  const exclusionsOf = (content: ExportContent) => groupsOf(content).find(({ title }) => title === 'Exclusions')?.entries;
+  const groupsOf = (content: ExportContent) =>
+    content.sections.filter(({ key }) => key.startsWith('boundaries-')).map((section) => ({ title: section.title, entries: (section.blocks[1] as EntriesBlock).entries }));
+
+  it('is named only when there is one', () => {
+    expect(build(['boundaries'], { from: ofVariant }).variantName).toBe('Basic portal');
+    expect(build(['boundaries']).variantName).toBeUndefined();
+  });
+
+  it('puts what it leaves out after the exclusions, in the order of the modules', () => {
+    const exclusions = exclusionsOf(build(['boundaries', 'left-out-modules'], { from: ofVariant }));
+
+    expect(exclusions?.map(({ title, quote, facts }) => ({ title, quote, facts }))).toEqual([
+      { title: 'No support at night', quote: undefined, facts: [] },
+      { title: 'Profile picture', quote: 'Users cannot upload a photo.\nInitials are shown instead.', facts: [] },
+      { title: 'Single sign-on', quote: undefined, facts: [] },
+    ]);
+  });
+
+  it('leaves that out without its tick', () => {
+    expect(exclusionsOf(build(['boundaries'], { from: ofVariant }))?.map(({ title }) => title)).toEqual(['No support at night']);
+  });
+
+  it('has exclusions also when only modules are left out', () => {
+    const content = build(['boundaries', 'left-out-modules'], { from: { ...ofVariant, boundaries: [] } });
+
+    expect(groupsOf(content).map(({ title, entries }) => [title, entries.length])).toEqual([['Exclusions', 2]]);
+    expect(build(['boundaries'], { from: { ...ofVariant, boundaries: [] } }).sections).toEqual([]);
+  });
+});
+
 describe('Documents', () => {
   it('has the current ones in their order and counts the others', () => {
     const content = build(['documents']);
@@ -466,6 +507,8 @@ describe('Documents', () => {
 /** One text of its own for everything that a part shows */
 const marked: ProjectExport = {
   ...emptyExport,
+  variant: { id: 'v1', name: 'Variant' },
+  leftOutModules: [{ name: 'Module left out', description: 'Description of a module' }],
   leafCount: 4,
   estimate: exportEstimate,
   riskCases: [{ kind: 'noneHappens', extraEffort: 0, withoutWarranty: 7771, withWarranty: 7772 }],
@@ -504,6 +547,7 @@ const wordsOf: Readonly<Record<ExportPartId, string[]>> = {
   'risk-list': ['Risk list', 'Risk of the list', 'Description of a risk', 'Note of a risk'],
   boundaries: ['Exclusions', 'Text of a boundary'],
   'boundary-details': ['Description of a boundary', '"Source"'],
+  'left-out-modules': ['Module left out', 'Description of a module'],
   documents: ['"Documents"', 'Short description', '"Origin"', '"Content"'],
 };
 
@@ -511,8 +555,8 @@ describe('a part that is not ticked (SC-003)', () => {
   const developer = [...presetParts.developer];
   const dump = (parts: readonly ExportPartId[]) => plainSpaces(JSON.stringify(build(parts, { from: marked }), (name, value: unknown) => (name === 'key' ? undefined : value)));
 
-  it.each(exportParts.map(({ id }) => id))('leaves nothing of %s in the export', (id) => {
-    const withoutPart = developer.filter((other) => other !== id && exportParts.find((part) => part.id === other)?.detailOf !== id);
+  it.each(allExportParts.map(({ id }) => id))('leaves nothing of %s in the export', (id) => {
+    const withoutPart = developer.filter((other) => other !== id && allExportParts.find((part) => part.id === other)?.detailOf !== id);
 
     for (const word of wordsOf[id]) {
       expect(dump(developer)).toContain(word);
@@ -531,8 +575,11 @@ describe('a part that is not ticked (SC-003)', () => {
   });
 });
 
-describe('the numbers of the server (SC-004)', () => {
-  const summary = summarize(testProjectSources);
+describe.each([
+  ['all work', testProject.export, null],
+  ...testProject.variants.map((variant, index) => [variant.name, testProject.variantExports[index], variant] as const),
+] as const)('the numbers of the server for %s (SC-004)', (_, answer, variant) => {
+  const summary = summarize({ ...testProjectSources, variant });
 
   it('equal those of the Summary', () => {
     const { estimate, table, riskRange, reserve, workItemsThatStandOut, risksThatStandOut } = summary;
@@ -580,6 +627,14 @@ describe('the numbers of the server (SC-004)', () => {
       workItemsThatStandOut!.entries.map(({ id, gap }) => [id, close(gap)]),
     );
     expect(answer.costliestRisks.map(({ riskId }) => riskId)).toEqual(risksThatStandOut!.entries.map(({ id }) => id));
+  });
+
+  it('have the same entries as the Summary', () => {
+    // Each list has an order of its own for the types
+    expect(new Set(answer.boundaries.map(({ id }) => id))).toEqual(new Set(summary.boundaries?.map(({ id }) => id)));
+    expect(answer.leftOutModules.map(({ name }) => name)).toEqual(
+      variant === null ? [] : testProject.modules.filter(({ id }) => !variant.moduleIds.includes(id)).map(({ text }) => text),
+    );
   });
 
   it('give the same to-dos', () => {

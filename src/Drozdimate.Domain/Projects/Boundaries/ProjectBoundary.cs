@@ -53,6 +53,22 @@ public class ProjectBoundary : IDomainEntity<Guid>
     public Guid ConcurrencyToken { get; private set; } = Guid.CreateVersion7();
 
     /// <summary>
+    /// Gets the boundary's own module, or <see langword="null"/>.
+    /// </summary>
+    /// <remarks>
+    /// Boundaries follow no other entry.
+    /// </remarks>
+    public Guid? ModuleId { get; private set; }
+
+    /// <summary>
+    /// Gets the version of the own module, regenerated whenever it is set or removed.
+    /// </summary>
+    /// <remarks>
+    /// It is separate from <see cref="ConcurrencyToken"/>, so an assignment never refuses another member's edit, nor the other way round.
+    /// </remarks>
+    public Guid ModuleConcurrencyToken { get; private set; } = Guid.CreateVersion7();
+
+    /// <summary>
     /// Creates a boundary at a place.
     /// </summary>
     /// <param name="type">The type.</param>
@@ -60,14 +76,16 @@ public class ProjectBoundary : IDomainEntity<Guid>
     /// <param name="text">The statement.</param>
     /// <param name="description">The background.</param>
     /// <param name="sourceDocumentId">A document of the project, or <see langword="null"/>.</param>
+    /// <param name="moduleId">A module of the project, or <see langword="null"/>.</param>
     /// <returns>The boundary.</returns>
-    internal static ProjectBoundary Create(BoundaryType type, int position, BoundaryText text, BoundaryDescription description, Guid? sourceDocumentId) => new()
+    internal static ProjectBoundary Create(BoundaryType type, int position, BoundaryText text, BoundaryDescription description, Guid? sourceDocumentId, Guid? moduleId) => new()
     {
         Type = type,
         Position = position,
         Text = text,
         Description = description,
         SourceDocumentId = sourceDocumentId,
+        ModuleId = moduleId,
     };
 
     /// <summary>
@@ -114,5 +132,20 @@ public class ProjectBoundary : IDomainEntity<Guid>
     {
         Type = type;
         Position = position;
+    }
+
+    /// <summary>
+    /// Sets or removes the own module and regenerates its version. The module it already has changes nothing.
+    /// </summary>
+    /// <param name="moduleId">A module of the project, or <see langword="null"/> for none.</param>
+    internal void AssignTo(Guid? moduleId)
+    {
+        if (ModuleId == moduleId)
+        {
+            return;
+        }
+
+        ModuleId = moduleId;
+        ModuleConcurrencyToken = Guid.CreateVersion7();
     }
 }

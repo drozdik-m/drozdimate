@@ -20,12 +20,13 @@ import { exportDayText, exportTexts, lastChangeDay, unitText } from './exportTex
 import { lineBreak, markdownHeading, markdownLine, markdownLines } from './markdownText';
 
 /** Writes an export as GitHub Markdown (017 contracts/markdown.md). Colors are words here, and bars are left out */
-export function toMarkdown({ projectName, exportedAt, unit, note, sections }: ExportContent): string {
+export function toMarkdown({ projectName, variantName, exportedAt, unit, note, sections }: ExportContent): string {
   const documents = sections.flatMap(({ blocks }) => blocks.filter((block): block is DocumentsBlock => block.kind === 'documents')).flatMap((block) => block.documents);
   const label = freeLabel(documents.flatMap(({ name, shortDescription, origin, content }) => [name, shortDescription, origin, content]));
 
   const paragraphs = [
     `# ${markdownHeading(projectName)}`,
+    variantName === undefined ? '' : exportTexts.variant(markdownLine(variantName)),
     `${exportTexts.exportedOn(exportDayText(exportedAt))}. ${plain(unitText(unit))}.`,
     markdownLines(note).join('\n'),
     documents.length > 0 ? exportTexts.aboutDocuments(label) : '',

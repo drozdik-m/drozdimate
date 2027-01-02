@@ -1,0 +1,11 @@
+.Root {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.More {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}

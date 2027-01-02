@@ -124,18 +124,15 @@ public sealed class RestoreProjectBoundaryTests(ITestOutputHelper testOutputHelp
         await using var scenario = await BoundaryScenario.CreateAsync(_data, BoundaryActions.Samples);
 
         // Act
-        var text = await scenario.SendAsync(HttpMethod.Post, "/restore", Copy(text: new string('t', ProjectBoundaryLimits.TextMaxLength + 1)));
-        var description = await scenario.SendAsync(HttpMethod.Post, "/restore", Copy(description: new string('d', ProjectBoundaryLimits.DescriptionMaxLength + 1)));
-        var type = await scenario.SendAsync(HttpMethod.Post, "/restore", Copy(type: "risk"));
+        var text = await SendCopyAsync(scenario, text: new string('t', ProjectBoundaryLimits.TextMaxLength + 1));
+        var description = await SendCopyAsync(scenario, description: new string('d', ProjectBoundaryLimits.DescriptionMaxLength + 1));
+        var type = await SendCopyAsync(scenario, type: "risk");
 
         // Assert
         await WorkItemScenario.AssertProblemAsync(text, HttpStatusCode.BadRequest, ProjectBoundaryErrorCodes.TextTooLong);
         await WorkItemScenario.AssertProblemAsync(description, HttpStatusCode.BadRequest, ProjectBoundaryErrorCodes.DescriptionTooLong);
         Assert.Equal(HttpStatusCode.BadRequest, type.StatusCode);
         await scenario.AssertUnchangedAsync();
-
-        static object Copy(string type = "constraint", string text = "Text", string description = "")
-            => new { type, previousBoundaryIds = Array.Empty<Guid>(), text, description, sourceDocumentId = (Guid?)null, linkedRiskIds = Array.Empty<Guid>() };
     }
 
     [Fact]
@@ -161,13 +158,13 @@ public sealed class RestoreProjectBoundaryTests(ITestOutputHelper testOutputHelp
         // Arrange
         await using var scenario = await RiskScenario.CreateAsync(_data, RiskScenario.Of("A"));
         await using var other = await RiskScenario.CreateAsync(_data, RiskScenario.Of("Foreign"), me: scenario.Me);
-        var copy = new { type = "constraint", previousBoundaryIds = Array.Empty<Guid>(), text = "Text", description = string.Empty, sourceDocumentId = (Guid?)null };
+        var copy = new { type = "constraint", previousBoundaryIds = Array.Empty<Guid>(), text = "Text", description = string.Empty, sourceDocumentId = (Guid?)null, moduleId = (Guid?)null };
 
         // Act
         var foreign = await scenario.SendToProjectAsync(
             HttpMethod.Post,
             "/boundaries/restore",
-            new { copy.type, copy.previousBoundaryIds, copy.text, copy.description, copy.sourceDocumentId, linkedRiskIds = new[] { other["Foreign"].Id, Guid.NewGuid() } });
+            new { copy.type, copy.previousBoundaryIds, copy.text, copy.description, copy.sourceDocumentId, copy.moduleId, linkedRiskIds = new[] { other["Foreign"].Id, Guid.NewGuid() } });
         var missing = await scenario.SendToProjectAsync(HttpMethod.Post, "/boundaries/restore", copy);
 
         // Assert
@@ -176,11 +173,55 @@ public sealed class RestoreProjectBoundaryTests(ITestOutputHelper testOutputHelp
         await other.AssertUnchangedAsync();
     }
 
+    [Fact]
+    public async Task An_own_module_returns_while_it_exists()
+    {
+        // Arrange
+        await using var scenario = await BoundaryScenario.CreateAsync(_data, BoundaryScenario.Of(BoundaryType.Constraint, "A", "B"), (project, _) => ProjectTestData.Assign(project, "M1", "A"));
+        var deleted = await DeleteAsync(scenario, "A");
+
+        // Act
+        var restored = await RestoreAsync(scenario, deleted);
+        var again = await DeleteAsync(scenario, restored.Boundary.Id);
+        Assert.Equal(HttpStatusCode.NoContent, (await scenario.DeleteModuleAsync("M1", 0)).StatusCode);
+        var without = await RestoreAsync(scenario, again);
+
+        // Assert
+        Assert.Equal(scenario.Module("M1"), deleted.ModuleId);
+        Assert.Equal((scenario.Module("M1"), false), (restored.Boundary.ModuleId, restored.ModuleRemoved));
+        Assert.Equal((null, true), (without.Boundary.ModuleId, without.ModuleRemoved));
+        Assert.Null((await scenario.ReadStoredAsync(without.Boundary.Id)).ModuleId);
+    }
+
+    [Fact]
+    public async Task A_module_of_another_project_is_left_out()
+    {
+        // Arrange
+        await using var scenario = await BoundaryScenario.CreateAsync(_data, BoundaryScenario.Of(BoundaryType.Constraint, "A", "B"), (project, _) => ProjectTestData.Assign(project, "M1", "A"));
+        var foreign = await ProjectTestData.StoreForeignModuleAsync(scenario.App, scenario.Me);
+        var deleted = await DeleteAsync(scenario, "A");
+
+        // Act
+        var restored = await WorkItemScenario.ReadAsync<RestoredProjectBoundaryModel>(await SendCopyAsync(scenario, moduleId: foreign.Id));
+
+        // Assert
+        Assert.NotNull(deleted.ModuleId);
+        Assert.Equal((null, true), (restored.Boundary.ModuleId, restored.ModuleRemoved));
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _data.DisposeAsync();
 
-    private static async Task<DeletedProjectBoundaryModel> DeleteAsync(BoundaryScenario scenario, string text)
-        => await WorkItemScenario.ReadAsync<DeletedProjectBoundaryModel>(await scenario.SendAsync(HttpMethod.Delete, $"/{scenario[text].Id}"));
+    private static Task<DeletedProjectBoundaryModel> DeleteAsync(BoundaryScenario scenario, string text) => DeleteAsync(scenario, scenario[text].Id);
+
+    private static async Task<DeletedProjectBoundaryModel> DeleteAsync(BoundaryScenario scenario, Guid id)
+        => await WorkItemScenario.ReadAsync<DeletedProjectBoundaryModel>(await scenario.SendAsync(HttpMethod.Delete, $"/{id}"));
+
+    private static Task<HttpResponseMessage> SendCopyAsync(BoundaryScenario scenario, string type = "constraint", string text = "Text", string description = "", Guid? moduleId = null)
+        => scenario.SendAsync(
+            HttpMethod.Post,
+            "/restore",
+            new { type, previousBoundaryIds = Array.Empty<Guid>(), text, description, sourceDocumentId = (Guid?)null, moduleId, linkedRiskIds = Array.Empty<Guid>() });
 
     // The answer of the delete is sent back as it is
     private static async Task<RestoredProjectBoundaryModel> RestoreAsync(BoundaryScenario scenario, DeletedProjectBoundaryModel deleted)

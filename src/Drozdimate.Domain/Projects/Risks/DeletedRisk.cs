@@ -15,6 +15,7 @@ namespace Drozdimate.Domain.Projects.Risks;
 /// <param name="ResponseNote">The details of the response.</param>
 /// <param name="WorkItemId">The linked work item, or <see langword="null"/>.</param>
 /// <param name="BoundaryId">The linked boundary, or <see langword="null"/>.</param>
+/// <param name="ModuleId">The own module, or <see langword="null"/>.</param>
 public sealed record DeletedRisk(
     IReadOnlyList<Guid> PreviousRiskIds,
     RiskText Text,
@@ -24,4 +25,5 @@ public sealed record DeletedRisk(
     RiskResponse? Response,
     RiskResponseNote ResponseNote,
     Guid? WorkItemId,
-    Guid? BoundaryId);
+    Guid? BoundaryId,
+    Guid? ModuleId);

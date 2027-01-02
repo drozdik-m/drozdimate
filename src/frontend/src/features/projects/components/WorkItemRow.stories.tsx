@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { withRouter } from '@/storybook/withRouter';
 import { WorkItemDemo, type WorkItemDemoProps } from './WorkItemDemo';
-import { demoItem, type DemoNumbers } from './workItemDemoData';
+import type { RowModule } from './ModuleChip';
+import { demoActions, demoItem, type DemoNumbers } from './workItemDemoData';
 
 const login = [
   demoItem('Login', { estimate: [4, 6, 12] }),
@@ -236,6 +237,68 @@ export const NarrowTouch: Story = {
   },
 };
 
+const signIn: RowModule = { name: 'Sign-in', color: 'violet' };
+const payments: RowModule = { name: 'Online payments by card, bank transfer and direct debit (EU)', color: 'teal' };
+
+/** Every state on levels 1 and 8: own, followed and none */
+const everyModule: WorkItemDemoProps['modules'] = {
+  1: payments,
+  ...Object.fromEntries(Array.from({ length: 7 }, (_, index) => [`${index + 2}`, { ...payments, from: 'Item on level 1' }])),
+  Report: signIn,
+  Icons: signIn,
+};
+
+/** From 53rem the module has a column, which is at the same place everywhere. The numbers keep theirs, and a name on level 8 has 80 points (018 FR-020) */
+const expectModuleColumn: Story['play'] = async (context) => {
+  await expectColumns(context);
+  const { canvasElement } = context;
+  const cells = Array.from(canvasElement.querySelectorAll('[data-part="module"]')).map((chip) => (chip.parentElement as HTMLElement).getBoundingClientRect());
+  await expect(cells).toHaveLength(twoAreas.length);
+  await expect(new Set(cells.map(({ left, right }) => `${left} ${right}`)).size).toBe(1);
+  await expect(rowOf(canvasElement, '8').getBoundingClientRect().height).toBeLessThanOrEqual(36);
+  for (const heading of canvasElement.querySelectorAll('[data-column="expected"]')) {
+    await expect(heading.getBoundingClientRect().right).toBe((canvasElement.querySelector('[data-estimate="expected"]') as HTMLElement).getBoundingClientRect().right);
+  }
+};
+
+/** A module on a second line, only in the rows that have one (018 R-12) */
+const expectModuleBelow: Story['play'] = async (context) => {
+  const { canvasElement, canvas, userEvent } = context;
+  const name = rowOf(canvasElement, '8').querySelector('[data-part="name"]') as HTMLElement;
+  await expect(name.getBoundingClientRect().width).toBeGreaterThanOrEqual(80);
+  const chip = within(rowOf(canvasElement, '8')).getByRole('button', { name: /^Module of Item on level 8/ });
+  await expect(chip.getBoundingClientRect().top).toBeGreaterThanOrEqual(name.getBoundingClientRect().bottom);
+  await expect(chip.getBoundingClientRect().left).toBeGreaterThanOrEqual(name.getBoundingClientRect().left);
+  await expect(within(rowOf(canvasElement, 'Photos')).queryByRole('button', { name: /^Module of/ })).not.toBeInTheDocument();
+  const tree = rowOf(canvasElement, '8').closest('[role="table"]') as HTMLElement;
+  await expect(tree.scrollWidth).toBeLessThanOrEqual(tree.clientWidth);
+  // What a row off the screen reserves is what it takes on the screen
+  for (const id of ['8', 'Photos']) {
+    const item = rowOf(canvasElement, id).parentElement as HTMLElement;
+    const reserved = Number.parseFloat(getComputedStyle(item).containIntrinsicBlockSize.replace('auto', ''));
+    await expect(Math.abs(reserved - item.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
+  }
+  const menuButton = canvas.queryByRole('button', { name: 'Actions for Photos' });
+  if (menuButton) {
+    await userEvent.click(menuButton);
+    const menu = await within(canvasElement.ownerDocument.body).findByRole('menu');
+    await waitFor(() => expect(menu).toBeVisible());
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Module' }));
+    await expect(demoActions.onModule).toHaveBeenCalledWith('Photos', menuButton);
+  }
+};
+
+const withModules = { items: twoAreas, modules: everyModule };
+export const Modules53: Story = { args: { ...withModules, width: 'width53' }, play: expectModuleColumn };
+export const Modules64: Story = { args: { ...withModules, width: 'width64' }, play: expectModuleColumn };
+export const Modules48: Story = { args: { ...withModules, width: 'width48' }, play: expectModuleBelow };
+export const Modules40: Story = { args: { ...withModules, width: 'width40' }, play: expectModuleBelow };
+export const ModulesPhone: Story = { args: { ...withModules, width: 'phone' }, play: expectModuleBelow };
+export const ModulesPhoneTouch: Story = { args: { ...withModules, width: 'phone', touch: true }, play: expectModuleBelow };
+/** Touch has the menu and the second line at every width */
+export const Modules64Touch: Story = { args: { ...withModules, width: 'width64', touch: true }, play: expectModuleBelow };
+export const ModulesPhoneEstimating: Story = { args: { ...withModules, width: 'phone', open: { 8: 'optimistic' } } };
+
 // As SC-004 asks: 1,000 items over 6 areas and 4 levels, all expanded.
 // 67 trees of ten items, 7 of them leaves, and 330 leaves on the top level: 799 estimated leaves and 201 branches
 const sampleNumbers: DemoNumbers = [1, 2, 6];
@@ -265,4 +328,15 @@ export const ThousandRows: Story = {
   tags: ['!autodocs'],
   // Only a count: finding elements by role among so many takes longer than what is measured
   play: ({ canvasElement }) => expect(canvasElement.querySelectorAll('[data-work-item]')).toHaveLength(1000),
+};
+
+/** The same rows with a module each: a third own, a third followed, a third none (018 SC-009) */
+export const ThousandRowsWithModules: Story = {
+  ...ThousandRows,
+  args: {
+    items: thousand,
+    modules: Object.fromEntries(
+      thousand.flatMap(({ id }, index) => (index % 3 === 0 ? [] : [[id, index % 3 === 1 ? signIn : { ...payments, from: 'Item 1' }]])),
+    ),
+  },
 };

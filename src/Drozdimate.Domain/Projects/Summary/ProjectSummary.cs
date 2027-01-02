@@ -1,4 +1,5 @@
 using Drozdimate.Domain.Projects.Estimation;
+using Drozdimate.Domain.Projects.Variants;
 
 namespace Drozdimate.Domain.Projects.Summary;
 
@@ -8,9 +9,10 @@ namespace Drozdimate.Domain.Projects.Summary;
 /// <remarks>
 /// All numbers are exact and in man-hours. Whoever shows them rounds them, picks the unit and writes the sentences.
 /// </remarks>
+/// <param name="Content">The entries that count: those of a variant, or all of them.</param>
 /// <param name="Areas">One entry for each area, in their order.</param>
-/// <param name="WorkItems">Every work item, by area and then from top to bottom.</param>
-/// <param name="Total">What the work items of the project add up to.</param>
+/// <param name="WorkItems">Every work item that counts, by area and then from top to bottom.</param>
+/// <param name="Total">What these work items add up to.</param>
 /// <param name="WithoutWarranty">The sum of all areas; <see langword="null"/> when nothing is estimated.</param>
 /// <param name="Warranty">The warranty as its percentage of <paramref name="WithoutWarranty"/>; <see langword="null"/> when nothing is estimated.</param>
 /// <param name="WithWarranty">Both together; <see langword="null"/> when nothing is estimated.</param>
@@ -21,6 +23,7 @@ namespace Drozdimate.Domain.Projects.Summary;
 /// <param name="RisksThatStandOut">The risks that cost the most on average, the highest expected extra effort first.</param>
 /// <param name="Todos">What is missing or worth a check, in the order of <see cref="SummaryTodoKind"/>.</param>
 public sealed record ProjectSummary(
+    VariantContent Content,
     IReadOnlyList<AreaSummary> Areas,
     IReadOnlyList<WorkItemSummary> WorkItems,
     EffortTotal Total,

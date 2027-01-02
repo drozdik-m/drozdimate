@@ -1,7 +1,9 @@
+import { ApiError } from '@/lib/api/errors';
 import { createIdempotencyKey, OutcomeUnknownError } from '@/lib/api/idempotency';
-import { toEstimate, type DeletedWorkItems, type WorkItem } from '../api';
+import { toEstimate, type DeletedWorkItems, type WorkItem, type WorkItemModuleChange } from '../api';
 import {
   sendAdd,
+  sendAssign,
   sendDelete,
   sendDescribe,
   sendDuplicate,
@@ -9,29 +11,43 @@ import {
   sendMove,
   sendRename,
   sendRestore,
+  sendRestoreModules,
   type AddWorkItemBody,
+  type AssignModuleBody,
   type DescribeWorkItemBody,
   type EstimateWorkItemBody,
   type MoveWorkItemBody,
   type RenameWorkItemBody,
+  type RestoreWorkItemModulesBody,
   type RestoreWorkItemsBody,
 } from '../api/workItemRequests';
 import { ChangeQueue, isNotFound, noAnswerMessage, type ChangeQueueState, type QueueNotice, type QueueTexts } from '../changes/changeQueue';
 import type { ChangeFailure, RestoreOperation } from '../changes/pendingChange';
 import { estimateOf, isSameEstimate, isSameTexts, readEstimate, toEstimateTexts, type EstimateTexts } from '../estimation/estimate';
-import { describeDeleted, withDeletedSiblings } from './deletedWorkItems';
+import { addedOnlyMessage, followsMessage } from '../variants/assignMessages';
+import { modulesOfWorkItems } from '../variants/entryModules';
+import { describeDeleted, restoredNote, withDeletedSiblings } from './deletedWorkItems';
 import {
   applyOperations,
   fieldOf,
   isTyped,
+  type AssignOperation,
   type DeletedEntry,
   type PendingView,
+  type RestoreModulesOperation,
   type TypedOperation,
   type WorkItemField,
   type WorkItemOperation,
 } from './pendingWorkItems';
-import { isBranchMessage, refusalMessage } from './workItemMessages';
-import { ancestorsOf, editWorkItem, moveWorkItem, previousSiblingsOf, removeWorkItem, subtreeOf, type WorkItemPlace } from './workItemTree';
+import {
+  isBranchMessage,
+  lostModulesMessage,
+  movedModuleMessage,
+  nowFollowMessage,
+  refusalMessage,
+  skippedModulesMessage,
+} from './workItemMessages';
+import { ancestorsOf, assignWorkItem, editWorkItem, moveWorkItem, previousSiblingsOf, removeWorkItem, subtreeOf, type WorkItemPlace } from './workItemTree';
 
 interface DraftBase {
   /** The edited item, or the key a new one will get */
@@ -121,7 +137,27 @@ export class WorkItemQueue extends ChangeQueue<WorkItemQueueTypes> {
     this.changeContent('estimate', key, baseVersion, (base) => ({ ...base, kind: 'estimate', texts }));
   }
 
-  /** Moves an item with its subtree. Without a message: a move loses nothing, and reordering makes many of them */
+  /**
+   * Gives an item a module of its own, or none. Two presses that are not sent yet become one request (018 research R-20).
+   * An item that follows another one, or has this module already, stays as it is. `addedModule` names a module that was added for this item
+   */
+  assign(key: string, moduleId: string | null, addedModule?: string) {
+    const { items } = this.view();
+    const item = items.find((candidate) => candidate.id === key);
+    if (!item || assignWorkItem(items, key, moduleId) === items) {
+      return;
+    }
+    const waiting = this.state.operations.find(
+      (operation): operation is AssignOperation => operation.kind === 'assign' && operation.key === key && operation.request === undefined,
+    );
+    if (waiting) {
+      this.replace({ ...waiting, moduleId, addedModule });
+      return;
+    }
+    this.push({ kind: 'assign', id: createIdempotencyKey(), key, state: 'waiting', moduleId, baseVersion: item.moduleVersion || undefined, addedModule });
+  }
+
+  /** Moves an item with its subtree. A message only tells when its module changed: reordering makes many moves */
   move(key: string, place: WorkItemPlace, afterKey: string | null) {
     const { items } = this.view();
     if (!items.some((candidate) => candidate.id === key)) {
@@ -145,7 +181,7 @@ export class WorkItemQueue extends ChangeQueue<WorkItemQueueTypes> {
     if (copyKey) {
       this.reveal(copyKey, 'name');
     }
-    this.options.notify({ tone: 'success', title: `Duplicated "${subtree[0].name}"` });
+    this.options.notify({ tone: 'success', title: `Duplicated “${subtree[0].name}”` });
     return copyKey;
   }
 
@@ -166,7 +202,7 @@ export class WorkItemQueue extends ChangeQueue<WorkItemQueueTypes> {
       title: describeDeleted(subtree),
       place,
       // An undo gives the items new versions
-      subtree: subtree.map((item) => ({ ...item, version: '', estimateVersion: '' })),
+      subtree: subtree.map((item) => ({ ...item, version: '', estimateVersion: '', moduleVersion: '' })),
       previousKeys: this.withDeleted(key, place, previousSiblingsOf(items, key)),
       state: 'ready',
       // What could not be saved leaves with its row and comes back with it
@@ -208,6 +244,9 @@ export class WorkItemQueue extends ChangeQueue<WorkItemQueueTypes> {
     // Incomplete numbers cannot be stored, and empty ones are what a new item has
     if (estimateOf(texts)) {
       this.estimate(newKey, texts);
+    }
+    if (item.moduleId !== null) {
+      this.assign(newKey, item.moduleId);
     }
     this.reveal(newKey, 'handle');
   }
@@ -271,8 +310,10 @@ export class WorkItemQueue extends ChangeQueue<WorkItemQueueTypes> {
     }
   }
 
-  private pushMove(key: string, place: WorkItemPlace, afterKeys: readonly string[]) {
-    this.push({ kind: 'move', id: createIdempotencyKey(), key, state: 'waiting', place, afterKeys });
+  private pushMove(key: string, place: WorkItemPlace, afterKeys: readonly string[], isUndo?: boolean): string {
+    const id = createIdempotencyKey();
+    this.push({ kind: 'move', id, key, state: 'waiting', place, afterKeys, isUndo });
+    return id;
   }
 
   private withDeleted(key: string, { areaId, parentWorkItemId }: WorkItemPlace, previousSiblingIds: readonly string[]): string[] {
@@ -325,6 +366,18 @@ export class WorkItemQueue extends ChangeQueue<WorkItemQueueTypes> {
         const afterItemId = operation.afterKeys.map((key) => this.idOf(key)).find((id) => id !== undefined) ?? null;
         return place && { itemId, body: { ...place, afterItemId } satisfies MoveWorkItemBody };
       }
+      case 'assign': {
+        const version = this.currentVersion(operation.baseVersion) ?? this.options.read().find((item) => item.id === itemId)?.moduleVersion;
+        return version === undefined ? undefined : { itemId, body: { moduleId: operation.moduleId, version } satisfies AssignModuleBody };
+      }
+      case 'restoreModules': {
+        const { moduleId, version } = operation;
+        const below = operation.below.flatMap(({ key, ...former }) => {
+          const workItemId = this.idOf(key);
+          return workItemId === undefined ? [] : [{ workItemId, ...former }];
+        });
+        return { itemId, body: { moduleId, version, below } satisfies RestoreWorkItemModulesBody };
+      }
       default:
         return { itemId };
     }
@@ -376,8 +429,36 @@ export class WorkItemQueue extends ChangeQueue<WorkItemQueueTypes> {
       }
       case 'move': {
         const { itemId, body } = request as { itemId: string; body: MoveWorkItemBody };
-        await sendMove(projectId, id, itemId, body);
-        await this.store((items) => moveWorkItem(items, itemId, body, body.afterItemId));
+        const { item, moduleChanges } = await sendMove(projectId, id, itemId, body);
+        const before = this.options.read();
+        await this.storeModules(moduleChanges, (items) => moveWorkItem(items, itemId, body, body.afterItemId));
+        if (!operation.isUndo) {
+          this.tellMovedModule(key, item, before, moduleChanges);
+        }
+        break;
+      }
+      case 'assign': {
+        const { itemId, body } = request as { itemId: string; body: AssignModuleBody };
+        const changes = await sendAssign(projectId, id, itemId, body);
+        await this.storeModules(changes);
+        const lostCount = changes.filter(({ workItemId }) => workItemId !== itemId).length;
+        if (lostCount > 0) {
+          this.options.notify({
+            tone: 'success',
+            title: nowFollowMessage(lostCount, this.nameOfModule(operation.moduleId)),
+            undo: () => this.undoModules(key, changes),
+          });
+        }
+        break;
+      }
+      case 'restoreModules': {
+        const { itemId, body } = request as { itemId: string; body: RestoreWorkItemModulesBody };
+        const changes = await sendRestoreModules(projectId, id, itemId, body);
+        await this.storeModules(changes);
+        const skippedCount = operation.below.length - changes.filter(({ workItemId }) => workItemId !== itemId).length;
+        if (skippedCount > 0) {
+          this.options.notify({ tone: 'success', title: skippedModulesMessage(skippedCount) });
+        }
         break;
       }
       case 'duplicate': {
@@ -401,6 +482,68 @@ export class WorkItemQueue extends ChangeQueue<WorkItemQueueTypes> {
         await this.sendRestore(operation);
         break;
     }
+  }
+
+  /** Applies changes of own modules to the stored list, after `update` */
+  private async storeModules(changes: readonly WorkItemModuleChange[], update: (items: readonly WorkItem[]) => readonly WorkItem[] = (items) => items) {
+    const changesById = new Map(changes.map((change) => [change.workItemId, change]));
+    await this.store((items) =>
+      update(items).map((item) => {
+        const change = changesById.get(item.id);
+        if (!change) {
+          return item;
+        }
+        this.followVersion(item.moduleVersion, change.moduleVersion);
+        return { ...item, moduleId: change.moduleId, moduleVersion: change.moduleVersion };
+      }),
+    );
+  }
+
+  private nameOfModule(moduleId: string | null): string {
+    return (moduleId !== null && this.modules?.nameOf(moduleId)) || 'its module';
+  }
+
+  /** Says which module a moved item has now, and how many own modules the move removed, which "Undo" brings back with the former place */
+  private tellMovedModule(key: string, moved: WorkItem, before: readonly WorkItem[], changes: readonly WorkItemModuleChange[]) {
+    const from = modulesOfWorkItems(before).get(moved.id)?.moduleId ?? null;
+    const to = modulesOfWorkItems(this.options.read()).get(moved.id)?.moduleId ?? null;
+    const messages = [
+      ...(from === to ? [] : [movedModuleMessage(moved.name, to === null ? null : this.nameOfModule(to))]),
+      ...(changes.length === 0 ? [] : [lostModulesMessage(changes.length)]),
+    ];
+    const [title, description] = messages;
+    if (title === undefined) {
+      return;
+    }
+    const former = before.find((item) => item.id === moved.id);
+    const afterKeys = previousSiblingsOf(before, moved.id).map((id) => this.keyOf(id));
+    const undo = () => {
+      if (former) {
+        const parentWorkItemId = former.parentWorkItemId && this.keyOf(former.parentWorkItemId);
+        this.undoModules(key, changes, moved.moduleVersion, this.pushMove(key, { areaId: former.areaId, parentWorkItemId }, afterKeys, true));
+      }
+    };
+    this.options.notify({ tone: 'success', title, description, ...(changes.length > 0 && { undo }) });
+  }
+
+  /** Brings back the own modules that these changes of an item removed. `version` is that of the item when it is not among them */
+  private undoModules(key: string, changes: readonly WorkItemModuleChange[], version = '', afterMove?: string) {
+    const itemId = this.idOf(key);
+    const own = changes.find(({ workItemId }) => workItemId === itemId);
+    const below = changes.flatMap(({ workItemId, previousModuleId, moduleVersion }) =>
+      workItemId === itemId || previousModuleId === null ? [] : [{ key: this.keyOf(workItemId), moduleId: previousModuleId, version: moduleVersion }],
+    );
+    this.push({
+      kind: 'restoreModules',
+      id: createIdempotencyKey(),
+      key,
+      state: 'waiting',
+      moduleId: own?.previousModuleId ?? null,
+      version: own?.moduleVersion ?? version,
+      below,
+      afterMove,
+    });
+    this.reveal(key, 'handle');
   }
 
   /** Gives the server's copies the keys of the ones on screen, matching the trees from the root down */
@@ -438,6 +581,8 @@ export class WorkItemQueue extends ChangeQueue<WorkItemQueueTypes> {
       version: '',
       estimate: toEstimate(item.estimate),
       estimateVersion: '',
+      moduleId: item.moduleId,
+      moduleVersion: '',
     }));
     const previousKeys = this.withDeleted(
       entry.key,
@@ -451,7 +596,7 @@ export class WorkItemQueue extends ChangeQueue<WorkItemQueueTypes> {
     const { projectId } = this.options;
     const entry = this.state.deletes.find((candidate) => candidate.id === deletedId);
     const body = request as RestoreWorkItemsBody;
-    const { items, newIds, atTopLevel } = await sendRestore(projectId, id, body);
+    const { items, newIds, atTopLevel, moduleRemoved } = await sendRestore(projectId, id, body);
 
     newIds.forEach((newId, oldId) => this.link(newId, this.keyOf(oldId)));
     const root = items.find((item) => !items.some((other) => other.id === item.parentWorkItemId));
@@ -466,11 +611,7 @@ export class WorkItemQueue extends ChangeQueue<WorkItemQueueTypes> {
     });
 
     if (entry) {
-      this.finishRestore(
-        entry,
-        items,
-        atTopLevel ? 'Its former parent is gone or too deep, so it is now at the end of the top level of its area.' : undefined,
-      );
+      this.finishRestore(entry, items, restoredNote({ atTopLevel, moduleRemoved }));
     }
   }
 
@@ -488,9 +629,14 @@ export class WorkItemQueue extends ChangeQueue<WorkItemQueueTypes> {
     return entry.subtree.some((item) => item.id === key);
   }
 
-  protected failPlaced({ kind, key }: WorkItemOperation, error: unknown) {
+  protected failPlaced(failed: WorkItemOperation, error: unknown) {
+    const { kind, key } = failed;
+    if (failed.kind === 'assign' || failed.kind === 'restoreModules') {
+      void this.failModules(failed, error);
+      return;
+    }
     const { items } = this.view();
-    const name = `"${items.find((item) => item.id === key)?.name ?? 'The item'}"`;
+    const name = `“${items.find((item) => item.id === key)?.name ?? 'The item'}”`;
     if (kind === 'duplicate') {
       // Names typed for the copy have no row any more; they stay as items to save again
       this.set({
@@ -501,11 +647,44 @@ export class WorkItemQueue extends ChangeQueue<WorkItemQueueTypes> {
         ),
       });
     }
+    // An undo of a move that found no place restores nothing
+    this.set({ operations: this.state.operations.filter((operation) => operation.kind !== 'restoreModules' || operation.afterMove !== failed.id) });
     this.options.notify({
       tone: 'error',
       title: `${name} was not ${kind === 'move' ? 'moved' : 'duplicated'}`,
       description: error instanceof OutcomeUnknownError ? `${noAnswerMessage} Try again.` : isNotFound(error) ? 'It no longer exists, or its place is gone.' : refusalMessage(error),
     });
+  }
+
+  private async failModules(operation: AssignOperation | RestoreModulesOperation, error: unknown) {
+    const code = error instanceof ApiError ? error.code : undefined;
+    const nameOf = (id: string) => this.view().items.find((item) => item.id === id)?.name;
+    const name = nameOf(operation.key) ?? 'The item';
+    if (code === 'ModuleNotFound') {
+      this.modules?.reload();
+    }
+    if (code === 'WorkItemFollowsModule') {
+      // Only the latest list tells which item it follows
+      await this.refresh().catch(() => undefined);
+    }
+    const from = modulesOfWorkItems(this.view().items).get(operation.key)?.from;
+    const source = code === 'WorkItemFollowsModule' && from ? nameOf(from) : undefined;
+    const description =
+      error instanceof OutcomeUnknownError
+        ? `${noAnswerMessage} Try again.`
+        : isNotFound(error)
+          ? 'It no longer exists.'
+          : source === undefined
+            ? refusalMessage(error)
+            : followsMessage(source);
+
+    if (operation.kind === 'assign' && operation.addedModule !== undefined) {
+      const { key, moduleId, addedModule } = operation;
+      this.options.notify({ tone: 'error', title: addedOnlyMessage(addedModule), description, retry: () => this.assign(key, moduleId, addedModule) });
+      return;
+    }
+    const title = operation.kind === 'assign' ? `The module of “${name}” was not changed` : 'The former modules were not restored';
+    this.options.notify({ tone: 'error', title, description });
   }
 
   /** Whether an operation still on its way will create the item */

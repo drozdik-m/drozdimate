@@ -76,6 +76,10 @@
     <Build Include="projects\Project.sql" />
     <Build Include="projects\ProjectMember.sql" />
     <Build Include="projects\ProjectArea.sql" />
+    <Build Include="projects\VariantPlan.sql" />
+    <Build Include="projects\ProjectModule.sql" />
+    <Build Include="projects\ProjectVariant.sql" />
+    <Build Include="projects\ProjectVariantModule.sql" />
     <Build Include="projects\WorkBreakdown.sql" />
     <Build Include="projects\ProjectWorkItem.sql" />
     <Build Include="projects\ProjectDocument.sql" />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, meetsAA } from '@/storybook/foundations/contrast';
-import { CONTRAST_PAIRS } from '@/storybook/foundations/contrastPairs';
+import { CONTRAST_PAIRS, MODULE_COLORS } from '@/storybook/foundations/contrastPairs';
 import paletteSource from '../_palette.scss?raw';
 import lightSource from './_light.scss?raw';
 
@@ -32,6 +32,7 @@ const SEMANTIC_TOKENS = [
   'text',
   'text-muted',
   'text-placeholder',
+  'text-outside',
   'text-inverse',
   'border',
   'border-subtle',
@@ -73,7 +74,9 @@ const SEMANTIC_TOKENS = [
   'on-risk-medium',
   'risk-high',
   'on-risk-high',
+  ...MODULE_COLORS.flatMap((value) => [`module-${value}-surface`, `module-${value}-mark`, `module-${value}-text`]),
   'branch-surface',
+  'outside-line',
   'disabled-surface',
   'disabled-border',
   'disabled-text',

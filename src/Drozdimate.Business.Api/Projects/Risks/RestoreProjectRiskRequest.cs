@@ -51,6 +51,11 @@ public class RestoreProjectRiskRequest
     /// Gets or sets the formerly linked boundary, or <see langword="null"/>. One that no longer exists is left out.
     /// </summary>
     public required Guid? BoundaryId { get; set; }
+
+    /// <summary>
+    /// Gets or sets the own module the risk had, or <see langword="null"/>. One that no longer exists is left out.
+    /// </summary>
+    public required Guid? ModuleId { get; set; }
 }
 
 /// <summary>

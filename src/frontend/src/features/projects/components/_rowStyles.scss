@@ -26,6 +26,23 @@
   content: '';
 }
 
+// Goes into the row, after the other surfaces. An entry outside the chosen variant is hatched and has quieter text, but is not transparent, which would take contrast from everything (018 research R-15)
+@mixin outside-row {
+  &[data-outside] {
+    color: var(--color-text-outside);
+  }
+
+  &[data-outside]::before {
+    // Parents look like the entries below them. The gaps stay open for the color under the pointer
+    background-color: var(--color-surface);
+    background-image: repeating-linear-gradient(
+      135deg,
+      transparent 0 calc(var(--space-1) * 1.25),
+      var(--color-outside-line) calc(var(--space-1) * 1.25) calc(var(--space-1) * 1.25 + var(--border-width))
+    );
+  }
+}
+
 // Goes into the row. Actions are quiet until the pointer or the focus reaches it. In a slim row they stay flat: no border, shadow or movement
 @mixin quiet-actions($size) {
   .Action {

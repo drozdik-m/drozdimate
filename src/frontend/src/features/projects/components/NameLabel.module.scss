@@ -1,0 +1,12 @@
+.Root {
+  padding-inline: var(--space-1);
+  overflow-wrap: anywhere;
+  background-color: var(--color-highlight-surface);
+  border-radius: var(--radius-sm);
+
+  // Forced colors have no background, but show this line
+  outline: calc(var(--border-width) / 2) solid transparent;
+
+  // Each line of a long name looks the same
+  box-decoration-break: clone;
+}

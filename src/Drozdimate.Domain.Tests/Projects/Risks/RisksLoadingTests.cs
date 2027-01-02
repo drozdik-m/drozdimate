@@ -125,13 +125,13 @@ public class RisksLoadingTests
             nameof(Project.CalculateRiskReserve) => () => project.CalculateRiskReserve(),
             nameof(Project.RemoveWorkItem) => () => project.RemoveWorkItem(item.Id),
             nameof(Project.RestoreWorkItems) => () => project.RestoreWorkItems(
-                new DeletedWorkItems(area.Id, null, [], [new DeletedWorkItem(item.Id, null, item.Name, item.Description, item.Estimate)], [])),
+                new DeletedWorkItems(area.Id, null, [], [new DeletedWorkItem(item.Id, null, item.Name, item.Description, item.Estimate, ModuleId: null)], [])),
             nameof(Project.RemoveBoundary) => () => project.RemoveBoundary(boundary.Id),
-            nameof(Project.RestoreBoundary) => () => project.RestoreBoundary(new DeletedBoundary(boundary.Type, [], boundary.Text, boundary.Description, null, [])),
+            nameof(Project.RestoreBoundary) => () => project.RestoreBoundary(new DeletedBoundary(boundary.Type, [], boundary.Text, boundary.Description, null, ModuleId: null, [])),
             nameof(Project.RemoveArea) => () => project.RemoveArea(area.Id, area.ConcurrencyToken, expectedWorkItemCount: 4),
             _ => throw new ArgumentOutOfRangeException(nameof(method), method, "Unknown method."),
         };
 
-        DeletedRisk Deleted() => new([], risk.Text, risk.Description, risk.Rating, risk.ImpactMh, risk.Response, risk.ResponseNote, risk.WorkItemId, risk.BoundaryId);
+        DeletedRisk Deleted() => new([], risk.Text, risk.Description, risk.Rating, risk.ImpactMh, risk.Response, risk.ResponseNote, risk.WorkItemId, risk.BoundaryId, risk.ModuleId);
     }
 }

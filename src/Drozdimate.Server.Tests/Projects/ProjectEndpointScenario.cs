@@ -3,6 +3,7 @@ using Drozdimate.Domain.Projects;
 using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Risks;
+using Drozdimate.Domain.Projects.Variants;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure;
 using Drozdimate.Server.Idempotency;
@@ -48,6 +49,14 @@ internal sealed class ProjectEndpointScenario
 
     public ProjectRisk OtherRisk => Project.RiskList?.Risks.Last() ?? throw new InvalidOperationException("Not loaded.");
 
+    public ProjectModule Module => ProjectTestData.ModuleOf(Project, "Payments");
+
+    public ProjectModule OtherModule => ProjectTestData.ModuleOf(Project, "Reports");
+
+    public ProjectVariant Variant => Project.VariantPlan?.Variants.First() ?? throw new InvalidOperationException("Not loaded.");
+
+    public ProjectVariant OtherVariant => Project.VariantPlan?.Variants.Last() ?? throw new InvalidOperationException("Not loaded.");
+
     /// <summary>
     /// Stores the projects.
     /// </summary>
@@ -67,6 +76,10 @@ internal sealed class ProjectEndpointScenario
             project,
             new TestRisk("The cloud may change", "Why", RiskRating.Create(RiskLikelihood.Possible, RiskImpact.Major), 120, RiskResponse.Reduce, "How", "Plan", "Runs in Azure"),
             new TestRisk("Someone may leave"));
+        ProjectTestData.AddModules(project, "Payments", "Reports");
+        ProjectTestData.AddVariant(project, "Basic", "Payments");
+        ProjectTestData.AddVariant(project, "Full", "Payments", "Reports");
+        ProjectTestData.Assign(project, "Payments", "Draw", "Someone may leave", "Runs in Azure");
         await ProjectTestData.StoreAsync(app, project);
 
         var emptyProject = await ProjectTestData.CreateProjectAsync(app, "Empty", member);
@@ -105,6 +118,7 @@ internal sealed class ProjectEndpointScenario
             .Include(e => e.Documents)
             .Include(e => e.BoundaryList)
             .Include(e => e.RiskList)
+            .Include(e => e.VariantPlan)
             .Where(e => e.Id == Project.Id || e.Id == EmptyProject.Id)
             .ToListAsync(TestContext.Current.CancellationToken);
 
@@ -116,11 +130,14 @@ internal sealed class ProjectEndpointScenario
             .. project.Members.Select(e => $"member {project.Id} {e.UserId}"),
             .. project.Areas.Select(e => $"area {e.Id} {e.Position} {e.ConcurrencyToken}"),
             .. (project.Documents ?? []).Select(e => $"document {e.Id} {e.Position} {e.State.Name.Key} {e.ConcurrencyToken}"),
-            .. (project.WorkBreakdown?.Items ?? []).Select(e => $"item {e.Id} {e.AreaId} {e.ParentWorkItemId} {e.Position} {e.ConcurrencyToken} {e.EstimateConcurrencyToken}"),
+            .. (project.WorkBreakdown?.Items ?? []).Select(e => $"item {e.Id} {e.AreaId} {e.ParentWorkItemId} {e.Position} {e.ConcurrencyToken} {e.EstimateConcurrencyToken} {e.ModuleId} {e.ModuleConcurrencyToken}"),
             $"boundaries {project.BoundaryList?.ConcurrencyToken}",
-            .. (project.BoundaryList?.Boundaries ?? []).Select(e => $"boundary {e.Id} {e.Type.Name.Key} {e.Position} {e.SourceDocumentId} {e.ConcurrencyToken}"),
+            .. (project.BoundaryList?.Boundaries ?? []).Select(e => $"boundary {e.Id} {e.Type.Name.Key} {e.Position} {e.SourceDocumentId} {e.ConcurrencyToken} {e.ModuleId} {e.ModuleConcurrencyToken}"),
             $"risks {project.RiskList?.ConcurrencyToken}",
-            .. (project.RiskList?.Risks ?? []).Select(e => $"risk {e.Id} {e.Position} {e.WorkItemId} {e.BoundaryId} {e.ConcurrencyToken}"),
+            .. (project.RiskList?.Risks ?? []).Select(e => $"risk {e.Id} {e.Position} {e.WorkItemId} {e.BoundaryId} {e.ConcurrencyToken} {e.ModuleId} {e.ModuleConcurrencyToken}"),
+            $"plan {project.VariantPlan?.ConcurrencyToken}",
+            .. (project.VariantPlan?.Modules ?? []).Select(e => $"module {e.Id} {e.Position} {e.ConcurrencyToken}"),
+            .. (project.VariantPlan?.Variants ?? []).Select(e => $"variant {e.Id} {e.Position} {e.ConcurrencyToken} {string.Join(' ', e.ModuleIds.Order())}"),
         ];
     }
 

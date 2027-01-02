@@ -1,0 +1,29 @@
+@use 'mixins' as *;
+
+// Dashed and without a shadow, because nothing is there yet
+.Root {
+  // As many rows as the cards beside it, so its height does not stretch their first one
+  grid-row: span var(--variant-card-rows, 1);
+
+  --inline-edit-height: var(--variant-card-control, var(--control-height-sm));
+
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--space-3);
+  justify-items: start;
+  min-inline-size: 0;
+  padding: var(--space-4) var(--space-3);
+  margin-block-end: var(--space-5);
+  border: var(--border-width) dashed var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.Text {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.Input {
+  inline-size: 100%;
+  font-weight: var(--font-weight-bold);
+}

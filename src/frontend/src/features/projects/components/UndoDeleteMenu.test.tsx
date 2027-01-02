@@ -16,16 +16,16 @@ describe('UndoDeleteMenu', () => {
       <UndoDeleteMenu
         onUndo={onUndo}
         entries={[
-          { id: '3', title: '"Report"', restoring: true },
-          { id: '2', title: '"Login"', restoring: false },
-          { id: '1', title: '"Sketches"', restoring: false, unavailable: 'Its area no longer exists.' },
+          { id: '3', title: '“Report”', restoring: true },
+          { id: '2', title: '“Login”', restoring: false },
+          { id: '1', title: '“Sketches”', restoring: false, unavailable: 'Its area no longer exists.' },
         ]}
       />,
     );
     await userEvent.click(screen.getByRole('button', { name: 'Undo delete (3)' }));
 
     const items = await screen.findAllByRole('menuitem');
-    expect(items.map((item) => item.textContent)).toEqual(['"Report" Restoring…', '"Login"', '"Sketches" Its area no longer exists.']);
+    expect(items.map((item) => item.textContent)).toEqual(['“Report” Restoring…', '“Login”', '“Sketches” Its area no longer exists.']);
     await userEvent.click(items[0]);
     await userEvent.click(items[2]);
     expect(onUndo).not.toHaveBeenCalled();

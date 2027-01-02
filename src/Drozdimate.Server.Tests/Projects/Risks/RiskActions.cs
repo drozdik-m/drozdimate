@@ -25,7 +25,7 @@ internal static class RiskActions
     /// </summary>
     public static TheoryData<string> Changes =>
     [
-        "add", "text", "description", "rating", "impact-mh", "response", "response-note", "work-item", "boundary", "place", "duplicate", "delete", "restore",
+        "add", "text", "description", "rating", "impact-mh", "response", "response-note", "work-item", "boundary", "place", "duplicate", "delete", "restore", "module",
     ];
 
     /// <summary>
@@ -63,7 +63,9 @@ internal static class RiskActions
                 responseNote = "Nothing to do",
                 workItemId = scenario.WorkItem("Build"),
                 boundaryId = scenario.Boundary("No native app"),
+                moduleId = scenario.Module("M1"),
             }),
+            "module" => (HttpMethod.Put, $"/{a.Id}/module", new { moduleId = scenario.Module("M1"), version = a.ModuleConcurrencyToken }),
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown action."),
         };
     }

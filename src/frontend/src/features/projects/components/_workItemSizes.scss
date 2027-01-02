@@ -1,5 +1,14 @@
 @use 'mixins' as *;
 
+// Where the module gets a column between the name and the numbers. Any narrower, a name on level 8 would have less than 80 points (018 research R-12)
+$module-column-from: 53rem;
+
+@mixin with-module-column {
+  @container (width >= #{$module-column-from}) {
+    @content;
+  }
+}
+
 // What touch changes in the tree of work items: controls of 44 by 44 points, and text that does not make iOS zoom in.
 // A mixin, so the stories can show these sizes on a computer without a touch screen
 @mixin touch-sizes {
@@ -9,6 +18,16 @@
 
   font-size: var(--font-size-md);
 
+  // A module stands on a second line here at every width
+  --work-item-module-column: [module];
+  --work-item-module-area: 2 / 1;
+  --work-item-module-heading-area: 1 / 1;
+  --work-item-module-heading-size: 0;
+  --work-item-module-start: initial;
+  --work-item-module-lines: calc(2 * var(--touch-target));
+  --module-chip-target: var(--touch-target);
+  --module-chip-empty: none;
+
   // Four buttons of this size leave too little for a name on level 8 (research R-11)
   @include container-up(md) {
     --work-item-buttons: none;
@@ -17,8 +36,8 @@
   }
 
   @include container-up(lg) {
-    --work-item-buttons: flex;
-    --work-item-menu: none;
-    --work-item-actions-width: calc(4 * var(--work-item-action));
+    --work-item-buttons: var(--work-item-touch-buttons, flex);
+    --work-item-menu: var(--work-item-touch-menu, none);
+    --work-item-actions-width: calc(var(--work-item-touch-actions, 4) * var(--work-item-action));
   }
 }

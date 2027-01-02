@@ -17,7 +17,7 @@ namespace Drozdimate.Business.Projects.Risks;
 /// <param name="UserId">The signed-in person's record id.</param>
 /// <param name="IdempotencyKey">The key of the action; a repeat with the same key returns the first answer.</param>
 /// <param name="Data">The content of the request.</param>
-/// <returns>The new risk, and which of its links are gone.</returns>
+/// <returns>The new risk, and whether its links and its own module are gone.</returns>
 public record RestoreProjectRiskCommand(Guid ProjectId, Guid UserId, Guid IdempotencyKey, RestoreProjectRiskRequest Data)
     : ICommand<RestoredProjectRiskModel>, IValidatedMessage<RestoreProjectRiskCommand>, IIdRequest<Guid>, IDataRequest<RestoreProjectRiskRequest>, IIdempotentProjectCommand
 {
@@ -47,6 +47,7 @@ public class RestoreProjectRiskCommandHandler(AppDomainContext context) : IComma
             .Include(e => e.RiskList)
             .Include(e => e.WorkBreakdown)
             .Include(e => e.BoundaryList)
+            .Include(e => e.VariantPlan)
             .GetProjectAsync(command.ProjectId, cancellationToken);
 
         var restored = project.RestoreRisk(ProjectRiskMapping.ToDeletedRisk(command.Data));
@@ -55,6 +56,7 @@ public class RestoreProjectRiskCommandHandler(AppDomainContext context) : IComma
             Risk = ProjectRiskMapping.ToModel(restored.Risk),
             WorkItemRemoved = restored.WorkItemRemoved,
             BoundaryRemoved = restored.BoundaryRemoved,
+            ModuleRemoved = restored.ModuleRemoved,
         };
     }
 }

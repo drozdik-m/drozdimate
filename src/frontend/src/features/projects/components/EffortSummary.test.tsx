@@ -26,6 +26,15 @@ describe('EffortSummary', () => {
     expect(screen.getByText('406 to 574 MH at 80 %')).toBeInTheDocument();
   });
 
+  it('names the variant in the total of the project, and for screen readers in that of an area', () => {
+    const { rerender } = render(<EffortSummary {...backend} kind="project" variantName="Basic portal" />);
+    expect(screen.getByText(/490\.0 MH/)).toHaveTextContent('490.0 MH expected in Basic portal');
+
+    rerender(<EffortSummary {...backend} variantName="Basic portal" />);
+    expect(screen.getByText(/490\.0 MH/)).toHaveTextContent('490.0 MH expected in Basic portal');
+    expect(screen.getByText('Basic portal').closest('[class*="SrOnly"]')).toHaveTextContent(/^expected in Basic portal$/);
+  });
+
   it('says nothing about missing estimates when there are none', () => {
     render(<EffortSummary {...backend} missingCount={0} />);
 

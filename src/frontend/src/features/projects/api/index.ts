@@ -18,8 +18,10 @@ export {
   projectDocumentQuery,
   projectDocumentsQuery,
   projectListQuery,
+  projectModulesQuery,
   projectQuery,
   projectRisksQuery,
+  projectVariantsQuery,
   projectWorkItemsQuery,
 } from './projectQueries';
 export type {
@@ -41,8 +43,9 @@ export type {
   ThreePointEstimate,
   Warranty,
   WorkItem,
+  WorkItemModuleChange,
 } from './types';
-export { toBoundaries, toBoundary, toEstimate, toProject, toProjectAreas, toRisk, toRiskContent, toRisks, toWorkItems } from './types';
+export { toBoundaries, toBoundary, toEstimate, toModule, toModules, toProject, toProjectAreas, toRisk, toRiskContent, toRisks, toVariant, toVariants, toWorkItems } from './types';
 export { useAddProjectArea, type ProjectAreaInput } from './useAddProjectArea';
 export { useAddProjectDocument, type AddProjectDocumentInput, type ProjectDocumentInput } from './useAddProjectDocument';
 export { useCreateProject } from './useCreateProject';

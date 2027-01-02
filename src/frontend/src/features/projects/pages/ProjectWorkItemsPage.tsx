@@ -8,11 +8,15 @@ import { SortableTree, type SortableTreeGroup } from '@/components/ui/SortableTr
 import { useToast } from '@/components/ui/Toast';
 import { projectAreasQuery, projectKeys, projectQuery, projectWorkItemsQuery, type WorkItem } from '../api';
 import { useCollapsedIds } from '../changes/useCollapsedIds';
+import { presentRows } from '../changes/presentRows';
 import { useQueueState } from '../changes/useQueueState';
+import { AssignSeveralArea, AssignSeveralButton } from '../components/AssignSeveral';
 import { EffortSummary } from '../components/EffortSummary';
+import { ModulePicker } from '../components/ModulePicker';
 import { NewWorkItemRow } from '../components/NewWorkItemRow';
 import { ProjectGoneNotice } from '../components/ProjectGoneNotice';
 import { UndoDeleteMenu } from '../components/UndoDeleteMenu';
+import { VariantSwitch } from '../components/VariantSwitch';
 import { WorkItemAreaHeading } from '../components/WorkItemAreaHeading';
 import { WorkItemColumnHeadings } from '../components/WorkItemColumnHeadings';
 import { WorkItemDescriptionPanel } from '../components/WorkItemDescriptionPanel';
@@ -25,6 +29,11 @@ import { useFocusHeading } from '../hooks/useFocusHeading';
 import { useIdFromHash, useRevealFromHash } from '../hooks/useRevealFromHash';
 import { useUnknownAreas } from '../hooks/useUnknownAreas';
 import { maxWorkItemLevels } from '../limits';
+import { openTextMessage } from '../textList/useTextListPage';
+import { modulesOfWorkItems } from '../variants/entryModules';
+import { useAssigning } from '../variants/useAssigning';
+import { useChosenVariant, type ChosenVariant } from '../variants/useChosenVariant';
+import { contentOf } from '../variants/variantContent';
 import { statusOf, type PendingView, type WorkItemField } from '../workItems/pendingWorkItems';
 import { rowsToExpand, viewWorkItems, type WorkItemDraft } from '../workItems/workItemQueue';
 import { useWorkItemQueue } from '../workItems/workItemsContext';
@@ -40,6 +49,7 @@ export interface ProjectWorkItemsPageProps {
 export function ProjectWorkItemsPage({ projectId }: ProjectWorkItemsPageProps) {
   const queryClient = useQueryClient();
   const headingRef = useFocusHeading();
+  const { chosen, switchProps } = useChosenVariant(projectId);
   const retry = () => {
     void queryClient.resetQueries({ queryKey: projectKeys.areas(projectId) });
     void queryClient.resetQueries({ queryKey: projectKeys.workItems(projectId) });
@@ -53,8 +63,9 @@ export function ProjectWorkItemsPage({ projectId }: ProjectWorkItemsPageProps) {
         </h2>
         <UndoMenu projectId={projectId} />
       </div>
+      {switchProps && <VariantSwitch {...switchProps} />}
       <SectionBoundary message="The work items could not be shown." onRetry={retry}>
-        <WorkItemsEditor key={projectId} projectId={projectId} />
+        <WorkItemsEditor key={projectId} projectId={projectId} variant={chosen.variant} />
       </SectionBoundary>
     </section>
   );
@@ -139,7 +150,7 @@ const draftIdOf = (field: WorkItemField, key: string) => `${field}:${key}`;
 
 const partOf = { name: 'name', description: 'describe', estimate: 'estimate' } as const satisfies Record<WorkItemField, string>;
 
-function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
+function WorkItemsEditor({ projectId, variant }: ProjectWorkItemsPageProps & Pick<ChosenVariant, 'variant'>) {
   const toast = useToast();
   const queue = useWorkItemQueue();
   // The route loaders fetched all three, so these never suspend on the first render
@@ -182,8 +193,38 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
   const rowsByArea = useMemo(() => flattenWorkItems(items, collapsedKeys), [items, collapsedKeys]);
   // Sums that did not change stay the same objects, so their rows do not render again
   const lastTotals = useRef<WorkItemTotals>(undefined);
-  const totals = useMemo(() => (lastTotals.current = totalWorkItems(items, estimation, statuses, lastTotals.current)), [items, estimation, statuses]);
+  const allTotals = useMemo(() => (lastTotals.current = totalWorkItems(items, estimation, statuses, lastTotals.current)), [items, estimation, statuses]);
+  // Entries outside the variant keep their own numbers, so everything is added up once more for those inside (018 R-15)
+  const inVariant = useMemo(
+    () => (variant ? contentOf(variant.moduleIds, { workItems: presentRows({ items, statuses }), risks: [], boundaries: [] }).workItems : undefined),
+    [variant, items, statuses],
+  );
+  const keysInVariant = useMemo(() => inVariant && new Set(inVariant.map(({ id }) => id)), [inVariant]);
+  const lastVariantTotals = useRef<WorkItemTotals>(undefined);
+  const variantTotals = useMemo(
+    () => inVariant && (lastVariantTotals.current = totalWorkItems(inVariant, estimation, undefined, lastVariantTotals.current)),
+    [inVariant, estimation],
+  );
+  // `undefined` while the variant is not known. The switch says why there are no totals then
+  const totals = variant === undefined ? undefined : (variantTotals ?? allTotals);
   const areaIds = useMemo(() => new Set(areas.items.map((area) => area.id)), [areas.items]);
+
+  const names = useMemo(() => new Map(items.map(({ id, name }) => [id, name])), [items]);
+  const modulesByItem = useMemo(() => modulesOfWorkItems(items), [items]);
+  const ownModuleIds = useMemo(() => storedItems.map(({ moduleId }) => moduleId), [storedItems]);
+  const { hasModules, rowModuleOf, openPicker, pickerProps, several } = useAssigning({
+    projectId,
+    queue,
+    entryOf: (key) => {
+      const name = names.get(key);
+      return name === undefined ? undefined : { name, module: modulesByItem.get(key) };
+    },
+    nameOfWorkItem: (key) => names.get(key),
+    ownModuleIds,
+    canAssign: presentRows({ items, statuses }).length > 0 && !isProjectGone,
+    onStartSeveral: () => closeInputs(),
+    onShow: (workItemId) => queue.show(workItemId),
+  });
 
   const expandKeys = useCallback((keys: readonly string[]) => expand(keys.flatMap((key) => [key, queue.idOf(key) ?? key])), [expand, queue]);
 
@@ -282,9 +323,20 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
       isInside(draft.kind === 'new' ? { key: draft.place.parentWorkItemId, areaId: draft.place.areaId } : { key: draft.key }),
     );
     if (isOpen) {
-      toast.error({ title: 'Finish the open text first', description: 'It cannot be stored as it is.' });
+      toast.error(openTextMessage);
     }
     return isOpen;
+  };
+
+  /** For "Assign several". Returns `false`, with a message, when an input holds something that cannot be stored */
+  const closeInputs = () => {
+    if (holdsOpenText(() => true)) {
+      return false;
+    }
+    setAdding(undefined);
+    setDescribing(new Map());
+    setEstimating(new Map());
+    return true;
   };
 
   const holdsTextIn = (key: string) => {
@@ -437,6 +489,8 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
     onEstimate: (key, texts, version) => queue.estimate(key, texts, version),
     onEstimateDraft: (item, texts, baseVersion) => setDraft('estimate', item, texts && { kind: 'estimate', key: item.id, texts, baseVersion }),
     onEstimateDrop: (key) => queue.discard(key, 'estimate'),
+    onModule: openPicker,
+    onAssign: several.press,
   };
 
   // One object for every render, so a change renders only the rows it concerns (research R-11)
@@ -461,6 +515,8 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
     onEstimate: (...args) => latest.current.onEstimate(...args),
     onEstimateDraft: (...args) => latest.current.onEstimateDraft(...args),
     onEstimateDrop: (...args) => latest.current.onEstimateDrop(...args),
+    onModule: (...args) => latest.current.onModule?.(...args),
+    onAssign: (...args) => latest.current.onAssign?.(...args),
   }));
 
   const groups = useMemo(
@@ -499,7 +555,8 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
     const { item, level } = row;
     const key = item.id;
     const status = statusOf(statuses, key);
-    const isDescribing = !status.isGone && (describing.has(key) || status.descriptionFailure !== undefined);
+    const isOutside = keysInVariant !== undefined && !status.isGone && !keysInVariant.has(key);
+    const isDescribing = !several.active && !status.isGone && (describing.has(key) || status.descriptionFailure !== undefined);
     return (
       <WorkItemRow
         key={key}
@@ -514,8 +571,11 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
         describing={isDescribing}
         areaGone={areaGone}
         estimates
-        sums={totals.branches.get(key)}
+        sums={totals ? (isOutside ? allTotals : totals).branches.get(key) : 'unknown'}
+        outsideOf={isOutside ? variant?.name : undefined}
         estimateOpenAt={estimating.get(key)}
+        module={hasModules ? rowModuleOf(modulesByItem.get(key)) : undefined}
+        assigning={several.active}
       >
         {isDescribing && (
           <WorkItemDescriptionPanel
@@ -539,7 +599,7 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
   const renderNewRow = ({ key, place }: Adding, parent: WorkItemTreeRow | undefined, areaName: string) => (
     // The same key while items are added above it, so the input keeps its focus
     <div key={`new-${key}`} role="rowgroup" data-new-item="">
-      <SortableTree.FullRow columns={6}>
+      <SortableTree.FullRow columns={hasModules ? 7 : 6}>
         <NewWorkItemRow
           level={(parent?.level ?? 0) + 1}
           placeName={parent?.item.name ?? areaName}
@@ -583,92 +643,106 @@ function WorkItemsEditor({ projectId }: ProjectWorkItemsPageProps) {
   return (
     <>
       {isProjectGone && <ProjectGoneNotice />}
-      {totals.project.leafCount > 0 && (
+      {totals && totals.project.leafCount > 0 && (
         <EffortSummary
           {...totals.project}
           kind="project"
           name="the project"
           confidence={estimation.rangeConfidence}
-          note={<TotalNote of="project" projectId={projectId} settings={estimation} />}
+          variantName={variant?.name}
+          note={<TotalNote of="project" variantName={variant?.name} projectId={projectId} settings={estimation} />}
         />
       )}
-      <div ref={listRef}>
-        {lostRows.length > 0 && (
-          <WorkItemTree groups={lostGroups} maxDepth={1} disabled onMove={() => undefined}>
-            <SortableTree.Group
-              id="lost"
-              label="Texts from deleted areas"
-              heading={<h3 className={styles.LostHeading}>From an area that no longer exists</h3>}
-            >
-              {lostRows.map((row) => renderRow(row, true))}
-            </SortableTree.Group>
-          </WorkItemTree>
-        )}
-        {areas.items.length === 0 ? (
-          <EmptyState
-            title="Add areas first"
-            level={3}
-            action={
-              <ButtonLink
-                href={`/projects/${projectId}/areas`}
-                render={<RouterLink to="/projects/$projectId/areas" params={{ projectId }} />}
+      {several.canStart && (
+        <div className={styles.ListActions}>
+          <AssignSeveralButton {...several.buttonProps} />
+        </div>
+      )}
+      <AssignSeveralArea {...several}>
+        <div ref={listRef}>
+          {lostRows.length > 0 && (
+            <WorkItemTree modules={hasModules} groups={lostGroups} maxDepth={1} disabled onMove={() => undefined}>
+              <SortableTree.Group
+                id="lost"
+                label="Texts from deleted areas"
+                heading={<h3 className={styles.LostHeading}>From an area that no longer exists</h3>}
               >
-                Go to Areas
-              </ButtonLink>
-            }
-          >
-            Every work item belongs to an area, and this project has none yet.
-          </EmptyState>
-        ) : (
-          <WorkItemTree
-            groups={groups}
-            maxDepth={maxWorkItemLevels}
-            disabled={isProjectGone}
-            onExpand={(key) => expandKeys([key])}
-            onDraggingChange={(dragging) => setHeldView(dragging ? currentView : undefined)}
-            onMove={({ id, groupId, parentId, afterId }) => {
-              if (!holdsTextIn(id)) {
-                queue.move(id, { areaId: groupId, parentWorkItemId: parentId }, afterId);
-              }
-            }}
-          >
-            {areas.items.map(({ id, name }) => {
-              const total = totals.areas.get(id);
-              return (
-                <SortableTree.Group
-                  key={id}
-                  id={id}
-                  label={`Work items of ${name}`}
-                  columnHeadings={total && <WorkItemColumnHeadings projectId={projectId} />}
-                  heading={
-                    <div data-area={id}>
-                      <WorkItemAreaHeading
-                        name={name}
-                        count={rowsOfArea(rowsByArea, id).count}
-                        collapsed={collapsedKeys.has(id)}
-                        onToggle={() => toggleArea(id)}
-                        onAdd={() => startAdding({ areaId: id, parentWorkItemId: null })}
-                        summary={
-                          total && (
-                            <EffortSummary
-                              {...total}
-                              kind="area"
-                              name={name}
-                              note={<TotalNote of="area" projectId={projectId} settings={estimation} />}
-                            />
-                          )
-                        }
-                      />
-                    </div>
-                  }
+                {lostRows.map((row) => renderRow(row, true))}
+              </SortableTree.Group>
+            </WorkItemTree>
+          )}
+          {areas.items.length === 0 ? (
+            <EmptyState
+              title="Add areas first"
+              level={3}
+              action={
+                <ButtonLink
+                  href={`/projects/${projectId}/areas`}
+                  render={<RouterLink to="/projects/$projectId/areas" params={{ projectId }} />}
                 >
-                  {renderRows(id, name)}
-                </SortableTree.Group>
-              );
-            })}
-          </WorkItemTree>
-        )}
-      </div>
+                  Go to Areas
+                </ButtonLink>
+              }
+            >
+              Every work item belongs to an area, and this project has none yet.
+            </EmptyState>
+          ) : (
+            <WorkItemTree
+              modules={hasModules}
+              groups={groups}
+              maxDepth={maxWorkItemLevels}
+              disabled={isProjectGone}
+              onExpand={(key) => expandKeys([key])}
+              onDraggingChange={(dragging) => setHeldView(dragging ? currentView : undefined)}
+              onMove={({ id, groupId, parentId, afterId }) => {
+                if (!holdsTextIn(id)) {
+                  queue.move(id, { areaId: groupId, parentWorkItemId: parentId }, afterId);
+                }
+              }}
+            >
+              {areas.items.map(({ id, name }) => {
+                const total = totals?.areas.get(id);
+                return (
+                  <SortableTree.Group
+                    key={id}
+                    id={id}
+                    label={`Work items of ${name}`}
+                    columnHeadings={allTotals.areas.has(id) && <WorkItemColumnHeadings projectId={projectId} modules={hasModules} />}
+                    heading={
+                      <div data-area={id}>
+                        <WorkItemAreaHeading
+                          name={name}
+                          count={rowsOfArea(rowsByArea, id).count}
+                          collapsed={collapsedKeys.has(id)}
+                          onToggle={() => toggleArea(id)}
+                          onAdd={() => {
+                            several.leave();
+                            startAdding({ areaId: id, parentWorkItemId: null });
+                          }}
+                          summary={
+                            total && (
+                              <EffortSummary
+                                {...total}
+                                kind="area"
+                                name={name}
+                                variantName={variant?.name}
+                                note={<TotalNote of="area" variantName={variant?.name} projectId={projectId} settings={estimation} />}
+                              />
+                            )
+                          }
+                        />
+                      </div>
+                    }
+                  >
+                    {renderRows(id, name)}
+                  </SortableTree.Group>
+                );
+              })}
+            </WorkItemTree>
+          )}
+        </div>
+      </AssignSeveralArea>
+      {hasModules && <ModulePicker {...pickerProps} />}
     </>
   );
 }

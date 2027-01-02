@@ -2,22 +2,26 @@ import type { ReactNode } from 'react';
 import { InlineError } from '@/components/ui/InlineError';
 import { LoadingState } from '@/components/ui/LoadingState';
 import { InfoTrigger, Popover } from '@/components/ui/Popover';
+import { cx } from '@/lib/cx';
 import { formatNumber } from '@/lib/numbers';
 import type { Loadable } from '../api/loadable';
 import type { RiskReserve } from '../risks/riskEffort';
-import { noReserveText } from '../risks/riskTexts';
+import { noReserveAdvice } from '../risks/riskTexts';
 import { effortWithUnit } from '../summary/effortUnit';
+import { NameLabel } from './NameLabel';
 import styles from './RiskReserveSummary.module.scss';
 
 export interface RiskReserveSummaryProps {
   /** It needs the expected effort of the project, so it can be missing while the risks are there */
   reserve: Loadable<RiskReserve>;
+  /** The chosen variant, whose reserve this is. Left out for all work */
+  variantName?: string;
   /** Explains the reserve behind an (i) icon */
   note: ReactNode;
 }
 
 /** The effort to keep aside for risks, in a box of its own, because it is not part of the expected effort beside it (FR-014, FR-016) */
-export function RiskReserveSummary({ reserve, note }: RiskReserveSummaryProps) {
+export function RiskReserveSummary({ reserve, variantName, note }: RiskReserveSummaryProps) {
   if (reserve.state === 'loading') {
     return <LoadingState label="Calculating the risk reserve…" />;
   }
@@ -31,6 +35,12 @@ export function RiskReserveSummary({ reserve, note }: RiskReserveSummaryProps) {
     );
   }
 
+  const inVariant = variantName !== undefined && (
+    <>
+      {' '}
+      in <NameLabel>{variantName}</NameLabel>
+    </>
+  );
   const { effort, riskCount, notRatedCount, withoutImpactCount } = reserve;
   const info = (
     <Popover label="About the risk reserve" trigger={<InfoTrigger label="About the risk reserve" className={styles.Info} />}>
@@ -41,7 +51,9 @@ export function RiskReserveSummary({ reserve, note }: RiskReserveSummaryProps) {
   if (effort === null) {
     return (
       <div className={styles.Root}>
-        <span>{noReserveText(withoutImpactCount)}</span>
+        <span className={styles.Text}>
+          No risk reserve{inVariant} yet. {noReserveAdvice(withoutImpactCount)}
+        </span>
         {info}
       </div>
     );
@@ -49,8 +61,8 @@ export function RiskReserveSummary({ reserve, note }: RiskReserveSummaryProps) {
 
   return (
     <div className={styles.Root}>
-      <span className={styles.Effort}>
-        {effortWithUnit('mh', effort)} risk reserve
+      <span className={cx(styles.Effort, styles.Text)}>
+        {effortWithUnit('mh', effort)} risk reserve{inVariant}
       </span>
       {info}
       {(notRatedCount > 0 || withoutImpactCount > 0) && (

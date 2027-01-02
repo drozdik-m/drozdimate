@@ -4,6 +4,7 @@ using Drozdimate.Business.Api.Projects.Boundaries;
 using Drozdimate.Business.Api.Projects.Documents;
 using Drozdimate.Business.Api.Projects.Export;
 using Drozdimate.Business.Api.Projects.Risks;
+using Drozdimate.Business.Api.Projects.Variants;
 using Drozdimate.Business.Api.Projects.WorkItems;
 using Drozdimate.Business.Api.Users;
 using Drozdimate.Business.Idempotency;
@@ -15,12 +16,11 @@ using Drozdimate.Business.Projects.Boundaries;
 using Drozdimate.Business.Projects.Documents;
 using Drozdimate.Business.Projects.Export;
 using Drozdimate.Business.Projects.Risks;
+using Drozdimate.Business.Projects.Variants;
 using Drozdimate.Business.Projects.WorkItems;
 using Drozdimate.Business.Seeds.TestProject;
 using Drozdimate.Business.Users;
-using Drozdimate.Domain.Projects;
 using Drozdimate.Infrastructure;
-using Drozdimate.Infrastructure.Databases;
 using MartinDrozdik.DDD.Mediator;
 using MartinDrozdik.DDD.Mediator.Pipelines.ExceptionTranslations;
 using MartinDrozdik.DDD.Mediator.Pipelines.Integrators;
@@ -53,7 +53,7 @@ public static class ServiceExtensions
             var saved = integration
                 .Merge<SaveChangesPipelineIntegrator<AppDomainContext>>();
 
-            // A project change starts over when it lost against another one, and takes effect once per idempotency key
+            // Every change of an existing project starts over when it lost against another one, and takes effect once when it has an idempotency key
             var projectChange = integration
                 .Merge(new ExceptionTranslationPipelineIntegrator(e => ProjectRaces.IsLost(e) ? ProjectRaces.ToError(e) : null))
                 .Merge(new RetryPipelineIntegrator(ProjectRaces.IsLost))
@@ -70,32 +70,22 @@ public static class ServiceExtensions
             config.WithQuery<GetAdminSummaryQuery, AdminSummaryModel, GetAdminSummaryQueryHandler>(integration);
 
             // Projects
-            var rename = integration
-                .Merge(new ExceptionTranslationPipelineIntegrator(e => ProjectRaces.IsStale(e) ? Project.ChangedException(e) : null))
-                .Merge<SaveChangesPipelineIntegrator<AppDomainContext>>();
-            var delete = integration
-                .Merge(new ExceptionTranslationPipelineIntegrator(e => ProjectRaces.IsStale(e) ? Project.ChangedException(e) : null))
-                .Merge(new RetryPipelineIntegrator(SqlDeadlock.IsVictim))
-                .Merge<SaveChangesPipelineIntegrator<AppDomainContext>>();
             config.WithQuery<GetProjectListQuery, IReadOnlyList<ProjectListModel>, GetProjectListQueryHandler>(integration);
             config.WithQuery<GetProjectQuery, ProjectModel, GetProjectQueryHandler>(integration);
             config.WithQuery<GetProjectExportQuery, ProjectExportModel, GetProjectExportQueryHandler>(integration);
             config.WithCommand<CreateProjectCommand, ProjectModel, CreateProjectCommandHandler>(saved);
-            config.WithCommand<RenameProjectCommand, ProjectModel, RenameProjectCommandHandler>(rename);
-            config.WithCommand<DeleteProjectCommand, DeleteProjectCommandHandler>(delete);
+            config.WithCommand<RenameProjectCommand, ProjectModel, RenameProjectCommandHandler>(projectChange);
+            config.WithCommand<DeleteProjectCommand, DeleteProjectCommandHandler>(projectChange);
             config.WithCommand<UpdateProjectEstimationSettingsCommand, ProjectModel, UpdateProjectEstimationSettingsCommandHandler>(projectChange);
             config.WithCommand<UpdateProjectWarrantyCommand, ProjectModel, UpdateProjectWarrantyCommandHandler>(projectChange);
 
             // Project areas
-            var areas = integration
-                .Merge(new ExceptionTranslationPipelineIntegrator(e => ProjectRaces.IsStale(e) ? Project.AreasChangedException(e) : null))
-                .Merge<SaveChangesPipelineIntegrator<AppDomainContext>>();
             config.WithQuery<GetProjectAreasQuery, ProjectAreasModel, GetProjectAreasQueryHandler>(integration);
-            config.WithCommand<SetUpProjectAreasCommand, ProjectAreasModel, SetUpProjectAreasCommandHandler>(areas);
-            config.WithCommand<AddProjectAreaCommand, ProjectAreasModel, AddProjectAreaCommandHandler>(areas);
-            config.WithCommand<UpdateProjectAreaCommand, ProjectAreasModel, UpdateProjectAreaCommandHandler>(areas);
-            config.WithCommand<DeleteProjectAreaCommand, ProjectAreasModel, DeleteProjectAreaCommandHandler>(areas);
-            config.WithCommand<MoveProjectAreaCommand, ProjectAreasModel, MoveProjectAreaCommandHandler>(areas);
+            config.WithCommand<SetUpProjectAreasCommand, ProjectAreasModel, SetUpProjectAreasCommandHandler>(projectChange);
+            config.WithCommand<AddProjectAreaCommand, ProjectAreasModel, AddProjectAreaCommandHandler>(projectChange);
+            config.WithCommand<UpdateProjectAreaCommand, ProjectAreasModel, UpdateProjectAreaCommandHandler>(projectChange);
+            config.WithCommand<DeleteProjectAreaCommand, ProjectAreasModel, DeleteProjectAreaCommandHandler>(projectChange);
+            config.WithCommand<MoveProjectAreaCommand, ProjectAreasModel, MoveProjectAreaCommandHandler>(projectChange);
 
             // Project documents
             config.WithQuery<GetProjectDocumentsQuery, ProjectDocumentsModel, GetProjectDocumentsQueryHandler>(integration);
@@ -112,10 +102,12 @@ public static class ServiceExtensions
             config.WithCommand<RenameProjectWorkItemCommand, ProjectWorkItemModel, RenameProjectWorkItemCommandHandler>(projectChange);
             config.WithCommand<DescribeProjectWorkItemCommand, ProjectWorkItemModel, DescribeProjectWorkItemCommandHandler>(projectChange);
             config.WithCommand<EstimateProjectWorkItemCommand, ProjectWorkItemModel, EstimateProjectWorkItemCommandHandler>(projectChange);
-            config.WithCommand<MoveProjectWorkItemCommand, ProjectWorkItemModel, MoveProjectWorkItemCommandHandler>(projectChange);
+            config.WithCommand<MoveProjectWorkItemCommand, MovedWorkItemModel, MoveProjectWorkItemCommandHandler>(projectChange);
             config.WithCommand<DuplicateProjectWorkItemCommand, ProjectWorkItemsModel, DuplicateProjectWorkItemCommandHandler>(projectChange);
             config.WithCommand<DeleteProjectWorkItemCommand, DeletedWorkItemsModel, DeleteProjectWorkItemCommandHandler>(projectChange);
             config.WithCommand<RestoreProjectWorkItemsCommand, RestoredWorkItemsModel, RestoreProjectWorkItemsCommandHandler>(projectChange);
+            config.WithCommand<AssignProjectWorkItemToModuleCommand, WorkItemModuleChangesModel, AssignProjectWorkItemToModuleCommandHandler>(projectChange);
+            config.WithCommand<RestoreProjectWorkItemModulesCommand, WorkItemModuleChangesModel, RestoreProjectWorkItemModulesCommandHandler>(projectChange);
 
             // Project boundaries
             config.WithQuery<GetProjectBoundariesQuery, ProjectBoundariesModel, GetProjectBoundariesQueryHandler>(integration);
@@ -128,6 +120,7 @@ public static class ServiceExtensions
             config.WithCommand<DuplicateProjectBoundaryCommand, ProjectBoundaryModel, DuplicateProjectBoundaryCommandHandler>(projectChange);
             config.WithCommand<DeleteProjectBoundaryCommand, DeletedProjectBoundaryModel, DeleteProjectBoundaryCommandHandler>(projectChange);
             config.WithCommand<RestoreProjectBoundaryCommand, RestoredProjectBoundaryModel, RestoreProjectBoundaryCommandHandler>(projectChange);
+            config.WithCommand<AssignProjectBoundaryToModuleCommand, ProjectBoundaryModel, AssignProjectBoundaryToModuleCommandHandler>(projectChange);
 
             // Project risks
             config.WithQuery<GetProjectRisksQuery, ProjectRisksModel, GetProjectRisksQueryHandler>(integration);
@@ -144,6 +137,23 @@ public static class ServiceExtensions
             config.WithCommand<DuplicateProjectRiskCommand, ProjectRiskModel, DuplicateProjectRiskCommandHandler>(projectChange);
             config.WithCommand<DeleteProjectRiskCommand, DeletedProjectRiskModel, DeleteProjectRiskCommandHandler>(projectChange);
             config.WithCommand<RestoreProjectRiskCommand, RestoredProjectRiskModel, RestoreProjectRiskCommandHandler>(projectChange);
+            config.WithCommand<AssignProjectRiskToModuleCommand, ProjectRiskModel, AssignProjectRiskToModuleCommandHandler>(projectChange);
+
+            // Project modules
+            config.WithQuery<GetProjectModulesQuery, ProjectModulesModel, GetProjectModulesQueryHandler>(integration);
+            config.WithCommand<AddProjectModuleCommand, ProjectModuleModel, AddProjectModuleCommandHandler>(projectChange);
+            config.WithCommand<RenameProjectModuleCommand, ProjectModuleModel, RenameProjectModuleCommandHandler>(projectChange);
+            config.WithCommand<DescribeProjectModuleCommand, ProjectModuleModel, DescribeProjectModuleCommandHandler>(projectChange);
+            config.WithCommand<RecolorProjectModuleCommand, ProjectModuleModel, RecolorProjectModuleCommandHandler>(projectChange);
+            config.WithCommand<MoveProjectModuleCommand, ProjectModuleModel, MoveProjectModuleCommandHandler>(projectChange);
+            config.WithCommand<DeleteProjectModuleCommand, Guid, DeleteProjectModuleCommandHandler>(projectChange);
+            config.WithQuery<GetProjectVariantsQuery, ProjectVariantsModel, GetProjectVariantsQueryHandler>(integration);
+            config.WithCommand<AddProjectVariantCommand, ProjectVariantModel, AddProjectVariantCommandHandler>(projectChange);
+            config.WithCommand<RenameProjectVariantCommand, ProjectVariantModel, RenameProjectVariantCommandHandler>(projectChange);
+            config.WithCommand<IncludeModuleInVariantCommand, ProjectVariantModel, IncludeModuleInVariantCommandHandler>(projectChange);
+            config.WithCommand<MoveProjectVariantCommand, ProjectVariantModel, MoveProjectVariantCommandHandler>(projectChange);
+            config.WithCommand<DuplicateProjectVariantCommand, ProjectVariantModel, DuplicateProjectVariantCommandHandler>(projectChange);
+            config.WithCommand<DeleteProjectVariantCommand, Guid, DeleteProjectVariantCommandHandler>(projectChange);
 
             // Seeds
             config.WithCommand<SeedTestProjectCommand, ProjectModel, SeedTestProjectCommandHandler>(saved);

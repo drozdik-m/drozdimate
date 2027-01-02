@@ -1,0 +1,35 @@
+@use 'mixins' as *;
+
+.Container {
+  min-inline-size: 0;
+  container-type: inline-size;
+}
+
+// As many cards beside each other as fit, three at 930 points. Each takes the same number of rows, and its parts stand in them
+.Grid {
+  --variant-card-control: var(--control-height-sm);
+
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  column-gap: var(--space-4);
+  align-items: start;
+
+  @media (any-pointer: coarse) {
+    --variant-card-control: var(--touch-target);
+  }
+}
+
+// The cards are children of the grid, as the card for a new variant after them. Doubled, so it wins over the list's own display
+.List.List {
+  display: contents;
+}
+
+.Item {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span var(--variant-card-rows);
+
+  // All cards of a line are equally high
+  align-self: stretch;
+  margin-block-end: var(--space-5);
+}

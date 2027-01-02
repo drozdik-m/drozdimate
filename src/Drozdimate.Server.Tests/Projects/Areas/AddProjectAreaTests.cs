@@ -125,15 +125,16 @@ public sealed class AddProjectAreaTests(ITestOutputHelper testOutputHelper) : IA
     }
 
     [Theory]
-    [InlineData("design")]
-    [InlineData("DESIGN")]
-    [InlineData("Ｄｅｓｉｇｎ")]
-    public async Task A_taken_name_in_another_case_or_width_gets_400_ProjectAreaNameTaken(string name)
+    [InlineData("Design", "design")]
+    [InlineData("Design", "DESIGN")]
+    [InlineData("Design", "Ｄｅｓｉｇｎ")]
+    [InlineData("Strasse", "Straße")] // Only the database takes these two for one name
+    public async Task A_name_in_use_gets_400_ProjectAreaNameTaken(string existing, string name)
     {
         // Arrange
         var me = await _data.CreateUserAsync();
         await using var app = _data.AppFor(me);
-        var project = await ProjectTestData.CreateProjectWithAreasAsync(app, "Garden", me, ("Design", 100));
+        var project = await ProjectTestData.CreateProjectWithAreasAsync(app, "Garden", me, (existing, 100));
 
         // Act
         var response = await PostAsync(app, project.Id, name, string.Empty, 0);
@@ -192,6 +193,24 @@ public sealed class AddProjectAreaTests(ITestOutputHelper testOutputHelper) : IA
         // Assert
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal(0, await ProjectTestData.CountAreasAsync(app, project.Id));
+    }
+
+    [Fact]
+    public async Task Two_people_adding_at_once_both_succeed()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = _data.AppFor(me);
+        var project = await ProjectTestData.CreateProjectAsync(app, "Garden", me);
+        await using var appWithRace = RaceInterceptor.AppWithRace(testOutputHelper, me, () => PostAsync(app, project.Id, "Theirs", string.Empty, 0));
+
+        // Act
+        var response = await PostAsync(appWithRace, project.Id, "Mine", string.Empty, 0);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var stored = await ProjectTestData.FindProjectAsync(app, project.Id);
+        Assert.Equal([(1, "Theirs"), (2, "Mine")], stored!.Areas.Select(e => (e.Position, e.Name.Value)));
     }
 
     /// <inheritdoc />

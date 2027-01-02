@@ -35,8 +35,9 @@ public sealed class MoveProjectWorkItemTests(ITestOutputHelper testOutputHelper)
         var response = await MoveAsync(scenario, item, scenario.Design, IdOf(scenario, parent), IdOf(scenario, after));
 
         // Assert
-        var model = await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(response);
-        Assert.Equal((scenario[item].Id, IdOf(scenario, parent), scenario[item].ConcurrencyToken), (model.Id, model.ParentWorkItemId, model.Version));
+        var model = await WorkItemScenario.ReadAsync<MovedWorkItemModel>(response);
+        Assert.Equal((scenario[item].Id, IdOf(scenario, parent), scenario[item].ConcurrencyToken), (model.Item.Id, model.Item.ParentWorkItemId, model.Item.Version));
+        Assert.Empty(model.ModuleChanges);
         await scenario.AssertDesignAsync(expected);
     }
 
@@ -50,7 +51,7 @@ public sealed class MoveProjectWorkItemTests(ITestOutputHelper testOutputHelper)
         var response = await MoveAsync(scenario, "A", scenario.Build, null, scenario["C"].Id);
 
         // Assert
-        Assert.Equal(scenario.Build, (await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(response)).AreaId);
+        Assert.Equal(scenario.Build, (await WorkItemScenario.ReadAsync<MovedWorkItemModel>(response)).Item.AreaId);
         await scenario.AssertDesignAsync("B");
         await scenario.AssertTreeAsync(scenario.Build, "C", "A", " A1", "  A1a");
     }
@@ -65,7 +66,7 @@ public sealed class MoveProjectWorkItemTests(ITestOutputHelper testOutputHelper)
         var response = await MoveAsync(scenario, "A", scenario.Build, null, null);
 
         // Assert
-        Assert.Equal(1, (await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(response)).Position);
+        Assert.Equal(1, (await WorkItemScenario.ReadAsync<MovedWorkItemModel>(response)).Item.Position);
         await scenario.AssertDesignAsync();
         await scenario.AssertTreeAsync(scenario.Build, "A");
     }
@@ -137,7 +138,7 @@ public sealed class MoveProjectWorkItemTests(ITestOutputHelper testOutputHelper)
         await using var scenario = await WorkItemScenario.CreateWithEstimatesAsync(_data);
 
         // Act
-        await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(await MoveAsync(scenario, "A", scenario.Build, null, null));
+        await WorkItemScenario.ReadAsync<MovedWorkItemModel>(await MoveAsync(scenario, "A", scenario.Build, null, null));
 
         // Assert
         await scenario.AssertTreeAsync(scenario.Build, "A", " A1", " A2");
@@ -151,13 +152,58 @@ public sealed class MoveProjectWorkItemTests(ITestOutputHelper testOutputHelper)
         await using var scenario = await WorkItemScenario.CreateWithEstimatesAsync(_data);
 
         // Act
-        await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(await MoveAsync(scenario, "A1", scenario.Design, null, null));
-        await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(await MoveAsync(scenario, "A2", scenario.Design, null, null));
+        await WorkItemScenario.ReadAsync<MovedWorkItemModel>(await MoveAsync(scenario, "A1", scenario.Design, null, null));
+        await WorkItemScenario.ReadAsync<MovedWorkItemModel>(await MoveAsync(scenario, "A2", scenario.Design, null, null));
 
         // Assert
         var list = await WorkItemScenario.ReadAsync<ProjectWorkItemsModel>(await scenario.SendAsync(HttpMethod.Get, string.Empty));
         var parent = list.Items.Single(e => e.Name == "A");
         Assert.Equal((false, 10, 20, 30), (parent.IsBranch, parent.Estimate?.Optimistic, parent.Estimate?.MostLikely, parent.Estimate?.Pessimistic));
+    }
+
+    [Fact]
+    public async Task Without_a_module_above_the_own_modules_stay()
+    {
+        // Arrange
+        await using var scenario = await CreateWithModulesAsync();
+
+        // Act
+        var model = await WorkItemScenario.ReadAsync<MovedWorkItemModel>(await MoveAsync(scenario, "A", scenario.Build, null, null));
+
+        // Assert
+        Assert.Empty(model.ModuleChanges);
+        await scenario.AssertOwnModulesAsync("A1: M1", "B: M2");
+    }
+
+    [Theory]
+    [InlineData("B")]
+    [InlineData("B1")]
+    public async Task Below_an_item_that_has_or_follows_a_module_the_own_modules_go(string parent)
+    {
+        // Arrange
+        await using var scenario = await CreateWithModulesAsync();
+
+        // Act
+        var model = await WorkItemScenario.ReadAsync<MovedWorkItemModel>(await MoveAsync(scenario, "A", scenario.Design, scenario[parent].Id, null));
+
+        // Assert
+        Assert.Equal(["A1: M1 > -"], scenario.Describe(model.ModuleChanges));
+        Assert.Equal((null, scenario["A"].ModuleConcurrencyToken), (model.Item.ModuleId, model.Item.ModuleVersion));
+        await scenario.AssertOwnModulesAsync("B: M2");
+    }
+
+    [Fact]
+    public async Task The_moved_item_loses_its_own_module_too()
+    {
+        // Arrange
+        await using var scenario = await CreateWithModulesAsync();
+
+        // Act
+        var model = await WorkItemScenario.ReadAsync<MovedWorkItemModel>(await MoveAsync(scenario, "A1", scenario.Design, scenario["B"].Id, null));
+
+        // Assert
+        Assert.Equal(["A1: M1 > -"], scenario.Describe(model.ModuleChanges));
+        Assert.Equal((null, model.ModuleChanges[0].ModuleVersion), (model.Item.ModuleId, model.Item.ModuleVersion));
     }
 
     /// <inheritdoc />
@@ -167,4 +213,11 @@ public sealed class MoveProjectWorkItemTests(ITestOutputHelper testOutputHelper)
 
     private static Task<HttpResponseMessage> MoveAsync(WorkItemScenario scenario, string item, Guid areaId, Guid? parentId, Guid? afterId)
         => scenario.SendAsync(HttpMethod.Put, $"/{scenario[item].Id}/place", new MoveWorkItemRequest { AreaId = areaId, ParentWorkItemId = parentId, AfterItemId = afterId });
+
+    private Task<WorkItemScenario> CreateWithModulesAsync() => WorkItemScenario.CreateAsync(_data, ["A", " A1", "B", " B1"], arrange: project =>
+    {
+        ProjectTestData.AddModules(project, "M1", "M2");
+        ProjectTestData.Assign(project, "M1", "A1");
+        ProjectTestData.Assign(project, "M2", "B");
+    });
 }

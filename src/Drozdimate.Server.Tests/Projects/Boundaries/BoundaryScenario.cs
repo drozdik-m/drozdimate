@@ -8,7 +8,7 @@ using MartinDrozdik.DDD.Testing;
 namespace Drozdimate.Server.Tests.Projects.Boundaries;
 
 /// <summary>
-/// A signed-in member and their stored project "Garden" with boundaries and the documents these come from.
+/// A signed-in member and their stored project "Garden" with boundaries, the documents these come from, and the modules "M1" and "M2", which nothing has.
 /// </summary>
 internal sealed class BoundaryScenario : IAsyncDisposable
 {
@@ -42,6 +42,7 @@ internal sealed class BoundaryScenario : IAsyncDisposable
         var me = await data.CreateUserAsync();
         var project = Project.Create(ProjectName.CreateOrThrow("Garden"), me);
         ProjectTestData.AddBoundaries(project, me, boundaries);
+        ProjectTestData.AddModules(project, "M1", "M2");
         arrange?.Invoke(project, me);
 
         var app = data.AppFor(me);
@@ -86,6 +87,37 @@ internal sealed class BoundaryScenario : IAsyncDisposable
         }
 
         return await ProjectTestData.ClientOf(app ?? App, csrf).SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Finds a module as it was first stored.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The id.</returns>
+    public Guid Module(string name) => ProjectTestData.ModuleOf(Project, name).Id;
+
+    /// <summary>
+    /// Assigns a boundary to a module.
+    /// </summary>
+    /// <param name="text">The text of the boundary.</param>
+    /// <param name="moduleId">The module, or <see langword="null"/> for none.</param>
+    /// <param name="version">The version of the module the person saw; by default the one the project was stored with.</param>
+    /// <param name="app">Another app, such as one with a race.</param>
+    /// <returns>The answer.</returns>
+    public Task<HttpResponseMessage> AssignAsync(string text, Guid? moduleId, Guid? version = null, TestedApp<Program>? app = null)
+        => SendAsync(HttpMethod.Put, $"/{this[text].Id}/module", new { moduleId, version = version ?? this[text].ModuleConcurrencyToken }, app: app);
+
+    /// <summary>
+    /// Deletes a module that one boundary has, as a member would.
+    /// </summary>
+    /// <param name="name">The name of the module.</param>
+    /// <param name="count">The number of entries the member agreed to.</param>
+    /// <returns>The answer.</returns>
+    public async Task<HttpResponseMessage> DeleteModuleAsync(string name, int count = 1)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Delete, $"/api/projects/{Project.Id}/modules/{Module(name)}?workItems=0&risks=0&boundaries={count}");
+        request.Headers.Add(IdempotencyKeyHeader.Name, Guid.NewGuid().ToString());
+        return await ProjectTestData.ClientOf(App).SendAsync(request, TestContext.Current.CancellationToken);
     }
 
     /// <summary>
@@ -154,6 +186,6 @@ internal sealed class BoundaryScenario : IAsyncDisposable
     private static IReadOnlyList<string> Describe(BoundaryList list) =>
     [
         $"list {list.ConcurrencyToken}",
-        .. list.Boundaries.Select(e => $"{e.Id} {e.Type.Name.Key} {e.Position} {e.Text.Value} | {e.Description.Value} | {e.SourceDocumentId} {e.ConcurrencyToken}"),
+        .. list.Boundaries.Select(e => $"{e.Id} {e.Type.Name.Key} {e.Position} {e.Text.Value} | {e.Description.Value} | {e.SourceDocumentId} {e.ConcurrencyToken} | {e.ModuleId} {e.ModuleConcurrencyToken}"),
     ];
 }

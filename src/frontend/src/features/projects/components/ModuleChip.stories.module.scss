@@ -1,0 +1,18 @@
+.Row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.Column {
+  inline-size: 8rem;
+}
+
+.Hovered {
+  --module-chip-empty-opacity: 1;
+}
+
+.Touch {
+  --module-chip-target: var(--touch-target);
+}

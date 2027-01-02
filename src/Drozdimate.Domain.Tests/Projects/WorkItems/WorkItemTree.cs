@@ -133,6 +133,7 @@ internal sealed class WorkItemTree
             if (item.ParentWorkItemId is not null)
             {
                 Assert.Equal(item.AreaId, Breakdown.Items.Single(e => e.Id == item.ParentWorkItemId).AreaId);
+                Assert.False(item.ModuleId is not null && Breakdown.ModuleOf(item.ParentWorkItemId.Value) is not null, $"{item.Name.Value} has an own module although it follows one.");
             }
         }
     }

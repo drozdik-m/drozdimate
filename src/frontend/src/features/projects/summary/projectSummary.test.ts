@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { plainNumber } from '@/lib/numbers';
 import { plainSpaces } from '@/test/plainSpaces';
+import { testProject } from '@/test/testProject';
 import type { WorkItemStatus } from '../workItems/pendingWorkItems';
+import { boundary, exampleProject } from '../variants/variantSamples';
 import { effortIn, effortUnits, effortWithUnit, rangeWithUnit, sumIn } from './effortUnit';
 import { summarize, type EffortNumbers, type FinalNumber, type ProjectSummary, type ShareStatus } from './projectSummary';
 import {
   areasWith,
   exactly,
+  idOf,
   riskOf,
   sourcesOf,
   testProjectSources,
@@ -14,6 +18,7 @@ import {
   type Numbers,
   type SampleLists,
 } from './summarySamples';
+import { todosOf } from './todos';
 
 /** With everything loaded, every part is there */
 const summaryOf = (lists: SampleLists) => summarize(sourcesOf(lists)) as { [Part in keyof ProjectSummary]-?: NonNullable<ProjectSummary[Part]> };
@@ -257,6 +262,33 @@ describe('a list that is missing', () => {
   });
 });
 
+describe('a variant', () => {
+  const sources = { ...sourcesOf({ workItems: exampleProject.workItems.map((item) => ({ ...item, areaId: 'area-1' })), risks: exampleProject.risks }), boundaries: { items: [boundary('In', null), boundary('Out', 'Profile picture')], idOf } };
+
+  // 018 FR-033
+  it.each([
+    ['Basic user', { moduleIds: ['Sign-in'] }, 3, ['32.0', '38.4'], '5.3', ['1', '3'], ['In']],
+    ['Full user management', { moduleIds: ['Sign-in', 'Profile picture'] }, 5, ['56.0', '67.2'], '10.2', ['1', '2', '3'], ['In', 'Out']],
+    ['all work', null, 6, ['78.0', '93.6'], '11.1', ['1', '2', '3'], ['In', 'Out']],
+  ])('has only its own entries: %s', (_, variant, leafCount, final, reserve, risks, boundaries) => {
+    const summary = summarize({ ...sources, variant });
+
+    expect(summary.estimate?.leafCount).toBe(leafCount);
+    expect([mh(summary.estimate?.final?.withoutWarranty.expected), mh(summary.estimate?.final?.withWarranty.expected)]).toEqual(final);
+    expect(mh(summary.reserve?.effort)).toBe(reserve);
+    expect(summary.risks?.rated.map(({ id }) => id).sort()).toEqual(risks);
+    expect(summary.boundaries?.map(({ text }) => text)).toEqual(boundaries);
+  });
+
+  it('gives no number while it is not known, or while its risks cannot be told', () => {
+    const { gaps, ...parts } = summarize({ ...sources, variant: undefined });
+    expect(Object.values(parts).every((part) => part === undefined)).toBe(true);
+    expect(gaps.hasNoRisks).toBe(false);
+
+    expect(summarize({ ...sources, variant: { moduleIds: [] }, workItems: undefined }).risks).toBeUndefined();
+  });
+});
+
 describe('the Test Project', () => {
   const { estimate, table, riskRange, risks, reserve, workItemsThatStandOut, risksThatStandOut, boundaries } = testProjectSummary;
 
@@ -323,6 +355,34 @@ describe('the Test Project', () => {
     expect([mh(risksThatStandOut?.limit), risksThatStandOut?.checkedCount]).toEqual(['25.3', 9]);
     expect(risks).toMatchObject({ countByLevel: { high: 3, medium: 2, low: 4 }, notRatedCount: 2 });
     expect([mh(reserve?.effort), percent(reserve?.share)]).toEqual(['404.6', '16.0']);
+  });
+
+  // "Expected numbers" of 018 seed-modules.md
+  it.each([
+    ['Basic portal', 79, 8, '2,141.7 MH, 1,847 to 2,437 MH', '2,570.1 MH, 2,216 to 2,924 MH', '280.6', [8, 2], [4, 3, 3], 11, 'R4 R6 R5'],
+    ['Portal with payments', 92, 10, '2,390.4 MH, 2,060 to 2,721 MH', '2,868.5 MH, 2,472 to 3,265 MH', '361.1', [9, 2], [5, 4, 3], 11, 'R4 R6 R2 R5'],
+    ['Complete portal', 100, 14, '2,529.0 MH, 2,179 to 2,879 MH', '3,034.9 MH, 2,614 to 3,455 MH', '404.6', [11, 2], [5, 5, 4], 9, 'R4 R6 R2 R5'],
+  ])('has the numbers of %s', (name, leafCount, missingCount, without, withIt, reserveEffort, riskCounts, boundaryCounts, standOutCount, risksInOrder) => {
+    const variant = testProject.variants.find((one) => one.name === name);
+    const ofVariant = summarize({ ...testProjectSources, variant });
+    const shown = (final: FinalNumber | undefined) => final && plainSpaces(`${effortWithUnit('mh', final.expected)}, ${rangeWithUnit('mh', final.expected, final)}`);
+
+    expect(ofVariant.estimate).toMatchObject({ leafCount, missingCount });
+    expect(shown(ofVariant.estimate?.final?.withoutWarranty)).toBe(without);
+    expect(shown(ofVariant.estimate?.final?.withWarranty)).toBe(withIt);
+    expect(mh(ofVariant.reserve?.effort)).toBe(reserveEffort);
+    const byLevel = Object.values(ofVariant.risks?.countByLevel ?? {}).reduce((sum, count) => sum + count, 0);
+    expect([byLevel + (ofVariant.risks?.notRatedCount ?? 0), ofVariant.risks?.notRatedCount]).toEqual(riskCounts);
+    expect((['constraint', 'assumption', 'exclusion'] as const).map((type) => ofVariant.boundaries?.filter((one) => one.type === type).length)).toEqual(boundaryCounts);
+    expect(ofVariant.table?.areas.filter(({ status }) => status === 'farOff').map((area) => area.name)).toEqual(['Testing']);
+    expect(ofVariant.workItemsThatStandOut?.entries).toHaveLength(standOutCount);
+    expect(ofVariant.risksThatStandOut?.entries.map(({ id }) => `R${plainNumber(testProject.risks.findIndex((risk) => risk.id === id) + 1)}`).join(' ')).toBe(risksInOrder);
+    // Of the whole project, so every variant has it
+    expect(todosOf(ofVariant, testProject.areas)).toContainEqual({ kind: 'describeModules', count: 1 });
+  });
+
+  it('has the same numbers in the variant with every module as for all work', () => {
+    expect(summarize({ ...testProjectSources, variant: testProject.variants[2] })).toEqual(testProjectSummary);
   });
 
   it('has one boundary with an outdated source', () => {

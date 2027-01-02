@@ -1,9 +1,15 @@
 using System.Net;
 using System.Net.Http.Json;
+using Drozdimate.Business.Api.Projects;
 using Drozdimate.Business.Api.Projects.Areas;
+using Drozdimate.Business.Api.Projects.WorkItems;
+using Drozdimate.Infrastructure;
+using Drozdimate.Server.Authentication;
 using Drozdimate.Server.Tests.Projects.Risks;
 using Drozdimate.Server.Tests.Projects.WorkItems;
 using MartinDrozdik.DDD.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Drozdimate.Server.Tests.Projects.Areas;
 
@@ -212,7 +218,7 @@ public sealed class DeleteProjectAreaTests(ITestOutputHelper testOutputHelper) :
     }
 
     [Fact]
-    public async Task A_link_made_at_the_same_moment_gets_409_and_nothing_is_deleted()
+    public async Task A_link_made_at_the_same_moment_is_removed_again()
     {
         // Arrange: the link is stored between loading and saving
         await using var scenario = await RiskScenario.CreateAsync(_data, RiskScenario.Of("A"));
@@ -223,8 +229,56 @@ public sealed class DeleteProjectAreaTests(ITestOutputHelper testOutputHelper) :
         var response = await DeleteAsync(app, scenario.Project.Id, area.Id, area.ConcurrencyToken, workItemCount: 3);
 
         // Assert
-        await WorkItemScenario.AssertProblemAsync(response, HttpStatusCode.Conflict, ProjectAreaErrorCodes.AreasChanged);
-        await scenario.AssertStoredAsync(new TestRisk("A", WorkItem: "Draw"));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        await scenario.AssertStoredAsync(new TestRisk("A"));
+    }
+
+    [Fact]
+    public async Task A_work_item_added_at_the_same_moment_gets_409_and_nothing_is_deleted()
+    {
+        // Arrange: the member agreed to delete the items that were there before
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"]);
+        var area = scenario.Project.Areas.Single(e => e.Id == scenario.Design);
+        await using var app = RaceInterceptor.AppWithRace(
+            testOutputHelper,
+            scenario.Me,
+            () => scenario.SendAsync(HttpMethod.Post, string.Empty, new AddWorkItemRequest { AreaId = scenario.Design, ParentWorkItemId = null, Name = "B" }));
+
+        // Act
+        var response = await DeleteAsync(app, scenario.Project.Id, area.Id, area.ConcurrencyToken, workItemCount: 1);
+
+        // Assert
+        await WorkItemScenario.AssertProblemAsync(response, HttpStatusCode.Conflict, ProjectAreaErrorCodes.WorkItemsChanged);
+        await scenario.AssertDesignAsync("A", "B");
+    }
+
+    [Theory]
+    [InlineData(2, HttpStatusCode.OK, 1)]
+    [InlineData(3, HttpStatusCode.Conflict, 2)]
+    public async Task A_delete_survives_two_deadlocks_and_no_third(int deadlocks, HttpStatusCode status, int areasLeft)
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = _data.AppFor(me);
+        var project = await ProjectTestData.CreateProjectWithAreasAsync(app, "Garden", me, ("Analysis", 40), ("Design", 60));
+        var area = project.Areas.ElementAt(0);
+        var interceptor = new DeadlockInterceptor(RaceInterceptor.LoadMarker, deadlocks);
+        await using var appWithDeadlocks = new ServerAppBuilder(testOutputHelper)
+            .WithSession([AppRoles.User], me)
+            .WithServices(services => services.ConfigureDbContext<AppDomainContext>(options => options.AddInterceptors(interceptor)))
+            .Build();
+
+        // Act
+        var response = await DeleteAsync(appWithDeadlocks, project.Id, area.Id, area.ConcurrencyToken);
+
+        // Assert
+        Assert.Equal((deadlocks, status), (interceptor.Thrown, response.StatusCode));
+        if (status == HttpStatusCode.Conflict)
+        {
+            Assert.Equal(ProjectErrorCodes.Busy, (await ProjectTestData.ReadProblemAsync(response)).Code);
+        }
+
+        Assert.Equal(areasLeft, await ProjectTestData.CountAreasAsync(app, project.Id));
     }
 
     /// <inheritdoc />

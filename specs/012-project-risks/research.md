@@ -49,8 +49,8 @@ fresh data: the choice is refused with `RiskWorkItemNotFound`, or the delete cle
 - 010 R-03 solved this with the token of the list, which works only when its row is written first. EF writes independent rows by table name, and "ProjectRisk"
   comes before "RiskList". The foreign key does not depend on such an order.
 - `SqlForeignKeyViolation` is built like `SqlUniqueViolation`. `ProjectLoading.IsLostRace` knows the two constraints.
-- Deleting an area or a project is not repeated today. There the violation becomes the conflict their handlers already throw: `ProjectAreasChanged` or
-  `ProjectChanged`. `DELETE /api/projects/{id}` does not declare its 409 yet; this feature adds it.
+- Deleting an area or a project did not run again at first. Since 2027-01-02 every change of a project uses the same pipeline, so these deletes clear the new
+  link too. `DELETE /api/projects/{id}` does not declare its 409 yet; this feature adds it.
 
 **Alternative considered**: every delete of a work item renews the token of the risk list. It depends on the order of writing and makes unrelated changes collide.
 

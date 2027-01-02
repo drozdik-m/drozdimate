@@ -1,6 +1,7 @@
 import { formatNumber } from '@/lib/numbers';
 import type { WorkItem } from '../api';
 import { withDeletedNeighbors } from '../changes/pendingChange';
+import { joinNotes, lostModuleNote } from '../variants/assignMessages';
 
 /** What the order of siblings needs to know about an item that was deleted and can still be undone */
 export interface DeletedPlace {
@@ -21,10 +22,14 @@ export function withDeletedSiblings(deleted: DeletedPlace, earlier: readonly Del
   return withDeletedNeighbors(toPosition(deleted), earlier.filter((other) => areSiblings(other, deleted)).map(toPosition));
 }
 
-/** How a message names a delete, such as `"Login" and 7 items under it` */
+/** What is different about items that came back, `undefined` when all is as before */
+export const restoredNote = ({ atTopLevel, moduleRemoved }: { atTopLevel: boolean; moduleRemoved: boolean }): string | undefined =>
+  joinNotes(atTopLevel && 'Its former parent is gone or too deep, so it is now at the end of the top level of its area.', moduleRemoved && lostModuleNote);
+
+/** How a message names a delete, such as `“Login” and 7 items under it` */
 export function describeDeleted(subtree: readonly WorkItem[]): string {
   const below = subtree.length - 1;
-  const name = `"${subtree[0]?.name ?? ''}"`;
+  const name = `“${subtree[0]?.name ?? ''}”`;
   if (below <= 0) {
     return name;
   }

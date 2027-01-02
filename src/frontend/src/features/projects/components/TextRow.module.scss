@@ -20,7 +20,33 @@
     @include row-block(var(--sortable-tree-start));
   }
 
+  @include outside-row;
   @include quiet-actions(var(--text-row-action));
+
+  // "+ Module" shows where the pointer or the focus is
+  &:hover,
+  &:focus-within {
+    --module-chip-empty-opacity: 1;
+  }
+}
+
+// In a narrow list it stands in the line below the text, which each kind of row lays out
+.Module {
+  display: flex;
+  grid-area: var(--text-row-module-area);
+  align-items: center;
+  min-inline-size: 0;
+  min-block-size: var(--module-chip-target);
+  padding-inline: var(--text-row-module-start) var(--space-1);
+}
+
+.noModule {
+  display: var(--text-row-empty-module);
+}
+
+// What belongs to the kind of row takes part in the grid of the row
+.Columns {
+  display: contents;
 }
 
 .Handle {
@@ -28,9 +54,22 @@
 }
 
 .Text {
+  display: flex;
   grid-area: text;
   min-inline-size: 0;
   padding-inline-start: var(--border-width);
+}
+
+.Text > :not(.TextStart, [data-part='outside']) {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.TextStart {
+  display: flex;
+  align-items: center;
+  block-size: var(--text-row-control);
+  padding-inline-start: var(--space-2);
 }
 
 .GoneText {
@@ -60,6 +99,20 @@
 
 .Actions {
   grid-area: actions;
+}
+
+// Every row keeps its columns, so nothing moves when it starts. Only what the button over the row replaces is out of sight
+.assigning {
+  .Handle,
+  .Actions {
+    visibility: hidden;
+  }
+
+  @media (hover: hover) {
+    &:hover::before {
+      background-color: var(--color-ghost-hover);
+    }
+  }
 }
 
 .Wide {

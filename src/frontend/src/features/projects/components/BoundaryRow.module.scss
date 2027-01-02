@@ -5,7 +5,7 @@
 .Row {
   grid-template-areas:
     'handle text saving info actions'
-    'handle source source source source';
+    'handle below below below below';
   grid-template-columns:
     var(--sortable-handle-size) minmax(0, 1fr) var(--icon-size-sm) auto
     var(--text-row-actions-width);
@@ -18,6 +18,35 @@
   }
 }
 
+// The same with the module after the text. On touch screens its column has no width, and it stands on the line `below`
+.withModules {
+  @include container-up(md) {
+    grid-template-areas:
+      'handle text saving info module source actions'
+      'handle below below below below below below';
+    grid-template-columns:
+      var(--sortable-handle-size) minmax(0, 1fr) var(--icon-size-sm) var(--text-row-control) var(--text-row-module-width)
+      var(--boundary-source-width) var(--text-row-actions-width);
+  }
+}
+
+// What a narrow list shows under the text. In a wide one, each part has a column
+.Below {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: below;
+  gap: 0 var(--space-2);
+  align-items: center;
+  min-inline-size: 0;
+
+  // It starts under the text of the boundary
+  padding-inline: calc(var(--border-width) * 2 + var(--space-2)) var(--space-2);
+
+  @include container-up(md) {
+    display: contents;
+  }
+}
+
 .Source {
   display: flex;
   flex-wrap: wrap;
@@ -25,9 +54,6 @@
   gap: var(--space-1) var(--space-2);
   align-items: center;
   min-inline-size: 0;
-
-  // The text of the link starts under the text of the boundary
-  padding-inline: calc(var(--border-width) * 2 + var(--space-2)) var(--space-2);
   padding-block-end: var(--space-1);
   font-size: var(--font-size-sm);
 
@@ -45,6 +71,9 @@
 
 .SourceLink {
   min-inline-size: 0;
+
+  // High enough for a pointer (WCAG 2.2, target size)
+  padding-block: calc((var(--space-6) - 1lh) / 2);
   overflow-wrap: anywhere;
 
   @media (any-pointer: coarse) {

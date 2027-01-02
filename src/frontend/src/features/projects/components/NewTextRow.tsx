@@ -18,24 +18,27 @@ export interface NewTextRowHandlers {
 export interface NewTextRowProps extends NewTextRowHandlers {
   label: string;
   placeholder: string;
-  /** All entries of the list within a sentence, such as "boundaries" */
-  plural: string;
   /** Checks one text and gives it back as it is stored */
   schema: z.ZodType<string, string>;
-  limits: TextListLimits;
-  /** The entries the project has, in all groups */
-  count: number;
+  /** Lets a pasted list add one entry per line. Without it, pasted lines become one text */
+  pasting?: {
+    /** All entries of the list within a sentence, such as "boundaries" */
+    plural: string;
+    limits: TextListLimits;
+    /** The entries the project has, in all groups */
+    count: number;
+  };
 }
 
-/** The input for new entries at the end of a list or group. A pasted list adds one entry per line (010 FR-020) */
-export function NewTextRow({ label, placeholder, plural, schema, limits, count, onAdd, ...handlers }: NewTextRowProps) {
+/** The input for new entries at the end of a list or group. A pasted list can add one entry per line (010 FR-020) */
+export function NewTextRow({ label, placeholder, schema, pasting, onAdd, ...handlers }: NewTextRowProps) {
   const { rowRef, change, setError, inputProps } = useNewRowInput({
     ...handlers,
     schema,
     onAdd: (text) => onAdd([text], []),
   });
 
-  const paste = (lines: string[]) => {
+  const pasteInto = ({ plural, limits, count }: NonNullable<typeof pasting>, lines: string[]) => {
     const texts = textsOfLines(lines);
     if (texts.length <= 1) {
       change(texts[0] ?? '');
@@ -52,7 +55,7 @@ export function NewTextRow({ label, placeholder, plural, schema, limits, count, 
 
   return (
     <div ref={rowRef} className={styles.Row}>
-      <InlineInput {...inputProps} label={label} placeholder={placeholder} wrap onPasteLines={paste} />
+      <InlineInput {...inputProps} label={label} placeholder={placeholder} wrap onPasteLines={pasting && ((lines) => pasteInto(pasting, lines))} />
     </div>
   );
 }

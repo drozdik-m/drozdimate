@@ -120,6 +120,27 @@ public sealed class DuplicateProjectWorkItemTests(ITestOutputHelper testOutputHe
         Assert.Equal([(1, 2.5m, 6), null], await scenario.ReadEstimatesAsync(scenario["A1"].Id, copy.Id));
     }
 
+    [Fact]
+    public async Task The_copies_have_the_same_modules_with_versions_of_their_own()
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A", " A1", " A2"], arrange: project =>
+        {
+            ProjectTestData.AddModules(project, "M1", "M2");
+            ProjectTestData.Assign(project, "M1", "A1");
+            ProjectTestData.Assign(project, "M2", "A2");
+        });
+
+        // Act
+        var copies = (await WorkItemScenario.ReadAsync<ProjectWorkItemsModel>(await DuplicateAsync(scenario, "A"))).Items;
+
+        // Assert
+        Assert.Equal([null, scenario.Module("M1"), scenario.Module("M2")], copies.Select(e => e.ModuleId));
+        string[] originals = ["A", "A1", "A2"];
+        Assert.Empty(copies.Select(e => e.ModuleVersion).Intersect(originals.Select(e => scenario[e].ModuleConcurrencyToken)));
+        await scenario.AssertOwnModulesAsync("A1: M1", "A1: M1", "A2: M2", "A2: M2");
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _data.DisposeAsync();
 

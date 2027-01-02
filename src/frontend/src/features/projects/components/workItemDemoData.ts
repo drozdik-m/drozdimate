@@ -26,6 +26,8 @@ export const demoItem = (id: string, { parent, name = id, description = '', area
   version: 'v1',
   estimate: estimate ? toEstimate(estimate) : null,
   estimateVersion: 'e1',
+  moduleId: null,
+  moduleVersion: 'm1',
 });
 
 export const demoActions: WorkItemRowActions = {
@@ -47,4 +49,5 @@ export const demoActions: WorkItemRowActions = {
   onEstimate: fn(),
   onEstimateDraft: fn(),
   onEstimateDrop: fn(),
+  onModule: fn(),
 };

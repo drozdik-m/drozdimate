@@ -56,6 +56,9 @@ function focusFirst(elements: readonly HTMLElement[]) {
 /** A second click within this time was meant for the row that just left (005 contracts/frontend.md "Repeated clicks") */
 const repeatedClickTime = 300;
 
+/** An input holds something too long. Hiding it would lose the text */
+export const openTextMessage = { title: 'Finish the open text first', description: 'It cannot be stored as it is.' };
+
 const newDraftId = 'new';
 const draftIdOf = (field: string, key: string) => `${field}:${key}`;
 
@@ -186,6 +189,17 @@ export function useTextListPage<T extends TextListTypes>({ queue, rules, storedI
     return [...queue.getState().drafts.values()].some((draft) => (draft.kind === 'new' ? 'group' in draft && draft.group === group : keys.has(draft.key)));
   };
 
+  /** Closes all open inputs. Returns `false`, with a message, when one holds something that cannot be stored: closing it would lose the text */
+  const closeInputs = () => {
+    if (queue.getState().drafts.size > 0) {
+      toast.error(openTextMessage);
+      return false;
+    }
+    setAdding(undefined);
+    setDetails(new Map());
+    return true;
+  };
+
   const startAdding = (group: Group) => {
     if (isProjectGone) {
       return;
@@ -308,6 +322,7 @@ export function useTextListPage<T extends TextListTypes>({ queue, rules, storedI
     startAdding,
     newRowProps,
     isTypingIn,
+    closeInputs,
     openTextKey,
     isDetailsOpen: (key: string) => !statusOf(statuses, key).isGone && (details.has(key) || hasDetailFailure(key)),
     /** For the open details of a row */
@@ -320,6 +335,8 @@ export function useTextListPage<T extends TextListTypes>({ queue, rules, storedI
     }),
     setDraft,
     typedIn,
+    /** Asks for the focus on the rows around one that is being deleted, once it has left */
+    focusAfterLeaving: (key: string) => setFocusRequest({ places: neighborsOf(key, 'handle'), removedKey: key }),
     /** Asks for the focus on the rows around one that leaves its group */
     focusNeighbors: (key: string, part: RowPart) => setFocusRequest({ places: neighborsOf(key, part) }),
     handlers,

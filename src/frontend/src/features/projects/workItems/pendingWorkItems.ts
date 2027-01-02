@@ -4,10 +4,12 @@ import { estimateOf, type EstimateTexts } from '../estimation/estimate';
 import { maxWorkItemLevels } from '../limits';
 import {
   addWorkItem,
+  assignWorkItem,
   duplicateWorkItem,
   editWorkItem,
   moveWorkItem,
   removeWorkItem,
+  restoreModules,
   restoreWorkItem,
   type WorkItemPlace,
 } from './workItemTree';
@@ -15,7 +17,7 @@ import {
 // What the person sees is the stored list with the changes on their way applied to it. This file is that calculation.
 
 /** What only the server gives an item made here */
-const notStored = { description: '', version: '', estimate: null, estimateVersion: '' };
+const notStored = { description: '', version: '', estimate: null, estimateVersion: '', moduleId: null, moduleVersion: '' };
 
 /** What a person can type for an item, each stored and refused on its own */
 export type WorkItemField = 'name' | 'description' | 'estimate';
@@ -47,6 +49,36 @@ export interface MoveOperation extends PendingOperation {
   place: WorkItemPlace;
   /** The siblings it goes after, nearest first; the first one that is there counts */
   afterKeys: readonly string[];
+  /** It takes back an earlier move, which needs no message */
+  isUndo?: boolean;
+}
+
+/** Gives an item a module of its own, or none. It is stored at once, and goes back when it is refused */
+export interface AssignOperation extends PendingOperation {
+  kind: 'assign';
+  moduleId: string | null;
+  /** The version of the own module the person saw; `undefined` for an item made here */
+  baseVersion: string | undefined;
+  /** The name of a module that was added for this item */
+  addedModule?: string;
+}
+
+/** An own module to bring back, with the version that the change gave which removed it */
+export interface FormerModule {
+  key: string;
+  moduleId: string;
+  version: string;
+}
+
+/** Undoes what an assignment or a move did to own modules (018 research R-07) */
+export interface RestoreModulesOperation extends PendingOperation {
+  kind: 'restoreModules';
+  /** The former module of the item itself */
+  moduleId: string | null;
+  version: string;
+  below: readonly FormerModule[];
+  /** The move back that has to be stored first. When it is refused, nothing is restored */
+  afterMove?: string;
 }
 
 export interface DuplicateOperation extends PendingOperation {
@@ -61,6 +93,8 @@ export type WorkItemOperation =
   | DescribeOperation
   | EstimateOperation
   | MoveOperation
+  | AssignOperation
+  | RestoreModulesOperation
   | DuplicateOperation
   | RemoveOperation
   | RestoreOperation;
@@ -122,6 +156,10 @@ function apply(items: readonly WorkItem[], operation: WorkItemOperation, deletes
       const afterKey = operation.afterKeys.find((key) => present.has(key)) ?? null;
       return moveWorkItem(items, operation.key, operation.place, afterKey);
     }
+    case 'assign':
+      return assignWorkItem(items, operation.key, operation.moduleId);
+    case 'restoreModules':
+      return restoreModules(items, [{ id: operation.key, moduleId: operation.moduleId }, ...operation.below.map(({ key, moduleId }) => ({ id: key, moduleId }))]);
     case 'duplicate':
       return duplicateWorkItem(items, operation.key, operation.copyKeys);
     case 'remove':
@@ -155,6 +193,9 @@ export function applyOperations(
     if (kind === 'restore') {
       deletes.find((entry) => entry.id === operation.deletedId)?.subtree.forEach((item) => update(item.id, { isNew: true, isSaving: true }));
       continue;
+    }
+    if ((kind === 'assign' || kind === 'restoreModules') && present.has(key)) {
+      update(key, { isSaving: true });
     }
     if (!isTyped(operation)) {
       continue;

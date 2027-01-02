@@ -1,3 +1,5 @@
+using Drozdimate.Business.Api.Projects.Variants;
+
 namespace Drozdimate.Business.Api.Projects.Risks;
 
 /// <summary>
@@ -63,4 +65,15 @@ public class ProjectRiskModel
     /// when someone changed the risk in between. A move does not change it, and neither does a link that disappears with its work item or boundary.
     /// </summary>
     public required Guid Version { get; init; }
+
+    /// <summary>
+    /// Gets the own module of the risk, or <see langword="null"/>. A risk without one follows its work item.
+    /// </summary>
+    public required Guid? ModuleId { get; init; }
+
+    /// <summary>
+    /// Gets the version of the own module. An assignment sends it back; the server refuses it with <see cref="ProjectVariantErrorCodes.EntryModuleChanged"/>
+    /// when someone changed the module in between. No other change of the risk needs it.
+    /// </summary>
+    public required Guid ModuleVersion { get; init; }
 }

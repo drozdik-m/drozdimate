@@ -1,0 +1,11 @@
+.Root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+
+  // The bar takes the place at the top of the screen
+  &[data-assigning] {
+    --sortable-tree-heading-position: static;
+  }
+}

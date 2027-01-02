@@ -5,6 +5,7 @@ import { bitOffPoints, onTargetPoints, riskEffortPercent, workItemGapPercent } f
 import { effortOfRisk, reserveOf, type RiskReserve } from '../risks/riskEffort';
 import type { IdOf } from '../risks/riskLinks';
 import { levelOf, type RiskLevel, type RiskRating, type RiskResponse } from '../risks/riskScales';
+import { contentOf } from '../variants/variantContent';
 import { statusOf as workItemStatusOf, type WorkItemStatus } from '../workItems/pendingWorkItems';
 import { expectedOf, totalWorkItems, type WorkItemTotal, type WorkItemTotals } from '../workItems/workItemTotals';
 import { placedWorkItems } from '../workItems/workItemTree';
@@ -355,15 +356,28 @@ export function boundariesOf(boundaries: readonly Boundary[], documents: readonl
   }));
 }
 
-/** The lists as they are on screen. One that is not loaded is `undefined` */
+/** The lists as they are on screen, each with all entries of the project. One that is not loaded is `undefined` */
 export interface SummarySources {
+  /** Whose entries count, `null` for all work. Without it, nothing can be calculated */
+  variant: { moduleIds: readonly string[] } | null | undefined;
   project: Pick<Project, 'estimation' | 'warranty'>;
   areas: ProjectAreas | undefined;
   workItems: { items: readonly WorkItem[]; statuses: ReadonlyMap<string, WorkItemStatus>; idOf: IdOf } | undefined;
-  /** Without rows that are gone, as for the boundaries */
+  /** Without rows that are gone, as for the boundaries. A risk names its work item by the key it has in `workItems` */
   risks: { items: readonly Risk[]; idOf: IdOf } | undefined;
   boundaries: { items: readonly Boundary[]; idOf: IdOf } | undefined;
   documents: readonly ProjectDocumentListItem[] | undefined;
+  modules: readonly { description: string }[] | undefined;
+}
+
+/** What the project lacks as a whole, whatever variant is chosen (018 FR-034). Anything that is not known is left out */
+export interface ProjectGaps {
+  /** Areas with a target but without a work item */
+  unusedAreaCount?: number;
+  hasNoRisks: boolean;
+  hasNoExclusions: boolean;
+  /** Modules without a description */
+  undescribedModuleCount?: number;
 }
 
 /** The parts of the page. Each is `undefined` while a list it needs is missing */
@@ -376,9 +390,40 @@ export interface ProjectSummary {
   risks: RiskOverview | undefined;
   reserve: ReserveSummary | undefined;
   boundaries: SummaryBoundary[] | undefined;
+  gaps: ProjectGaps;
 }
 
-export function summarize({ project, areas, workItems, risks, boundaries, documents }: SummarySources): ProjectSummary {
+/** The entries that count. What a risk follows is not known without the work items, so then a variant has no risks either */
+function countedOf({ variant, workItems, risks, boundaries }: SummarySources): Partial<Pick<SummarySources, 'workItems' | 'risks' | 'boundaries'>> {
+  if (!variant) {
+    return variant === null ? { workItems, risks, boundaries } : {};
+  }
+  const content = contentOf(variant.moduleIds, {
+    workItems: workItems?.items.filter(({ id }) => !workItemStatusOf(workItems.statuses, id).isGone) ?? [],
+    risks: risks?.items ?? [],
+    boundaries: boundaries?.items ?? [],
+  });
+  return {
+    workItems: workItems && { ...workItems, items: content.workItems },
+    risks: workItems && risks && { ...risks, items: content.risks },
+    boundaries: boundaries && { ...boundaries, items: content.boundaries },
+  };
+}
+
+function gapsOf({ areas, workItems, risks, boundaries, modules }: SummarySources): ProjectGaps {
+  const usedAreaIds = workItems && new Set(workItems.items.filter(({ id }) => !workItemStatusOf(workItems.statuses, id).isGone).map(({ areaId }) => areaId));
+  return {
+    unusedAreaCount: areas && usedAreaIds && areas.items.filter(({ id, targetWorkloadShare }) => targetWorkloadShare > 0 && !usedAreaIds.has(id)).length,
+    hasNoRisks: risks?.items.length === 0,
+    hasNoExclusions: boundaries?.items.every(({ type }) => type !== 'exclusion') ?? false,
+    undescribedModuleCount: modules?.filter(({ description }) => description === '').length,
+  };
+}
+
+/** Every number comes from the entries of the variant. Only the gaps look at the whole project */
+export function summarize(sources: SummarySources): ProjectSummary {
+  const { project, areas, documents } = sources;
+  const { workItems, risks, boundaries } = countedOf(sources);
   const warranty = project.warranty.percent;
   const totals = workItems && totalWorkItems(workItems.items, project.estimation, workItems.statuses);
   const projectEffort = totals && expectedOf(totals.project);
@@ -396,5 +441,6 @@ export function summarize({ project, areas, workItems, risks, boundaries, docume
     risks: risks && riskOverviewOf(risks.items, projectEffort, risks.idOf),
     reserve: risks && projectEffort !== undefined ? reserveSummaryOf(risks.items, projectEffort) : undefined,
     boundaries: boundaries && boundariesOf(boundaries.items, documents, boundaries.idOf),
+    gaps: gapsOf(sources),
   };
 }

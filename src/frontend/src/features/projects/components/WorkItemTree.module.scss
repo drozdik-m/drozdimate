@@ -5,6 +5,16 @@
 .Container {
   min-inline-size: 0;
   container-type: inline-size;
+
+  // What a project with modules changes in the rows below. Without modules, none of these is set (018 FR-021)
+  &[data-modules] {
+    --work-item-wide-module-column: [module] 8rem;
+
+    // Touch has one menu at every width, because it has the action "Module"
+    --work-item-touch-buttons: none;
+    --work-item-touch-menu: block;
+    --work-item-touch-actions: 1;
+  }
 }
 
 .Tree {
@@ -36,6 +46,16 @@
   // Rows off the screen reserve this. Narrow ones have a second line for the expected effort
   --work-item-lines: calc(var(--work-item-control) + var(--work-item-action));
 
+  // A module stands on the second line, under the name, and only where there is one. From 53rem it has a column
+  --work-item-module-column: [module];
+  --work-item-module-area: 2 / 1;
+  --work-item-module-heading-area: 1 / 1;
+  --work-item-module-heading-size: 0;
+  --work-item-module-start: initial;
+  --work-item-module-lines: calc(var(--work-item-control) + var(--work-item-action));
+  --module-chip-target: var(--work-item-action);
+  --module-chip-empty: none;
+
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
@@ -50,6 +70,16 @@
     --work-item-buttons: flex;
     --work-item-menu: none;
     --work-item-actions-width: calc(4 * var(--work-item-action));
+  }
+
+  @include with-module-column {
+    --work-item-module-column: var(--work-item-wide-module-column, [module]);
+    --work-item-module-area: 1 / module;
+    --work-item-module-heading-area: 1 / module;
+    --work-item-module-heading-size: auto;
+    --work-item-module-start: var(--space-1);
+    --work-item-module-lines: var(--work-item-control);
+    --module-chip-empty: inline-flex;
   }
 
   @include container-up(lg) {

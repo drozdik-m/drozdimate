@@ -1,11 +1,14 @@
 import { http, HttpResponse } from 'msw/http';
 import { toEstimate, type WorkItem } from '@/features/projects/api';
+import { modulesOfWorkItems } from '@/features/projects/variants/entryModules';
 import {
   addWorkItem,
+  assignWorkItem,
   editWorkItem,
   moveWorkItem,
   previousSiblingsOf,
   removeWorkItem,
+  restoreModules,
   restoreWorkItem,
   subtreeOf,
 } from '@/features/projects/workItems/workItemTree';
@@ -15,8 +18,8 @@ import type { LinkedRisks } from './risksServer';
 
 type Schemas = components['schemas'];
 
-/** The eight changes of the API */
-export type WorkItemAction = 'add' | 'rename' | 'describe' | 'estimate' | 'move' | 'duplicate' | 'remove' | 'restore';
+/** The changes of the API */
+export type WorkItemAction = 'add' | 'rename' | 'describe' | 'estimate' | 'move' | 'assign' | 'restoreModules' | 'duplicate' | 'remove' | 'restore';
 
 /** One received request */
 export interface SentWorkItemRequest {
@@ -40,11 +43,25 @@ const createId = () => `0193f0e0-0000-7000-8000-${String(nextId++).padStart(12, 
 /** A stored item with fresh ids */
 export function workItem(name: string, areaId: string, parentWorkItemId: string | null = null, description = ''): WorkItem {
   const id = createId();
-  return { id, areaId, parentWorkItemId, name, description, version: `${id}-v1`, estimate: null, estimateVersion: `${id}-e1` };
+  return {
+    id,
+    areaId,
+    parentWorkItemId,
+    name,
+    description,
+    version: `${id}-v1`,
+    estimate: null,
+    estimateVersion: `${id}-e1`,
+    moduleId: null,
+    moduleVersion: `${id}-m1`,
+  };
 }
 
-/** The work items of one project as the server holds them, with its idempotency keys, versions and new ids after an undo */
-export function workItemsServer(initial: readonly WorkItem[] = [], risks?: LinkedRisks) {
+/**
+ * The work items of one project as the server holds them, with its idempotency keys, versions and new ids after an undo.
+ * `moduleIds` tells which modules the project has; every one by default.
+ */
+export function workItemsServer(initial: readonly WorkItem[] = [], risks?: LinkedRisks, moduleIds?: () => readonly string[]) {
   const state = {
     items: [...initial] as readonly WorkItem[],
     sent: [] as SentWorkItemRequest[],
@@ -62,6 +79,23 @@ export function workItemsServer(initial: readonly WorkItem[] = [], risks?: Linke
     isBranch: state.items.some((other) => other.parentWorkItemId === item.id),
   });
   const find = (id: string) => state.items.find((item) => item.id === id);
+  const hasModule = (id: string) => moduleIds?.().includes(id) ?? true;
+
+  /** Stores a list with other own modules, gives each changed one a new version and lists the changes */
+  function storeModules(next: readonly WorkItem[]): Schemas['WorkItemModuleChangeModel'][] {
+    const before = new Map(state.items.map((item) => [item.id, item]));
+    const changes: Schemas['WorkItemModuleChangeModel'][] = [];
+    state.items = next.map((item) => {
+      const previousModuleId = before.get(item.id)?.moduleId ?? null;
+      if (previousModuleId === item.moduleId) {
+        return item;
+      }
+      const moduleVersion = `${item.id}-${createId()}`;
+      changes.push({ workItemId: item.id, moduleId: item.moduleId, previousModuleId, moduleVersion });
+      return { ...item, moduleVersion };
+    });
+    return changes;
+  }
 
   /** Stores the change and builds the answer, or refuses it */
   function change(action: WorkItemAction, itemId: string, body: unknown): Response | object {
@@ -112,8 +146,29 @@ export function workItemsServer(initial: readonly WorkItem[] = [], risks?: Linke
         if (next === state.items) {
           return problem(409, { code: 'WorkItemMoveTargetChanged' });
         }
-        state.items = next;
-        break;
+        const moduleChanges = storeModules(next);
+        return { item: toModel(find(itemId) as WorkItem), moduleChanges };
+      }
+      case 'assign':
+      case 'restoreModules': {
+        const { moduleId, version, below = [] } = body as Schemas['AssignModuleRequest'] & Partial<Schemas['RestoreWorkItemModulesRequest']>;
+        if (action === 'assign' && moduleId !== null && !hasModule(moduleId)) {
+          return problem(400, { code: 'ModuleNotFound' });
+        }
+        if (item?.moduleVersion !== version) {
+          return problem(409, { code: 'EntryModuleChanged' });
+        }
+        if (modulesOfWorkItems(state.items).get(itemId)?.from) {
+          return problem(409, { code: 'WorkItemFollowsModule' });
+        }
+        if (action === 'assign') {
+          return { changes: storeModules(assignWorkItem(state.items, itemId, moduleId)) };
+        }
+        const inside = new Set(subtreeOf(state.items, itemId).map(({ id }) => id));
+        const former = below
+          .filter((entry) => inside.has(entry.workItemId) && find(entry.workItemId)?.moduleVersion === entry.version && hasModule(entry.moduleId))
+          .map((entry) => ({ id: entry.workItemId, moduleId: entry.moduleId }));
+        return { changes: storeModules(restoreModules(state.items, [{ id: itemId, moduleId: moduleId && hasModule(moduleId) ? moduleId : null }, ...former])) };
       }
       case 'duplicate': {
         const originals = subtreeOf(state.items, itemId);
@@ -124,6 +179,7 @@ export function workItemsServer(initial: readonly WorkItem[] = [], risks?: Linke
           parentWorkItemId: original.id === itemId ? original.parentWorkItemId : (ids.get(original.parentWorkItemId ?? '') ?? null),
           version: createId(),
           estimateVersion: createId(),
+          moduleVersion: createId(),
         }));
         const at = state.items.findIndex((other) => other.id === itemId) + 1;
         state.items = [...state.items.slice(0, at), ...copies, ...state.items.slice(at)];
@@ -135,7 +191,7 @@ export function workItemsServer(initial: readonly WorkItem[] = [], risks?: Linke
           areaId: items[0].areaId,
           parentWorkItemId: items[0].parentWorkItemId,
           previousSiblingIds: previousSiblingsOf(state.items, itemId),
-          items: items.map(({ id, parentWorkItemId, name, description, estimate }) => ({ id, parentWorkItemId, name, description, estimate })),
+          items: items.map(({ id, parentWorkItemId, name, description, estimate, moduleId }) => ({ id, parentWorkItemId, name, description, estimate, moduleId })),
           riskLinks: items.flatMap(({ id }) => (risks?.unlink('workItemId', id) ?? []).map((riskId) => ({ riskId, workItemId: id }))),
         };
         state.items = removeWorkItem(state.items, itemId);
@@ -152,6 +208,8 @@ export function workItemsServer(initial: readonly WorkItem[] = [], risks?: Linke
           version: createId(),
           estimate: toEstimate(deleted.estimate),
           estimateVersion: createId(),
+          moduleId: deleted.moduleId && hasModule(deleted.moduleId) ? deleted.moduleId : null,
+          moduleVersion: createId(),
         }));
         state.items = restoreWorkItem(state.items, restored, previousSiblingIds, 8);
         riskLinks.forEach(({ riskId, workItemId }) => risks?.relink('workItemId', riskId, ids.get(workItemId) ?? ''));
@@ -160,6 +218,7 @@ export function workItemsServer(initial: readonly WorkItem[] = [], risks?: Linke
           items: stored.map(toModel),
           ids: [...ids].map(([oldId, newId]) => ({ oldId, newId })),
           atTopLevel: stored[0].parentWorkItemId !== parentWorkItemId,
+          moduleRemoved: items.some(({ moduleId }) => moduleId !== null && !hasModule(moduleId)),
         };
       }
     }
@@ -215,6 +274,8 @@ export function workItemsServer(initial: readonly WorkItem[] = [], risks?: Linke
     http.put(`${root}/:itemId/description`, handle('describe')),
     http.put(`${root}/:itemId/estimate`, handle('estimate')),
     http.put(`${root}/:itemId/place`, handle('move')),
+    http.put(`${root}/:itemId/module`, handle('assign')),
+    http.put(`${root}/:itemId/module/restore`, handle('restoreModules')),
     http.delete(`${root}/:itemId`, handle('remove')),
   ];
 
@@ -223,6 +284,17 @@ export function workItemsServer(initial: readonly WorkItem[] = [], risks?: Linke
     handlers,
     find,
     byName: (name: string) => state.items.find((item) => item.name === name),
+    /** What another member does meanwhile */
+    byOther: {
+      assign: (name: string, moduleId: string | null) => {
+        const id = state.items.find((item) => item.name === name)?.id ?? '';
+        storeModules(assignWorkItem(state.items, id, moduleId));
+      },
+    },
+    /** The module was deleted */
+    forgetModule: (moduleId: string) => {
+      storeModules(state.items.map((item) => (item.moduleId === moduleId ? { ...item, moduleId: null } : item)));
+    },
     /** Makes the next requests of an action go wrong, one fault each */
     fail: (action: WorkItemAction, ...next: Fault[]) => faults.push(...next.map((fault) => ({ action, fault }))),
     /** Holds every change until the returned function is called */

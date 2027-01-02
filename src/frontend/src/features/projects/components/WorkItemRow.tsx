@@ -1,4 +1,4 @@
-import { Calculator, ChevronDown, ChevronRight, Copy, Ellipsis, ListPlus, NotebookPen, Trash2 } from 'lucide-react';
+import { Blocks, Calculator, ChevronDown, ChevronRight, Copy, Ellipsis, ListPlus, NotebookPen, Trash2 } from 'lucide-react';
 import { memo, useId, useRef, useState, type ReactNode } from 'react';
 import { Button, IconButton } from '@/components/ui/Button';
 import { InlineEdit } from '@/components/ui/InlineEdit';
@@ -6,6 +6,7 @@ import { Menu, MenuItem } from '@/components/ui/Menu';
 import { InfoTrigger, Popover } from '@/components/ui/Popover';
 import { SortableTree } from '@/components/ui/SortableTree';
 import { Tooltip } from '@/components/ui/Tooltip';
+import { cx } from '@/lib/cx';
 import { formatNumber } from '@/lib/numbers';
 import type { WorkItem } from '../api';
 import type { EffortSums } from '../estimation/effort';
@@ -14,8 +15,11 @@ import { maxWorkItemLevels } from '../limits';
 import { toSingleLine, workItemNameSchema } from '../schemas';
 import type { WorkItemField, WorkItemStatus } from '../workItems/pendingWorkItems';
 import { fieldWords } from '../workItems/workItemMessages';
+import { AssignTarget } from './AssignTarget';
 import { EstimateCells, type EstimateActions } from './EstimateCells';
 import { FailureActions, RowProblem } from './FailureActions';
+import { ModuleChip, type RowModule } from './ModuleChip';
+import { OutsideMark } from './OutsideMark';
 import { RowSaving } from './RowSaving';
 import styles from './WorkItemRow.module.scss';
 
@@ -38,6 +42,10 @@ export interface WorkItemRowActions extends EstimateActions {
   onDiscard: (id: string, field: WorkItemField) => void;
   onLoadLatest: (id: string, field: WorkItemField) => void;
   onSaveAsNew: (id: string) => void;
+  /** Opens the choice of a module, or the note of a followed one, beside this button. Only in a project with modules */
+  onModule?: (id: string, button: HTMLElement) => void;
+  /** The row was pressed while several entries are being assigned. The list knows the picked module */
+  onAssign?: (id: string) => void;
 }
 
 export interface WorkItemRowProps {
@@ -58,10 +66,16 @@ export interface WorkItemRowProps {
   areaGone?: boolean;
   /** Shows the columns O, M, P and E, the same in every row of a list */
   estimates?: boolean;
-  /** What the leaves below a branch add up to. Pass the same object while the numbers stay the same */
-  sums?: EffortSums;
+  /** What the leaves below a branch add up to, `unknown` while the chosen variant is not. Pass the same object while the numbers stay the same */
+  sums?: EffortSums | 'unknown';
   /** The three numbers are open for typing, and this one gets the focus */
   estimateOpenAt?: EstimateField;
+  /** The module of the item, `null` for none. Missing in a project without modules, whose rows have no place for one */
+  module?: RowModule | null;
+  /** Several entries are being assigned: the row is one button for that, instead of its controls. Only in a project with modules */
+  assigning?: boolean;
+  /** The name of the chosen variant when it does not contain the item, which is then dimmed */
+  outsideOf?: string;
   /** Below the row, such as the open description */
   children?: ReactNode;
 }
@@ -90,6 +104,9 @@ export const WorkItemRow = memo(function WorkItemRow({
   estimates = false,
   sums,
   estimateOpenAt,
+  module,
+  assigning = false,
+  outsideOf,
   children,
 }: WorkItemRowProps) {
   const { id, name, description } = item;
@@ -98,8 +115,12 @@ export const WorkItemRow = memo(function WorkItemRow({
   const [estimateProblem, setEstimateProblem] = useState<string>();
   const estimateProblemId = useId();
   const locked = status.isNew || status.isGone;
-  // The item, four numbers and the actions; a narrow list shows only one number
-  const columns = estimates ? 6 : 2;
+  // The name is read by the button over the row, and only a branch can still be folded
+  const inert = assigning || undefined;
+  const menuRef = useRef<HTMLDivElement>(null);
+  const hasModules = module !== undefined;
+  // The item, its module, four numbers and the actions; a narrow list shows only one number
+  const columns = (estimates ? 6 : 2) + (hasModules ? 1 : 0);
   const atMaxDepth = level >= maxWorkItemLevels;
   const goneFailure = status.nameFailure ?? status.descriptionFailure ?? status.estimateFailure;
 
@@ -125,17 +146,19 @@ export const WorkItemRow = memo(function WorkItemRow({
   );
 
   return (
-    <SortableTree.Item id={id} label={name} disabled={locked} className={styles.Item}>
+    <SortableTree.Item id={id} label={name} disabled={locked} className={cx(styles.Item, module && styles.withModule)}>
       <div
         role="row"
-        className={styles.Row}
+        className={cx(styles.Row, assigning && styles.assigning)}
         data-work-item={id}
         data-branch={isBranch || undefined}
         data-level={level}
         data-estimates={estimates || undefined}
+        data-outside={outsideOf !== undefined || undefined}
       >
         <div role="rowheader" className={styles.NameCell}>
-          <div data-part="handle">
+          {assigning && !status.isGone && <AssignTarget entry={name} onPress={() => actions.onAssign?.(id)} />}
+          <div className={styles.Handle} data-part="handle" inert={inert}>
             <SortableTree.Handle />
           </div>
           <span className={styles.Guides} aria-hidden="true" />
@@ -149,13 +172,15 @@ export const WorkItemRow = memo(function WorkItemRow({
                 className={styles.ExpandButton}
                 aria-label={`Items under ${name}`}
                 aria-expanded={!collapsed}
+                // The arrow keys fold it from the button over the row
+                tabIndex={assigning ? -1 : undefined}
                 onClick={() => actions.onToggle(id)}
               >
                 {collapsed ? <ChevronRight aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
               </button>
             )}
           </span>
-          <div className={styles.Name} data-part="name">
+          <div className={styles.Name} data-part="name" inert={inert}>
             {status.isGone ? (
               // Plain text, which can be selected and copied
               <span className={styles.GoneName}>{name}</span>
@@ -174,6 +199,11 @@ export const WorkItemRow = memo(function WorkItemRow({
               />
             )}
           </div>
+          {outsideOf !== undefined && (
+            <span className={styles.Outside}>
+              <OutsideMark variant={outsideOf} />
+            </span>
+          )}
           {hiddenCount > 0 && (
             <span className={styles.HiddenCount}>
               <span aria-hidden="true">+{formatNumber(hiddenCount)}</span>
@@ -182,7 +212,7 @@ export const WorkItemRow = memo(function WorkItemRow({
           )}
           {status.isSaving && <RowSaving />}
           {/* The space stays reserved, so names end at the same place */}
-          <span className={styles.Info}>
+          <span className={styles.Info} inert={inert}>
             {description !== '' && !status.isGone && (
               <Popover label={`Description of ${name}`} trigger={<InfoTrigger label={`Show the description of ${name}`} />}>
                 {description}
@@ -190,6 +220,12 @@ export const WorkItemRow = memo(function WorkItemRow({
             )}
           </span>
         </div>
+
+        {hasModules && (
+          <div role="cell" className={styles.Module} inert={inert}>
+            {!status.isGone && <ModuleChip entry={name} module={module} onPress={(button) => actions.onModule?.(id, button)} />}
+          </div>
+        )}
 
         {estimates && !status.isGone && (
           <EstimateCells
@@ -200,11 +236,12 @@ export const WorkItemRow = memo(function WorkItemRow({
             typed={isBranch ? undefined : status.typedEstimate}
             problemId={estimateProblemId}
             onProblem={setEstimateProblem}
+            inert={inert}
             actions={actions}
           />
         )}
 
-        <div role="cell" className={styles.Actions}>
+        <div role="cell" className={styles.Actions} inert={inert}>
           {!status.isGone && (
             <>
               <div className={styles.Wide}>
@@ -243,7 +280,7 @@ export const WorkItemRow = memo(function WorkItemRow({
                   onClick={() => actions.onDelete(id)}
                 />
               </div>
-              <div className={styles.Narrow} data-part="menu">
+              <div ref={menuRef} className={styles.Narrow} data-part="menu">
                 <Menu
                   actionsMoveFocus
                   trigger={
@@ -264,6 +301,19 @@ export const WorkItemRow = memo(function WorkItemRow({
                   {estimates && !isBranch && (
                     <MenuItem icon={<Calculator />} onSelect={() => actions.onEstimateOpen(id, 'optimistic')}>
                       Estimate
+                    </MenuItem>
+                  )}
+                  {hasModules && (
+                    <MenuItem
+                      icon={<Blocks />}
+                      onSelect={() => {
+                        const button = menuRef.current?.querySelector('button');
+                        if (button) {
+                          actions.onModule?.(id, button);
+                        }
+                      }}
+                    >
+                      Module
                     </MenuItem>
                   )}
                   <MenuItem icon={<NotebookPen />} onSelect={() => actions.onDescribe(id)}>

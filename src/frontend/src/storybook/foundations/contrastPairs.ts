@@ -9,6 +9,9 @@ export interface ContrastPair {
   exempt?: boolean;
 }
 
+/** The colors of modules, as their tokens name them */
+export const MODULE_COLORS = ['violet', 'indigo', 'blue', 'cyan', 'teal', 'olive', 'orange', 'brown', 'pink', 'gray'] as const;
+
 /**
  * The "Contrast pairs" table from data-model.md, written as token names only.
  * The theme test and the Colors page resolve the values from the live tokens.
@@ -74,5 +77,19 @@ export const CONTRAST_PAIRS: readonly ContrastPair[] = [
   ]),
   // Cells and badges of the risk matrix
   ...['low', 'medium', 'high'].map((level): ContrastPair => ({ foreground: `on-risk-${level}`, background: `risk-${level}`, kind: 'text' })),
+  // Chips of modules. The dot and the border stand on the chip and on rows, also under the pointer
+  ...MODULE_COLORS.flatMap((value): ContrastPair[] => [
+    { foreground: `module-${value}-text`, background: `module-${value}-surface`, kind: 'text' },
+    ...[`module-${value}-surface`, 'surface', 'branch-surface', 'outside-line', 'bg'].map(
+      (background): ContrastPair => ({ foreground: `module-${value}-mark`, background, kind: 'ui' }),
+    ),
+  ]),
+  // Entries outside the chosen variant, also where a line of the hatching runs through
+  { foreground: 'text', background: 'outside-line', kind: 'text' },
+  { foreground: 'text-muted', background: 'outside-line', kind: 'text' },
+  { foreground: 'danger', background: 'outside-line', kind: 'text' },
+  { foreground: 'text-placeholder', background: 'outside-line', kind: 'text' },
+  { foreground: 'warning', background: 'outside-line', kind: 'ui' },
+  ...['surface', 'branch-surface', 'outside-line', 'bg', 'ghost-hover'].map((background): ContrastPair => ({ foreground: 'text-outside', background, kind: 'text' })),
   { foreground: 'disabled-text', background: 'disabled-surface', kind: 'ui', exempt: true },
 ];

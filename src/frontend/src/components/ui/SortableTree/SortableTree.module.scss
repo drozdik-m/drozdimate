@@ -29,7 +29,7 @@
 // The names of the columns stay at the top of the screen, or of the box the tree scrolls in, until the group ends.
 // Below everything that floats: the dragged row, popovers and notices
 .ColumnHeadings {
-  position: sticky;
+  position: var(--sortable-tree-heading-position, sticky);
   inset-block-start: 0;
   z-index: var(--z-raised);
   min-block-size: var(--sortable-tree-heading-size);

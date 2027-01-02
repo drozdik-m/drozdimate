@@ -12,6 +12,7 @@ const pages: [page: string, numbers: string[]][] = [
   ['work-items', ['2 529,0 MH', '2 179 to 2 879 MH', '209,3 MH', '30,7', 'expected 13,3 man-hours', '14 of 100 not estimated']],
   ['risks', ['404,6 MH', '101,2 MH']],
   ['boundaries', []],
+  ['variants', ['2 102,4 MH', '2 390,4 MH', '2 472 to 3 265 MH', '361,1']],
   ['settings/general', ['Up to 100 characters']],
   ['settings/warranty', ['The default is 20 %']],
 ];

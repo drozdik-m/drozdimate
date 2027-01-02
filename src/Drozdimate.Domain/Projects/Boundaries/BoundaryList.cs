@@ -1,3 +1,4 @@
+using Drozdimate.Domain.Projects.Variants;
 using MartinDrozdik.DDD.Errors;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Extensions;
@@ -10,7 +11,7 @@ namespace Drozdimate.Domain.Projects.Boundaries;
 /// </summary>
 /// <remarks>
 /// After every change, the positions of each type run from 1 without gaps, and there are at most <see cref="MaxBoundaries"/> boundaries.
-/// Changes go through <see cref="Project"/>, which checks that the sources exist.
+/// Changes go through <see cref="Project"/>, which checks that the sources and modules exist.
 /// </remarks>
 public class BoundaryList : IDomainEntity<Guid>
 {
@@ -83,7 +84,7 @@ public class BoundaryList : IDomainEntity<Guid>
         EnsureRoomFor(texts.Count);
 
         var count = OfType(type).Count();
-        var added = texts.Select((text, i) => ProjectBoundary.Create(type, count + i + 1, text, BoundaryDescription.Empty, sourceDocumentId: null)).ToList();
+        var added = texts.Select((text, i) => ProjectBoundary.Create(type, count + i + 1, text, BoundaryDescription.Empty, sourceDocumentId: null, moduleId: null)).ToList();
         _boundaries.AddRange(added);
         ConcurrencyToken = Guid.CreateVersion7();
         return added;
@@ -150,6 +151,39 @@ public class BoundaryList : IDomainEntity<Guid>
     }
 
     /// <summary>
+    /// Sets or removes the own module of a boundary. The version of the list stays, because no rule spans several boundaries.
+    /// </summary>
+    /// <param name="boundaryId">The boundary.</param>
+    /// <param name="moduleId">The new module, or <see langword="null"/> for none.</param>
+    /// <param name="expectedVersion">The <see cref="ProjectBoundary.ModuleConcurrencyToken"/> the person saw.</param>
+    /// <param name="plan">The modules of the project.</param>
+    /// <returns>The assigned boundary.</returns>
+    internal ProjectBoundary AssignModule(Guid boundaryId, Guid? moduleId, Guid expectedVersion, VariantPlan plan)
+    {
+        var boundary = Find(boundaryId);
+        if (boundary.ModuleConcurrencyToken != expectedVersion)
+        {
+            throw VariantPlan.EntryModuleChangedException();
+        }
+
+        plan.EnsureHasModule(moduleId);
+        boundary.AssignTo(moduleId);
+        return boundary;
+    }
+
+    /// <summary>
+    /// Removes a module that is being deleted from all boundaries.
+    /// </summary>
+    /// <param name="moduleId">The module.</param>
+    internal void ForgetModule(Guid moduleId)
+    {
+        foreach (var boundary in _boundaries.Where(e => e.ModuleId == moduleId))
+        {
+            boundary.AssignTo(null);
+        }
+    }
+
+    /// <summary>
     /// Moves a boundary within its type or into another one.
     /// </summary>
     /// <param name="boundaryId">The boundary.</param>
@@ -201,7 +235,7 @@ public class BoundaryList : IDomainEntity<Guid>
     {
         var boundary = Find(boundaryId);
         var previousIds = OfType(boundary.Type).TakeWhile(e => e != boundary).Reverse().Select(e => e.Id);
-        var deleted = new DeletedBoundary(boundary.Type, [.. previousIds], boundary.Text, boundary.Description, boundary.SourceDocumentId, LinkedRiskIds: []);
+        var deleted = new DeletedBoundary(boundary.Type, [.. previousIds], boundary.Text, boundary.Description, boundary.SourceDocumentId, boundary.ModuleId, LinkedRiskIds: []);
 
         _boundaries.Remove(boundary);
         Number(OfType(boundary.Type).ToList());
@@ -214,6 +248,7 @@ public class BoundaryList : IDomainEntity<Guid>
     /// </summary>
     /// <remarks>
     /// The source needs no check: the project has the source of every boundary, and <see cref="ForgetSource"/> regenerates the version of the list when it is deleted.
+    /// The module needs none either, because the database refuses one that is deleted at the same moment.
     /// </remarks>
     /// <param name="boundaryId">The boundary.</param>
     /// <returns>The copy.</returns>
@@ -223,7 +258,7 @@ public class BoundaryList : IDomainEntity<Guid>
         EnsureRoomFor(1);
 
         // Positions run from 1, so the position of the original is also the number of boundaries before the copy
-        return Insert(boundary.Type, boundary.Position, boundary.Text, boundary.Description, boundary.SourceDocumentId);
+        return Insert(boundary.Type, boundary.Position, boundary.Text, boundary.Description, boundary.SourceDocumentId, boundary.ModuleId);
     }
 
     /// <summary>
@@ -231,15 +266,16 @@ public class BoundaryList : IDomainEntity<Guid>
     /// </summary>
     /// <param name="deleted">The copy.</param>
     /// <param name="sourceDocumentId">The source, which must be a document of the project, or <see langword="null"/>.</param>
+    /// <param name="moduleId">The own module, which must be one of the project, or <see langword="null"/>.</param>
     /// <returns>The new boundary.</returns>
-    internal ProjectBoundary Restore(DeletedBoundary deleted, Guid? sourceDocumentId)
+    internal ProjectBoundary Restore(DeletedBoundary deleted, Guid? sourceDocumentId, Guid? moduleId)
     {
         EnsureRoomFor(1);
 
         var positions = OfType(deleted.Type).ToDictionary(e => e.Id, e => e.Position);
         var index = deleted.PreviousBoundaryIds.Where(positions.ContainsKey).Select(e => positions[e]).FirstOrDefault();
 
-        return Insert(deleted.Type, index, deleted.Text, deleted.Description, sourceDocumentId);
+        return Insert(deleted.Type, index, deleted.Text, deleted.Description, sourceDocumentId, moduleId);
     }
 
     /// <summary>
@@ -310,11 +346,12 @@ public class BoundaryList : IDomainEntity<Guid>
     /// <param name="text">The statement.</param>
     /// <param name="description">The background.</param>
     /// <param name="sourceDocumentId">A document of the project, or <see langword="null"/>.</param>
+    /// <param name="moduleId">A module of the project, or <see langword="null"/>.</param>
     /// <returns>The new boundary.</returns>
-    private ProjectBoundary Insert(BoundaryType type, int index, BoundaryText text, BoundaryDescription description, Guid? sourceDocumentId)
+    private ProjectBoundary Insert(BoundaryType type, int index, BoundaryText text, BoundaryDescription description, Guid? sourceDocumentId, Guid? moduleId)
     {
         var target = OfType(type).ToList();
-        var inserted = ProjectBoundary.Create(type, index + 1, text, description, sourceDocumentId);
+        var inserted = ProjectBoundary.Create(type, index + 1, text, description, sourceDocumentId, moduleId);
         _boundaries.Add(inserted);
         target.Insert(index, inserted);
         Number(target);

@@ -9,6 +9,10 @@ import type { BoundaryStatus } from '../boundaries/pendingBoundaries';
 import { boundaryTypes } from '../boundaries/boundaryTypes';
 import { statusOf } from '../textList/pendingTexts';
 import { duplicateItem } from '../textList/textList';
+import { AssignDemo } from './AssignDemo';
+import { useAssignDemo } from './useAssignDemo';
+import type { RowModule } from './ModuleChip';
+import type { ModuleOption } from './ModulePicker';
 import styles from './BoundaryDemo.module.scss';
 import { BoundaryDetailsPanel } from './BoundaryDetailsPanel';
 import { BoundaryGroupHeading } from './BoundaryGroupHeading';
@@ -24,13 +28,22 @@ export interface BoundaryDemoProps {
   /** The width of the list; the whole width by default */
   width?: 'phone' | 'tablet' | 'desktop';
   touch?: boolean;
+  /** The modules of the entries by id. Without it, the project has no modules */
+  modules?: Record<string, RowModule>;
+  /** Starts with "Assign several" on, with these modules */
+  assign?: readonly ModuleOption[];
+  /** The entries that the chosen variant does not contain */
+  outside?: readonly string[];
+  variantName?: string;
   /** Off shows sources as they are while the documents are missing */
   documentsLoaded?: boolean;
 }
 
 const stored: BoundaryStatus = { isNew: false, isSaving: false, isGone: false };
 
-export function BoundaryDemo({ boundaries: initial, statuses = {}, width, touch, documentsLoaded = true }: BoundaryDemoProps) {
+export function BoundaryDemo({ boundaries: initial, statuses = {}, modules: initialModules, assign, outside = [], variantName = 'Basic portal', width, touch, documentsLoaded = true }: BoundaryDemoProps) {
+  const assignDemo = useAssignDemo(initialModules, assign, (id) => initial.find((entry) => entry.id === id)?.text ?? id);
+  const { modules, onAssign, assigning } = assignDemo;
   const [boundaries, setBoundaries] = useState(initial);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
   // The heading answers at once; its rows, which may be hundreds, follow in a render that does not block (SC-003)
@@ -48,6 +61,7 @@ export function BoundaryDemo({ boundaries: initial, statuses = {}, width, touch,
       setBoundaries((current) => current.map((boundary) => (boundary.id === id ? { ...boundary, ...change } : boundary)));
     return {
       ...demoActions,
+      onAssign,
       onChangeText: (id, text) => edit(id, { text }),
       onChangeType: (id, type) => edit(id, { type }),
       onTextEditing: (id, editing) => {
@@ -63,7 +77,7 @@ export function BoundaryDemo({ boundaries: initial, statuses = {}, width, touch,
       onDetails: (id) => setDetailsOf((current) => (current === id ? undefined : id)),
       onDelete: (id) => setBoundaries((current) => current.filter((boundary) => boundary.id !== id)),
     };
-  }, []);
+  }, [onAssign]);
 
   const move = (id: string, type: BoundaryType, afterId: string | null) =>
     setBoundaries((current) => {
@@ -84,57 +98,62 @@ export function BoundaryDemo({ boundaries: initial, statuses = {}, width, touch,
 
   return (
     <div className={cx(width && styles[width], touch && styles.touch)}>
-      <BoundaryGroups groups={groups} onMove={({ id, groupId, afterId }) => move(id, groupId as BoundaryType, afterId)}>
-        {boundaryTypes.map(({ type, heading }) => {
-          const ofType = boundaries.filter((boundary) => boundary.type === type);
-          return (
-            <SortableTree.Group
-              key={type}
-              id={type}
-              label={heading}
-              heading={
-                <BoundaryGroupHeading
-                  type={type}
-                  count={ofType.length}
-                  collapsed={collapsed.has(type)}
-                  onToggle={() => toggle(type)}
-                  onAdd={() => undefined}
-                />
-              }
-            >
-              {ofType.length > 0 &&
-                !shownCollapsed.has(type) &&
-                ofType.map((boundary) => (
-                  <BoundaryRow
-                    key={boundary.id}
-                    boundary={boundary}
-                    projectId="demo"
-                    source={sourceOf(boundary.sourceDocumentId)}
-                    status={statusOf(statusMap, boundary.id)}
-                    actions={actions}
-                    textOpen={openTextOf === boundary.id}
-                    detailsOpen={detailsOf === boundary.id}
-                  >
-                    {detailsOf === boundary.id && (
-                      <BoundaryDetailsPanel
-                        boundary={boundary}
-                        projectId="demo"
-                        documents={{ state: 'loaded', items: demoDocuments }}
-                        onStore={() => undefined}
-                        onClose={() => setDetailsOf(undefined)}
-                        onDraftChange={() => undefined}
-                        onSourceChange={(sourceDocumentId) =>
-                          setBoundaries((current) => current.map((other) => (other.id === boundary.id ? { ...other, sourceDocumentId } : other)))
-                        }
-                        actions={actions}
-                      />
-                    )}
-                  </BoundaryRow>
-                ))}
-            </SortableTree.Group>
-          );
-        })}
-      </BoundaryGroups>
+      <AssignDemo {...assignDemo}>
+        <BoundaryGroups modules={modules !== undefined} groups={groups} onMove={({ id, groupId, afterId }) => move(id, groupId as BoundaryType, afterId)}>
+          {boundaryTypes.map(({ type, heading }) => {
+            const ofType = boundaries.filter((boundary) => boundary.type === type);
+            return (
+              <SortableTree.Group
+                key={type}
+                id={type}
+                label={heading}
+                heading={
+                  <BoundaryGroupHeading
+                    type={type}
+                    count={ofType.length}
+                    collapsed={collapsed.has(type)}
+                    onToggle={() => toggle(type)}
+                    onAdd={() => undefined}
+                  />
+                }
+              >
+                {ofType.length > 0 &&
+                  !shownCollapsed.has(type) &&
+                  ofType.map((boundary) => (
+                    <BoundaryRow
+                      key={boundary.id}
+                      boundary={boundary}
+                      projectId="demo"
+                      source={sourceOf(boundary.sourceDocumentId)}
+                      module={modules && (modules[boundary.id] ?? null)}
+                      assigning={assigning}
+                      outsideOf={outside.includes(boundary.id) ? variantName : undefined}
+                      status={statusOf(statusMap, boundary.id)}
+                      actions={actions}
+                      textOpen={openTextOf === boundary.id}
+                      detailsOpen={detailsOf === boundary.id}
+                    >
+                      {detailsOf === boundary.id && (
+                        <BoundaryDetailsPanel
+                          boundary={boundary}
+                          projectId="demo"
+                          documents={{ state: 'loaded', items: demoDocuments }}
+                          onStore={() => undefined}
+                          onClose={() => setDetailsOf(undefined)}
+                          onDraftChange={() => undefined}
+                          onSourceChange={(sourceDocumentId) =>
+                            setBoundaries((current) => current.map((other) => (other.id === boundary.id ? { ...other, sourceDocumentId } : other)))
+                          }
+                          actions={actions}
+                        />
+                      )}
+                    </BoundaryRow>
+                  ))}
+              </SortableTree.Group>
+            );
+          })}
+        </BoundaryGroups>
+      </AssignDemo>
     </div>
   );
 }

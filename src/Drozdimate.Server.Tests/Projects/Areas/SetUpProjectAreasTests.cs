@@ -149,6 +149,21 @@ public sealed class SetUpProjectAreasTests(ITestOutputHelper testOutputHelper) :
     }
 
     [Fact]
+    public async Task Two_names_that_only_the_database_takes_for_one_get_400_ProjectAreaNameTaken()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = _data.AppFor(me);
+        var project = await ProjectTestData.CreateProjectAsync(app, "Garden", me);
+
+        // Act
+        var response = await PostAsync(app, project.Id, [Area("Strasse", 50), Area("Straße", 50)]);
+
+        // Assert: the database does not tell which entry it refused
+        await AssertRefusedAsync(app, project.Id, response, ProjectAreaErrorCodes.NameTaken, "Name");
+    }
+
+    [Fact]
     public async Task Two_names_that_differ_only_in_case_get_400_ProjectAreaNameTaken_on_the_second()
     {
         // Arrange

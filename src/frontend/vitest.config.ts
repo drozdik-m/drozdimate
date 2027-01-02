@@ -9,7 +9,7 @@ export default mergeConfig(
   viteConfig,
   defineConfig({
     // keycloakTheme.test.ts reads the Keycloak theme CSS and texts.test.tsx, riskTexts.test.tsx, notes.test.tsx and todos.test.ts the texts of their specs; all live outside the frontend folder
-    server: { fs: { allow: ['.', '../Drozdimate.AppHost/keycloak/themes', '../../specs/008-pert-estimates', '../../specs/012-project-risks', '../../specs/015-project-summary', '../../specs/016-readable-summary'] } },
+    server: { fs: { allow: ['.', '../Drozdimate.AppHost/keycloak/themes', '../../specs/008-pert-estimates', '../../specs/012-project-risks', '../../specs/015-project-summary', '../../specs/016-readable-summary', '../../specs/018-modules-variants'] } },
     test: {
       projects: [
         {
@@ -18,6 +18,8 @@ export default mergeConfig(
             name: 'unit',
             environment: 'jsdom',
             setupFiles: ['src/test/setup.ts'],
+            // Page tests take seconds when every core is busy; the default of 5 s failed them at random
+            testTimeout: 20_000,
             include: ['src/**/*.test.{ts,tsx}', 'eslint/**/*.test.ts'],
             // Vitest blanks CSS outside this list: modules need real class names, token tests read ?raw sources
             css: {

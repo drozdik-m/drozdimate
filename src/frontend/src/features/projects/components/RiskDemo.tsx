@@ -7,6 +7,10 @@ import { effortOfRisk } from '../risks/riskEffort';
 import { draggableGroup } from '../textList/draggableGroup';
 import { statusOf } from '../textList/pendingTexts';
 import { duplicateItem, oneGroup } from '../textList/textList';
+import { AssignDemo } from './AssignDemo';
+import { useAssignDemo } from './useAssignDemo';
+import type { RowModule } from './ModuleChip';
+import type { ModuleOption } from './ModulePicker';
 import styles from './RiskDemo.module.scss';
 import { RiskDetailsPanel } from './RiskDetailsPanel';
 import { RiskRow, type RiskRowActions } from './RiskRow';
@@ -23,13 +27,21 @@ export interface RiskDemoProps {
   /** The width of the list; the whole width by default */
   width?: 'phone' | 'tablet' | 'desktop';
   touch?: boolean;
+  /** The modules of the entries by id. Without it, the project has no modules */
+  modules?: Record<string, RowModule>;
+  /** Starts with "Assign several" on, with these modules */
+  assign?: readonly ModuleOption[];
+  /** The entries that the chosen variant does not contain */
+  outside?: readonly string[];
 }
 
 const stored: RiskStatus = { isNew: false, isSaving: false, isGone: false };
 const grouping = oneGroup<Risk>();
 const listId = 'risks';
 
-export function RiskDemo({ risks: initial, statuses = {}, expectedEffort = demoEffort, width, touch }: RiskDemoProps) {
+export function RiskDemo({ risks: initial, statuses = {}, expectedEffort = demoEffort, modules: initialModules, assign, outside = [], width, touch }: RiskDemoProps) {
+  const assignDemo = useAssignDemo(initialModules, assign, (id) => initial.find((entry) => entry.id === id)?.text ?? id);
+  const { modules, onAssign, assigning } = assignDemo;
   const [risks, setRisks] = useState(initial);
   const [detailsOf, setDetailsOf] = useState<string>();
   /** The copy whose text opens by itself */
@@ -46,6 +58,7 @@ export function RiskDemo({ risks: initial, statuses = {}, expectedEffort = demoE
   const actions = useMemo<RiskRowActions>(
     () => ({
       ...demoRiskActions,
+      onAssign,
       onChangeText: (id, text) => edit(id, { text }),
       onTextEditing: (id, editing) => {
         if (!editing) {
@@ -60,7 +73,7 @@ export function RiskDemo({ risks: initial, statuses = {}, expectedEffort = demoE
       onDetails: (id) => setDetailsOf((current) => (current === id ? undefined : id)),
       onDelete: (id) => setRisks((current) => current.filter((risk) => risk.id !== id)),
     }),
-    [edit],
+    [edit, onAssign],
   );
 
   const move = (id: string, afterId: string | null) =>
@@ -73,47 +86,52 @@ export function RiskDemo({ risks: initial, statuses = {}, expectedEffort = demoE
 
   return (
     <div className={cx(width && styles[width], touch && styles.touch)}>
-      <RiskRows groups={groups} onMove={({ id, afterId }) => move(id, afterId)}>
-        <SortableTree.Group id={listId} label="Risks" heading={null}>
-          {risks.length > 0 &&
-            risks.map((risk) => (
-              <RiskRow
-                key={risk.id}
-                risk={risk}
-                projectId="demo"
-                effort={effortOfRisk(risk, expectedEffort).expected}
-                workItem={demoTarget(risk.workItemId)}
-                boundary={demoTarget(risk.boundaryId)}
-                status={statusOf<RiskField>(statusMap, risk.id)}
-                actions={actions}
-                textOpen={openTextOf === risk.id}
-                detailsOpen={detailsOf === risk.id}
-              >
-                {detailsOf === risk.id && (
-                  <RiskDetailsPanel
-                    risk={risk}
-                    projectId="demo"
-                    expectedEffort={expectedEffort}
-                    focusOnMount
-                    onClose={() => setDetailsOf(undefined)}
-                    onDraftChange={() => undefined}
-                    onDescribe={(description) => edit(risk.id, { description })}
-                    onRate={(rating) => edit(risk.id, { rating })}
-                    onSetImpactMh={(impactMh) => edit(risk.id, { impactMh })}
-                    onRespond={(response) => edit(risk.id, { response })}
-                    onNoteResponse={(responseNote) => edit(risk.id, { responseNote })}
-                    onLinkWorkItem={(workItemId) => edit(risk.id, { workItemId })}
-                    onLinkBoundary={(boundaryId) => edit(risk.id, { boundaryId })}
-                    workItems={{ state: 'loaded', options: demoWorkItems }}
-                    boundaries={{ state: 'loaded', options: demoBoundaries }}
-                    status={statusOf<RiskField>(statusMap, risk.id)}
-                    actions={actions}
-                  />
-                )}
-              </RiskRow>
-            ))}
-        </SortableTree.Group>
-      </RiskRows>
+      <AssignDemo {...assignDemo}>
+        <RiskRows modules={modules !== undefined} groups={groups} onMove={({ id, afterId }) => move(id, afterId)}>
+          <SortableTree.Group id={listId} label="Risks" heading={null}>
+            {risks.length > 0 &&
+              risks.map((risk) => (
+                <RiskRow
+                  key={risk.id}
+                  risk={risk}
+                  projectId="demo"
+                  effort={effortOfRisk(risk, expectedEffort).expected}
+                  workItem={demoTarget(risk.workItemId)}
+                  boundary={demoTarget(risk.boundaryId)}
+                  module={modules && (modules[risk.id] ?? null)}
+                  assigning={assigning}
+                  outsideOf={outside.includes(risk.id) ? 'Basic portal' : undefined}
+                  status={statusOf<RiskField>(statusMap, risk.id)}
+                  actions={actions}
+                  textOpen={openTextOf === risk.id}
+                  detailsOpen={detailsOf === risk.id}
+                >
+                  {detailsOf === risk.id && (
+                    <RiskDetailsPanel
+                      risk={risk}
+                      projectId="demo"
+                      expectedEffort={expectedEffort}
+                      focusOnMount
+                      onClose={() => setDetailsOf(undefined)}
+                      onDraftChange={() => undefined}
+                      onDescribe={(description) => edit(risk.id, { description })}
+                      onRate={(rating) => edit(risk.id, { rating })}
+                      onSetImpactMh={(impactMh) => edit(risk.id, { impactMh })}
+                      onRespond={(response) => edit(risk.id, { response })}
+                      onNoteResponse={(responseNote) => edit(risk.id, { responseNote })}
+                      onLinkWorkItem={(workItemId) => edit(risk.id, { workItemId })}
+                      onLinkBoundary={(boundaryId) => edit(risk.id, { boundaryId })}
+                      workItems={{ state: 'loaded', options: demoWorkItems }}
+                      boundaries={{ state: 'loaded', options: demoBoundaries }}
+                      status={statusOf<RiskField>(statusMap, risk.id)}
+                      actions={actions}
+                    />
+                  )}
+                </RiskRow>
+              ))}
+          </SortableTree.Group>
+        </RiskRows>
+      </AssignDemo>
     </div>
   );
 }

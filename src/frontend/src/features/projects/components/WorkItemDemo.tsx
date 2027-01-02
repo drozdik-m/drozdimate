@@ -9,6 +9,10 @@ import { totalWorkItems, type WorkItemTotal } from '../workItems/workItemTotals'
 import { TotalNote } from '../estimation/notes';
 import { defaultEstimation } from '../limits';
 import { EffortSummary } from './EffortSummary';
+import { AssignDemo } from './AssignDemo';
+import { useAssignDemo } from './useAssignDemo';
+import type { RowModule } from './ModuleChip';
+import type { ModuleOption } from './ModulePicker';
 import { WorkItemAreaHeading } from './WorkItemAreaHeading';
 import { WorkItemColumnHeadings } from './WorkItemColumnHeadings';
 import styles from './WorkItemDemo.module.scss';
@@ -27,14 +31,22 @@ export interface WorkItemDemoProps {
   /** The leaves whose inputs are open at first */
   open?: Record<string, EstimateField>;
   /** The width of the list; the whole width by default */
-  width?: 'phone' | 'width40' | 'width48' | 'width64';
+  width?: 'phone' | 'width40' | 'width48' | 'width53' | 'width64';
   touch?: boolean;
   areaGone?: boolean;
+  /** The modules of the items by id. Without it, the project has no modules */
+  modules?: Record<string, RowModule>;
+  /** Starts with "Assign several" on, with these modules */
+  assign?: readonly ModuleOption[];
+  /** The entries that the chosen variant does not contain */
+  outside?: readonly string[];
 }
 
 const stored: WorkItemStatus = { isNew: false, isSaving: false, isDuplicating: false, isGone: false };
 
-export function WorkItemDemo({ items: initial, collapsed = [], statuses = {}, estimates = true, open = {}, width, touch, areaGone }: WorkItemDemoProps) {
+export function WorkItemDemo({ items: initial, collapsed = [], statuses = {}, estimates = true, open = {}, width, touch, areaGone, modules: initialModules, assign, outside = [] }: WorkItemDemoProps) {
+  const assignDemo = useAssignDemo(initialModules, assign, (id) => initial.find((entry) => entry.id === id)?.name ?? id);
+  const { modules, onAssign, assigning } = assignDemo;
   const [items, setItems] = useState(initial);
   const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(new Set(collapsed));
   const [openAt, setOpenAt] = useState<ReadonlyMap<string, EstimateField>>(new Map(Object.entries(open)));
@@ -52,6 +64,7 @@ export function WorkItemDemo({ items: initial, collapsed = [], statuses = {}, es
   const actions = useMemo<WorkItemRowActions>(
     () => ({
       ...demoActions,
+      onAssign,
       onToggle: (id) =>
         setCollapsedIds((current) => {
           const next = new Set(current);
@@ -76,7 +89,7 @@ export function WorkItemDemo({ items: initial, collapsed = [], statuses = {}, es
         );
       },
     }),
-    [],
+    [onAssign],
   );
 
   const groups = useMemo(
@@ -99,43 +112,48 @@ export function WorkItemDemo({ items: initial, collapsed = [], statuses = {}, es
 
   return (
     <div className={cx(width && styles[width], touch && styles.touch)}>
-      <WorkItemTree groups={groups} maxDepth={8} onMove={() => undefined}>
-        {areaIds.map((id) => (
-          <SortableTree.Group
-            key={id}
-            id={id}
-            label={`Work items of ${id}`}
-            columnHeadings={estimates && <WorkItemColumnHeadings projectId="demo" />}
-            heading={
-              <WorkItemAreaHeading
-                name={id}
-                count={rowsOfArea(areas, id).count}
-                collapsed={false}
-                onToggle={() => undefined}
-                onAdd={() => undefined}
-                summary={estimates && <DemoSummary name={id} total={totals.areas.get(id)} />}
-              />
-            }
-          >
-            {rowsOfArea(areas, id).rows.map((row) => (
-              <WorkItemRow
-                key={row.item.id}
-                item={row.item}
-                level={row.level}
-                isBranch={row.isBranch}
-                collapsed={row.collapsed}
-                hiddenCount={row.hiddenCount}
-                status={statusOf(statusMap, row.item.id)}
-                actions={actions}
-                areaGone={areaGone}
-                estimates={estimates}
-                sums={totals.branches.get(row.item.id)}
-                estimateOpenAt={openAt.get(row.item.id)}
-              />
-            ))}
-          </SortableTree.Group>
-        ))}
-      </WorkItemTree>
+      <AssignDemo {...assignDemo}>
+        <WorkItemTree modules={modules !== undefined} groups={groups} maxDepth={8} onMove={() => undefined}>
+          {areaIds.map((id) => (
+            <SortableTree.Group
+              key={id}
+              id={id}
+              label={`Work items of ${id}`}
+              columnHeadings={estimates && <WorkItemColumnHeadings projectId="demo" modules={modules !== undefined} />}
+              heading={
+                <WorkItemAreaHeading
+                  name={id}
+                  count={rowsOfArea(areas, id).count}
+                  collapsed={false}
+                  onToggle={() => undefined}
+                  onAdd={() => undefined}
+                  summary={estimates && <DemoSummary name={id} total={totals.areas.get(id)} />}
+                />
+              }
+            >
+              {rowsOfArea(areas, id).rows.map((row) => (
+                <WorkItemRow
+                  key={row.item.id}
+                  item={row.item}
+                  level={row.level}
+                  isBranch={row.isBranch}
+                  collapsed={row.collapsed}
+                  hiddenCount={row.hiddenCount}
+                  status={statusOf(statusMap, row.item.id)}
+                  actions={actions}
+                  areaGone={areaGone}
+                  estimates={estimates}
+                  sums={totals.branches.get(row.item.id)}
+                  estimateOpenAt={openAt.get(row.item.id)}
+                  module={modules && (modules[row.item.id] ?? null)}
+                  assigning={assigning}
+                  outsideOf={outside.includes(row.item.id) ? 'Basic portal' : undefined}
+                />
+              ))}
+            </SortableTree.Group>
+          ))}
+        </WorkItemTree>
+      </AssignDemo>
     </div>
   );
 }

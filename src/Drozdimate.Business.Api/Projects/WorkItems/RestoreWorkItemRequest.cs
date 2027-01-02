@@ -32,6 +32,11 @@ public class RestoreWorkItemRequest
     /// Gets or sets the estimate, under the same rules as when estimating, or <see langword="null"/> when there was none.
     /// </summary>
     public required ThreePointEstimateModel? Estimate { get; set; }
+
+    /// <summary>
+    /// Gets or sets the own module the item had, or <see langword="null"/>. One that no longer exists is left out.
+    /// </summary>
+    public required Guid? ModuleId { get; set; }
 }
 
 /// <summary>

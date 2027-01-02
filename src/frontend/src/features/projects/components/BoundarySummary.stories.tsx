@@ -1,12 +1,18 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn } from 'storybook/test';
 import { withRouter } from '@/storybook/withRouter';
-import type { SummaryBoundary } from '../summary/projectSummary';
-import { testProjectSummary } from '../summary/summarySamples';
+import { testProject } from '@/test/testProject';
+import { summarize, type SummaryBoundary } from '../summary/projectSummary';
+import { testProjectSources, testProjectSummary } from '../summary/summarySamples';
 import { BoundarySummary } from './BoundarySummary';
 
 const items = testProjectSummary.boundaries ?? [];
 const loaded = (boundaries: readonly SummaryBoundary[]) => ({ state: 'loaded' as const, items: boundaries });
+const [basicPortal] = testProject.variants;
+const ofBasicPortal = {
+  boundaries: loaded(summarize({ ...testProjectSources, variant: basicPortal }).boundaries ?? []),
+  leftOut: { variantName: basicPortal.name, modules: testProject.modules.filter(({ id }) => !basicPortal.moduleIds.includes(id)) },
+};
 const exclusion = (index: number, text: string): SummaryBoundary => ({
   key: `e${index}`,
   id: `e${index}`,
@@ -26,6 +32,16 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const TestProject: Story = {};
+/** The modules that the chosen variant leaves out end the exclusions, and count as such */
+export const VariantLeavesOutModules: Story = {
+  args: ofBasicPortal,
+  play: async ({ canvas }) => {
+    await expect(canvas.getByRole('button', { name: 'Exclusions 10' })).toBeVisible();
+    await expect(canvas.getByRole('list', { name: 'Not in Basic portal' }).children).toHaveLength(7);
+  },
+};
+export const OnlyLeftOutModules: Story = { args: { ...ofBasicPortal, boundaries: loaded([]) } };
+export const LeftOutModulesOnAPhone: Story = { args: ofBasicPortal, globals: { viewport: { value: 'mobile1', isRotated: false } } };
 export const Unfolded: Story = {
   play: async ({ canvas, userEvent }) => {
     await userEvent.click(canvas.getByRole('button', { name: /^Assumptions/ }));

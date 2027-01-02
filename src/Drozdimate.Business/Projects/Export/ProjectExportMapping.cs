@@ -21,19 +21,19 @@ internal static class ProjectExportMapping
     /// </summary>
     /// <remarks>
     /// The lists are read one after another, so a change of someone else in between can leave a link without its target. It becomes no link.
+    /// So does a link to an entry outside the variant.
     /// </remarks>
     /// <param name="project">The project with all its lists loaded.</param>
-    /// <param name="summary">Its summary.</param>
+    /// <param name="summary">Its summary, of a variant or of all work.</param>
     /// <param name="contents">The contents of documents by their ids; empty when nobody asked for them.</param>
     /// <param name="now">The time of the export.</param>
     /// <returns>The model.</returns>
     public static ProjectExportModel ToModel(Project project, ProjectSummary summary, IReadOnlyDictionary<Guid, string> contents, DateTimeOffset now)
     {
-        var boundaries = project.BoundaryList?.Boundaries.ToList() ?? throw new InvalidOperationException("The project was loaded without its boundaries.");
-        var risks = project.RiskList?.Risks.ToList() ?? throw new InvalidOperationException("The project was loaded without its risks.");
+        var content = summary.Content;
         var documents = project.Documents?.ToList() ?? throw new InvalidOperationException("The project was loaded without its documents.");
         var itemIds = summary.WorkItems.Select(e => e.Item.Id).ToHashSet();
-        var boundaryIds = boundaries.Select(e => e.Id).ToHashSet();
+        var boundaryIds = content.Boundaries.Select(e => e.Id).ToHashSet();
         var documentIds = documents.Select(e => e.Id).ToHashSet();
         var projectEffort = summary.Total.Effort?.Expected;
 
@@ -41,6 +41,8 @@ internal static class ProjectExportMapping
         {
             ExportedAt = now,
             Name = project.Name.Value,
+            Variant = content.Variant is not null ? new ExportVariantModel { Id = content.Variant.Id, Name = content.Variant.Name.Value } : null,
+            LeftOutModules = [.. content.LeftOutModules.Select(e => new LeftOutModuleModel { Name = e.Name.Value, Description = e.Description.Value })],
             Warranty = project.Warranty.Value,
             RangeConfidence = project.EstimationSettings.RangeConfidence.Value,
             LeafCount = summary.Total.LeafCount,
@@ -52,11 +54,11 @@ internal static class ProjectExportMapping
             Areas = [.. summary.Areas.Select(ToModel)],
             WorkItems = [.. summary.WorkItems.Select(ToModel)],
             WidestEstimates = [.. summary.WorkItemsThatStandOut.Select(e => new WidestEstimateModel { WorkItemId = e.Item.Id, Gap = e.Gap, ShareOfProject = e.ShareOfProject })],
-            Risks = [.. risks.Select(e => ToModel(e, projectEffort, KnownOrNull(e.WorkItemId, itemIds), KnownOrNull(e.BoundaryId, boundaryIds)))],
+            Risks = [.. content.Risks.Select(e => ToModel(e, projectEffort, KnownOrNull(e.WorkItemId, itemIds), KnownOrNull(e.BoundaryId, boundaryIds)))],
             RiskTotals = ToTotals(summary.Risks),
             CostliestRisks = [.. summary.RisksThatStandOut.Select(e => new CostliestRiskModel { RiskId = e.Risk.Id, ShareOfProject = e.ShareOfProject })],
             Todos = [.. summary.Todos.Select(e => new ExportTodoModel { Kind = e.Kind.ToStructEnum<SummaryTodoKindModel>(), Count = e.Count, OutOf = e.OutOf })],
-            Boundaries = [.. boundaries.Select(e => ToModel(e, KnownOrNull(e.SourceDocumentId, documentIds)))],
+            Boundaries = [.. content.Boundaries.Select(e => ToModel(e, KnownOrNull(e.SourceDocumentId, documentIds)))],
             Documents = [.. documents.Select(e => ToModel(e, contents.GetValueOrDefault(e.Id)))],
         };
     }

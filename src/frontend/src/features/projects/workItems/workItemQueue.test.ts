@@ -1,7 +1,8 @@
+import { waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/api/errors';
 import { checkSession, holdSession } from '@/lib/api/sessionHold';
 import { currentUser, defaultCurrentUser, server } from '@/test/msw';
+import { queueList } from '@/test/queueList';
 import { workItem, workItemsServer } from '@/test/workItemsServer';
 import { toWorkItems, type WorkItem } from '../api';
 import type { WorkItemNotice } from './workItemQueue';
@@ -13,27 +14,15 @@ const area = 'area-1';
 const other = 'area-2';
 const top = { areaId: area, parentWorkItemId: null };
 
-/** A queue on a fake server, with a plain variable in place of the query cache */
-function start(initial: readonly WorkItem[]) {
-  const fake = workItemsServer(initial);
+/** A queue on a fake server, with its list in a query cache */
+function start(initial: readonly WorkItem[], moduleIds?: () => readonly string[]) {
+  const fake = workItemsServer(initial, undefined, moduleIds);
   server.use(...fake.handlers);
-  let cached = initial;
+  const list = queueList(`${projectId}/work-items`, initial, (answer: { items: Parameters<typeof toWorkItems>[0] }) => toWorkItems(answer.items));
   const notices: WorkItemNotice[] = [];
   const queue = new WorkItemQueue({
     projectId,
-    read: () => cached,
-    write: (items) => {
-      cached = items;
-    },
-    refetch: async () => {
-      const response = await fetch(`${window.location.origin}/api/projects/${projectId}/work-items`);
-      if (!response.ok) {
-        throw new ApiError(response.status);
-      }
-      cached = toWorkItems(((await response.json()) as { items: Parameters<typeof toWorkItems>[0] }).items);
-      return cached;
-    },
-    cancelRefetch: () => Promise.resolve(),
+    ...list.access,
     notify: (notice) => notices.push(notice),
     delays: [0, 0],
   });
@@ -48,12 +37,7 @@ function start(initial: readonly WorkItem[]) {
     stop,
     screen: (areaId?: string) => show(queue.view().items, areaId),
     stored: (areaId?: string) => show(fake.state.items, areaId),
-    /** Everything is stored or failed */
-    idle: () =>
-      vi.waitFor(() => {
-        expect(queue.getState().operations.filter((operation) => operation.state !== 'failed')).toEqual([]);
-        expect(queue['isRunning']).toBe(false);
-      }),
+    idle: () => list.idle(queue),
     status: (key: string) => queue.view().statuses.get(key),
     actions: () => fake.state.sent.map((request) => request.action),
   };
@@ -103,7 +87,7 @@ describe('WorkItemQueue', () => {
       const app = start(data.items);
       const release = app.fake.hold();
       const key = app.queue.add(top, 'One');
-      await vi.waitFor(() => expect(app.actions()).toEqual(['add']));
+      await waitFor(() => expect(app.actions()).toEqual(['add']));
 
       app.queue.rename(key, 'First');
       expect(app.screen()).toContain('First');
@@ -317,7 +301,7 @@ describe('WorkItemQueue', () => {
       const release = app.fake.hold();
 
       app.queue.estimate(data.form.id, texts('1', '2', '6'), seen);
-      await vi.waitFor(() => expect(app.actions()).toEqual(['estimate']));
+      await waitFor(() => expect(app.actions()).toEqual(['estimate']));
       app.queue.estimate(data.form.id, texts('2', '3', '7'), seen);
       app.queue.estimate(data.form.id, texts('3', '4', '8'), seen);
       release();
@@ -600,7 +584,7 @@ describe('WorkItemQueue', () => {
       await app.idle();
 
       expect(app.screen()).toEqual(['Login', '-Form', '-Reset', 'Report']);
-      expect(app.notices[app.notices.length - 1]).toMatchObject({ tone: 'error', title: '"Report" was not moved' });
+      expect(app.notices[app.notices.length - 1]).toMatchObject({ tone: 'error', title: '“Report” was not moved' });
     });
 
     it('copies a subtree once, and a name typed for the copy follows', async () => {
@@ -627,6 +611,297 @@ describe('WorkItemQueue', () => {
 
       expect(app.status(copyKey)).toMatchObject({ isGone: true, nameFailure: { reason: 'missing' } });
       expect(app.screen()).toContain('Summary');
+    });
+  });
+
+  describe('modules', () => {
+    const names: Readonly<Record<string, string>> = { M1: 'Sign-in', M2: 'Payments' };
+
+    /** Login with M1 at Form and M2 at Reset, and Report */
+    function startWithModules(moduleIds: string[] = ['M1', 'M2']) {
+      const items = data.items.map((item) => ({ ...item, moduleId: item === data.form ? 'M1' : item === data.reset ? 'M2' : null }));
+      const app = start(items, () => moduleIds);
+      const reload = vi.fn();
+      app.queue.modules = { nameOf: (id) => names[id], reload };
+      const own = (list: readonly WorkItem[]) => list.flatMap(({ name, moduleId }) => (moduleId === null ? [] : [`${name}: ${moduleId}`]));
+      return {
+        ...app,
+        reload,
+        moduleIds,
+        /** The own modules on screen and on the server */
+        modules: () => own(app.queue.view().items),
+        storedModules: () => own(app.fake.state.items),
+        last: () => app.notices[app.notices.length - 1],
+      };
+    }
+
+    it('assigns an item at once, without a message', async () => {
+      const app = startWithModules();
+      app.queue.assign(data.report.id, 'M2');
+
+      expect(app.modules()).toEqual(['Form: M1', 'Reset: M2', 'Report: M2']);
+      expect(app.status(data.report.id)).toMatchObject({ isSaving: true });
+      await app.idle();
+      expect(app.storedModules()).toEqual(app.modules());
+      expect(app.notices).toEqual([]);
+
+      app.queue.assign(data.report.id, null);
+      await app.idle();
+      expect(app.storedModules()).toEqual(['Form: M1', 'Reset: M2']);
+    });
+
+    it('sends nothing for the module an item has already, nor for an item that follows another one', async () => {
+      const app = startWithModules();
+      app.queue.assign(data.form.id, 'M1');
+      app.queue.assign(data.login.id, 'M1');
+      app.queue.assign(data.form.id, 'M2');
+      await app.idle();
+
+      expect(app.actions()).toEqual(['assign']);
+    });
+
+    it('sends two assignments that wait as one, with the version from before them', async () => {
+      const app = startWithModules();
+      const release = app.fake.hold();
+      app.queue.add(top, 'First');
+      await waitFor(() => expect(app.actions()).toEqual(['add']));
+      app.queue.assign(data.report.id, 'M1');
+      app.queue.assign(data.report.id, 'M2');
+      release();
+      await app.idle();
+
+      expect(app.actions()).toEqual(['add', 'assign']);
+      expect(app.fake.state.sent[1].body).toEqual({ moduleId: 'M2', version: data.report.moduleVersion });
+    });
+
+    it('does not conflict with its own earlier assignment', async () => {
+      const app = startWithModules();
+      const release = app.fake.hold();
+      app.queue.assign(data.report.id, 'M1');
+      await waitFor(() => expect(app.actions()).toEqual(['assign']));
+      app.queue.assign(data.report.id, 'M2');
+      release();
+      await app.idle();
+
+      expect(app.actions()).toEqual(['assign', 'assign']);
+      expect(app.storedModules()).toContain('Report: M2');
+      expect(app.notices).toEqual([]);
+    });
+
+    it('assigns an item that is still being added, after it is stored', async () => {
+      const app = startWithModules();
+      const key = app.queue.add(top, 'New');
+      app.queue.assign(key, 'M1');
+      expect(app.modules()).toContain('New: M1');
+      await app.idle();
+
+      expect(app.actions()).toEqual(['add', 'assign']);
+      expect(app.storedModules()).toContain('New: M1');
+    });
+
+    it('does not conflict with an edit of the same item, nor the other way round', async () => {
+      const app = startWithModules();
+      app.queue.rename(data.report.id, 'Summary', data.report.version);
+      app.queue.assign(data.report.id, 'M1');
+      app.queue.describe(data.report.id, 'Monthly', data.report.version);
+      await app.idle();
+
+      expect(app.queue.getState().operations).toEqual([]);
+      expect(app.fake.find(data.report.id)).toMatchObject({ name: 'Summary', description: 'Monthly', moduleId: 'M1' });
+    });
+
+    it('takes an assignment back that someone else was faster with', async () => {
+      const app = startWithModules();
+      app.fake.byOther.assign('Report', 'M1');
+      app.queue.assign(data.report.id, 'M2');
+      await app.idle();
+
+      expect(app.modules()).toContain('Report: M1');
+      expect(app.last()).toMatchObject({
+        tone: 'error',
+        title: 'The module of “Report” was not changed',
+        description: 'Someone else has changed the module meanwhile.',
+      });
+    });
+
+    it('names the item that has the module by then', async () => {
+      const app = startWithModules(['M1']);
+      app.fake.byOther.assign('Login', 'M1');
+      // The same version as before, so only the place refuses it
+      app.fake.state.items = app.fake.state.items.map((item) => (item.id === data.form.id ? { ...item, moduleVersion: data.form.moduleVersion } : item));
+      app.queue.assign(data.form.id, null);
+      await app.idle();
+
+      await waitFor(() => expect(app.last()).toMatchObject({ description: 'Its module now comes from “Login”.' }));
+      expect(app.modules()).toEqual(['Login: M1']);
+    });
+
+    it('loads the modules again when the chosen one is gone', async () => {
+      const app = startWithModules(['M1']);
+      app.queue.assign(data.report.id, 'M2');
+      await app.idle();
+
+      expect(app.last()).toMatchObject({ description: 'This module no longer exists.' });
+      expect(app.reload).toHaveBeenCalledOnce();
+      expect(app.modules()).not.toContain('Report: M2');
+    });
+
+    it('says when a module was added for an item that did not get it, and tries again', async () => {
+      const app = startWithModules();
+      app.fake.fail('assign', { status: 409, code: 'ProjectBusy' });
+      app.queue.assign(data.report.id, 'M1', 'Sign-in');
+      await app.idle();
+      expect(app.last()).toMatchObject({ tone: 'error', title: '“Sign-in” was added, but not assigned.' });
+
+      app.last().retry?.();
+      await app.idle();
+      expect(app.storedModules()).toContain('Report: M1');
+    });
+
+    describe('of a branch', () => {
+      it('takes the modules below away with a message, and brings all back with "Undo"', async () => {
+        const app = startWithModules();
+        app.queue.assign(data.login.id, 'M2');
+        expect(app.modules()).toEqual(['Login: M2']);
+        await app.idle();
+        expect(app.storedModules()).toEqual(['Login: M2']);
+        expect(app.last().title).toBe('2 items below now follow “Payments”.');
+
+        app.last().undo?.();
+        expect(app.modules()).toEqual(['Form: M1', 'Reset: M2']);
+        await app.idle();
+        expect(app.storedModules()).toEqual(['Form: M1', 'Reset: M2']);
+        expect(app.notices).toHaveLength(1);
+      });
+
+      it('counts one item in the singular', async () => {
+        const app = startWithModules();
+        app.queue.assign(data.reset.id, null);
+        app.queue.assign(data.login.id, 'M1');
+        await app.idle();
+
+        expect(app.last().title).toBe('1 item below now follows “Sign-in”.');
+      });
+
+      it('says how many items the undo skipped', async () => {
+        const app = startWithModules(['M1', 'M2']);
+        app.queue.assign(data.login.id, 'M1');
+        await app.idle();
+        app.moduleIds.splice(1);
+        app.last().undo?.();
+        await app.idle();
+
+        expect(app.storedModules()).toEqual(['Form: M1']);
+        expect(app.last().title).toBe('1 item was changed meanwhile and stays as it is.');
+      });
+
+      it('restores nothing when the branch got another module since', async () => {
+        const app = startWithModules();
+        app.queue.assign(data.login.id, 'M1');
+        await app.idle();
+        const { undo } = app.last();
+        app.queue.assign(data.login.id, 'M2');
+        await app.idle();
+        undo?.();
+        await app.idle();
+
+        expect(app.modules()).toEqual(['Login: M2']);
+        expect(app.last()).toMatchObject({ tone: 'error', title: 'The former modules were not restored' });
+      });
+    });
+
+    describe('after a move', () => {
+      it('says which module the item follows now, and that it counts in every variant after the way back', async () => {
+        const app = startWithModules();
+        app.queue.move(data.report.id, { areaId: area, parentWorkItemId: data.form.id }, null);
+        await app.idle();
+        expect(app.last()).toEqual({ tone: 'success', title: '“Report” now belongs to “Sign-in”.', description: undefined });
+
+        app.queue.move(data.report.id, top, null);
+        await app.idle();
+        expect(app.last()).toMatchObject({ title: '“Report” now counts in every variant.' });
+      });
+
+      it('says nothing when the module stays', async () => {
+        const app = startWithModules();
+        app.queue.move(data.form.id, top, null);
+        await app.idle();
+
+        expect(app.notices).toEqual([]);
+        expect(app.storedModules()).toContain('Form: M1');
+      });
+
+      it('brings the place and the lost modules back with "Undo"', async () => {
+        const app = startWithModules();
+        app.queue.assign(data.report.id, 'M2');
+        app.queue.move(data.login.id, { areaId: area, parentWorkItemId: data.report.id }, null);
+        expect(app.modules()).toEqual(['Report: M2']);
+        await app.idle();
+        expect(app.last()).toMatchObject({ title: '“Login” now belongs to “Payments”.', description: '2 items lost their own module.' });
+
+        app.last().undo?.();
+        expect(app.screen()).toEqual(['Login', '-Form', '-Reset', 'Report']);
+        await app.idle();
+        expect(app.stored()).toEqual(['Login', '-Form', '-Reset', 'Report']);
+        expect(app.storedModules().sort()).toEqual(['Form: M1', 'Report: M2', 'Reset: M2']);
+        expect(app.notices).toHaveLength(1);
+      });
+
+      it('brings back the module of the moved item itself, also when it stays the same', async () => {
+        const app = startWithModules();
+        app.queue.assign(data.report.id, 'M1');
+        app.queue.move(data.form.id, { areaId: area, parentWorkItemId: data.report.id }, null);
+        await app.idle();
+        expect(app.last()).toMatchObject({ title: '1 item lost its own module.', description: undefined });
+
+        app.last().undo?.();
+        await app.idle();
+        expect(app.stored()).toEqual(['Login', '-Form', '-Reset', 'Report']);
+        expect(app.storedModules()).toContain('Form: M1');
+      });
+
+      it('restores nothing when the former place is gone', async () => {
+        const app = startWithModules();
+        app.queue.assign(data.report.id, 'M1');
+        app.queue.move(data.reset.id, { areaId: area, parentWorkItemId: data.report.id }, null);
+        await app.idle();
+        const { undo } = app.last();
+        app.queue.remove(data.login.id);
+        await app.idle();
+        undo?.();
+        await app.idle();
+
+        expect(app.actions()).not.toContain('restoreModules');
+        expect(app.stored()).toEqual(['Report', '-Reset']);
+        expect(app.modules()).toEqual(['Report: M1']);
+        expect(app.last()).toMatchObject({ title: '“Reset” was not moved', description: 'It no longer exists, or its place is gone.' });
+      });
+    });
+
+    it('copies own modules, and brings them back with the undo of a delete', async () => {
+      const app = startWithModules();
+      app.queue.duplicate(data.login.id);
+      expect(app.modules()).toEqual(['Form: M1', 'Reset: M2', 'Form: M1', 'Reset: M2']);
+      await app.idle();
+      app.queue.remove(data.login.id);
+      await app.idle();
+      app.queue.undoDelete(app.queue.getState().deletes[0].id);
+      await app.idle();
+
+      expect(app.storedModules().sort()).toEqual(['Form: M1', 'Form: M1', 'Reset: M2', 'Reset: M2']);
+      expect(app.last()).toMatchObject({ title: 'Restored “Login” and 2 items under it', description: undefined });
+    });
+
+    it('says when a restored item lost a module that is gone', async () => {
+      const app = startWithModules();
+      app.queue.remove(data.reset.id);
+      await app.idle();
+      app.moduleIds.splice(1);
+      app.queue.undoDelete(app.queue.getState().deletes[0].id);
+      await app.idle();
+
+      expect(app.storedModules()).toEqual(['Form: M1']);
+      expect(app.last()).toMatchObject({ description: 'Restored without its module, which no longer exists.' });
     });
   });
 
@@ -691,7 +966,7 @@ describe('WorkItemQueue', () => {
       app.fake.fail('remove', 'lost', 'offline', 'offline');
       app.queue.remove(data.login.id);
       await app.idle();
-      await vi.waitFor(() => expect(app.queue.getState().deletes[0]).toMatchObject({ state: 'ready', copy: expect.anything() as unknown }));
+      await waitFor(() => expect(app.queue.getState().deletes[0]).toMatchObject({ state: 'ready', copy: expect.anything() as unknown }));
 
       expect(new Set(app.fake.state.sent.map((request) => request.key)).size).toBe(1);
       app.queue.undoDelete(app.queue.getState().deletes[0].id);
@@ -807,7 +1082,7 @@ describe('WorkItemQueue', () => {
       await app.idle();
 
       expect(app.queue.getState().deletes).toHaveLength(1);
-      expect(app.notices[app.notices.length - 1]).toMatchObject({ title: '"Report" was not restored', description: 'Its area no longer exists.' });
+      expect(app.notices[app.notices.length - 1]).toMatchObject({ title: '“Report” was not restored', description: 'Its area no longer exists.' });
     });
   });
 
@@ -818,7 +1093,7 @@ describe('WorkItemQueue', () => {
       app.fake.fail('add', { status: 401 });
       app.queue.add(top, 'One');
       app.queue.add(top, 'Two');
-      await vi.waitFor(() => expect(app.queue['isRunning']).toBe(false));
+      await waitFor(() => expect(app.queue['isRunning']).toBe(false));
       expect(app.actions()).toEqual(['add']);
       expect(app.screen()).toEqual(expect.arrayContaining(['One', 'Two']));
 
@@ -840,7 +1115,7 @@ describe('WorkItemQueue', () => {
       holdSession(defaultCurrentUser.id);
       app.fake.fail('estimate', { status: 401 });
       app.queue.estimate(data.form.id, { optimistic: '1', mostLikely: '2', pessimistic: '6' });
-      await vi.waitFor(() => expect(app.queue['isRunning']).toBe(false));
+      await waitFor(() => expect(app.queue['isRunning']).toBe(false));
       expect(app.fake.find(data.form.id)?.estimate).toBeNull();
       expect(app.queue.hasUnsavedText).toBe(true);
 
@@ -851,6 +1126,27 @@ describe('WorkItemQueue', () => {
       expect(app.fake.find(data.form.id)?.estimate).toEqual({ optimistic: 1, mostLikely: 2, pessimistic: 6 });
       expect(app.fake.state.sent[1]).toEqual(app.fake.state.sent[0]);
       app.stop();
+    });
+  });
+
+  describe('whenStored', () => {
+    it('resolves with the id of the server', async () => {
+      const app = start(data.items);
+      const key = app.queue.add(top, 'One');
+
+      const id = await app.queue.whenStored(key);
+      expect(id).toBe(app.fake.byName('One')?.id);
+      await expect(app.queue.whenStored(data.login.id)).resolves.toBe(data.login.id);
+    });
+
+    it('fails with the reason when the item is refused, and when it is discarded', async () => {
+      const app = start(data.items);
+      app.fake.fail('add', { status: 400, code: 'WorkItemLimitReached' });
+      const key = app.queue.add(top, 'One');
+
+      await expect(app.queue.whenStored(key)).rejects.toThrow('A project can have at most 1,000 work items.');
+      app.queue.discard(key, 'name');
+      await expect(app.queue.whenStored(key)).rejects.toThrow('It was not stored.');
     });
   });
 

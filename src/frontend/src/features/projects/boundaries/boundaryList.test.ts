@@ -3,7 +3,7 @@ import type { Boundary, BoundaryType } from '../api';
 import { moveItem } from '../textList/textList';
 import { byType, changeBoundaryType } from './boundaryList';
 
-const boundary = (id: string, type: BoundaryType = 'constraint'): Boundary => ({ id, type, text: id, description: '', sourceDocumentId: null, version: 'v1' });
+const boundary = (id: string, type: BoundaryType = 'constraint'): Boundary => ({ id, type, text: id, description: '', sourceDocumentId: null, version: 'v1', moduleId: null, moduleVersion: 'm1' });
 
 // The types are mixed on purpose: only the order within a type counts
 const list = [boundary('c1'), boundary('a1', 'assumption'), boundary('c2'), boundary('a2', 'assumption'), boundary('c3')];

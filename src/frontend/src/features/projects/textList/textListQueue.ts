@@ -3,6 +3,7 @@ import { createIdempotencyKey, OutcomeUnknownError } from '@/lib/api/idempotency
 import { formatNumber } from '@/lib/numbers';
 import { ChangeQueue, isNotFound, noAnswerMessage, type QueueTexts, type QueueTypes } from '../changes/changeQueue';
 import { withDeletedNeighbors, type ChangeFailure, type RestoreOperation } from '../changes/pendingChange';
+import { addedOnlyMessage } from '../variants/assignMessages';
 import {
   isShared,
   isTyped,
@@ -10,6 +11,7 @@ import {
   viewTexts,
   withFailedAddsLast,
   type AddOperation,
+  type AssignOperation,
   type ChooseOperation,
   type DeletedText,
   type EditOperation,
@@ -21,7 +23,7 @@ import {
   type TypedOperation,
 } from './pendingTexts';
 import { quote } from './shortText';
-import { insertItem, moveItem, previousOf, removeItem } from './textList';
+import { editItem, insertItem, moveItem, previousOf, removeItem, withoutVersions } from './textList';
 
 /** What an open input holds that is not handed to the queue yet */
 export type TextDraft<T extends TextListTypes> =
@@ -81,18 +83,26 @@ export abstract class TextListQueue<T extends TextListTypes> extends ChangeQueue
   /** Why a text can never be stored as it is, `undefined` when it can */
   protected abstract problemOf(text: string): string | undefined;
 
-  /** The content of a deleted entry, and the ids of the entries before it, nearest first */
-  protected abstract readCopy(copy: T['copy']): { content: Partial<T['item']>; previousIds: readonly string[] };
-
   protected abstract sendAdd(operationId: string, group: T['group'], texts: readonly string[]): Promise<readonly T['item'][]>;
   protected abstract sendContent(operationId: string, itemId: string, operation: EditOperation<T> | ChooseOperation<T>, version: string): Promise<T['item']>;
   protected abstract sendMove(operationId: string, itemId: string, group: T['group'], afterId: string | null): Promise<unknown>;
-  protected abstract sendDuplicate(operationId: string, itemId: string): Promise<T['item']>;
-  protected abstract sendRemove(operationId: string, itemId: string): Promise<T['copy']>;
-  protected abstract sendRestore(operationId: string, copy: T['copy'], previousIds: readonly string[]): Promise<RestoredText<T>>;
+
+  // Only for a list whose entries can have a module
+  protected sendAssign?(operationId: string, itemId: string, body: { moduleId: string | null; version: string }): Promise<T['item']>;
+  /** Why an entry did not get its module, when this needs more than the code. The stored list may be loaded again for it */
+  protected assignRefusal?(key: string, code: string | undefined): Promise<string | undefined>;
+
+  /** Only for a list whose entries can be duplicated */
+  protected sendDuplicate?(operationId: string, itemId: string): Promise<T['item']>;
+
+  // Only for a list with an undo of its deletes (018 research R-10)
+  protected sendRemove?(operationId: string, itemId: string): Promise<T['copy']>;
+  /** The content of a deleted entry, and the ids of the entries before it, nearest first */
+  protected readCopy?(copy: T['copy']): { content: Partial<T['item']>; previousIds: readonly string[] };
+  protected sendRestore?(operationId: string, copy: T['copy'], previousIds: readonly string[]): Promise<RestoredText<T>>;
 
   /** Sends an operation only this list has and applies its answer to the stored list */
-  protected abstract requestOwn(operation: T['own'], itemId: string): Promise<void>;
+  protected requestOwn?(operation: T['own'], itemId: string): Promise<void>;
 
   /** Gives an entry that is added again what a text alone does not hold */
   protected abstract copyValues(newKey: string, item: T['item']): void;
@@ -232,6 +242,33 @@ export abstract class TextListQueue<T extends TextListTypes> extends ChangeQueue
     } satisfies ChooseOperation<T>);
   }
 
+  /**
+   * Gives an entry a module of its own, or none. Two presses that are not sent yet become one request (018 research R-20).
+   * `addedModule` names a module that was added for this entry
+   */
+  assign(key: string, moduleId: string | null, addedModule?: string) {
+    const item = this.find(key);
+    if (!item || item.moduleId === moduleId) {
+      return;
+    }
+    const waiting = this.state.operations.find(
+      (operation): operation is AssignOperation => operation.kind === 'assign' && operation.key === key && operation.request === undefined,
+    );
+    if (waiting) {
+      this.replace({ ...waiting, moduleId, addedModule });
+      return;
+    }
+    this.push({
+      kind: 'assign',
+      id: createIdempotencyKey(),
+      key,
+      state: 'waiting',
+      moduleId,
+      baseVersion: item.moduleVersion || undefined,
+      addedModule,
+    } satisfies AssignOperation);
+  }
+
   /** Moves an entry next to another one, by a drag. Without a message: reordering makes many of them */
   move(key: string, group: T['group'], afterKey: string | null) {
     const { items } = this.view();
@@ -273,8 +310,8 @@ export abstract class TextListQueue<T extends TextListTypes> extends ChangeQueue
         id: createIdempotencyKey(),
         key,
         title: quote(item.text),
-        // An undo gives it a new version
-        item: { ...item, version: '' },
+        // An undo gives it new versions
+        item: withoutVersions(item),
         previousKeys: this.withDeleted(key, this.rules.grouping.of(item), previousOf(items, key, this.rules.grouping)),
         state: 'ready',
         // What could not be saved leaves with its row and comes back with it
@@ -363,6 +400,11 @@ export abstract class TextListQueue<T extends TextListTypes> extends ChangeQueue
         const version = this.currentVersion(operation.baseVersion) ?? this.options.read().find(({ id }) => id === itemId)?.version;
         return version === undefined ? undefined : this.entryRequest(operation.key, version);
       }
+      case 'assign': {
+        const itemId = this.idOf(operation.key);
+        const version = this.currentVersion(operation.baseVersion) ?? this.options.read().find(({ id }) => id === itemId)?.moduleVersion;
+        return version === undefined ? undefined : this.entryRequest(operation.key, { moduleId: operation.moduleId, version });
+      }
       case 'move':
         return this.entryRequest(operation.key, operation.afterKeys.map((key) => this.idOf(key)).find((id) => id !== undefined) ?? null);
       case 'duplicate':
@@ -391,7 +433,7 @@ export abstract class TextListQueue<T extends TextListTypes> extends ChangeQueue
     if (isShared<T>(operation)) {
       await this.requestShared(operation, itemId, body);
     } else {
-      await this.requestOwn(operation, itemId);
+      await this.requestOwn?.(operation, itemId);
     }
   }
 
@@ -419,6 +461,18 @@ export abstract class TextListQueue<T extends TextListTypes> extends ChangeQueue
         await this.store((items) => items.map((item) => (item.id === itemId ? grouping.into(answer, grouping.of(item)) : item)));
         break;
       }
+      case 'assign': {
+        const request = body as { moduleId: string | null; version: string };
+        const answer = await this.sendAssign?.(id, itemId, request);
+        if (!answer) {
+          throw new Error(`Nothing assigns a ${this.texts.noun} to a module.`);
+        }
+        const { moduleId, moduleVersion = '' } = answer;
+        this.followVersion(request.version, moduleVersion);
+        // Only the module: what the answer says besides may be newer than an open input
+        await this.store((items) => editItem(items, itemId, { moduleId, moduleVersion } as Partial<T['item']>));
+        break;
+      }
       case 'move': {
         const afterId = body as string | null;
         await this.sendMove(id, itemId, operation.group, afterId);
@@ -426,12 +480,18 @@ export abstract class TextListQueue<T extends TextListTypes> extends ChangeQueue
         break;
       }
       case 'duplicate': {
-        const copy = await this.sendDuplicate(id, itemId);
+        const copy = await this.sendDuplicate?.(id, itemId);
+        if (!copy) {
+          throw new Error(`Nothing duplicates a ${this.texts.noun}.`);
+        }
         this.link(copy.id, operation.copyKey);
         await this.store((items) => insertItem(removeItem(items, copy.id), copy, [itemId], grouping));
         break;
       }
       case 'remove':
+        if (!this.sendRemove) {
+          throw new Error(`Nothing deletes a ${this.texts.noun} here.`);
+        }
         this.recordCopy(id, await this.sendRemove(id, itemId));
         await this.store((items) => removeItem(items, itemId));
         break;
@@ -441,7 +501,7 @@ export abstract class TextListQueue<T extends TextListTypes> extends ChangeQueue
   /** Keeps the server's copy of a delete, which includes changes of other members that this page had not seen */
   private recordCopy(deletedId: string, copy: T['copy']) {
     const entry = this.state.deletes.find((candidate) => candidate.id === deletedId);
-    if (!entry) {
+    if (!entry || !this.readCopy) {
       return;
     }
     const { content, previousIds } = this.readCopy(copy);
@@ -456,7 +516,11 @@ export abstract class TextListQueue<T extends TextListTypes> extends ChangeQueue
 
   private async requestRestore({ id, deletedId, key, request }: RestoreOperation) {
     const { copy, previousIds } = request as RestoreRequest;
-    const { item, description } = await this.sendRestore(id, copy, previousIds);
+    const restored = await this.sendRestore?.(id, copy, previousIds);
+    if (!restored) {
+      throw new Error(`Nothing restores a ${this.texts.noun}.`);
+    }
+    const { item, description } = restored;
     this.link(item.id, key);
     await this.store((items) => insertItem(removeItem(items, item.id), item, previousIds, this.rules.grouping));
 
@@ -478,6 +542,11 @@ export abstract class TextListQueue<T extends TextListTypes> extends ChangeQueue
     const name = item ? quote(item.text) : `The ${noun}`;
     if (operation.kind === 'choose') {
       this.failChoice(operation as ChooseOperation<T>, name, error);
+      return;
+    }
+
+    if (isShared<T>(operation) && operation.kind === 'assign') {
+      void this.failAssign(operation, name, error);
       return;
     }
 
@@ -509,6 +578,24 @@ export abstract class TextListQueue<T extends TextListTypes> extends ChangeQueue
               ? `Someone changed the ${noun}. You see the latest version now.`
               : refusal(error),
     });
+  }
+
+  private async failAssign({ key, moduleId, addedModule }: AssignOperation, name: string, error: unknown) {
+    const code = error instanceof ApiError ? error.code : undefined;
+    if (code === 'ModuleNotFound') {
+      this.modules?.reload();
+    }
+    const description =
+      error instanceof OutcomeUnknownError
+        ? `${noAnswerMessage} Try again.`
+        : isNotFound(error)
+          ? this.texts.gone
+          : ((await this.assignRefusal?.(key, code)) ?? this.texts.refusal(error));
+    if (addedModule !== undefined) {
+      this.options.notify({ tone: 'error', title: addedOnlyMessage(addedModule), description, retry: () => this.assign(key, moduleId, addedModule) });
+      return;
+    }
+    this.options.notify({ tone: 'error', title: `The module of ${name} was not changed`, description });
   }
 
   /** A copy that could not be made has no row any more. What was typed for it stays, to be saved as a new entry */

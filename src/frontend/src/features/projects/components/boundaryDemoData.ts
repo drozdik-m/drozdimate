@@ -11,6 +11,8 @@ export const demoBoundary = (id: string, boundary: Partial<Boundary> = {}): Boun
   description: '',
   sourceDocumentId: null,
   version: 'v1',
+  moduleId: null,
+  moduleVersion: 'm1',
   ...boundary,
 });
 
@@ -50,4 +52,5 @@ export const demoActions: BoundaryRowActions = {
   onDiscard: fn(),
   onLoadLatest: fn(),
   onSaveAsNew: fn(),
+  onModule: fn(),
 };

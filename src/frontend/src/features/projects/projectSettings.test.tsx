@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
@@ -7,6 +7,7 @@ import type { components } from '@/lib/api/schema';
 import { currentUser, defaultEstimationModel, defaultWarrantyModel, noDocuments, problem, projectList, server } from '@/test/msw';
 import { goToSection, goToSettingsPage } from '@/test/projectMenu';
 import { renderWithRouter } from '@/test/renderWithRouter';
+import { variant, variantsServer } from '@/test/variantsServer';
 import { workItem, workItemsServer } from '@/test/workItemsServer';
 import type { WorkItem } from './api';
 
@@ -224,6 +225,18 @@ describe('User Story 4: the places that notes link to', () => {
     expect(within(part).getByRole('link', { name: 'Risks' })).toHaveAttribute('href', `/projects/${project.id}/risks`);
     // For reading only: nothing to pick
     expect(within(part).queryAllByRole('button', { name: /: (Low|Medium|High)$/ })).toEqual([]);
+  });
+
+  it('says that the numbers beside the matrix are of all work, in a project with a variant', async () => {
+    const note = 'The hours are those of all work.';
+    await openPage('Risks');
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    cleanup();
+
+    const fake = settingsServer();
+    server.use(currentUser(), projectList(), ...fake.handlers, ...variantsServer([], undefined, [variant('Basic user')]).handlers);
+    renderWithRouter(routeTree, { initialPath: addressOf('Risks') });
+    expect(await screen.findByText(note)).toBeInTheDocument();
   });
 
   it('explains risks also when the work items cannot be loaded', async () => {

@@ -28,6 +28,8 @@ export const riskRules: TextListRules<RiskListTypes> = {
     workItemId: null,
     boundaryId: null,
     version: '',
+    moduleId: null,
+    moduleVersion: '',
   }),
   // This list has only the operations every list has
   applyOwn: (risks) => risks,

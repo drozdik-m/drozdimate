@@ -6,7 +6,32 @@
   --text-row-control: var(--touch-target);
   --text-row-action: var(--touch-target);
 
+  // A module stands below the text here at every width, and the menu has the action "Module"
+  --text-row-module-area: below;
+  --text-row-module-width: 0;
+  --text-row-empty-module: none;
+  --module-chip-target: var(--touch-target);
+  --module-chip-empty: none;
+
   font-size: var(--font-size-md);
+
+  @include container-up(md) {
+    --text-row-buttons: var(--text-row-touch-buttons, flex);
+    --text-row-menu: var(--text-row-touch-menu, none);
+    --text-row-actions-width: calc(var(--text-row-touch-actions, var(--text-row-action-count)) * var(--text-row-action));
+
+    // On a line of its own, under the text
+    --text-row-module-start: calc(var(--border-width) * 2 + var(--space-2));
+  }
+}
+
+// What a project with modules changes in a list of texts. Goes into the container of the list. Without modules, none of these is set (018 FR-021)
+@mixin modules-container {
+  &[data-modules] {
+    --text-row-touch-buttons: none;
+    --text-row-touch-menu: block;
+    --text-row-touch-actions: 1;
+  }
 }
 
 // The sizes of all rows of a list, set once by the space it gets. Its parent is a container.
@@ -24,6 +49,15 @@
   --text-row-buttons: none;
   --text-row-menu: block;
   --text-row-actions-width: var(--text-row-action);
+  --text-row-action-count: #{$actions};
+
+  // A module is below the text, and only where there is one. A wide list has a column for it
+  --text-row-module-area: below;
+  --text-row-module-width: 0;
+  --text-row-module-start: 0;
+  --text-row-empty-module: none;
+  --module-chip-target: var(--text-row-action);
+  --module-chip-empty: none;
 
   font-size: var(--font-size-sm);
 
@@ -31,6 +65,11 @@
     --text-row-buttons: flex;
     --text-row-menu: none;
     --text-row-actions-width: calc(#{$actions} * var(--text-row-action));
+    --text-row-module-area: module;
+    --text-row-module-width: 8rem;
+    --text-row-empty-module: flex;
+    --module-chip-target: var(--text-row-control);
+    --module-chip-empty: inline-flex;
   }
 
   @media (any-pointer: coarse) {

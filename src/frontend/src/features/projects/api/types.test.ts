@@ -13,6 +13,8 @@ const model: components['schemas']['ProjectWorkItemModel'] = {
   version: 'v1',
   estimate: { optimistic: '1', mostLikely: '2.5', pessimistic: 6 },
   estimateVersion: 'e1',
+  moduleId: null,
+  moduleVersion: 'm1',
 };
 
 describe('toProject', () => {
@@ -48,6 +50,8 @@ describe('toWorkItems', () => {
         version: 'v1',
         estimate: { optimistic: 1, mostLikely: 2.5, pessimistic: 6 },
         estimateVersion: 'e1',
+        moduleId: null,
+        moduleVersion: 'm1',
       },
     ]);
   });

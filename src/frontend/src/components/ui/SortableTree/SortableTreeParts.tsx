@@ -97,6 +97,7 @@ export interface SortableTreeRootProps {
  *
  * Set `--sortable-tree-indent` (one level) and `--sortable-tree-start` (where level 1 begins) to match the rows,
  * and `--sortable-tree-heading-size` (the height of the column headings) when the rows have columns.
+ * `--sortable-tree-heading-position: static` lets the column headings scroll away when something else stays at the top.
  */
 export function SortableTreeRoot({
   groups,

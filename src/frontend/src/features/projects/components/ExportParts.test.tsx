@@ -1,15 +1,16 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, expect, it } from 'vitest';
-import { changeTick, choosePreset, firstChoice } from '../export/exportChoice';
-import type { ExportPartId } from '../export/exportParts';
+import { describe, expect, it, vi } from 'vitest';
+import { changeTick, choosePreset, firstChoice, type ExportChoice } from '../export/exportChoice';
+import { exportGroups, exportGroupsWithVariants, type ExportPartId } from '../export/exportParts';
 import { ExportParts } from './ExportParts';
 
 function Parts({ emptyParts = new Set() }: { emptyParts?: ReadonlySet<ExportPartId> }) {
   const [choice, setChoice] = useState(firstChoice);
   return (
     <ExportParts
+      groups={exportGroups}
       choice={choice}
       emptyParts={emptyParts}
       onPresetChange={(preset) => setChoice(choosePreset(choice, preset))}
@@ -22,6 +23,24 @@ const checkbox = (name: string) => screen.getByRole('checkbox', { name });
 const ticked = () => screen.getAllByRole('checkbox', { checked: true }).map((box) => box.closest('label')?.textContent?.replace('Internal', ''));
 
 describe('ExportParts', () => {
+  it('offers other parts when it is told to, and ticks a detail only with its part', async () => {
+    const choice: ExportChoice = { preset: 'custom', ticks: new Set(['final-numbers']) };
+    const { rerender } = render(<ExportParts groups={exportGroupsWithVariants} choice={choice} emptyParts={new Set()} onPresetChange={vi.fn()} onTickChange={vi.fn()} />);
+    expect(checkbox('Modules not included')).toHaveAttribute('aria-disabled', 'true');
+
+    rerender(
+      <ExportParts
+        groups={exportGroupsWithVariants}
+        choice={changeTick(choice, 'boundaries', true)}
+        emptyParts={new Set(['left-out-modules'])}
+        onPresetChange={vi.fn()}
+        onTickChange={vi.fn()}
+      />,
+    );
+    expect(checkbox('Modules not included')).not.toHaveAttribute('aria-disabled');
+    expect(checkbox('Modules not included')).toHaveAccessibleDescription(/^Detail of Boundaries\..*Nothing here yet\.$/);
+  });
+
   it('has the parts in named groups and starts with those of a client', () => {
     render(<Parts />);
 

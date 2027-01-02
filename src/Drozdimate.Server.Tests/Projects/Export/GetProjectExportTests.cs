@@ -4,10 +4,12 @@ using Drozdimate.Business.Api.Projects.Boundaries;
 using Drozdimate.Business.Api.Projects.Documents;
 using Drozdimate.Business.Api.Projects.Export;
 using Drozdimate.Business.Api.Projects.Risks;
+using Drozdimate.Business.Api.Projects.Variants;
 using Drozdimate.Domain.Projects;
 using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Risks;
+using Drozdimate.Domain.Projects.Variants;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Server.Tests.Projects.WorkItems;
 using MartinDrozdik.DDD.Testing;
@@ -244,6 +246,121 @@ public sealed class GetProjectExportTests(ITestOutputHelper testOutputHelper) : 
         Assert.Equal(["Plan", "Sketch", "Ask", "Plant"], model.WorkItems.Select(e => e.Name));
     }
 
+    [Theory]
+    [InlineData("Basic user", 3, 32.0, 27, 37, 38.4, 33, 44, 5.3, "Profile picture,Single sign-on")]
+    [InlineData("Full user management", 5, 56.0, 49, 63, 67.2, 59, 76, 10.2, "Single sign-on")]
+    [InlineData(null, 6, 78.0, 67, 89, 93.6, 81, 106, 11.1, "")]
+    public async Task The_numbers_are_those_of_the_variant(
+        string? variant,
+        int leafCount,
+        double expected,
+        double low,
+        double high,
+        double withWarranty,
+        double lowWithWarranty,
+        double highWithWarranty,
+        double reserve,
+        string leftOut)
+    {
+        // Arrange
+        var (app, project) = await StoreAsync(FillUserAccounts);
+        await using var disposing = app;
+
+        // Act
+        var model = await ReadAsync(app, project, QueryOf(project, variant));
+
+        // Assert: FR-033 of feature 018
+        Assert.Equal((leafCount, leafCount), (model.LeafCount, model.EstimatedLeafCount));
+        Assert.NotNull(model.Estimate);
+        Assert.Equal((expected, low, high), Shown(model.Estimate.FinalWithoutWarranty));
+        Assert.Equal((withWarranty, lowWithWarranty, highWithWarranty), Shown(model.Estimate.FinalWithWarranty));
+        Assert.Equal(reserve, Math.Round(model.RiskTotals.Reserve ?? 0, 1));
+        Assert.Equal(variant, model.Variant?.Name);
+        Assert.Equal(leftOut, string.Join(',', model.LeftOutModules.Select(e => e.Name)));
+    }
+
+    [Fact]
+    public async Task A_variant_has_only_its_entries_and_no_link_to_one_outside()
+    {
+        // Arrange: the branch "Design" has no module, but its only item has one. A risk that is linked to the branch keeps counting without it
+        var (app, project) = await StoreAsync((project, me) =>
+        {
+            FillUserAccounts(project, me);
+            AddItem(project, "Build", "Design");
+            AddItem(project, "Build", "Photo frames", "Design");
+            ProjectTestData.Assign(project, "Profile picture", "Photo frames");
+            ProjectTestData.AddRisks(project, new TestRisk("Linked to a branch", WorkItem: "Design"));
+        });
+        await using var disposing = app;
+
+        // Act
+        var model = await ReadAsync(app, project, QueryOf(project, "Basic user"));
+
+        // Assert
+        Assert.Equal(["User accounts", "Database tables", "Login page", "Logout"], model.WorkItems.Select(e => e.Name));
+        Assert.Equal(["R1", "R3", "Linked outside", "Linked to a branch"], model.Risks.Select(e => e.Text));
+        Assert.Equal((model.WorkItems[2].Id, null), (model.Risks[1].WorkItemId, model.Risks[1].BoundaryId));
+        Assert.Equal((null, null), (model.Risks[2].BoundaryId, model.Risks[3].WorkItemId));
+        Assert.Equal(["No app"], model.Boundaries.Select(e => e.Text));
+        Assert.Equal([("Profile picture", "Uploading a photo."), ("Single sign-on", string.Empty)], model.LeftOutModules.Select(e => (e.Name, e.Description)));
+    }
+
+    [Fact]
+    public async Task Nothing_of_a_left_out_module_is_in_the_answer_but_the_module()
+    {
+        // Arrange
+        var (app, project) = await StoreAsync(FillUserAccounts);
+        await using var disposing = app;
+
+        // Act
+        var response = await GetAsync(app, project, QueryOf(project, "Basic user"));
+
+        // Assert: neither a name nor an id
+        var json = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        Assert.Contains("Login page", json, StringComparison.Ordinal);
+        string[] outside = ["Upload and crop", "Image storage", "R2", "No video"];
+        Assert.All(outside, e => Assert.DoesNotContain(e, json, StringComparison.Ordinal));
+        Assert.All(
+            [ItemOf(project, "Profile picture").Id, ItemOf(project, "Single sign-on").Id, BoundaryOf(project, "No video").Id],
+            e => Assert.DoesNotContain(e.ToString(), json, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task All_work_has_every_entry_with_its_links_in_a_project_with_variants()
+    {
+        // Arrange
+        var (app, project) = await StoreAsync(FillUserAccounts);
+        await using var disposing = app;
+
+        // Act
+        var model = await ReadAsync(app, project);
+
+        // Assert
+        Assert.Null(model.Variant);
+        Assert.Empty(model.LeftOutModules);
+        Assert.Equal((8, 4, 2), (model.WorkItems.Count, model.Risks.Count, model.Boundaries.Count));
+        Assert.Equal((ItemOf(project, "Login page").Id, BoundaryOf(project, "No video").Id), (model.Risks[2].WorkItemId, model.Risks[3].BoundaryId));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_unknown_variant_gets_400(bool isOfAnotherProject)
+    {
+        // Arrange
+        var (app, project) = await StoreAsync(FillUserAccounts);
+        await using var disposing = app;
+        var (otherApp, other) = await StoreAsync(FillUserAccounts);
+        await using var disposingOther = otherApp;
+        var id = isOfAnotherProject ? VariantOf(other, "Basic user").Id : Guid.NewGuid();
+
+        // Act
+        var response = await GetAsync(app, project, $"?variantId={id}");
+
+        // Assert
+        await WorkItemScenario.AssertProblemAsync(response, HttpStatusCode.BadRequest, ProjectVariantErrorCodes.ExportVariantNotFound);
+    }
+
     [Fact]
     public async Task Names_of_enumerations_are_in_kebab_case()
     {
@@ -300,6 +417,61 @@ public sealed class GetProjectExportTests(ITestOutputHelper testOutputHelper) : 
             new TestRisk("Frost", "In May too.", RiskRating.Create(RiskLikelihood.Possible, RiskImpact.Major), 50, RiskResponse.Reduce, "Cover the beds.", "Plant", "No winter"),
             new TestRisk("Someone may leave"));
     }
+
+    /// <summary>
+    /// Fills a project with the content of FR-033 of feature 018, two boundaries, and a risk without a rating that has no module but is linked to a boundary of "Profile picture".
+    /// </summary>
+    private static void FillUserAccounts(Project project, Guid me)
+    {
+        project.SetUpAreas([Area("Build", 100)]);
+        AddItem(project, "Build", "User accounts");
+        foreach (var name in new[] { "Database tables", "Login page", "Logout", "Profile picture", "Single sign-on" })
+        {
+            AddItem(project, "Build", name, "User accounts");
+        }
+
+        // The estimate of a branch comes from the time before it had children
+        ProjectTestData.EstimateItem(project, "Profile picture", 20, 30, 40);
+        AddItem(project, "Build", "Upload and crop", "Profile picture");
+        AddItem(project, "Build", "Image storage", "Profile picture");
+        ProjectTestData.EstimateItem(project, "Database tables", 8, 12, 16);
+        ProjectTestData.EstimateItem(project, "Login page", 10, 16, 28);
+        ProjectTestData.EstimateItem(project, "Logout", 2, 3, 4);
+        ProjectTestData.EstimateItem(project, "Upload and crop", 10, 14, 24);
+        ProjectTestData.EstimateItem(project, "Image storage", 6, 8, 16);
+        ProjectTestData.EstimateItem(project, "Single sign-on", 12, 20, 40);
+
+        ProjectTestData.AddBoundaries(project, me, new TestBoundary(BoundaryType.Exclusion, "No app"), new TestBoundary(BoundaryType.Exclusion, "No video"));
+        ProjectTestData.AddRisks(
+            project,
+            new TestRisk("R1", Rating: RiskRating.Create(RiskLikelihood.Possible, RiskImpact.Major)),
+            new TestRisk("R2", Rating: RiskRating.Create(RiskLikelihood.Unlikely, RiskImpact.Moderate), ImpactMh: 20),
+            new TestRisk("R3", Rating: RiskRating.Create(RiskLikelihood.Possible, RiskImpact.Minor), ImpactMh: 10, WorkItem: "Login page"),
+            new TestRisk("Linked outside", Boundary: "No video"));
+
+        ProjectTestData.AddModules(project, "Sign-in", "Profile picture", "Single sign-on");
+        var picture = ProjectTestData.ModuleOf(project, "Profile picture");
+        project.DescribeModule(picture.Id, ModuleDescription.CreateOrThrow("Uploading a photo."), picture.ConcurrencyToken);
+        ProjectTestData.Assign(project, "Sign-in", "Login page", "Logout");
+        ProjectTestData.Assign(project, "Profile picture", "Profile picture", "R2", "No video");
+        ProjectTestData.Assign(project, "Single sign-on", "Single sign-on");
+        ProjectTestData.AddVariant(project, "Basic user", "Sign-in");
+        ProjectTestData.AddVariant(project, "Full user management", "Sign-in", "Profile picture");
+    }
+
+    private static ProjectVariant VariantOf(Project project, string name)
+        => project.VariantPlan?.Variants.Single(e => e.Name.Value == name) ?? throw new InvalidOperationException("Not loaded.");
+
+    private static ProjectBoundary BoundaryOf(Project project, string text)
+        => project.BoundaryList?.Boundaries.Single(e => e.Text.Value == text) ?? throw new InvalidOperationException("Not loaded.");
+
+    private static string QueryOf(Project project, string? variant) => variant is not null ? $"?variantId={VariantOf(project, variant).Id}" : string.Empty;
+
+    /// <summary>
+    /// Rounds a final number as the pages do: the expected effort to one decimal place, the range to whole hours.
+    /// </summary>
+    private static (double Expected, double Low, double High) Shown(FinalNumberModel number)
+        => (Math.Round(number.Expected, 1), Math.Round(number.Low), Math.Round(number.High));
 
     private static ProjectAreaDefinition Area(string name, int share)
         => new(ProjectAreaName.CreateOrThrow(name), ProjectAreaDescription.Empty, WorkloadShare.CreateOrThrow(share));

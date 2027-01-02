@@ -16,6 +16,7 @@ export type NoteRiskResponseBody = components['schemas']['NoteProjectRiskRespons
 export type LinkRiskToWorkItemBody = components['schemas']['LinkProjectRiskToWorkItemRequest'];
 export type LinkRiskToBoundaryBody = components['schemas']['LinkProjectRiskToBoundaryRequest'];
 export type MoveRiskBody = components['schemas']['MoveProjectRiskRequest'];
+export type AssignRiskBody = components['schemas']['AssignModuleRequest'];
 export type RestoreRiskBody = components['schemas']['RestoreProjectRiskRequest'];
 
 /** What an undo of a delete answered with */
@@ -24,6 +25,8 @@ export interface RestoredRisk {
   /** The linked entry no longer exists, so the risk came back without it */
   workItemRemoved: boolean;
   boundaryRemoved: boolean;
+  /** Its own module no longer exists */
+  moduleRemoved: boolean;
 }
 
 const pathOf = (projectId: string, key: string, riskId: string) => ({ path: { projectId, riskId }, header: idempotencyHeader(key) });
@@ -79,6 +82,11 @@ export async function sendMoveRisk(projectId: string, key: string, riskId: strin
   bodyOf(await api.PUT('/api/projects/{projectId}/risks/{riskId}/place', { params: pathOf(projectId, key, riskId), body }));
 }
 
+/** `PUT …/risks/{riskId}/module`: the own module, or none */
+export async function sendAssignRisk(projectId: string, key: string, riskId: string, body: AssignRiskBody): Promise<Risk> {
+  return toRisk(bodyOf(await api.PUT('/api/projects/{projectId}/risks/{riskId}/module', { params: pathOf(projectId, key, riskId), body })));
+}
+
 /** `POST …/risks/{riskId}/duplicate`: answers with the copy, which follows the original */
 export async function sendDuplicateRisk(projectId: string, key: string, riskId: string): Promise<Risk> {
   return toRisk(bodyOf(await api.POST('/api/projects/{projectId}/risks/{riskId}/duplicate', { params: pathOf(projectId, key, riskId) })));
@@ -92,6 +100,6 @@ export async function sendDeleteRisk(projectId: string, key: string, riskId: str
 /** `POST …/risks/restore`: undoes a delete. The risk comes back with a new id */
 export async function sendRestoreRisk(projectId: string, key: string, body: RestoreRiskBody): Promise<RestoredRisk> {
   const result = await api.POST('/api/projects/{projectId}/risks/restore', { params: { path: { projectId }, header: idempotencyHeader(key) }, body });
-  const { risk, workItemRemoved, boundaryRemoved } = bodyOf(result);
-  return { risk: toRisk(risk), workItemRemoved, boundaryRemoved };
+  const { risk, ...removed } = bodyOf(result);
+  return { risk: toRisk(risk), ...removed };
 }

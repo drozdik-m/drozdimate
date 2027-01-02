@@ -61,6 +61,7 @@ describe('breadcrumbs of each page', () => {
     [`${base}/areas`, [home, garden], 'Areas'],
     [`${base}/work-items`, [home, garden], 'Work items'],
     [`${base}/risks`, [home, garden], 'Risks'],
+    [`${base}/variants`, [home, garden], 'Variants'],
     [`${base}/summary`, [home, garden], 'Summary'],
     [`${base}/export`, [home, garden], 'Export'],
     [`${base}/export/report?parts=boundaries`, [home, garden, ['Export', `${base}/export`]], 'Report'],
@@ -148,7 +149,7 @@ describe('loading', () => {
     );
     renderWithRouter(routeTree, { initialPath: `${base}/documents` });
 
-    expect(await screen.findByText('Loading the project…', undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText('Loading the project…')).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Breadcrumbs' })).not.toBeInTheDocument();
 
     answer?.();
@@ -174,7 +175,7 @@ describe('loading', () => {
     expect(texts(await breadcrumbs())).toEqual(['Projects', 'Garden', 'Settings']);
 
     // Then the section's own progress takes its place
-    expect(await screen.findByText('Loading the areas…', undefined, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText('Loading the areas…')).toBeInTheDocument();
     expect(texts(await breadcrumbs())).toEqual(['Projects', 'Garden', 'Areas']);
     answer?.();
   });
@@ -187,17 +188,19 @@ describe('a section that fails to load', () => {
     ['areas', areasUrl, 'Areas', areasModel],
     ['work-items', '*/api/projects/:id/work-items', 'Work items', { items: [] }],
     ['risks', '*/api/projects/:id/risks', 'Risks', { items: [] }],
+    ['variants', '*/api/projects/:id/modules', 'Variants', { items: [] }],
   ])('keeps the project usable around %s and can try again', async (section, url, name, model) => {
     application();
     let failing = true;
     server.use(http.get(url, () => (failing ? problem(500, { traceId: 'abc123' }) : HttpResponse.json(model))));
-    renderWithRouter(routeTree, { initialPath: `${base}/${section}` });
+    const { settled } = renderWithRouter(routeTree, { initialPath: `${base}/${section}` });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This section could not be loaded. Reference: abc123');
     expect(screen.getByRole('heading', { level: 1, name: 'Garden' })).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Project sections' })).toBeInTheDocument();
     expect(texts(await breadcrumbs())).toEqual(['Projects', 'Garden', name]);
 
+    await settled();
     failing = false;
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());

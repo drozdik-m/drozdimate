@@ -13,6 +13,7 @@ using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.Risks;
 using Drozdimate.Domain.Projects.Summary;
+using Drozdimate.Domain.Projects.Variants;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure;
 using Drozdimate.Server.Authentication;
@@ -440,6 +441,7 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
             .Include(e => e.BoundaryList)
             .Include(e => e.RiskList)
             .Include(e => e.Documents)
+            .Include(e => e.VariantPlan)
             .SingleAsync(e => e.Id == id, TestContext.Current.CancellationToken);
 
         // Act
@@ -507,8 +509,152 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
                 new SummaryTodo(SummaryTodoKind.CheckWorkItems, 9),
                 new SummaryTodo(SummaryTodoKind.ConfirmAssumptions, 5),
                 new SummaryTodo(SummaryTodoKind.CheckOutdatedSources, 1),
+                new SummaryTodo(SummaryTodoKind.DescribeModules, 1),
             ],
             summary.Todos);
+    }
+
+    [Fact]
+    public async Task The_modules_and_variants_cover_every_situation()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+
+        // Act
+        var project = await SeedAsync(app);
+
+        // Assert, numbered as in FR-035 of feature 018
+        var plan = PlanOf(project);
+        var breakdown = BreakdownOf(project);
+        var modules = plan.Modules;
+        Assert.Equal(
+            [
+                ("Online payments", ModuleColor.Violet),
+                ("Back office for customer care", ModuleColor.Indigo),
+                ("Meter photos", ModuleColor.Blue),
+                ("Bulk readings for property managers", ModuleColor.Cyan),
+                ("Outage map and notices", ModuleColor.Teal),
+                ("Shared access for household members", ModuleColor.Olive),
+                ("Moving house", ModuleColor.Orange),
+                ("Smart water meters that send their readings by radio network", ModuleColor.Brown),
+            ],
+            modules.Select(e => (e.Name.Value, e.Color)));
+        Assert.Equal(
+            ["Basic portal: 3", "Portal with payments: 1, 2, 3, 6", "Complete portal: 1, 2, 3, 4, 5, 6, 7, 8"],
+            plan.Variants.Select(variant => $"{variant.Name.Value}: {string.Join(", ", modules.Where(e => variant.ModuleIds.Contains(e.Id)).Select(e => e.Position))}"));
+
+        var areasOfModules = breakdown.Items.Where(e => e.ModuleId is not null).ToLookup(e => e.ModuleId, e => e.AreaId);
+        var hasEntry = modules.ToDictionary(e => e.Id, e => project.CountEntries(e.Id) != new ModuleEntryCounts(0, 0, 0));
+        Assert.Multiple(
+            () => AssertVariants(1, modules.Count() >= 4 && plan.Variants.Count() == 3 && plan.Variants.Any(e => modules.All(module => e.ModuleIds.Contains(module.Id)))),
+            () => AssertVariants(2, modules.Any(e => areasOfModules[e.Id].Distinct().Count() >= 3)),
+            () => AssertVariants(2, modules.Any(e => e.Description.Value.Length == 0) && modules.Any(e => !hasEntry[e.Id])),
+            () => AssertVariants(3, breakdown.Items.Any(e => e.ModuleId is not null && breakdown.IsBranch(e.Id))),
+            () => AssertVariants(3, breakdown.Items.Where(e => e.ModuleId is not null).GroupBy(e => e.ParentWorkItemId).Any(e => e.Key is not null && e.DistinctBy(item => item.ModuleId).Count() > 1)),
+            () => AssertVariants(4, RisksOf(project).Exists(e => e.ModuleId is not null) && RisksOf(project).Exists(e => breakdown.Items.Any(item => item.Id == e.WorkItemId && item.ModuleId is not null))),
+            () => AssertVariants(4, BoundariesOf(project).Where(e => e.ModuleId is not null).DistinctBy(e => e.Type).Count() == BoundaryType.InOrder.Count),
+            () => AssertVariants(5, modules.Any(e => e.Name.Value.Length == 60) && modules.Any(e => e.Description.Value.Contains("Dvořáková", StringComparison.Ordinal))));
+    }
+
+    [Fact]
+    public async Task The_modules_have_the_entries_of_the_specification()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+
+        // Act
+        var project = await SeedAsync(app);
+
+        // Assert: specs/018-modules-variants/seed-modules.md, "Assigned entries"
+        var modules = PlanOf(project).Modules.ToDictionary(e => e.Id, e => e.Position);
+        var breakdown = BreakdownOf(project);
+        var items = breakdown.Items.ToDictionary(e => e.Id);
+        var boundaries = BoundariesOf(project);
+        Assert.Equal(
+            [
+                "1: Backend development > Contracts > Change of payment method",
+                "1: Frontend development > Pages > Payment result",
+                "1: Integrations > Payment gateway",
+                "2: Architecture > SSO",
+                "2: Frontend development > Back office for customer care",
+                "3: Architecture > Decision: how to store meter photos",
+                "3: Backend development > Meter readings > Accept a reading > Store the meter photo",
+                "4: Backend development > Meter readings > Bulk import for property managers",
+                "4: UX and UI design > User research > Interviews with 3 property managers",
+                "5: Backend development > Notifications > E-mail templates > Planned outage",
+                "5: Frontend development > Pages > Outage detail",
+                "5: Frontend development > Pages > Outage map",
+                "5: Integrations > Map server",
+                "6: Backend development > Accounts and sign-in > Shared access for household members",
+                "6: Frontend development > Pages > Household members",
+                "7: Backend development > Contracts > Moving house",
+                "7: Frontend development > Pages > Moving house",
+            ],
+            breakdown.Items.Where(e => e.ModuleId is not null).Select(e => $"{modules[e.ModuleId!.Value]}: {PathOf(e)}").Order(StringComparer.Ordinal));
+        Assert.Equal(["R3: 5", "R9: 3", "R10: 4"], RisksOf(project).Where(e => e.ModuleId is not null).Select(e => $"R{e.Position}: {modules[e.ModuleId!.Value]}"));
+        Assert.Equal(
+            ["constraint 5: 2", "assumption 3: 1", "assumption 4: 5", "exclusion 1: 4"],
+            boundaries.Where(e => e.ModuleId is not null).Select(e => $"{e.Type} {e.Position}: {modules[e.ModuleId!.Value]}"));
+
+        // Work items, risks and boundaries with the module, their own or a followed one
+        Assert.Equal(
+            ["5, 1, 1", "5, 0, 1", "2, 1, 0", "2, 1, 1", "4, 1, 1", "3, 0, 0", "2, 0, 0", "0, 0, 0"],
+            PlanOf(project).Modules.Select(e => project.CountEntries(e.Id)).Select(e => $"{e.WorkItems}, {e.Risks}, {e.Boundaries}"));
+
+        string PathOf(ProjectWorkItem item)
+            => $"{(item.ParentWorkItemId is { } parent ? PathOf(items[parent]) : project.Areas.Single(e => e.Id == item.AreaId).Name.Value)} > {item.Name.Value}";
+    }
+
+    [Theory]
+    [InlineData("Basic portal", "79, 8", "2141.7: 1847 to 2437", "2570.1: 2216 to 2924", "280.6", "8, 2", "4, 3, 3", 11, "R4, R6, R5", "1, 2, 4, 5, 6, 7, 8")]
+    [InlineData("Portal with payments", "92, 10", "2390.4: 2060 to 2721", "2868.5: 2472 to 3265", "361.1", "9, 2", "5, 4, 3", 11, "R4, R6, R2, R5", "4, 5, 7, 8")]
+    [InlineData("Complete portal", "100, 14", "2529.0: 2179 to 2879", "3034.9: 2614 to 3455", "404.6", "11, 2", "5, 5, 4", 9, "R4, R6, R2, R5", "")]
+    [InlineData(null, "100, 14", "2529.0: 2179 to 2879", "3034.9: 2614 to 3455", "404.6", "11, 2", "5, 5, 4", 9, "R4, R6, R2, R5", "")]
+    public async Task Each_variant_has_the_numbers_of_the_specification(
+        string? name,
+        string leaves,
+        string withoutWarranty,
+        string withWarranty,
+        string reserve,
+        string risks,
+        string boundaries,
+        int workItemsThatStandOut,
+        string risksThatStandOut,
+        string leftOut)
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = AdminAppFor(me);
+        var project = await SeedAsync(app);
+        var modules = PlanOf(project).Modules;
+        var variantId = name is null ? (Guid?)null : PlanOf(project).Variants.Single(e => e.Name.Value == name).Id;
+
+        // Act
+        var summary = project.CalculateSummary(variantId);
+        var export = await ProjectTestData.ClientOf(app).GetFromJsonAsync<ProjectExportModel>(
+            $"/api/projects/{project.Id}/export{(variantId is null ? string.Empty : $"?variantId={variantId}")}",
+            TestContext.Current.CancellationToken);
+
+        // Assert: specs/018-modules-variants/seed-modules.md, "Expected numbers"
+        Assert.NotNull(export);
+        Assert.Equal((leaves, leaves), (
+            $"{summary.Total.LeafCount}, {summary.Total.LeafCount - summary.Total.EstimatedLeafCount}",
+            $"{export.LeafCount}, {export.LeafCount - export.EstimatedLeafCount}"));
+        Assert.Equal([withoutWarranty, withWarranty], new[] { summary.FinalWithoutWarranty, summary.FinalWithWarranty }.Select(Describe));
+        Assert.Equal(
+            [withoutWarranty, withWarranty],
+            new[] { export.Estimate?.FinalWithoutWarranty, export.Estimate?.FinalWithWarranty }.Select(e => e is not null ? Describe(new FinalNumber(e.Expected, e.Low, e.High)) : "none"));
+        Assert.Equal((reserve, reserve), (Shown(summary.Risks.Reserve.Effort), Shown(export.RiskTotals.Reserve)));
+        Assert.Equal((risks, risks), ($"{summary.Risks.Reserve.RiskCount}, {summary.Risks.Reserve.NotRatedCount}", $"{export.Risks.Count}, {export.RiskTotals.NotRatedCount}"));
+        Assert.Equal(boundaries, string.Join(", ", export.Boundaries.GroupBy(e => e.Type).Select(e => e.Count())));
+        Assert.Equal("Testing", Assert.Single(summary.Areas, e => e.Status == ShareStatus.FarOff).Area.Name.Value);
+        Assert.Equal((workItemsThatStandOut, workItemsThatStandOut), (summary.WorkItemsThatStandOut.Count, export.WidestEstimates.Count));
+        Assert.Equal(risksThatStandOut, string.Join(", ", summary.RisksThatStandOut.Select(e => $"R{e.Risk.Position}")));
+        Assert.Equal(name, export.Variant?.Name);
+        Assert.Equal(leftOut, string.Join(", ", export.LeftOutModules.Select(e => modules.Single(module => module.Name.Value == e.Name).Position)));
+        Assert.Contains(new SummaryTodo(SummaryTodoKind.DescribeModules, 1), summary.Todos);
     }
 
     [Fact]
@@ -560,6 +706,7 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
             .. BreakdownOf(project).Items.Select(e => e.Description.Value),
             .. BoundariesOf(project).Select(e => e.Description.Value),
             .. RisksOf(project).SelectMany(e => new[] { e.Description.Value, e.ResponseNote.Value }),
+            .. PlanOf(project).Modules.Select(e => e.Description.Value),
         ];
         Assert.All(texts, text => Assert.DoesNotContain('\r', text));
     }
@@ -594,6 +741,10 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
         Assert.Equal(BoundariesOf(first).Select(e => e.Text.Value), BoundariesOf(second).Select(e => e.Text.Value));
         Assert.Equal(RisksOf(first).Select(e => (e.Id, e.ConcurrencyToken)), RisksOf(firstNow).Select(e => (e.Id, e.ConcurrencyToken)));
         Assert.Equal(RisksOf(first).Select(e => e.Text.Value), RisksOf(second).Select(e => e.Text.Value));
+        Assert.Equal(PlanOf(first).Modules.Select(e => (e.Id, e.ConcurrencyToken)), PlanOf(firstNow).Modules.Select(e => (e.Id, e.ConcurrencyToken)));
+        Assert.Equal(PlanOf(first).Modules.Select(e => e.Name.Value), PlanOf(second).Modules.Select(e => e.Name.Value));
+        Assert.Equal(PlanOf(first).Variants.Select(e => (e.Id, e.ConcurrencyToken)), PlanOf(firstNow).Variants.Select(e => (e.Id, e.ConcurrencyToken)));
+        Assert.Equal(PlanOf(first).Variants.Select(e => e.Name.Value), PlanOf(second).Variants.Select(e => e.Name.Value));
     }
 
     [Fact]
@@ -680,6 +831,9 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
     private static void AssertRisk(int number, bool isCovered)
         => Assert.True(isCovered, $"No risk shows situation {number} of FR-024.");
 
+    private static void AssertVariants(int number, bool isCovered)
+        => Assert.True(isCovered, $"No module or variant shows situation {number} of FR-035.");
+
     private static void AssertEstimated(string situation, bool isCovered)
         => Assert.True(isCovered, $"The estimates should cover {situation}.");
 
@@ -746,6 +900,12 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
         return [.. project.RiskList.Risks];
     }
 
+    private static VariantPlan PlanOf(Project project)
+    {
+        Assert.NotNull(project.VariantPlan);
+        return project.VariantPlan;
+    }
+
     private static string ContentOf(ProjectDocument document)
     {
         Assert.NotNull(document.Content);
@@ -774,6 +934,7 @@ public sealed class SeedTestProjectTests(ITestOutputHelper testOutputHelper) : I
             .Include(e => e.WorkBreakdown)
             .Include(e => e.BoundaryList)
             .Include(e => e.RiskList)
+            .Include(e => e.VariantPlan)
             .Include(e => e.Documents!)
             .ThenInclude(e => e.Content)
             .SingleAsync(e => e.Id == id, TestContext.Current.CancellationToken);

@@ -34,6 +34,11 @@ public class DeletedProjectBoundaryModel
     public required Guid? SourceDocumentId { get; init; }
 
     /// <summary>
+    /// Gets the own module, or <see langword="null"/> when there is none.
+    /// </summary>
+    public required Guid? ModuleId { get; init; }
+
+    /// <summary>
     /// Gets the risks that lost their link to the boundary.
     /// </summary>
     public required IReadOnlyList<Guid> LinkedRiskIds { get; init; } = [];

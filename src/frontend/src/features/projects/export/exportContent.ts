@@ -35,7 +35,7 @@ interface PartContent {
  * It calculates nothing but the conversion to MD. A detail without its part is left out.
  */
 export function buildExport(answer: ProjectExport, parts: ReadonlySet<ExportPartId>, unit: EffortUnit, note: string): ExportContent {
-  const empty = emptyParts(factsOfExport(answer));
+  const empty = emptyParts(factsOfExport(answer), parts);
   const isShown = (id: ExportPartId) => parts.has(id) && !empty.has(id);
   const source: Source = { answer, unit, has: isShown };
   const shown = exportParts.filter(({ id, detailOf }) => detailOf === undefined && isShown(id));
@@ -46,6 +46,7 @@ export function buildExport(answer: ProjectExport, parts: ReadonlySet<ExportPart
 
   return {
     projectName: answer.name,
+    variantName: answer.variant?.name,
     exportedAt: answer.exportedAt,
     unit,
     note: note.trim(),
@@ -452,13 +453,20 @@ function riskList({ answer, unit }: Source): PartContent {
 function boundaries({ answer, has }: Source): PartContent {
   const hasDetails = has('boundary-details');
   const documentsById = new Map(answer.documents.map((document) => [document.id, document]));
+  // What a variant leaves out is not done either (018 FR-029). A project has each name once
+  const leftOut = (has('left-out-modules') ? answer.leftOutModules : []).map(({ name, description }): Entry => ({
+    key: `module-${name}`,
+    title: name,
+    facts: [],
+    quote: description || undefined,
+  }));
 
   return {
     blocks: [],
     sections: boundaryOrder.flatMap((type) => {
       const { heading, explanation } = boundaryTextsOf(type);
       const inGroup = answer.boundaries.filter((boundary) => boundary.type === type);
-      const entries = inGroup.map(({ id, text: title, description, sourceDocumentId }): Entry => {
+      const ownEntries = inGroup.map(({ id, text: title, description, sourceDocumentId }): Entry => {
         const source = documentsById.get(sourceDocumentId ?? '');
         return {
           key: id,
@@ -468,6 +476,7 @@ function boundaries({ answer, has }: Source): PartContent {
           quote: hasDetails && description ? description : undefined,
         };
       });
+      const entries = type === 'exclusion' ? [...ownEntries, ...leftOut] : ownEntries;
       return entries.length === 0
         ? []
         : [

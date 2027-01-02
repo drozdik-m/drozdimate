@@ -17,12 +17,12 @@ export function useQueueNotices(): (notice: QueueNotice) => void {
   const toast = useToast();
   const toastIds = useRef(new Map<string, string>());
 
-  const show = ({ tone, undo, key, ...message }: QueueNotice) => {
+  const show = ({ tone, undo, retry, key, ...message }: QueueNotice) => {
     const earlier = key && toastIds.current.get(key);
     if (earlier) {
       toast.close(earlier);
     }
-    const id = toast[tone]({ ...message, ...(undo && { action: { label: 'Undo', onClick: undo }, timeout: undoTimeout }) });
+    const id = toast[tone]({ ...message, ...(undo && { action: { label: 'Undo', onClick: undo }, timeout: undoTimeout }), ...(retry && { action: { label: 'Try again', onClick: retry } }) });
     if (key) {
       toastIds.current.set(key, id);
     }

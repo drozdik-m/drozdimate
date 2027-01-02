@@ -2,6 +2,7 @@ using Drozdimate.Domain.Projects;
 using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.Risks;
+using Drozdimate.Domain.Projects.Variants;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Infrastructure.Conversions.Projects;
 using Microsoft.EntityFrameworkCore;
@@ -38,6 +39,11 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
     /// The shadow foreign key of a list of risks to its project; the domain does not hold it.
     /// </summary>
     public const string RiskListProjectIdPropertyName = "ProjectId";
+
+    /// <summary>
+    /// The shadow foreign key of the modules and variants to their project; the domain does not hold it.
+    /// </summary>
+    public const string VariantPlanProjectIdPropertyName = "ProjectId";
 
     /// <summary>
     /// The shadow foreign key of a document to its project; the domain does not hold it.
@@ -128,6 +134,13 @@ public sealed class ProjectConfiguration : IEntityTypeConfiguration<Project>
         builder.HasOne(x => x.RiskList)
                .WithOne()
                .HasForeignKey<RiskList>(RiskListProjectIdPropertyName)
+               .IsRequired()
+               .OnDelete(DeleteBehavior.Cascade);
+
+        // Not included automatically: only requests that choose, change or restore a module, and the export, need it
+        builder.HasOne(x => x.VariantPlan)
+               .WithOne()
+               .HasForeignKey<VariantPlan>(VariantPlanProjectIdPropertyName)
                .IsRequired()
                .OnDelete(DeleteBehavior.Cascade);
 

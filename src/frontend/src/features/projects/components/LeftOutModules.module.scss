@@ -1,0 +1,78 @@
+// Starts where the rows of the lists above start, past their handles
+.Root {
+  min-inline-size: 0;
+  padding-inline-start: var(--control-height-sm);
+
+  @media (any-pointer: coarse) {
+    padding-inline-start: var(--touch-target);
+  }
+}
+
+.Bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  align-items: baseline;
+}
+
+.Heading {
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-snug);
+  overflow-wrap: anywhere;
+}
+
+.Count {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.Explanation {
+  max-inline-size: 60rem;
+  margin: var(--space-1) 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+// No white surface and no shadow: those belong to rows that can be edited
+.Rows {
+  padding: 0;
+  margin: 0;
+  font-size: var(--font-size-sm);
+  list-style: none;
+  border: var(--border-width) dashed var(--color-border-subtle);
+}
+
+.Row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  padding: var(--space-2) var(--space-3);
+
+  & + & {
+    border-block-start: var(--border-width) dashed var(--color-border-subtle);
+  }
+
+  // In the middle of the first line of the name
+  > :first-child {
+    margin-block-start: calc((1lh - var(--space-3)) / 2);
+  }
+}
+
+.Text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.Name {
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+}
+
+.Description {
+  max-inline-size: 60rem;
+  margin: 0;
+  color: var(--color-text-muted);
+  white-space: pre-wrap;
+}

@@ -54,7 +54,7 @@ public static class ProjectAreaErrorCodes
     public const string AreaChanged = "ProjectAreaChanged";
 
     /// <summary>
-    /// Someone changed the area list since the caller loaded the version it sent, or another area change won a race. Answered with 409 Conflict.
+    /// Someone changed the area list since the caller loaded the version it sent. Answered with 409 Conflict.
     /// </summary>
     public const string AreasChanged = "ProjectAreasChanged";
 

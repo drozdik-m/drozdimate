@@ -8,6 +8,7 @@ const paths = {
   workItems: { path: 'work-items', text: projectSections.workItems.text },
   risks: { path: 'risks', text: projectSections.risks.text },
   boundaries: { path: 'boundaries', text: projectSections.boundaries.text },
+  variants: { path: 'variants', text: projectSections.variants.text },
 } as const;
 
 export interface SectionLinkProps {

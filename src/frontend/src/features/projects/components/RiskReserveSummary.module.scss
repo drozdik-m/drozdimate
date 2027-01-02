@@ -16,6 +16,11 @@
   font-weight: var(--font-weight-bold);
 }
 
+.Text {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
 .Details {
   display: flex;
   flex-wrap: wrap;

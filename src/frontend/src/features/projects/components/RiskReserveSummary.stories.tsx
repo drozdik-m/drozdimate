@@ -45,6 +45,11 @@ type Story = StoryObj<typeof meta>;
 
 export const AllRated: Story = {};
 
+export const OfVariant: Story = { args: { variantName: 'Basic portal' } };
+export const OfVariantWithoutReserve: Story = {
+  args: { variantName: 'Basic portal', reserve: { state: 'loaded', effort: null, riskCount: 1, notRatedCount: 1, withoutImpactCount: 0 } },
+};
+
 export const SomeNotRated: Story = {
   args: { reserve: { state: 'loaded', effort: 404.64, riskCount: 11, notRatedCount: 2, withoutImpactCount: 0 } },
 };

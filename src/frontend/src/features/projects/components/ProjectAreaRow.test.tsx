@@ -117,7 +117,7 @@ describe('ProjectAreaRow', () => {
     const onSave = vi.fn(async () => {
       throw new ApiError(400, {
         code: 'ProjectAreaNameTaken',
-        errors: { Name: ['Another area of this project is already called "Delivery".'], TargetWorkloadShare: ['An area share must be a whole number from 0 to 100.'] },
+        errors: { Name: ['Another area of this project is already called “Delivery”.'], TargetWorkloadShare: ['An area share must be a whole number from 0 to 100.'] },
       });
     });
     render(<Row onSave={onSave} />);
@@ -126,7 +126,7 @@ describe('ProjectAreaRow', () => {
     await user.click(screen.getByRole('button', { name: 'Save Design' }));
 
     await waitFor(() => expect(nameBox()).toHaveAttribute('aria-invalid', 'true'));
-    expect(nameBox()).toHaveAccessibleDescription('Another area of this project is already called "Delivery".');
+    expect(nameBox()).toHaveAccessibleDescription('Another area of this project is already called “Delivery”.');
     expect(shareBox()).toHaveAttribute('aria-invalid', 'true');
     expect(shareBox()).toHaveAccessibleDescription('An area share must be a whole number from 0 to 100.');
     expect(nameBox()).toHaveValue('Designx');

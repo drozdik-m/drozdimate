@@ -3,6 +3,7 @@ using Drozdimate.Domain.Projects;
 using Drozdimate.Domain.Tests.Projects.Boundaries;
 using Drozdimate.Domain.Tests.Projects.Documents;
 using Drozdimate.Domain.Tests.Projects.Risks;
+using Drozdimate.Domain.Tests.Projects.Variants;
 using static Drozdimate.Domain.Tests.Projects.Summary.SummarySamples;
 
 namespace Drozdimate.Domain.Tests.Projects.Summary;
@@ -17,6 +18,7 @@ public class SummaryLoadingTests
     [InlineData("risks")]
     [InlineData("boundaries")]
     [InlineData("documents")]
+    [InlineData("modules and variants")]
     public void A_project_without_one_of_its_parts_is_refused_by_name(string part)
     {
         // Arrange: EF leaves a part null when a query does not include it
@@ -26,12 +28,13 @@ public class SummaryLoadingTests
             "work breakdown" => RiskSamples.ForgetWorkItems,
             "risks" => RiskSamples.ForgetRisks,
             "boundaries" => BoundarySamples.ForgetBoundaries,
+            "modules and variants" => VariantSamples.ForgetPlan,
             _ => DocumentSamples.ForgetDocuments,
         };
         forget(project);
 
         // Act
-        var exception = Assert.Throws<InvalidOperationException>(project.CalculateSummary);
+        var exception = Assert.Throws<InvalidOperationException>(() => project.CalculateSummary());
 
         // Assert
         Assert.Contains($"without its {part}", exception.Message, StringComparison.Ordinal);

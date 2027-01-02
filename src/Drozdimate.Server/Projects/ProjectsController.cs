@@ -82,6 +82,7 @@ public class ProjectsController(IMediator mediator) : ApiControllerBase
     /// </summary>
     /// <param name="id">The project id.</param>
     /// <param name="documents">Whether the current documents come with their contents.</param>
+    /// <param name="variantId">The variant whose entries count. Without one, all work does.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>The stored content with the numbers of the summary.</returns>
     [HttpGet("{id:guid}/export")]
@@ -93,8 +94,8 @@ public class ProjectsController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
-    public Task<ProjectExportModel> GetExportAsync(Guid id, [FromQuery] bool documents, CancellationToken cancellationToken)
-        => mediator.SendQuery<GetProjectExportQuery, ProjectExportModel>(new GetProjectExportQuery(id, documents), cancellationToken);
+    public Task<ProjectExportModel> GetExportAsync(Guid id, [FromQuery] bool documents, [FromQuery] Guid? variantId, CancellationToken cancellationToken)
+        => mediator.SendQuery<GetProjectExportQuery, ProjectExportModel>(new GetProjectExportQuery(id, documents, variantId), cancellationToken);
 
     /// <summary>
     /// Deletes one of the signed-in person's projects, for every member.

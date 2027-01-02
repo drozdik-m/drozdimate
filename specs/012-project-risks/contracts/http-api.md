@@ -77,7 +77,7 @@ unknown names and the number of texts. The domain checks the rules.
 | `DELETE …/boundaries/{boundaryId}` | Answer gains `linkedRiskIds`. Clears these links |
 | `POST …/boundaries/restore` | Request gains `linkedRiskIds`, required. As for work items |
 | `DELETE …/areas/{areaId}` | Same contract. Clears the links to its items |
-| `DELETE /api/projects/{projectId}` | Deletes the risks. Declares the 409 `ProjectChanged`, which it can answer today without saying so |
+| `DELETE /api/projects/{projectId}` | Deletes the risks. Declares the 409 it can answer when others keep changing the project (`ProjectBusy`) |
 
 ## Refusals the client has to explain
 
@@ -110,7 +110,7 @@ One class per action in `Drozdimate.Server.Tests/Projects/Risks`. Each asserts t
 | Restore | Same content in its place | Neighbors gone; work item gone, boundary gone, both gone: flags | Limit; invalid value |
 | Work item delete and restore | Links cleared, then back; versions of the risks unchanged | Branch with links at several levels; risk deleted meanwhile; risk linked elsewhere meanwhile; no links | Links that name a foreign risk or item: ignored |
 | Boundary delete and restore | As for work items | As for work items | As for work items |
-| Area delete | Links cleared, risks stay | No links; a link is made at the same moment: 409, never a 500 | |
+| Area delete | Links cleared, risks stay | No links; a link is made at the same moment: cleared, never a 500 | |
 | Project delete | Risks gone, also linked ones | | |
 | Every change | Repeat with the same key: first answer, one effect | | Key missing; key with other content |
 | Access | | | All 14 actions in `ProjectEndpoints`; 401, 403; every change without `X-CSRF` |

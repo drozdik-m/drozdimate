@@ -52,4 +52,9 @@ public class DeletedProjectRiskModel
     /// Gets the linked boundary of the project, or <see langword="null"/>.
     /// </summary>
     public required Guid? BoundaryId { get; init; }
+
+    /// <summary>
+    /// Gets the own module, or <see langword="null"/> when there is none.
+    /// </summary>
+    public required Guid? ModuleId { get; init; }
 }

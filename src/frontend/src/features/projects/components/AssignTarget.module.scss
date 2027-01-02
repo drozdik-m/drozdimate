@@ -1,0 +1,19 @@
+@use 'mixins' as *;
+
+// Over everything in the row, which has `position: relative`. Only the button that folds a branch stands above it
+.Root {
+  @include focus-ring($offset: calc(-1 * var(--focus-width)));
+
+  position: absolute;
+  inset: 0;
+  inset-inline-start: var(--assign-target-start, var(--sortable-tree-start));
+  z-index: 1;
+  padding: 0;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

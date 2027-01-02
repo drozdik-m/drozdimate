@@ -10,15 +10,14 @@ export interface NewRiskRowProps extends NewTextRowHandlers {
 const limits = { maxCount: maxRisks, maxLength: riskTextMaxLength };
 
 /** The input for new risks at the end of the list. The placeholder shows how to say what a risk is */
-export function NewRiskRow(props: NewRiskRowProps) {
+export function NewRiskRow({ count, ...props }: NewRiskRowProps) {
   return (
     <NewTextRow
       {...props}
       label="New risk"
       placeholder="Because of …, … may happen, which means …"
-      plural="risks"
       schema={riskTextSchema}
-      limits={limits}
+      pasting={{ plural: 'risks', limits, count }}
     />
   );
 }

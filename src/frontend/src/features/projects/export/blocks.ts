@@ -148,6 +148,8 @@ export interface ExportSection {
 
 export interface ExportContent {
   projectName: string;
+  /** Missing for all work, and then nothing mentions variants */
+  variantName?: string;
   /** ISO 8601 */
   exportedAt: string;
   unit: EffortUnit;

@@ -31,7 +31,7 @@ const body = (element: HTMLElement) => within(element.ownerDocument.body);
 
 export const Open: Story = {
   play: async ({ canvasElement }) => {
-    await expect(await body(canvasElement).findByRole('alertdialog', { name: 'Delete the document "Requirements v1"?' })).toBeVisible();
+    await expect(await body(canvasElement).findByRole('alertdialog', { name: 'Delete the document “Requirements v1”?' })).toBeVisible();
     await expect(body(canvasElement).queryByText(/boundar/)).not.toBeInTheDocument();
   },
 };

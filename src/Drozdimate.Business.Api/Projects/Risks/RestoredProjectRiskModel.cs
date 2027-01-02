@@ -19,4 +19,9 @@ public class RestoredProjectRiskModel
     /// Gets a value indicating whether the risk returned without its boundary, because the boundary no longer exists.
     /// </summary>
     public required bool BoundaryRemoved { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether the risk returned without its own module, because the module no longer exists.
+    /// </summary>
+    public required bool ModuleRemoved { get; init; }
 }

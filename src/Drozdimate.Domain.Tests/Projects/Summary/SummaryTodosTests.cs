@@ -3,9 +3,11 @@ using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Risks;
 using Drozdimate.Domain.Projects.Summary;
+using Drozdimate.Domain.Projects.Variants;
 using Drozdimate.Domain.Tests.Projects.Boundaries;
 using Drozdimate.Domain.Tests.Projects.Documents;
 using static Drozdimate.Domain.Tests.Projects.Summary.SummarySamples;
+using static Drozdimate.Domain.Tests.Projects.Variants.VariantSamples;
 
 namespace Drozdimate.Domain.Tests.Projects.Summary;
 
@@ -161,6 +163,7 @@ public class SummaryTodosTests
         AddRisk(project, "R1");
         AddRisk(project, "R2", "likely", "severe");
         BoundarySamples.Add(project, BoundaryType.Assumption, "A1");
+        AddModules(project, "M1");
 
         // Act
         var kinds = project.CalculateSummary().Todos.Select(e => e.Kind).ToList();
@@ -176,9 +179,54 @@ public class SummaryTodosTests
                 SummaryTodoKind.RespondToRisks,
                 SummaryTodoKind.ConfirmAssumptions,
                 SummaryTodoKind.AddExclusions,
+                SummaryTodoKind.DescribeModules,
             ],
             kinds);
         Assert.Equal(SummaryTodoKind.GetAll().Where(kinds.Contains), kinds);
+    }
+
+    [Fact]
+    public void Modules_without_a_description_are_counted_whatever_the_variant_contains()
+    {
+        // Arrange
+        var project = FinishedProject();
+        AddModules(project, "M1", "M2", "M3");
+        project.DescribeModule(Module(project, "M1").Id, ModuleDescription.CreateOrThrow("What it contains"), Module(project, "M1").ConcurrencyToken);
+        var variant = AddVariant(project, "V", "M2");
+
+        // Act & Assert
+        var expected = new SummaryTodo(SummaryTodoKind.DescribeModules, 2);
+        AssertOnly(project, expected);
+        Assert.Equal([expected], project.CalculateSummary(variant.Id).Todos);
+    }
+
+    [Fact]
+    public void The_entries_of_the_variant_are_counted_and_four_kinds_look_at_the_whole_project()
+    {
+        // Arrange: in the variant, area 2 has no work, and there are no risks and no exclusions
+        var project = ProjectWith(50, 40);
+        AddItem(project, 1, "A", 1000, 1000, 1000);
+        AddItem(project, 2, "B");
+        AddRisk(project, "R1");
+        BoundarySamples.Add(project, BoundaryType.Exclusion, "E1");
+        AddModules(project, "M1");
+        var moduleId = Module(project, "M1").Id;
+        project.DescribeModule(moduleId, ModuleDescription.CreateOrThrow("What it contains"), Module(project, "M1").ConcurrencyToken);
+        var item = project.WorkBreakdown!.Items.Single(e => e.Name.Value == "B");
+        project.AssignWorkItem(item.Id, moduleId, item.ModuleConcurrencyToken);
+        AssignRisk(project, "R1", "M1");
+        AssignBoundary(project, BoundarySamples.Find(project, "E1"), "M1");
+        var variant = AddVariant(project, "V");
+
+        // Act & Assert
+        Assert.Equal([new SummaryTodo(SummaryTodoKind.CompleteShares, 90)], project.CalculateSummary(variant.Id).Todos);
+        Assert.Equal(
+            [
+                new SummaryTodo(SummaryTodoKind.EstimateWorkItems, 1, 2),
+                new SummaryTodo(SummaryTodoKind.RateRisks, 1, 1),
+                new SummaryTodo(SummaryTodoKind.CompleteShares, 90),
+            ],
+            project.CalculateSummary().Todos);
     }
 
     private static void Finish(Project project)

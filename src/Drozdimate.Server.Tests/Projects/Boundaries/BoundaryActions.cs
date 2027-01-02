@@ -23,7 +23,7 @@ internal static class BoundaryActions
     /// <summary>
     /// Gets the names of the actions.
     /// </summary>
-    public static TheoryData<string> Changes => ["add", "text", "description", "source", "place", "type", "duplicate", "delete", "restore"];
+    public static TheoryData<string> Changes => ["add", "text", "description", "source", "place", "type", "duplicate", "delete", "restore", "module"];
 
     /// <summary>
     /// Builds the request of an action.
@@ -52,8 +52,10 @@ internal static class BoundaryActions
                 text = "Restored",
                 description = "Why it was there",
                 sourceDocumentId = scenario.Document("Brief").Id,
+                moduleId = scenario.Module("M1"),
                 linkedRiskIds = Array.Empty<Guid>(),
             }),
+            "module" => (HttpMethod.Put, $"/{a.Id}/module", new { moduleId = scenario.Module("M1"), version = a.ModuleConcurrencyToken }),
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown action."),
         };
     }

@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { routeTree } from '@/app/router/routes';
 import type { SortableMove } from '@/components/ui/SortableList';
 import { setSignInNavigator } from '@/lib/api/signIn';
@@ -60,6 +60,7 @@ async function start(documents: StoredDocument[] = sample(), open = '', boundari
   const path = documents.find((document) => document.name === open)?.id ?? open;
   const rendered = renderWithRouter(routeTree, { initialPath: path === '' ? root : `${root}/${path}` });
   await screen.findByRole('heading', { level: 2 });
+  await rendered.settled();
   return { ...rendered, fake, stored, pathname: () => rendered.router.state.location.pathname };
 }
 
@@ -145,12 +146,13 @@ describe('the overview', () => {
       ...fake.handlers,
       http.get('*/api/projects/:id', () => HttpResponse.json(project)),
     );
-    renderWithRouter(routeTree, { initialPath: root });
+    const { settled } = renderWithRouter(routeTree, { initialPath: root });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('This section could not be loaded. Reference: abc123');
     expect(screen.getByRole('heading', { level: 1, name: 'Garden' })).toBeInTheDocument();
     expect(within(menu()).getByRole('link', { name: 'Documents' })).toBeInTheDocument();
 
+    await settled();
     await click('Try again');
     await waitFor(() => expect(overviewNames()).toEqual(['Brief', 'Requirements', 'Glossary']));
   });
@@ -560,7 +562,7 @@ describe('deleting a document', () => {
     const { fake } = await start(sample(), 'Requirements');
     await click('Delete');
 
-    const dialog = await screen.findByRole('alertdialog', { name: 'Delete the document "Requirements"?' });
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete the document “Requirements”?' });
     expect(dialog).toHaveTextContent('deleted permanently for every member');
     await userEvent.keyboard('{Escape}');
 
@@ -866,15 +868,67 @@ describe('moving a document', () => {
   });
 
   it('works right after a document was added, with the new version of the list', async () => {
-    const { fake } = await start([storedDocument('Brief')], 'new');
+    const { fake, settled } = await start([storedDocument('Brief')], 'new');
     await userEvent.type(await nameField(), 'Notes{Enter}');
     await heading('Notes');
     await userEvent.click(within(menu()).getByRole('link', { name: 'Documents' }));
     await heading('Documents');
     await waitFor(() => expect(overviewNames()).toEqual(['Brief', 'Notes']));
+    // The new version comes with the list, which is read again after the add
+    await settled();
 
     move(fake, 'Notes', 0);
 
     await waitFor(() => expect(fake.names()).toEqual(['Notes', 'Brief']));
+  });
+
+  describe('before the list is read again after an add', () => {
+    /** Adds "Notes" and opens the overview, while the read that follows the add gets no answer. Later reads get one */
+    async function startUnread() {
+      const started = await start([storedDocument('Brief')], 'new');
+      let isHeld = true;
+      let release = () => {};
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      onTestFinished(() => release());
+      server.use(
+        http.get('*/api/projects/:id/documents', async () => {
+          if (isHeld) {
+            await gate;
+          }
+        }),
+      );
+      await userEvent.type(await nameField(), 'Notes{Enter}');
+      await heading('Notes');
+      await userEvent.click(within(menu()).getByRole('link', { name: 'Documents' }));
+      await heading('Documents');
+      await waitFor(() => expect(overviewNames()).toEqual(['Brief', 'Notes']));
+      expect(started.queryClient.isFetching()).toBeGreaterThan(0);
+      isHeld = false;
+      return started;
+    }
+
+    it('is stored, because nobody else changed the list', async () => {
+      const { fake } = await startUnread();
+
+      move(fake, 'Notes', 0);
+
+      await waitFor(() => expect(fake.names()).toEqual(['Notes', 'Brief']));
+      await waitFor(() => expect(sortable.root?.disabled).toBe(false));
+      expect(overviewNames()).toEqual(['Notes', 'Brief']);
+      expect(screen.queryByText('The document was not moved')).not.toBeInTheDocument();
+    });
+
+    it('is still refused when someone else changed the list', async () => {
+      const { fake } = await startUnread();
+      fake.byOther.add('Constraints');
+
+      move(fake, 'Notes', 0);
+
+      expect(await screen.findByText(/The list now shows their changes/)).toBeInTheDocument();
+      await waitFor(() => expect(overviewNames()).toEqual(['Brief', 'Notes', 'Constraints']));
+      expect(fake.names()).toEqual(['Brief', 'Notes', 'Constraints']);
+    });
   });
 });

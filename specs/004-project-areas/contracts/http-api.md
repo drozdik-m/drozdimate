@@ -66,7 +66,7 @@ Request `SetUpProjectAreasRequest`:
 | 200 | `ProjectAreasModel` with the areas in request order, positions 1..n |
 | 400 | `ProjectAreasRequired` (empty list), `ProjectAreaLimitReached` (more than 20), `ProjectAreaNameTaken` (duplicate names in the request), or a value error (`ProjectAreaNameEmpty`, `…TooLong`, `ProjectAreaDescriptionTooLong`, `ProjectAreaShareOutOfRange`) under `Areas[i].<Field>` |
 | 409 | `ProjectAreasNotEmpty`: the project already has areas; nothing is added |
-| 409 | `ProjectAreasChanged`: another area change was saved at the same moment |
+| 409 | `ProjectBusy`: others kept changing the project at the same moment; nothing is stored |
 
 Either all the areas are stored or none are.
 
@@ -80,7 +80,7 @@ Request `ProjectAreaContentRequest`: `{ "name": "Support", "description": "", "t
 | --- | --- |
 | 200 | `ProjectAreasModel`; the new area is last |
 | 400 | `ProjectAreaNameEmpty`, `ProjectAreaNameTooLong`, `ProjectAreaNameTaken` (`Name`); `ProjectAreaDescriptionTooLong` (`Description`); `ProjectAreaShareOutOfRange` (`TargetWorkloadShare`); `ProjectAreaLimitReached` (no field); a non-integer share fails binding (400, no domain code) |
-| 409 | `ProjectAreasChanged`: race with another area change |
+| 409 | `ProjectBusy`: others kept changing the project at the same moment; nothing is stored |
 
 Returns 200 rather than 201: there is no single-area resource to point `Location` at
 ([R-09](../research.md#r-09-use-cases-and-endpoints)).
@@ -98,7 +98,7 @@ Request `UpdateProjectAreaRequest`:
 | 400 | Same value and name codes as add (the name check skips the area itself, so a change of letter case is allowed); `version` missing or empty (`InvalidObject`) |
 | 404 | Unknown area (no domain code) |
 | 409 | `ProjectAreaChanged`: the area changed since `version`; nothing is stored |
-| 409 | `ProjectAreasChanged`: race with another area change |
+| 409 | `ProjectBusy`: others kept changing the project at the same moment; nothing is stored |
 
 ## `DELETE /api/projects/{projectId}/areas/{areaId}?version=<area version>`: delete
 
@@ -110,7 +110,7 @@ Request `UpdateProjectAreaRequest`:
 | 400 | `version` missing or empty (`InvalidObject`) |
 | 404 | Unknown area |
 | 409 | `ProjectAreaChanged`: someone edited the area since `version` |
-| 409 | `ProjectAreasChanged`: race with another area change |
+| 409 | `ProjectBusy`: others kept changing the project at the same moment; nothing is stored |
 
 Returns 200 with the list rather than 204, so the client gets the new list version. Feature 003's
 `DELETE /api/projects/{id}` keeps its 204: nothing remains to return after a project is deleted.
@@ -126,7 +126,8 @@ Request `MoveProjectAreaRequest`: `{ "position": 2, "version": "<list version>" 
 | 200 | `ProjectAreasModel` in the new order. Moving to the current position answers 200 with the version unchanged |
 | 400 | `ProjectAreaPositionOutOfRange` (`Position`): below 1 or above the number of areas; `version` missing or empty (`InvalidObject`) |
 | 404 | Unknown area |
-| 409 | `ProjectAreasChanged`: the list changed since `version` (add, delete, move or row save), or a race |
+| 409 | `ProjectAreasChanged`: the list changed since `version` (add, delete, move or row save) |
+| 409 | `ProjectBusy`: others kept changing the project at the same moment; nothing is stored |
 
 ## Changed endpoint: `DELETE /api/projects/{id}`
 

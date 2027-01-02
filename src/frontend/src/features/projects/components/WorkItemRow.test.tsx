@@ -15,6 +15,8 @@ const login: WorkItem = {
   version: 'v1',
   estimate: null,
   estimateVersion: 'e1',
+  moduleId: null,
+  moduleVersion: 'm1',
 };
 const sums = { leafCount: 2, missingCount: 0, optimistic: 3, mostLikely: 5, pessimistic: 11, expected: 5.7 };
 const stored: WorkItemStatus = { isNew: false, isSaving: false, isDuplicating: false, isGone: false };
@@ -23,7 +25,7 @@ function renderRow({ status, ...props }: Omit<Partial<WorkItemRowProps>, 'action
   const names = [
     'onToggle', 'onRename', 'onNameEmpty', 'onNameDraft', 'onNameEditing', 'onAddChild', 'onDescribe', 'onDuplicate', 'onDelete',
     'onRetry', 'onDiscard', 'onLoadLatest', 'onSaveAsNew',
-    'onEstimateOpen', 'onEstimateClose', 'onEstimate', 'onEstimateDraft', 'onEstimateDrop',
+    'onEstimateOpen', 'onEstimateClose', 'onEstimate', 'onEstimateDraft', 'onEstimateDrop', 'onModule',
   ] as const;
   const actions = Object.fromEntries(names.map((name) => [name, vi.fn()])) as unknown as Record<keyof WorkItemRowActions, ReturnType<typeof vi.fn<(...args: unknown[]) => void>>>;
   render(
@@ -62,6 +64,27 @@ describe('WorkItemRow', () => {
     for (const action of [actions.onAddChild, actions.onDescribe, actions.onDuplicate, actions.onDelete]) {
       expect(action.mock.calls).toEqual([['login']]);
     }
+  });
+
+  it('has a place for the module only in a project with modules', async () => {
+    const actions = renderRow();
+    expect(screen.queryByRole('button', { name: /^Module of/, hidden: true })).not.toBeInTheDocument();
+    await userEvent.click(button('Actions for Login'));
+    expect(await screen.findByRole('menuitem', { name: 'Duplicate' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Module' })).not.toBeInTheDocument();
+    expect(actions.onModule).not.toHaveBeenCalled();
+  });
+
+  it('opens the choice of the module beside the pressed button', async () => {
+    const actions = renderRow({ module: { name: 'Sign-in', color: 'violet' } });
+    const chip = button('Module of Login: Sign-in');
+    await userEvent.click(chip);
+    expect(actions.onModule).toHaveBeenLastCalledWith('login', chip);
+
+    const menu = button('Actions for Login');
+    await userEvent.click(menu);
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Module' }));
+    expect(actions.onModule).toHaveBeenLastCalledWith('login', menu);
   });
 
   it('renames with the version the person started from', async () => {

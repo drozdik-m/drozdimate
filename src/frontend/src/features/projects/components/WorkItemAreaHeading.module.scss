@@ -1,6 +1,6 @@
 @use 'mixins' as *;
 
-// The tracks of the rows below: name | O | P | M | E | actions, so the total stands in the column of E. A narrow list has one column
+// The tracks of the rows below: name | module | O | P | M | E | actions, so the total stands in the column of E. A narrow list has one column
 .Root {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -12,7 +12,7 @@
   border-block-end: var(--border-width) solid var(--color-border);
 
   @include container-up(sm) {
-    grid-template-columns: minmax(0, 1fr) repeat(4, var(--work-item-number-width)) var(--work-item-actions-width);
+    grid-template-columns: minmax(0, 1fr) var(--work-item-module-column) repeat(4, var(--work-item-number-width)) [actions] var(--work-item-actions-width);
   }
 }
 

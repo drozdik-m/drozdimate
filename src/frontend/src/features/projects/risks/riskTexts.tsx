@@ -73,8 +73,10 @@ export const reserveText = (
 );
 
 /** What to do while no risk counts for the reserve */
-export const noReserveText = (withoutImpactCount: number) =>
-  `No risk reserve yet. ${withoutImpactCount > 0 ? 'Estimate some work items, or enter an impact in MH.' : 'Rate a risk to see it.'}`;
+export const noReserveAdvice = (withoutImpactCount: number) =>
+  withoutImpactCount > 0 ? 'Estimate some work items, or enter an impact in MH.' : 'Rate a risk to see it.';
+
+export const noReserveText = (withoutImpactCount: number) => `No risk reserve yet. ${noReserveAdvice(withoutImpactCount)}`;
 
 /** What the reserve means, opened from the (i) icon beside it (FR-017). The Summary adds the calculation of its percentage as a last point */
 export const reserveNote = (projectId: string, lastPoint?: ReactNode) => (

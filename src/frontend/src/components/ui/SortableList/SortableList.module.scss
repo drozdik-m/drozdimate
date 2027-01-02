@@ -30,6 +30,11 @@
 // What follows the pointer; it only shows, it never takes the pointer
 .Overlay {
   pointer-events: none;
+
+  // It is there all the time, and takes no place beside the list while nothing is moved
+  &:empty {
+    position: absolute;
+  }
 }
 
 .SrOnly {

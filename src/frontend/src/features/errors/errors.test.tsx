@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRootRoute, createRoute } from '@tanstack/react-router';
 import { http, HttpResponse } from 'msw/http';
@@ -26,7 +26,7 @@ describe('error pages', () => {
 
     renderWithRouter(routeTree, { initialPath: '/no/such/page' });
 
-    await vi.waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith('/api/auth/login?returnUrl=%2Fno%2Fsuch%2Fpage'));
+    await waitFor(() => expect(navigate).toHaveBeenCalledExactlyOnceWith('/api/auth/login?returnUrl=%2Fno%2Fsuch%2Fpage'));
     expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument();
   });
 

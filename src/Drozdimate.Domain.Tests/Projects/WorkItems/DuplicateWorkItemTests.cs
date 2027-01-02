@@ -1,4 +1,5 @@
 using Drozdimate.Domain.Projects.WorkItems;
+using Drozdimate.Domain.Tests.Projects.Variants;
 using MartinDrozdik.DDD.Exceptions;
 
 namespace Drozdimate.Domain.Tests.Projects.WorkItems;
@@ -24,6 +25,41 @@ public class DuplicateWorkItemTests
         Assert.Equal(2, copies[0].Position);
         Assert.DoesNotContain(copies, e => originalIds.Contains(e.Id));
         Assert.NotEqual(version, tree.Breakdown.ConcurrencyToken);
+    }
+
+    [Fact]
+    public void The_copies_have_the_same_own_modules_with_new_versions()
+    {
+        // Arrange
+        var tree = VariantSamples.TreeWithModules();
+        VariantSamples.Assign(tree, "A1", "M1");
+        VariantSamples.Assign(tree, "A2", "M2");
+        var versions = tree.Breakdown.Items.Select(e => e.ModuleConcurrencyToken).ToHashSet();
+
+        // Act
+        var copies = tree.Project.DuplicateWorkItem(tree["A"].Id);
+
+        // Assert
+        tree.AssertDesign("A", " A1", "  A1a", "  A1b", " A2", "A", " A1", "  A1a", "  A1b", " A2", "B");
+        Assert.Equal(
+            [null, VariantSamples.IdOf(tree.Project, "M1"), null, null, VariantSamples.IdOf(tree.Project, "M2")],
+            copies.Select(e => e.ModuleId));
+        Assert.DoesNotContain(copies, e => versions.Contains(e.ModuleConcurrencyToken));
+    }
+
+    [Fact]
+    public void A_copy_of_an_item_that_follows_another_one_follows_it_too()
+    {
+        // Arrange
+        var tree = VariantSamples.TreeWithModules();
+        VariantSamples.Assign(tree, "A", "M1");
+
+        // Act
+        var copy = tree.Project.DuplicateWorkItem(tree["A2"].Id)[0];
+
+        // Assert
+        Assert.Null(copy.ModuleId);
+        Assert.Equal(VariantSamples.IdOf(tree.Project, "M1"), tree.Breakdown.ModuleOf(copy.Id));
     }
 
     [Fact]

@@ -2,6 +2,7 @@ import { createIdempotencyKey } from '@/lib/api/idempotency';
 import type { Boundary, BoundaryType, DeletedBoundary } from '../api';
 import {
   sendAddBoundaries,
+  sendAssignBoundary,
   sendChangeText,
   sendChangeType,
   sendDeleteBoundary,
@@ -10,6 +11,7 @@ import {
   sendMoveBoundary,
   sendRestoreBoundary,
   sendSetSource,
+  type AssignBoundaryBody,
   type ChangeBoundaryTextBody,
   type DescribeBoundaryBody,
   type SetBoundarySourceBody,
@@ -20,7 +22,7 @@ import type { ChooseOperation, EditOperation, TextOperation } from '../textList/
 import { quote } from '../textList/shortText';
 import { TextListQueue, type TextListWords } from '../textList/textListQueue';
 import { changeBoundaryType } from './boundaryList';
-import { refusalMessage } from './boundaryMessages';
+import { lostPartsMessage, refusalMessage } from './boundaryMessages';
 import { textsOf } from './boundaryTypes';
 import { boundaryRules, type BoundaryListTypes, type ChangeTypeOperation } from './pendingBoundaries';
 
@@ -75,8 +77,9 @@ export class BoundaryQueue extends TextListQueue<BoundaryListTypes> {
     this.options.notify({ tone: 'success', title: `Moved to ${textsOf(type).heading}`, description: quote(boundary.text), key: moveMessage });
   }
 
-  protected copyValues(newKey: string, { sourceDocumentId }: Boundary) {
+  protected copyValues(newKey: string, { sourceDocumentId, moduleId }: Boundary) {
     this.setSource(newKey, sourceDocumentId);
+    this.assign(newKey, moduleId);
   }
 
   // ---- Sending
@@ -105,6 +108,10 @@ export class BoundaryQueue extends TextListQueue<BoundaryListTypes> {
     return sendMoveBoundary(this.options.projectId, operationId, boundaryId, { type, afterBoundaryId });
   }
 
+  protected override sendAssign(operationId: string, boundaryId: string, body: AssignBoundaryBody) {
+    return sendAssignBoundary(this.options.projectId, operationId, boundaryId, body);
+  }
+
   protected sendDuplicate(operationId: string, boundaryId: string) {
     return sendDuplicateBoundary(this.options.projectId, operationId, boundaryId);
   }
@@ -113,8 +120,8 @@ export class BoundaryQueue extends TextListQueue<BoundaryListTypes> {
     return sendDeleteBoundary(this.options.projectId, operationId, boundaryId);
   }
 
-  protected readCopy({ previousBoundaryIds, type, text, description, sourceDocumentId }: DeletedBoundary) {
-    return { content: { type, text, description, sourceDocumentId }, previousIds: previousBoundaryIds };
+  protected readCopy({ previousBoundaryIds, type, text, description, sourceDocumentId, moduleId }: DeletedBoundary) {
+    return { content: { type, text, description, sourceDocumentId, moduleId }, previousIds: previousBoundaryIds };
   }
 
   protected override withCurrentLinks({ linkedRiskIds, ...copy }: DeletedBoundary): DeletedBoundary {
@@ -122,8 +129,8 @@ export class BoundaryQueue extends TextListQueue<BoundaryListTypes> {
   }
 
   protected async sendRestore(operationId: string, copy: DeletedBoundary, previousIds: readonly string[]) {
-    const { boundary, sourceRemoved } = await sendRestoreBoundary(this.options.projectId, operationId, { ...copy, previousBoundaryIds: [...previousIds] });
-    return { item: boundary, description: sourceRemoved ? 'Its source document no longer exists.' : undefined };
+    const { boundary, sourceRemoved, moduleRemoved } = await sendRestoreBoundary(this.options.projectId, operationId, { ...copy, previousBoundaryIds: [...previousIds] });
+    return { item: boundary, description: lostPartsMessage(sourceRemoved, moduleRemoved) };
   }
 
   protected async requestOwn({ id, type }: ChangeTypeOperation, boundaryId: string) {

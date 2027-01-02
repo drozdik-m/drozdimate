@@ -92,6 +92,25 @@ export const maxWorkItems = 1_000;
 /** The most levels of the work item tree; the top level counts as 1 */
 export const maxWorkItemLevels = 8;
 
+// Equal to ProjectModuleLimits in Drozdimate.Business.Api/Projects/Variants.
+
+/** The longest name of a module, after trimming */
+export const moduleNameMaxLength = 60;
+
+/** The longest description of a module */
+export const moduleDescriptionMaxLength = 1_000;
+
+/** The most modules a project can have */
+export const maxModules = 30;
+
+// Equal to ProjectVariantLimits in Drozdimate.Business.Api/Projects/Variants.
+
+/** The longest name of a variant, after trimming */
+export const variantNameMaxLength = 60;
+
+/** The most variants a project can have */
+export const maxVariants = 10;
+
 // Equal to EstimationLimits in Drozdimate.Business.Api/Projects/Estimation.
 
 /** The smallest number of an estimate, in man-hours */

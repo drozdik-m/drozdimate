@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from '@/test/MemoryRouter';
@@ -15,6 +15,8 @@ const risk = {
   responseNote: '',
   workItemId: null,
   boundaryId: null,
+  moduleId: null,
+  moduleVersion: 'm1',
 } satisfies RiskDetailsPanelProps['risk'];
 
 function renderPanel(props: Partial<RiskDetailsPanelProps> = {}) {
@@ -119,7 +121,7 @@ describe('RiskDetailsPanel', () => {
     expect(onClose).not.toHaveBeenCalled();
 
     await userEvent.keyboard('{Escape}');
-    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(onSetImpactMh).not.toHaveBeenCalled();
   });
 
@@ -185,7 +187,7 @@ describe('RiskDetailsPanel', () => {
     const { onNoteResponse, onClose } = renderPanel();
     await userEvent.type(note(), 'Test early{Escape}');
 
-    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(onNoteResponse).toHaveBeenCalledExactlyOnceWith('Test early', 'v1');
   });
 
@@ -206,11 +208,11 @@ describe('RiskDetailsPanel', () => {
     await userEvent.click(field);
     await screen.findByRole('listbox');
     await userEvent.keyboard('{Escape}');
-    await vi.waitFor(() => expect(field).toHaveAttribute('aria-expanded', 'false'));
+    await waitFor(() => expect(field).toHaveAttribute('aria-expanded', 'false'));
     expect(onClose).not.toHaveBeenCalled();
 
     await userEvent.keyboard('{Escape}');
-    await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
     expect(field).toHaveValue('Payment gateway');
     expect(onLinkWorkItem).not.toHaveBeenCalled();
   });

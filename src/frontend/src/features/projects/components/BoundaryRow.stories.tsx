@@ -4,7 +4,8 @@ import { withRouter } from '@/storybook/withRouter';
 import type { Boundary } from '../api';
 import { boundaryTypes } from '../boundaries/boundaryTypes';
 import { BoundaryDemo } from './BoundaryDemo';
-import { demoBoundary, longestText } from './boundaryDemoData';
+import { demoActions, demoBoundary, longestText } from './boundaryDemoData';
+import type { RowModule } from './ModuleChip';
 
 const boundaries = [
   demoBoundary('eu', { text: 'All data stays in the European Union.', sourceDocumentId: 'brief', description: 'Agreed at the first meeting.\n\nBackups count too.' }),
@@ -25,7 +26,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 const rowOf = (canvasElement: HTMLElement, id: string) => canvasElement.querySelector<HTMLElement>(`[data-text-row="${id}"]`) as HTMLElement;
-const listOf = (canvasElement: HTMLElement) => rowOf(canvasElement, 'long').closest('ul') as HTMLElement;
+const listOf = (canvasElement: HTMLElement) => canvasElement.querySelector('ul') as HTMLElement;
 
 /** With and without a description and a source. A long name of a document is cut off and shown on hover and focus */
 export const Groups: Story = {
@@ -221,6 +222,47 @@ export const DuplicatedOnPhone: Story = {
 
 export const LongestTextTabletTouch: Story = { args: { boundaries: long, width: 'tablet', touch: true }, play: expectReadable };
 export const TabletTouch: Story = { args: { width: 'tablet', touch: true } };
+
+const modules = {
+  eu: { name: 'Sign-in', color: 'violet' },
+  login: { name: 'Online payments by card, bank transfer and wallet', color: 'teal' },
+} satisfies Record<string, RowModule>;
+
+const chipOf = (canvasElement: HTMLElement, id: string) => rowOf(canvasElement, id).querySelector<HTMLElement>('[data-part="module"]') as HTMLElement;
+
+/** A column for the module after the text. "+ Module" shows in the row with the pointer or the focus (018 FR-020) */
+export const Modules: Story = {
+  args: { modules, width: 'desktop' },
+  play: async ({ canvasElement }) => {
+    const list = listOf(canvasElement);
+    await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+    const [own, other] = ['eu', 'login'].map((id) => chipOf(canvasElement, id).getBoundingClientRect());
+    await expect(own.left).toBe(other.left);
+    const none = chipOf(canvasElement, 'plain');
+    await expect(getComputedStyle(none).opacity).toBe('0');
+    within(rowOf(canvasElement, 'plain')).getByRole('button', { name: /^Delete/ }).focus();
+    await waitFor(() => expect(getComputedStyle(none).opacity).toBe('1'));
+  },
+};
+
+/** The chip stands below the text, and a row without a module gives it no room. Its menu has the same action */
+const expectModuleBelow: Story['play'] = async ({ canvasElement, userEvent }) => {
+  const list = listOf(canvasElement);
+  await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+  const text = rowOf(canvasElement, 'eu').querySelector<HTMLElement>('[data-part="text"]');
+  await expect(chipOf(canvasElement, 'eu').getBoundingClientRect().top).toBeGreaterThanOrEqual((text as HTMLElement).getBoundingClientRect().bottom - 1);
+  await expect(chipOf(canvasElement, 'plain')).not.toBeVisible();
+
+  const menuButton = within(rowOf(canvasElement, 'plain')).getByRole('button', { name: /^Actions for/ });
+  await userEvent.click(menuButton);
+  await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('menuitem', { name: 'Module' }));
+  await expect(demoActions.onModule).toHaveBeenCalledWith('plain', menuButton);
+};
+
+export const ModulesPhone: Story = { args: { modules, width: 'phone' }, play: expectModuleBelow };
+export const ModulesPhoneTouch: Story = { args: { modules, width: 'phone', touch: true }, play: expectModuleBelow };
+/** Touch has the menu and the second line at every width */
+export const ModulesTabletTouch: Story = { args: { modules, width: 'tablet', touch: true }, play: expectModuleBelow };
 
 // As SC-003 asks: 500 boundaries spread over three groups, every tenth text with 500 characters,
 // every second boundary with a source and a description of 500 characters

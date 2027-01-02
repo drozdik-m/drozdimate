@@ -21,8 +21,8 @@ const items = [
   boundary('assumption', 'One currency'),
 ];
 
-const renderBoundaries = (boundaries: BoundarySummaryProps['boundaries'] = { state: 'loaded', items }) =>
-  render(<BoundarySummary projectId="p1" boundaries={boundaries} />, { wrapper: MemoryRouter });
+const renderBoundaries = (boundaries: BoundarySummaryProps['boundaries'] = { state: 'loaded', items }, leftOut?: BoundarySummaryProps['leftOut']) =>
+  render(<BoundarySummary projectId="p1" boundaries={boundaries} leftOut={leftOut} />, { wrapper: MemoryRouter });
 
 describe('BoundarySummary', () => {
   it('unfolds only the exclusions at first, whose text is the link', () => {
@@ -61,6 +61,26 @@ describe('BoundarySummary', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Assumptions 0' }));
     expect(within(container).getByText('No assumptions yet.')).toBeVisible();
+  });
+
+  it('ends the exclusions with the modules that the variant leaves out', () => {
+    renderBoundaries(undefined, { variantName: 'Basic', modules: [{ id: 'm1', text: 'Payments', color: 'teal' }] });
+
+    expect(screen.getByRole('heading', { level: 5, name: 'Not in Basic' })).toBeInTheDocument();
+    const list = screen.getByRole('list', { name: 'Not in Basic' });
+    expect(within(list).getByRole('link', { name: 'Payments' })).toHaveAttribute('href', '/projects/p1/variants');
+    expect(screen.getByRole('button', { name: 'Exclusions 3' })).toBeInTheDocument();
+    expect(screen.getAllByRole('list', { name: /^Not in/ })).toHaveLength(1);
+  });
+
+  it('does not ask for exclusions when there are only modules left out, and names no variant that contains all', () => {
+    const { unmount } = renderBoundaries({ state: 'loaded', items: [] }, { variantName: 'Basic', modules: [{ id: 'm1', text: 'Payments', color: 'teal' }] });
+    expect(screen.queryByText(/^No exclusions yet/)).not.toBeInTheDocument();
+    unmount();
+
+    renderBoundaries({ state: 'loaded', items: [] }, { variantName: 'Complete', modules: [] });
+    expect(screen.getByText(/^No exclusions yet/)).toBeInTheDocument();
+    expect(screen.queryByText('Not in Complete')).not.toBeInTheDocument();
   });
 
   it('tries again after a failure', async () => {

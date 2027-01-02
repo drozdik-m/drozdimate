@@ -1,0 +1,102 @@
+@use 'mixins' as *;
+
+.Root {
+  @include brutal-surface(sm);
+
+  position: sticky;
+  inset-block-start: var(--space-2);
+  z-index: var(--z-sticky);
+  container-type: inline-size;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+}
+
+.Inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: start;
+}
+
+.Words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+  min-inline-size: 0;
+}
+
+.Title {
+  font-weight: var(--font-weight-bold);
+}
+
+// A phone has one line for the choice
+.Choices {
+  display: none;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: var(--space-1) var(--space-2);
+
+  @include container-up(sm) {
+    display: flex;
+  }
+}
+
+.Select {
+  grid-column: 1 / -1;
+
+  @include container-up(sm) {
+    display: none;
+  }
+}
+
+.Choice {
+  @include focus-ring($offset: 0);
+
+  box-sizing: border-box;
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  max-inline-size: 100%;
+  min-block-size: var(--control-height-sm);
+  padding-inline: var(--space-2);
+  cursor: pointer;
+  user-select: none;
+  background-color: var(--color-surface);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+
+  @media (hover: hover) {
+    &:hover {
+      background-color: var(--color-ghost-hover);
+    }
+  }
+
+  @media (any-pointer: coarse) {
+    min-block-size: var(--touch-target);
+  }
+
+  // The border, the weight and the tick say it, not only the color
+  &[data-checked] {
+    font-weight: var(--font-weight-bold);
+    background-color: var(--color-ghost-hover);
+    border-color: var(--color-border);
+  }
+}
+
+.Name {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.Check {
+  display: inline-flex;
+
+  svg {
+    inline-size: var(--icon-size-sm);
+    block-size: var(--icon-size-sm);
+  }
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

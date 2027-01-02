@@ -2,7 +2,8 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { withRouter } from '@/storybook/withRouter';
 import { riskImpacts, riskLikelihoods, riskResponses } from '../risks/riskScales';
-import { demoRisk, longestRiskText } from './riskDemoData';
+import type { RowModule } from './ModuleChip';
+import { demoRisk, demoRiskActions, longestRiskText } from './riskDemoData';
 import { RiskDemo } from './RiskDemo';
 
 const plain = demoRisk('plain', { text: 'The call centre may have no time for our tests in summer.' });
@@ -159,6 +160,47 @@ export const Phone: Story = {
     await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
   },
 };
+
+const modules = {
+  full: { name: 'Sign-in', color: 'violet' },
+  high: { name: 'Online payments by card, bank transfer and wallet', color: 'teal', from: 'Billing system' },
+} satisfies Record<string, RowModule>;
+
+const chipOf = (canvasElement: HTMLElement, id: string) => rowOf(canvasElement, id).querySelector<HTMLElement>('[data-part="module"]') as HTMLElement;
+
+/** A column for the module after the text. "+ Module" shows in the row with the pointer or the focus (018 FR-020) */
+export const Modules: Story = {
+  args: { modules, width: 'desktop' },
+  play: async ({ canvasElement }) => {
+    const list = listOf(canvasElement);
+    await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+    const [own, other] = ['full', 'high'].map((id) => chipOf(canvasElement, id).getBoundingClientRect());
+    await expect(own.left).toBe(other.left);
+    const none = chipOf(canvasElement, 'plain');
+    await expect(getComputedStyle(none).opacity).toBe('0');
+    within(rowOf(canvasElement, 'plain')).getByRole('button', { name: /^Delete/ }).focus();
+    await waitFor(() => expect(getComputedStyle(none).opacity).toBe('1'));
+  },
+};
+
+/** The chip stands below the text, and a row without a module gives it no room. Its menu has the same action */
+const expectModuleBelow: Story['play'] = async ({ canvasElement, userEvent }) => {
+  const list = listOf(canvasElement);
+  await expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
+  const text = rowOf(canvasElement, 'full').querySelector<HTMLElement>('[data-part="text"]');
+  await expect(chipOf(canvasElement, 'full').getBoundingClientRect().top).toBeGreaterThanOrEqual((text as HTMLElement).getBoundingClientRect().bottom - 1);
+  await expect(chipOf(canvasElement, 'plain')).not.toBeVisible();
+
+  const menuButton = within(rowOf(canvasElement, 'plain')).getByRole('button', { name: /^Actions for/ });
+  await userEvent.click(menuButton);
+  await userEvent.click(await within(canvasElement.ownerDocument.body).findByRole('menuitem', { name: 'Module' }));
+  await expect(demoRiskActions.onModule).toHaveBeenCalledWith('plain', menuButton);
+};
+
+export const ModulesPhone: Story = { args: { modules, width: 'phone' }, play: expectModuleBelow };
+export const ModulesPhoneTouch: Story = { args: { modules, width: 'phone', touch: true }, play: expectModuleBelow };
+/** Touch has the menu and the second line at every width */
+export const ModulesTabletTouch: Story = { args: { modules, width: 'tablet', touch: true }, play: expectModuleBelow };
 
 // As SC-009 asks: 500 risks, every tenth text with 500 characters, every second risk with all values
 const fiveHundred = Array.from({ length: 500 }, (_, index) => {

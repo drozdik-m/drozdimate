@@ -1,0 +1,19 @@
+@use 'mixins' as *;
+
+.Root {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  block-size: var(--inline-edit-height, 1lh);
+  padding-inline: var(--space-1);
+
+  svg {
+    inline-size: var(--space-4);
+    block-size: var(--space-4);
+  }
+}
+
+.SrOnly {
+  @include visually-hidden;
+}

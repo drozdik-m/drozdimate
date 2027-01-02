@@ -33,6 +33,11 @@ public class RestoreProjectBoundaryRequest
     public required Guid? SourceDocumentId { get; set; }
 
     /// <summary>
+    /// Gets or sets the own module the boundary had, or <see langword="null"/>. One that no longer exists is left out.
+    /// </summary>
+    public required Guid? ModuleId { get; set; }
+
+    /// <summary>
     /// Gets or sets the risks to link again. One that is gone or has another boundary by now is ignored.
     /// </summary>
     public required IReadOnlyList<Guid> LinkedRiskIds { get; set; } = [];

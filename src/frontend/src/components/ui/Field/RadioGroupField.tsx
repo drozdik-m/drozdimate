@@ -10,6 +10,8 @@ import styles from './RadioGroupField.module.scss';
 export interface RadioGroupOption<Value extends string | number> {
   value: Value;
   label: string;
+  /** A sign before the label, such as the color it names. Hidden from assistive technology */
+  icon?: ReactNode;
 }
 
 export interface RadioGroupFieldProps<Value extends string | number> {
@@ -73,6 +75,7 @@ export function RadioGroupField<Value extends string | number>({
                 <Radio.Root value={option.value} className={styles.Radio}>
                   <Radio.Indicator className={styles.Indicator} />
                 </Radio.Root>
+                {option.icon}
                 <span className={styles.Text}>{option.label}</span>
               </BaseField.Label>
             </BaseField.Item>

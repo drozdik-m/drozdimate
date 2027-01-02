@@ -15,6 +15,8 @@ import {
   documentNameMaxLength,
   documentOriginMaxLength,
   documentShortDescriptionMaxLength,
+  moduleDescriptionMaxLength,
+  moduleNameMaxLength,
   nameMaxLength,
   rangeConfidences,
   riskDescriptionMaxLength,
@@ -25,6 +27,7 @@ import {
   spreadDivisorMax,
   spreadDivisorMaxDecimals,
   spreadDivisorMin,
+  variantNameMaxLength,
   warrantyMax,
   warrantyMin,
   workItemDescriptionMaxLength,
@@ -201,6 +204,28 @@ export const riskImpactMhSchema = z.string().transform((text, context) => {
   context.addIssue({ code: 'custom', message: isInside ? separatorsMessage(parsed.value) : isTooPrecise ? riskImpactMhPrecisionMessage : riskImpactMhRangeMessage });
   return z.NEVER;
 });
+
+/** A name on one line, checked after trimming, that no other entry of the same list has. `otherNames` are the names of the others */
+const listNameSchema = (noun: string, maxLength: number, otherNames: readonly string[]) =>
+  z
+    .string()
+    .transform((name) => joinLines(name).trim())
+    .refine((name) => name.length > 0, `The name of a ${noun} cannot be empty.`)
+    .refine(atMost(maxLength), `The name of a ${noun} cannot be longer than ${formatNumber(maxLength)} characters.`)
+    .refine(differsFrom(otherNames), { error: ({ input }) => `Another ${noun} of this project is already called “${String(input)}”.` });
+
+/** The name of a module */
+export const moduleNameSchema = (otherNames: readonly string[]) => listNameSchema('module', moduleNameMaxLength, otherNames);
+
+/** The description form of a module: any text up to the limit, empty allowed */
+export const moduleDescriptionFormSchema = z.object({
+  description: z
+    .string()
+    .refine(atMost(moduleDescriptionMaxLength), `The description of a module cannot be longer than ${formatNumber(moduleDescriptionMaxLength)} characters.`),
+});
+
+/** The name of a variant */
+export const variantNameSchema = (otherNames: readonly string[]) => listNameSchema('variant', variantNameMaxLength, otherNames);
 
 /** The message for a correlation outside its limits, too precise or no number, as the server words it */
 export const correlationMessage = `The correlation must be from ${formatNumber(correlationMin)} to ${formatNumber(correlationMax)}, with at most ${formatNumber(correlationMaxDecimals)} decimal places.`;

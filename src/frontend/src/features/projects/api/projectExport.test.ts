@@ -8,7 +8,7 @@ import { projectExportQuery, toProjectExport } from './projectExport';
 
 const model = testProjectAnswers.export;
 
-const load = (withDocuments: boolean) => new QueryClient({ defaultOptions: { queries: { retry: false } } }).fetchQuery(projectExportQuery('p1', withDocuments));
+const load = (withDocuments: boolean) => new QueryClient({ defaultOptions: { queries: { retry: false } } }).fetchQuery(projectExportQuery('p1', null, withDocuments));
 
 describe('toProjectExport', () => {
   it('turns numbers sent as texts into numbers', () => {
@@ -64,6 +64,23 @@ describe('projectExportQuery', () => {
     expect(documents.some(({ content }) => content !== null)).toBe(withDocuments);
   });
 
+  it.each([null, 'v1'])('names the variant only when there is one: %s', async (variantId) => {
+    let asked: string | null = null;
+    server.use(
+      http.get('*/api/projects/p1/export', ({ request }) => {
+        asked = new URL(request.url).searchParams.get('variantId');
+        return HttpResponse.json({ ...testProjectExportAnswer(false), variant: { id: 'v1', name: 'Basic user' }, leftOutModules: [{ name: 'Photos', description: '' }] });
+      }),
+    );
+
+    const answer = await new QueryClient().fetchQuery(projectExportQuery('p1', variantId, false));
+
+    expect(asked).toBe(variantId);
+    expect(answer).toMatchObject({ variant: { name: 'Basic user' }, leftOutModules: [{ name: 'Photos', description: '' }] });
+    // One answer never stands for another one
+    expect(projectExportQuery('p1', variantId, false).queryKey).not.toEqual(projectExportQuery('p1', 'v2', false).queryKey);
+  });
+
   it('fails with the status of the answer', async () => {
     server.use(http.get('*/api/projects/p1/export', () => new HttpResponse(null, { status: 404 })));
 
@@ -71,6 +88,6 @@ describe('projectExportQuery', () => {
   });
 
   it('never loads again by itself, so a report stays as it is while someone reads it', () => {
-    expect(projectExportQuery('p1', true).staleTime).toBe('static');
+    expect(projectExportQuery('p1', null, true).staleTime).toBe('static');
   });
 });

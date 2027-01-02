@@ -46,6 +46,7 @@ public class RestoreProjectWorkItemsCommandHandler(AppDomainContext context) : I
         var project = await context.Projects
             .Include(e => e.WorkBreakdown)
             .Include(e => e.RiskList)
+            .Include(e => e.VariantPlan)
             .GetProjectAsync(command.ProjectId, cancellationToken);
 
         var restored = project.RestoreWorkItems(ProjectWorkItemMapping.ToDeletedWorkItems(command.Data));
@@ -54,6 +55,7 @@ public class RestoreProjectWorkItemsCommandHandler(AppDomainContext context) : I
             Items = ProjectWorkItemMapping.ToModels(project, restored.Items),
             Ids = [.. restored.NewIds.Select(e => new RestoredWorkItemIdModel { OldId = e.Key, NewId = e.Value })],
             AtTopLevel = restored.AtTopLevel,
+            ModuleRemoved = restored.ModuleRemoved,
         };
     }
 }

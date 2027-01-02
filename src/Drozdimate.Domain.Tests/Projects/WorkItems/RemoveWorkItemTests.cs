@@ -1,6 +1,7 @@
 using Drozdimate.Domain.Projects.Risks;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Domain.Tests.Projects.Risks;
+using Drozdimate.Domain.Tests.Projects.Variants;
 using MartinDrozdik.DDD.Exceptions;
 
 namespace Drozdimate.Domain.Tests.Projects.WorkItems;
@@ -60,6 +61,7 @@ public class RemoveWorkItemTests
             nameof(ProjectWorkItem.Position),
             nameof(ProjectWorkItem.ConcurrencyToken),
             nameof(ProjectWorkItem.EstimateConcurrencyToken),
+            nameof(ProjectWorkItem.ModuleConcurrencyToken),
         ];
 
         // Act
@@ -88,6 +90,23 @@ public class RemoveWorkItemTests
 
         // Assert
         Assert.Equal([WorkItemTree.Estimate(10, 20, 30), WorkItemTree.Estimate(1, 2, 6), null], deleted.Items.Select(e => e.Estimate));
+    }
+
+    [Fact]
+    public void The_copy_holds_every_own_module()
+    {
+        // Arrange
+        var tree = VariantSamples.TreeWithModules();
+        VariantSamples.Assign(tree, "A1", "M1");
+        VariantSamples.Assign(tree, "A2", "M2");
+
+        // Act
+        var deleted = tree.Project.RemoveWorkItem(tree["A"].Id);
+
+        // Assert
+        Assert.Equal(
+            [null, VariantSamples.IdOf(tree.Project, "M1"), null, null, VariantSamples.IdOf(tree.Project, "M2")],
+            deleted.Items.Select(e => e.ModuleId));
     }
 
     [Fact]

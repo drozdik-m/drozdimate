@@ -2,16 +2,18 @@ using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
 using Drozdimate.Domain.Projects.Estimation;
 using Drozdimate.Domain.Projects.Risks;
+using Drozdimate.Domain.Projects.Variants;
 using Drozdimate.Domain.Projects.WorkItems;
 
 namespace Drozdimate.Domain.Projects.Summary;
 
 /// <summary>
-/// Calculates the summary of a project whose parts are all loaded.
+/// Calculates the summary of a project whose parts are all loaded, for a variant or for all work.
 /// </summary>
 /// <remarks>
 /// The browser repeats these rules in <c>projectSummary.ts</c>, so its numbers include changes that are still being stored.
 /// The tests of both sides have the same cases (specs/015-project-summary/data-model.md).
+/// Every number comes from the entries of the variant. Only the to-dos about the structure of the project look at all of them.
 /// </remarks>
 internal static class SummaryCalculator
 {
@@ -29,26 +31,29 @@ internal static class SummaryCalculator
     /// Calculates the summary.
     /// </summary>
     /// <param name="project">The project.</param>
-    /// <param name="workBreakdown">Its work items.</param>
-    /// <param name="riskList">Its risks.</param>
-    /// <param name="boundaryList">Its boundaries.</param>
+    /// <param name="content">The entries that count.</param>
+    /// <param name="workBreakdown">All its work items.</param>
+    /// <param name="riskList">All its risks.</param>
+    /// <param name="boundaryList">All its boundaries.</param>
+    /// <param name="variantPlan">Its modules.</param>
     /// <param name="documents">Its documents, of which only the state is needed.</param>
     /// <returns>The summary.</returns>
     public static ProjectSummary Calculate(
         Project project,
+        VariantContent content,
         WorkBreakdown workBreakdown,
         RiskList riskList,
         BoundaryList boundaryList,
+        VariantPlan variantPlan,
         IReadOnlyCollection<ProjectDocument> documents)
     {
-        var leaves = workBreakdown.LeavesInOrder(project.Areas.Select(e => e.Id)).ToList();
-        var risks = riskList.Risks.ToList();
-        var total = project.CalculateEffort();
+        var leaves = workBreakdown.LeavesInOrder(project.Areas.Select(e => e.Id)).Where(e => content.HasWorkItem(e.Id)).ToList();
+        var total = project.TotalOf(leaves);
         var projectEffort = total.Effort?.Expected;
 
         // The table
         var areas = project.Areas
-            .Select(e => SummarizeArea(e, project.CalculateAreaEffort(e.Id), leaves, projectEffort, project.HasCompleteAreaShares))
+            .Select(e => SummarizeArea(e, project.TotalOf(leaves.Where(leaf => leaf.AreaId == e.Id)), leaves, projectEffort, project.HasCompleteAreaShares))
             .ToList();
         var withoutWarranty = AddUp(leaves);
         var warranty = project.Warranty.Value / 100d;
@@ -61,19 +66,21 @@ internal static class SummaryCalculator
 
         // What to look at
         var standoutItems = FindWorkItems(leaves, projectEffort);
+        var unusedAreaCount = project.Areas.Count(e => e.TargetWorkloadShare.Value > 0 && workBreakdown.CountInArea(e.Id) == 0);
         return new ProjectSummary(
+            content,
             areas,
-            SummarizeWorkItems([.. workBreakdown.ItemsInOrder(project.Areas.Select(e => e.Id))]),
+            SummarizeWorkItems([.. workBreakdown.ItemsInOrder(project.Areas.Select(e => e.Id)).Where(e => content.HasWorkItem(e.Item.Id))]),
             total,
             withoutWarranty,
             withoutWarranty?.Times(warranty),
             withoutWarranty?.Times(1 + warranty),
             final,
             finalWithWarranty,
-            SummarizeRisks(risks, project.CalculateRiskReserve(), final, finalWithWarranty),
+            SummarizeRisks(content.Risks, RiskReserve.Of(content.Risks, projectEffort), final, finalWithWarranty),
             standoutItems,
-            FindRisks(risks, projectEffort),
-            [.. FindTodos(project, areas, total, standoutItems.Count, risks, [.. boundaryList.Boundaries], documents)]);
+            FindRisks(content.Risks, projectEffort),
+            [.. FindTodos(project, content, areas, total, standoutItems.Count, unusedAreaCount, riskList, boundaryList, variantPlan, documents)]);
     }
 
     private static AreaSummary SummarizeArea(ProjectArea area, EffortTotal total, IEnumerable<ProjectWorkItem> leaves, double? projectEffort, bool isShareTotalComplete)
@@ -203,29 +210,35 @@ internal static class SummaryCalculator
 
     private static IEnumerable<SummaryTodo> FindTodos(
         Project project,
+        VariantContent content,
         IReadOnlyCollection<AreaSummary> areas,
         EffortTotal total,
         int standoutItemCount,
-        IReadOnlyCollection<ProjectRisk> risks,
-        IReadOnlyCollection<ProjectBoundary> boundaries,
+        int unusedAreaCount,
+        RiskList riskList,
+        BoundaryList boundaryList,
+        VariantPlan variantPlan,
         IReadOnlyCollection<ProjectDocument> documents)
     {
+        var (risks, boundaries) = (content.Risks, content.Boundaries);
         var outdatedIds = documents.Where(e => e.State == ProjectDocumentState.Outdated).Select(e => e.Id).ToHashSet();
 
-        // In the order of the kinds, each with whether it applies
+        // In the order of the kinds, each with whether it applies.
+        // What the project lacks as a whole does not depend on the variant: areas to fill, shares, risks and exclusions to add, modules to describe.
         (bool Applies, SummaryTodo Todo)[] todos =
         [
             Some(SummaryTodoKind.EstimateWorkItems, total.LeafCount - total.EstimatedLeafCount, total.LeafCount),
-            Some(SummaryTodoKind.FillAreas, areas.Count(e => e.Area.TargetWorkloadShare.Value > 0 && e.Total.LeafCount == 0)),
+            Some(SummaryTodoKind.FillAreas, unusedAreaCount),
             Some(SummaryTodoKind.RateRisks, risks.Count(e => e.Rating is null), risks.Count),
             (!project.HasCompleteAreaShares, new SummaryTodo(SummaryTodoKind.CompleteShares, project.AreaShareTotal)),
             Some(SummaryTodoKind.CheckAreasFarOff, areas.Count(e => e.Status == ShareStatus.FarOff)),
             Some(SummaryTodoKind.CheckWorkItems, standoutItemCount),
             Some(SummaryTodoKind.RespondToRisks, risks.Count(e => e.Rating is not null && e.Rating.Level != RiskLevel.Low && e.Response is null)),
-            (risks.Count == 0, new SummaryTodo(SummaryTodoKind.AddRisks, 0)),
+            (!riskList.Risks.Any(), new SummaryTodo(SummaryTodoKind.AddRisks, 0)),
             Some(SummaryTodoKind.ConfirmAssumptions, boundaries.Count(e => e.Type == BoundaryType.Assumption)),
             Some(SummaryTodoKind.CheckOutdatedSources, boundaries.Count(e => e.SourceDocumentId is not null && outdatedIds.Contains(e.SourceDocumentId.Value))),
-            (boundaries.All(e => e.Type != BoundaryType.Exclusion), new SummaryTodo(SummaryTodoKind.AddExclusions, 0)),
+            (boundaryList.Boundaries.All(e => e.Type != BoundaryType.Exclusion), new SummaryTodo(SummaryTodoKind.AddExclusions, 0)),
+            Some(SummaryTodoKind.DescribeModules, variantPlan.Modules.Count(e => e.Description.Value.Length == 0)),
         ];
         return todos.Where(e => e.Applies).Select(e => e.Todo);
 

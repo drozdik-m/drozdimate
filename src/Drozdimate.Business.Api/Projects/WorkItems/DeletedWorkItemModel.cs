@@ -31,4 +31,9 @@ public class DeletedWorkItemModel
     /// Gets the estimate, also one that a branch keeps, or <see langword="null"/> when there is none.
     /// </summary>
     public required ThreePointEstimateModel? Estimate { get; init; }
+
+    /// <summary>
+    /// Gets the own module, or <see langword="null"/> when there is none.
+    /// </summary>
+    public required Guid? ModuleId { get; init; }
 }

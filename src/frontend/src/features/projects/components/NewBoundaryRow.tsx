@@ -13,7 +13,15 @@ export interface NewBoundaryRowProps extends NewTextRowHandlers {
 const limits = { maxCount: maxBoundaries, maxLength: boundaryTextMaxLength };
 
 /** The input for new boundaries at the end of a group */
-export function NewBoundaryRow({ type, ...props }: NewBoundaryRowProps) {
+export function NewBoundaryRow({ type, count, ...props }: NewBoundaryRowProps) {
   const { noun } = textsOf(type);
-  return <NewTextRow {...props} label={`New ${noun}`} placeholder={`Text of the ${noun}`} plural="boundaries" schema={boundaryTextSchema} limits={limits} />;
+  return (
+    <NewTextRow
+      {...props}
+      label={`New ${noun}`}
+      placeholder={`Text of the ${noun}`}
+      schema={boundaryTextSchema}
+      pasting={{ plural: 'boundaries', limits, count }}
+    />
+  );
 }

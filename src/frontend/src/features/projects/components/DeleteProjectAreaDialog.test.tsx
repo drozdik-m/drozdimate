@@ -30,7 +30,7 @@ describe('DeleteProjectAreaDialog', () => {
   it('names the area', async () => {
     render(<Harness />);
 
-    expect(await screen.findByRole('alertdialog', { name: 'Delete the area "Design"?' })).toBeInTheDocument();
+    expect(await screen.findByRole('alertdialog', { name: 'Delete the area “Design”?' })).toBeInTheDocument();
     expect(screen.queryByText(/unsaved changes/)).not.toBeInTheDocument();
   });
 

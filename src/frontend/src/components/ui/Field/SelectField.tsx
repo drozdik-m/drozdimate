@@ -13,6 +13,8 @@ export interface SelectOption<Value extends string | number> {
   label: string;
   /** A short state beside the label, such as "Outdated" */
   mark?: string;
+  /** Small signs at the end of the line, such as colors. They must not be the only place that says something */
+  signs?: ReactNode;
   /** What choosing it means, as a second line in the open list only */
   explanation?: string;
 }
@@ -75,6 +77,7 @@ export function SelectField<Value extends string | number>({
           <Select.Value className={styles.Value}>
             {() => (chosen ? <OptionText option={chosen} /> : <span className={styles.Placeholder}>{placeholder}</span>)}
           </Select.Value>
+          {chosen?.signs && <span className={styles.Signs}>{chosen.signs}</span>}
           <Select.Icon className={styles.Icon}>
             <ChevronDown aria-hidden="true" />
           </Select.Icon>
@@ -96,6 +99,7 @@ export function SelectField<Value extends string | number>({
                       </Select.ItemText>
                       {option.explanation && <span className={styles.Explanation}> {option.explanation}</span>}
                     </span>
+                    {option.signs && <span className={styles.Signs}>{option.signs}</span>}
                   </Select.Item>
                 ))}
               </Select.List>

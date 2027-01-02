@@ -445,7 +445,7 @@ describe('leaving with changes on the way', () => {
     await rename('Report', 'Monthly report');
     await goToSection('Settings');
 
-    expect(await screen.findByRole('alertdialog', { name: 'Leave without saving?' }, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByRole('alertdialog', { name: 'Leave without saving?' })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Stay' }));
     release();
     await waitFor(() => expect(stored(fake)).toContain('Monthly report'));
@@ -539,7 +539,7 @@ describe('User Story 3: deleting', () => {
     const { fake } = await start(items);
     await click('Delete Login');
     expect(shown()).toEqual(['Report']);
-    expect(await toast('Deleted "Login" and 3 items under it')).toBeInTheDocument();
+    expect(await toast('Deleted “Login” and 3 items under it')).toBeInTheDocument();
     expect(handleOf('Report')).toHaveFocus();
     await waitFor(() => expect(stored(fake)).toEqual(['Report']));
 
@@ -548,7 +548,7 @@ describe('User Story 3: deleting', () => {
     await waitFor(() => expect(handleOf('Login')).toHaveFocus());
     await waitFor(() => expect(stored(fake)).toEqual(['Login', '-Form', '--Fields', '-Reset', 'Report']));
     expect(fake.byName('Form')?.description).toBe('Two fields.\n\nAnd a button.');
-    expect(await toast('Restored "Login" and 3 items under it')).toBeInTheDocument();
+    expect(await toast('Restored “Login” and 3 items under it')).toBeInTheDocument();
   });
 
   it('undoes while the delete is still on its way', async () => {
@@ -597,7 +597,7 @@ describe('User Story 3: deleting', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Undo delete (2)' }));
     const entries = await screen.findAllByRole('menuitem');
-    expect(entries.map((entry) => entry.textContent)).toEqual(['"Report"', '"Fields"']);
+    expect(entries.map((entry) => entry.textContent)).toEqual(['“Report”', '“Fields”']);
     await userEvent.click(entries[1]);
 
     await waitFor(() => expect(stored(fake)).toEqual(['Login', '-Form', '--Fields', '-Reset']));
@@ -638,7 +638,7 @@ describe('User Story 3: deleting', () => {
     const { fake } = await start(sample());
     fake.fail('remove', { status: 409, code: 'ProjectBusy' });
     await click('Delete Report');
-    expect(await toast('"Report" was not deleted')).toBeInTheDocument();
+    expect(await toast('“Report” was not deleted')).toBeInTheDocument();
     expect(shown()).toContain('Report');
   });
 
@@ -649,7 +649,7 @@ describe('User Story 3: deleting', () => {
     api.areas = api.areas.filter((area) => area.id !== design);
     fake.fail('restore', { status: 404 });
     await undoInToast();
-    expect(await toast('"Sketches" was not restored')).toBeInTheDocument();
+    expect(await toast('“Sketches” was not restored')).toBeInTheDocument();
 
     await userEvent.click(await screen.findByRole('button', { name: 'Undo delete (1)' }));
     const entry = await screen.findByRole('menuitem');
@@ -750,7 +750,7 @@ describe('User Story 4: moving', () => {
     drop({ id: idOf(fake, 'Report'), groupId: analysis, parentId: null, afterId: null });
     expect(shown()[0]).toBe('Report');
 
-    expect(await toast('"Report" was not moved')).toBeInTheDocument();
+    expect(await toast('“Report” was not moved')).toBeInTheDocument();
     expect(screen.getByText('Someone changed the place the item was moved to.')).toBeInTheDocument();
     expect(shown()).toEqual(['Login', '-Form', '--Fields', '-Reset', 'Report']);
   });
@@ -871,7 +871,7 @@ describe('User Story 6: duplicating', () => {
     await userEvent.keyboard('Sign-up{Enter}');
 
     expect(shown()).toEqual(['Login', '-Form', '--Fields', '-Reset', 'Sign-up', '-Form', '--Fields', '-Reset', 'Report']);
-    expect(await toast('Duplicated "Login"')).toBeInTheDocument();
+    expect(await toast('Duplicated “Login”')).toBeInTheDocument();
     await waitFor(() => expect(stored(fake)).toEqual(shown()));
   });
 
@@ -888,7 +888,7 @@ describe('User Story 6: duplicating', () => {
     const { fake } = await start(sample());
     fake.fail('duplicate', { status: 400, code: 'WorkItemLimitReached' });
     await click('Duplicate Report');
-    expect(await toast('"Report" was not duplicated')).toBeInTheDocument();
+    expect(await toast('“Report” was not duplicated')).toBeInTheDocument();
     expect(screen.getByText('A project can have at most 1,000 work items.')).toBeInTheDocument();
     expect(shown().filter((name) => name === 'Report')).toHaveLength(1);
   });
@@ -1150,7 +1150,7 @@ describe('estimating leaves', () => {
       await userEvent.keyboard('5');
       await goToSection('Settings');
 
-      await userEvent.click(await screen.findByRole('button', { name: 'Stay' }, { timeout: 3000 }));
+      await userEvent.click(await screen.findByRole('button', { name: 'Stay' }));
       expect(router.state.location.pathname).toBe(path);
       expect(number('Optimistic', 'Report')).toHaveValue('5');
     });

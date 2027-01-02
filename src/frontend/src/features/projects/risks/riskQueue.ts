@@ -1,6 +1,7 @@
 import { toRiskContent, type DeletedRisk, type Risk } from '../api';
 import {
   sendAddRisks,
+  sendAssignRisk,
   sendChangeRiskText,
   sendDeleteRisk,
   sendDescribeRisk,
@@ -13,6 +14,7 @@ import {
   sendRespondToRisk,
   sendRestoreRisk,
   sendSetRiskImpactMh,
+  type AssignRiskBody,
   type ChangeRiskTextBody,
   type DescribeRiskBody,
   type LinkRiskToBoundaryBody,
@@ -25,6 +27,7 @@ import type { ChangeQueueOptions } from '../changes/changeQueue';
 import { riskImpactMhSchema, riskTextSchema } from '../schemas';
 import type { ChooseOperation, EditOperation, TypedOperation } from '../textList/pendingTexts';
 import { TextListQueue, type TextListWords } from '../textList/textListQueue';
+import { followsMessage } from '../variants/assignMessages';
 import { riskRules, type RiskField, type RiskListTypes } from './pendingRisks';
 import { lostLinksMessage, refusalMessage } from './riskMessages';
 import type { RiskRating, RiskResponse } from './riskScales';
@@ -37,8 +40,14 @@ export interface LinkedEntries {
   refetch: () => void;
 }
 
+/** The work items, whose modules linked risks follow */
+export interface LinkedWorkItems extends LinkedEntries {
+  /** Loads the work items again and names the one whose module a risk linked to this one follows, `undefined` when there is none */
+  moduleSourceOf: (id: string) => Promise<string | undefined>;
+}
+
 export interface RiskQueueOptions extends ChangeQueueOptions<Risk> {
-  workItems: LinkedEntries;
+  workItems: LinkedWorkItems;
   boundaries: LinkedEntries;
 }
 
@@ -69,7 +78,7 @@ export class RiskQueue extends TextListQueue<RiskListTypes> {
     refusal: refusalMessage,
   };
   protected readonly rules = riskRules;
-  private readonly workItems: LinkedEntries;
+  private readonly workItems: LinkedWorkItems;
   private readonly boundaries: LinkedEntries;
 
   constructor({ workItems, boundaries, ...options }: RiskQueueOptions) {
@@ -113,7 +122,7 @@ export class RiskQueue extends TextListQueue<RiskListTypes> {
     this.choose(key, 'boundaryId', { boundaryId });
   }
 
-  protected copyValues(newKey: string, { rating, impactMh, response, responseNote, workItemId, boundaryId }: Risk) {
+  protected copyValues(newKey: string, { rating, impactMh, response, responseNote, workItemId, boundaryId, moduleId }: Risk) {
     this.rate(newKey, rating);
     if (impactMh !== null) {
       this.setImpactMh(newKey, impactMh);
@@ -124,6 +133,7 @@ export class RiskQueue extends TextListQueue<RiskListTypes> {
     }
     this.linkWorkItem(newKey, workItemId);
     this.linkBoundary(newKey, boundaryId);
+    this.assign(newKey, moduleId);
   }
 
   protected override changeFrom(field: RiskField, text: string): Partial<Risk> | undefined {
@@ -163,6 +173,10 @@ export class RiskQueue extends TextListQueue<RiskListTypes> {
     return sendMoveRisk(this.options.projectId, operationId, riskId, { afterRiskId });
   }
 
+  protected override sendAssign(operationId: string, riskId: string, body: AssignRiskBody) {
+    return sendAssignRisk(this.options.projectId, operationId, riskId, body);
+  }
+
   protected sendDuplicate(operationId: string, riskId: string) {
     return sendDuplicateRisk(this.options.projectId, operationId, riskId);
   }
@@ -184,11 +198,11 @@ export class RiskQueue extends TextListQueue<RiskListTypes> {
   }
 
   protected async sendRestore(operationId: string, copy: DeletedRisk, previousIds: readonly string[]) {
-    const { risk, workItemRemoved, boundaryRemoved } = await sendRestoreRisk(this.options.projectId, operationId, {
+    const { risk, workItemRemoved, boundaryRemoved, moduleRemoved } = await sendRestoreRisk(this.options.projectId, operationId, {
       ...copy,
       previousRiskIds: [...previousIds],
     });
-    return { item: risk, description: lostLinksMessage(workItemRemoved, boundaryRemoved) };
+    return { item: risk, description: lostLinksMessage(workItemRemoved, boundaryRemoved, moduleRemoved) };
   }
 
   protected requestOwn() {
@@ -196,6 +210,17 @@ export class RiskQueue extends TextListQueue<RiskListTypes> {
   }
 
   // ---- Failures
+
+  /** Only the latest lists tell which work item the risk follows */
+  protected override async assignRefusal(key: string, code: string | undefined) {
+    if (code !== 'RiskFollowsWorkItem') {
+      return undefined;
+    }
+    await this.refresh().catch(() => undefined);
+    const workItemId = this.find(key)?.workItemId;
+    const source = workItemId ? await this.workItems.moduleSourceOf(workItemId) : undefined;
+    return source === undefined ? undefined : followsMessage(source);
+  }
 
   protected override onChoiceRefused(code: string | undefined) {
     if (code === 'RiskWorkItemNotFound') {

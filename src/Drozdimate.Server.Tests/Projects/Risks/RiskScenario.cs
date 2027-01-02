@@ -14,7 +14,7 @@ namespace Drozdimate.Server.Tests.Projects.Risks;
 
 /// <summary>
 /// A signed-in member and their stored project "Garden" with risks and what they can link to: the work items "Plan" (with "Draw" below) and "Build",
-/// and the boundaries "Runs in Azure" and "No native app".
+/// the boundaries "Runs in Azure" and "No native app", and the modules "M1" and "M2", which nothing has.
 /// </summary>
 internal sealed class RiskScenario : IAsyncDisposable
 {
@@ -55,6 +55,7 @@ internal sealed class RiskScenario : IAsyncDisposable
         project.AddWorkItem(area, null, WorkItemName.CreateOrThrow("Build"));
         ProjectTestData.AddBoundaries(project, memberId, new TestBoundary(BoundaryType.Constraint, "Runs in Azure"), new TestBoundary(BoundaryType.Exclusion, "No native app"));
         ProjectTestData.AddRisks(project, risks);
+        ProjectTestData.AddModules(project, "M1", "M2");
         arrange?.Invoke(project);
 
         var app = data.AppFor(memberId);
@@ -89,6 +90,33 @@ internal sealed class RiskScenario : IAsyncDisposable
     /// <param name="text">The text.</param>
     /// <returns>The id.</returns>
     public Guid Boundary(string text) => Project.BoundaryList?.Boundaries.Single(e => e.Text.Value == text).Id ?? throw new InvalidOperationException("Not loaded.");
+
+    /// <summary>
+    /// Finds a module as it was first stored.
+    /// </summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The id.</returns>
+    public Guid Module(string name) => ProjectTestData.ModuleOf(Project, name).Id;
+
+    /// <summary>
+    /// Assigns a risk to a module.
+    /// </summary>
+    /// <param name="text">The text of the risk.</param>
+    /// <param name="moduleId">The module, or <see langword="null"/> for none.</param>
+    /// <param name="version">The version of the module the person saw; by default the one the project was stored with.</param>
+    /// <param name="app">Another app, such as one with a race.</param>
+    /// <returns>The answer.</returns>
+    public Task<HttpResponseMessage> AssignAsync(string text, Guid? moduleId, Guid? version = null, TestedApp<Program>? app = null)
+        => SendAsync(HttpMethod.Put, $"/{this[text].Id}/module", new { moduleId, version = version ?? this[text].ModuleConcurrencyToken }, app: app);
+
+    /// <summary>
+    /// Deletes a module that one risk has, as a member would.
+    /// </summary>
+    /// <param name="name">The name of the module.</param>
+    /// <param name="count">The number of entries the member agreed to.</param>
+    /// <returns>The answer.</returns>
+    public Task<HttpResponseMessage> DeleteModuleAsync(string name, int count = 1)
+        => SendToProjectAsync(HttpMethod.Delete, $"/modules/{Module(name)}?workItems=0&risks={count}&boundaries=0");
 
     /// <summary>
     /// Sends a request to the risk endpoints of the project, by default as the member and with a new idempotency key.
@@ -291,7 +319,7 @@ internal sealed class RiskScenario : IAsyncDisposable
         $"list {list.ConcurrencyToken}",
         .. list.Risks.Select(e =>
             $"{e.Id} {e.Position} {e.Text.Value} | {e.Description.Value} | {e.Rating?.Likelihood.Name.Key} {e.Rating?.Impact.Name.Key} {e.ImpactMh?.Value:0.##} "
-            + $"{e.Response?.Name.Key} | {e.ResponseNote.Value} | {e.WorkItemId} {e.BoundaryId} {e.ConcurrencyToken}"),
+            + $"{e.Response?.Name.Key} | {e.ResponseNote.Value} | {e.WorkItemId} {e.BoundaryId} {e.ConcurrencyToken} | {e.ModuleId} {e.ModuleConcurrencyToken}"),
     ];
 
     private TestRisk ContentOf(ProjectRisk risk) => new(

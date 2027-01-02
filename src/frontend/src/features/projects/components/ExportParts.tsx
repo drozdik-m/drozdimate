@@ -4,12 +4,14 @@ import { Checkbox } from '@/components/ui/Checkbox';
 import { SegmentedControl, type SegmentedControlOption } from '@/components/ui/SegmentedControl';
 import { cx } from '@/lib/cx';
 import { formatNumber } from '@/lib/numbers';
-import { canBeTicked, choosePreset, type ExportChoice, type ExportPreset } from '../export/exportChoice';
-import { exportGroups, exportParts, type ExportPart, type ExportPartId } from '../export/exportParts';
+import { canBeTicked, choosePreset, offeredTicks, type ExportChoice, type ExportPreset } from '../export/exportChoice';
+import { allExportParts, type ExportGroup, type ExportPart, type ExportPartId } from '../export/exportParts';
 import { wordFor } from '../summary/words';
 import styles from './ExportParts.module.scss';
 
 export interface ExportPartsProps {
+  /** The parts to choose from, in their groups */
+  groups: readonly ExportGroup[];
   choice: ExportChoice;
   /** Parts that are known to have no content in this project */
   emptyParts: ReadonlySet<ExportPartId>;
@@ -24,7 +26,7 @@ const presets: readonly SegmentedControlOption<ExportPreset>[] = [
 ];
 
 /** The preset and the parts of an export, each with a checkbox (017 FR-004 to FR-006, FR-008) */
-export function ExportParts({ choice, emptyParts, onPresetChange, onTickChange }: ExportPartsProps) {
+export function ExportParts({ groups, choice, emptyParts, onPresetChange, onTickChange }: ExportPartsProps) {
   const [announcement, setAnnouncement] = useState('');
 
   return (
@@ -39,7 +41,7 @@ export function ExportParts({ choice, emptyParts, onPresetChange, onTickChange }
           options={presets}
           value={choice.preset}
           onValueChange={(preset) => {
-            const { size } = choosePreset(choice, preset).ticks;
+            const { size } = offeredTicks(choosePreset(choice, preset).ticks, groups);
             setAnnouncement(`${formatNumber(size)} ${wordFor(size, 'part is', 'parts are')} ticked.`);
             onPresetChange(preset);
           }}
@@ -50,7 +52,7 @@ export function ExportParts({ choice, emptyParts, onPresetChange, onTickChange }
       </div>
 
       <div className={styles.Groups}>
-        {exportGroups.map(({ name, parts }) => (
+        {groups.map(({ name, parts }) => (
           <fieldset key={name} className={styles.Group}>
             <legend className={styles.Legend}>{name}</legend>
             {parts.map((part) => (
@@ -79,7 +81,7 @@ interface PartCheckboxProps {
 }
 
 function PartCheckbox({ part: { id, name, description, detailOf, isInternal }, isTicked, isAvailable, isEmpty, onTickChange }: PartCheckboxProps) {
-  const mainPart = exportParts.find((part) => part.id === detailOf);
+  const mainPart = allExportParts.find((part) => part.id === detailOf);
 
   return (
     <Checkbox

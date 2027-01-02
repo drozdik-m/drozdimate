@@ -5,6 +5,7 @@ import { useBoundaryQueue } from '../boundaries/boundariesContext';
 import type { LinkingList } from '../changes/changeQueue';
 import { useQueueLifecycle, useQueueNotices } from '../changes/useQueueLifecycle';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
+import { modulesOfWorkItems } from '../variants/entryModules';
 import { useWorkItemQueue } from '../workItems/workItemsContext';
 import { RiskQueue } from './riskQueue';
 import { RisksContext } from './risksContext';
@@ -33,7 +34,15 @@ export function RisksProvider({ projectId, children }: RisksProviderProps) {
       write: (risks) => queryClient.setQueryData(query.queryKey, risks),
       refetch: () => queryClient.fetchQuery({ ...query, staleTime: 0 }),
       cancelRefetch: () => queryClient.cancelQueries({ queryKey: query.queryKey }),
-      workItems: { currentIdOf: (id) => workItemQueue.currentIdOf(id), refetch: refetchOf(projectWorkItemsQuery(projectId).queryKey) },
+      workItems: {
+        currentIdOf: (id) => workItemQueue.currentIdOf(id),
+        refetch: refetchOf(projectWorkItemsQuery(projectId).queryKey),
+        moduleSourceOf: async (id) => {
+          const items = await workItemQueue.refresh().catch(() => []);
+          const followed = modulesOfWorkItems(items).get(id);
+          return followed && items.find((item) => item.id === (followed.from ?? id))?.name;
+        },
+      },
       boundaries: { currentIdOf: (id) => boundaryQueue.currentIdOf(id), refetch: refetchOf(projectBoundariesQuery(projectId).queryKey) },
       notify,
     });

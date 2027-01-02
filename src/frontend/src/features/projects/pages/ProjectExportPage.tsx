@@ -1,5 +1,5 @@
 import { ClipboardCopy, FileText } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 import { Button } from '@/components/ui/Button';
 import { TextAreaField } from '@/components/ui/Field';
 import { formatNumber } from '@/lib/numbers';
@@ -9,8 +9,10 @@ import { ExportParts } from '../components/ExportParts';
 import { PartLink } from '../components/PartLink';
 import { ProjectGoneNotice } from '../components/ProjectGoneNotice';
 import { Remark } from '../components/Remark';
+import { VariantSwitch } from '../components/VariantSwitch';
+import { offeredTicks } from '../export/exportChoice';
 import { useExport } from '../export/exportContext';
-import { exportParts, type ExportPartId } from '../export/exportParts';
+import { allExportParts, exportGroups, exportGroupsWithVariants, type ExportPartId } from '../export/exportParts';
 import { exportTexts, missingItemsText } from '../export/exportTexts';
 import { useExportActions } from '../export/useExportActions';
 import { useExportFacts } from '../export/useExportFacts';
@@ -20,6 +22,7 @@ import { exportNoteMaxLength } from '../limits';
 import { projectSections } from '../sections';
 import { useEffortUnit } from '../summary/useEffortUnit';
 import { wordFor } from '../summary/words';
+import { useChosenVariant } from '../variants/useChosenVariant';
 import styles from './ProjectExportPage.module.scss';
 
 export interface ProjectExportPageProps {
@@ -34,23 +37,30 @@ export function ProjectExportPage({ projectId }: ProjectExportPageProps) {
   const headingRef = useFocusHeading();
   const [unit, setUnit] = useEffortUnit();
   const { choice, choosePreset, changeTick, note, setNote } = useExport();
-  const { emptyParts, estimate, areChangesStuck, isProjectGone } = useExportFacts(projectId);
-  const { running, isProjectGone: isFoundGone, copy, exportPdf, byHand } = useExportActions(projectId, unit);
+  const { chosen, switchProps } = useChosenVariant(projectId);
+  // Only a project with a variant has a part for what is left out
+  const groups = switchProps?.choices.state === 'loaded' ? exportGroupsWithVariants : exportGroups;
+  const ticks = useMemo(() => offeredTicks(choice.ticks, groups), [choice.ticks, groups]);
+  const { emptyParts, estimate, areChangesStuck, isProjectGone } = useExportFacts(projectId, chosen, ticks);
+  const { running, isProjectGone: isFoundGone, copy, exportPdf, byHand } = useExportActions({ projectId, unit, variant: chosen.variant, ticks });
   const reasonId = useId();
   // The ticks and the note live only on this page, so an ended session must not leave it
   useHoldSession(true);
 
   const excess = note.length - exportNoteMaxLength;
-  const hasMissingEstimates = estimate !== undefined && estimate.missingCount > 0 && partsWithTotals.some((id) => choice.ticks.has(id));
+  const hasMissingEstimates = estimate !== undefined && estimate.missingCount > 0 && partsWithTotals.some((id) => ticks.has(id));
 
   const unavailableReason = ((): string | undefined => {
     if (excess > 0) {
       return 'The note is too long.';
     }
-    if (exportParts.every(({ id }) => emptyParts.has(id))) {
+    if (switchProps && switchProps.choices.state !== 'loaded') {
+      return switchProps.choices.state === 'failed' ? 'The variants could not be loaded.' : 'The variants are still loading.';
+    }
+    if (allExportParts.every(({ id }) => emptyParts.has(id))) {
       return exportTexts.nothingToExport;
     }
-    return [...choice.ticks].every((id) => emptyParts.has(id)) ? 'Tick at least one part that has content.' : undefined;
+    return [...ticks].every((id) => emptyParts.has(id)) ? 'Tick at least one part that has content.' : undefined;
   })();
 
   return (
@@ -61,9 +71,10 @@ export function ProjectExportPage({ projectId }: ProjectExportPageProps) {
         </h2>
         <EffortUnitSwitch unit={unit} onUnitChange={setUnit} />
       </div>
+      {switchProps && <VariantSwitch {...switchProps} />}
       {(isProjectGone || isFoundGone) && <ProjectGoneNotice />}
 
-      <ExportParts choice={choice} emptyParts={emptyParts} onPresetChange={choosePreset} onTickChange={changeTick} />
+      <ExportParts groups={groups} choice={{ ...choice, ticks }} emptyParts={emptyParts} onPresetChange={choosePreset} onTickChange={changeTick} />
 
       <TextAreaField
         className={styles.Note}

@@ -1,4 +1,5 @@
 using Drozdimate.Domain.Projects.WorkItems;
+using Drozdimate.Domain.Tests.Projects.Variants;
 using MartinDrozdik.DDD.Exceptions;
 
 namespace Drozdimate.Domain.Tests.Projects.WorkItems;
@@ -38,8 +39,9 @@ public class MoveWorkItemTests
 
         // Assert
         tree.AssertDesign(expected);
-        Assert.Same(tree[item], moved);
-        Assert.Equal(itemVersion, moved.ConcurrencyToken);
+        Assert.Same(tree[item], moved.Item);
+        Assert.Empty(moved.ModuleChanges);
+        Assert.Equal(itemVersion, moved.Item.ConcurrencyToken);
         Assert.NotEqual(structureVersion, tree.Breakdown.ConcurrencyToken);
     }
 
@@ -70,6 +72,46 @@ public class MoveWorkItemTests
         // Assert
         tree.AssertDesign();
         tree.AssertTree(tree.Build, "A");
+    }
+
+    [Fact]
+    public void Own_modules_stay_when_the_new_place_has_none()
+    {
+        // Arrange
+        var tree = VariantSamples.TreeWithModules();
+        VariantSamples.Assign(tree, "A1a", "M1");
+        var version = tree["A1a"].ModuleConcurrencyToken;
+
+        // Act
+        var moved = tree.Project.MoveWorkItem(tree["A1"].Id, tree.Design, tree["B"].Id, null);
+
+        // Assert
+        tree.AssertDesign("A", " A2", "B", " A1", "  A1a", "  A1b");
+        Assert.Empty(moved.ModuleChanges);
+        Assert.Equal(("A1a=M1", version), (VariantSamples.OwnModules(tree), tree["A1a"].ModuleConcurrencyToken));
+    }
+
+    [Theory]
+    [InlineData("A", "A1a=M1 A2=M2")]
+    [InlineData("A1", "A1a=M1")]
+    public void Own_modules_are_removed_when_the_items_follow_the_new_parent(string item, string removed)
+    {
+        // Arrange
+        var tree = VariantSamples.TreeWithModules();
+        VariantSamples.Assign(tree, "A1a", "M1");
+        VariantSamples.Assign(tree, "A2", "M2");
+        VariantSamples.Assign(tree, "B", "M3");
+        var names = tree.Breakdown.Items.ToDictionary(e => e.Id, e => e.Name.Value);
+        var modules = VariantSamples.PlanOf(tree.Project).Modules.ToDictionary(e => e.Id, e => e.Name.Value);
+
+        // Act
+        var moved = tree.Project.MoveWorkItem(tree[item].Id, tree.Design, tree["B"].Id, null);
+
+        // Assert
+        Assert.Equal(removed, string.Join(' ', moved.ModuleChanges.Select(e => $"{names[e.WorkItemId]}={modules[e.PreviousModuleId.GetValueOrDefault()]}")));
+        Assert.All(moved.ModuleChanges, e => Assert.Null(e.ModuleId));
+        Assert.All(moved.ModuleChanges, e => Assert.Equal(tree[names[e.WorkItemId]].ModuleConcurrencyToken, e.Version));
+        Assert.Equal(VariantSamples.IdOf(tree.Project, "M3"), tree.Breakdown.ModuleOf(tree["A1a"].Id));
     }
 
     [Theory]

@@ -18,6 +18,7 @@ import { SectionLink, type SectionLinkProps } from '../components/SectionLink';
 import { SettingsLink } from '../components/SettingsLink';
 import { SummarySection } from '../components/SummarySection';
 import { TodoList } from '../components/TodoList';
+import { VariantSwitch } from '../components/VariantSwitch';
 import { WidestEstimates } from '../components/WidestEstimates';
 import { useFocusHeading } from '../hooks/useFocusHeading';
 import { reserveNote } from '../risks/riskTexts';
@@ -27,6 +28,8 @@ import { ReservePoint, StandoutRisksNote, StandoutWorkItemsNote, TodoNote } from
 import { todosOf, type SummaryPart } from '../summary/todos';
 import { useEffortUnit } from '../summary/useEffortUnit';
 import { useProjectSummary } from '../summary/useProjectSummary';
+import { useLeftOutModules } from '../variants/useLeftOutModules';
+import { useChosenVariant, type ChosenVariant } from '../variants/useChosenVariant';
 import styles from './ProjectSummaryPage.module.scss';
 
 export interface ProjectSummaryPageProps {
@@ -37,6 +40,7 @@ export interface ProjectSummaryPageProps {
 export function ProjectSummaryPage({ projectId }: ProjectSummaryPageProps) {
   const headingRef = useFocusHeading();
   const [unit, setUnit] = useEffortUnit();
+  const { chosen, switchProps } = useChosenVariant(projectId);
   useFocusOnPart();
 
   return (
@@ -47,14 +51,18 @@ export function ProjectSummaryPage({ projectId }: ProjectSummaryPageProps) {
         </h2>
         <EffortUnitSwitch unit={unit} onUnitChange={setUnit} />
       </div>
-      <SummaryParts key={projectId} projectId={projectId} unit={unit} />
+      {switchProps && <VariantSwitch {...switchProps} />}
+      {/* Without the variants nothing can be said, and the switch says so. The parts would only name wrong reasons */}
+      {switchProps?.choices.state !== 'failed' && <SummaryParts key={projectId} projectId={projectId} unit={unit} chosen={chosen} />}
     </section>
   );
 }
 
-function SummaryParts({ projectId, unit }: ProjectSummaryPageProps & { unit: EffortUnit }) {
-  const { project, summary, areas, checks, isProjectGone, ...parts } = useProjectSummary(projectId);
+function SummaryParts({ projectId, unit, chosen }: ProjectSummaryPageProps & { unit: EffortUnit; chosen: ChosenVariant }) {
+  const { project, summary, areas, checks, isProjectGone, ...parts } = useProjectSummary(projectId, chosen);
   const { estimate, riskRange, table, workItemsThatStandOut, risksThatStandOut, risks, reserve, boundaries } = parts;
+  const { variant } = chosen;
+  const leftOutModules = useLeftOutModules(projectId, variant);
 
   /** The sections the data comes from (015 FR-020) */
   const linksTo = (...sections: SectionLinkProps['to'][]) => sections.map((section) => <SectionLink key={section} projectId={projectId} to={section} />);
@@ -150,7 +158,7 @@ function SummaryParts({ projectId, unit }: ProjectSummaryPageProps & { unit: Eff
       </SummarySection>
 
       <SummarySection title="Boundaries" icon={projectSections.boundaries.icon} links={linksTo('boundaries')}>
-        <BoundarySummary projectId={projectId} boundaries={boundaries} />
+        <BoundarySummary projectId={projectId} boundaries={boundaries} leftOut={variant && leftOutModules ? { variantName: variant.name, modules: leftOutModules } : undefined} />
       </SummarySection>
     </>
   );

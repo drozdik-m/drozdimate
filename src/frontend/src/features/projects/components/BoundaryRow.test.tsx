@@ -7,7 +7,7 @@ import type { BoundaryStatus } from '../boundaries/pendingBoundaries';
 import { BoundaryGroups } from './BoundaryGroups';
 import { BoundaryRow, type BoundaryRowActions, type BoundaryRowProps } from './BoundaryRow';
 
-const hosting: Boundary = { id: 'hosting', type: 'assumption', text: 'Hosting in the EU', description: '', sourceDocumentId: null, version: 'v1' };
+const hosting: Boundary = { id: 'hosting', type: 'assumption', text: 'Hosting in the EU', description: '', sourceDocumentId: null, version: 'v1', moduleId: null, moduleVersion: 'm1' };
 const stored: BoundaryStatus = { isNew: false, isSaving: false, isGone: false };
 
 const actionsOf = () =>
@@ -25,6 +25,7 @@ const actionsOf = () =>
     onDiscard: vi.fn(),
     onLoadLatest: vi.fn(),
     onSaveAsNew: vi.fn(),
+    onModule: vi.fn(),
   }) satisfies BoundaryRowActions;
 
 function renderRow({ status, ...props }: Omit<Partial<BoundaryRowProps>, 'actions' | 'status'> & { status?: Partial<BoundaryStatus> } = {}) {
@@ -55,6 +56,27 @@ describe('BoundaryRow', () => {
     expect(actions.onDetails.mock.calls).toEqual([['hosting']]);
     expect(actions.onDuplicate.mock.calls).toEqual([['hosting']]);
     expect(actions.onDelete.mock.calls).toEqual([['hosting']]);
+  });
+
+  it('has a place for the module only in a project with modules', async () => {
+    const actions = renderRow();
+    expect(screen.queryByRole('button', { name: /^Module of/, hidden: true })).not.toBeInTheDocument();
+    await userEvent.click(button('Actions for Hosting in the EU'));
+    expect(await screen.findByRole('menuitem', { name: 'Details' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Module' })).not.toBeInTheDocument();
+    expect(actions.onModule).not.toHaveBeenCalled();
+  });
+
+  it('opens the choice of the module beside the pressed button', async () => {
+    const actions = renderRow({ module: { name: 'Sign-in', color: 'violet' } });
+    const chip = button('Module of Hosting in the EU: Sign-in');
+    await userEvent.click(chip);
+    expect(actions.onModule).toHaveBeenLastCalledWith('hosting', chip);
+
+    const menu = button('Actions for Hosting in the EU');
+    await userEvent.click(menu);
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Module' }));
+    expect(actions.onModule).toHaveBeenLastCalledWith('hosting', menu);
   });
 
   it('names a long boundary by its beginning, but reads the text itself in full', () => {

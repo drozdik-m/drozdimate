@@ -1,6 +1,8 @@
 import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/lib/api/client';
 import { ApiError } from '@/lib/api/errors';
+import type { ModuleItem } from '../variants/moduleItem';
+import type { VariantItem } from '../variants/variantItem';
 import { projectKeys } from './projectKeys';
 import {
   type Boundary,
@@ -11,6 +13,8 @@ import {
   type ProjectListItem,
   type Risk,
   toBoundaries,
+  toModules,
+  toVariants,
   toProject,
   toProjectAreas,
   toProjectDocument,
@@ -118,19 +122,56 @@ export const projectRisksQuery = (projectId: string) =>
   });
 
 /**
+ * `GET /api/projects/{projectId}/modules`: the modules in their order.
+ * A 404 throws `ApiError` with status 404. Stale at once, so coming back to the section refetches it.
+ */
+export const projectModulesQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: projectKeys.modules(projectId),
+    queryFn: async ({ signal }): Promise<readonly ModuleItem[]> => {
+      const { data, response } = await api.GET('/api/projects/{projectId}/modules', { params: { path: { projectId } }, signal });
+      if (!data) {
+        throw new ApiError(response.status);
+      }
+      return toModules(data);
+    },
+    staleTime: 0,
+  });
+
+/**
+ * `GET /api/projects/{projectId}/variants`: the variants in their order.
+ * A 404 throws `ApiError` with status 404. Stale at once, so coming back to the section refetches it.
+ */
+export const projectVariantsQuery = (projectId: string) =>
+  queryOptions({
+    queryKey: projectKeys.variants(projectId),
+    queryFn: async ({ signal }): Promise<readonly VariantItem[]> => {
+      const { data, response } = await api.GET('/api/projects/{projectId}/variants', { params: { path: { projectId } }, signal });
+      if (!data) {
+        throw new ApiError(response.status);
+      }
+      return toVariants(data);
+    },
+    staleTime: 0,
+  });
+
+/** Reads the documents of a project past the cache */
+export async function loadProjectDocuments(projectId: string, signal?: AbortSignal): Promise<ProjectDocuments> {
+  const { data, response } = await api.GET('/api/projects/{projectId}/documents', { params: { path: { projectId } }, signal });
+  if (!data) {
+    throw new ApiError(response.status);
+  }
+  return toProjectDocuments(data);
+}
+
+/**
  * `GET /api/projects/{projectId}/documents`: the documents in their order, without their contents.
  * A 404 throws `ApiError` with status 404. Stale at once, so every page of the section refetches it.
  */
 export const projectDocumentsQuery = (projectId: string) =>
   queryOptions({
     queryKey: projectKeys.documentList(projectId),
-    queryFn: async ({ signal }): Promise<ProjectDocuments> => {
-      const { data, response } = await api.GET('/api/projects/{projectId}/documents', { params: { path: { projectId } }, signal });
-      if (!data) {
-        throw new ApiError(response.status);
-      }
-      return toProjectDocuments(data);
-    },
+    queryFn: ({ signal }) => loadProjectDocuments(projectId, signal),
     staleTime: 0,
   });
 

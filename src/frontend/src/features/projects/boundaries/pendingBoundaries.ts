@@ -22,6 +22,6 @@ export type BoundariesView = TextListView<BoundaryListTypes>;
 
 export const boundaryRules: TextListRules<BoundaryListTypes> = {
   grouping: byType,
-  create: (id, text, type) => ({ id, type, text, description: '', sourceDocumentId: null, version: '' }),
+  create: (id, text, type) => ({ id, type, text, description: '', sourceDocumentId: null, version: '', moduleId: null, moduleVersion: '' }),
   applyOwn: (boundaries, { key, type }) => changeBoundaryType(boundaries, key, type),
 };

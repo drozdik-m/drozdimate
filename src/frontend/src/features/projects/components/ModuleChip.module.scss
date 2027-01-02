@@ -1,0 +1,73 @@
+@use 'mixins' as *;
+@use './moduleColors' as *;
+
+// The button is as high as the row allows, so it is easy to hit; what is seen is the slim chip inside
+.Root {
+  @include module-colors;
+  @include focus-ring($offset: 0, $width: var(--border-width));
+
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  block-size: var(--module-chip-target, var(--space-6));
+  padding: 0;
+  font: inherit;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  text-align: start;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+}
+
+.Chip {
+  box-sizing: border-box;
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  block-size: var(--space-5);
+  padding-inline: var(--space-1);
+  border: calc(var(--border-width) / 2) solid transparent;
+  border-radius: var(--radius-sm);
+
+  svg {
+    flex-shrink: 0;
+    inline-size: var(--space-3);
+    block-size: var(--space-3);
+  }
+
+  @media (hover: hover) {
+    .Root:hover & {
+      text-decoration: underline;
+      text-underline-offset: var(--border-width);
+    }
+  }
+}
+
+.Name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-state='own'] > .Chip {
+  font-weight: var(--font-weight-medium);
+  color: var(--module-text);
+  background-color: var(--module-surface);
+  border-color: var(--module-mark);
+}
+
+// Quiet until the row is pointed at or has the focus: the row sets this to 1. Narrow lists and touch screens leave it out,
+// because their menu has the same action
+[data-state='none'].Root {
+  display: var(--module-chip-empty, inline-flex);
+  opacity: var(--module-chip-empty-opacity, 0);
+
+  &:focus-visible {
+    opacity: 1;
+  }
+}

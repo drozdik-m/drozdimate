@@ -74,4 +74,10 @@ public enum SummaryTodoKindModel
     /// </summary>
     [EnumerationName("add-exclusions")]
     AddExclusions,
+
+    /// <summary>
+    /// Modules have no description, which a client reads when a variant leaves them out.
+    /// </summary>
+    [EnumerationName("describe-modules")]
+    DescribeModules,
 }

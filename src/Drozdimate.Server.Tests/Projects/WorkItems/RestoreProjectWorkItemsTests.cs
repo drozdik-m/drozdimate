@@ -70,7 +70,7 @@ public sealed class RestoreProjectWorkItemsTests(ITestOutputHelper testOutputHel
         // Arrange: the parent moves to level 7, where a subtree of 2 levels no longer fits
         await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A", " A1", "  A1a", .. WorkItemScenario.Chain(WorkItemLimits.MaxLevels - 2)]);
         var deleted = await DeleteAsync(scenario, "A1");
-        await WorkItemScenario.ReadAsync<ProjectWorkItemModel>(await scenario.SendAsync(
+        await WorkItemScenario.ReadAsync<MovedWorkItemModel>(await scenario.SendAsync(
             HttpMethod.Put,
             $"/{scenario["A"].Id}/place",
             new MoveWorkItemRequest { AreaId = scenario.Design, ParentWorkItemId = scenario["L6"].Id, AfterItemId = null }));
@@ -261,7 +261,7 @@ public sealed class RestoreProjectWorkItemsTests(ITestOutputHelper testOutputHel
     {
         // Arrange
         await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A"]);
-        var item = new { id = Guid.NewGuid(), parentWorkItemId = (Guid?)null, name = "Restored", description = string.Empty, estimate = (object?)null };
+        var item = new { id = Guid.NewGuid(), parentWorkItemId = (Guid?)null, name = "Restored", description = string.Empty, estimate = (object?)null, moduleId = (Guid?)null };
 
         // Act
         var response = await scenario.SendAsync(
@@ -272,11 +272,85 @@ public sealed class RestoreProjectWorkItemsTests(ITestOutputHelper testOutputHel
         await scenario.AssertUnchangedAsync();
     }
 
+    [Fact]
+    public async Task An_undo_brings_back_every_own_module()
+    {
+        // Arrange
+        await using var scenario = await CreateWithModulesAsync();
+        var deleted = await DeleteAsync(scenario, "A");
+
+        // Act
+        var restored = await WorkItemScenario.ReadAsync<RestoredWorkItemsModel>(await RestoreAsync(scenario, deleted));
+
+        // Assert
+        Assert.False(restored.ModuleRemoved);
+        Assert.Equal([null, scenario.Module("M1"), scenario.Module("M2")], restored.Items.Select(e => e.ModuleId));
+        await scenario.AssertOwnModulesAsync("A1: M1", "A2: M2");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task An_unknown_module_and_one_of_another_project_count_as_gone(bool ofAnotherProject)
+    {
+        // Arrange
+        await using var scenario = await CreateWithModulesAsync();
+        var moduleId = ofAnotherProject ? (await ProjectTestData.StoreForeignModuleAsync(scenario.App, scenario.Me)).Id : Guid.NewGuid();
+        var copy = new DeletedWorkItemsModel { AreaId = scenario.Design, ParentWorkItemId = null, PreviousSiblingIds = [], Items = [Item(Guid.NewGuid(), null, "Restored", moduleId: moduleId)], RiskLinks = [] };
+
+        // Act
+        var restored = await WorkItemScenario.ReadAsync<RestoredWorkItemsModel>(await RestoreAsync(scenario, copy));
+
+        // Assert
+        Assert.True(restored.ModuleRemoved);
+        Assert.Null(Assert.Single(restored.Items).ModuleId);
+        await scenario.AssertOwnModulesAsync("A1: M1", "A2: M2");
+    }
+
+    [Fact]
+    public async Task Below_an_item_with_a_module_by_now_the_items_return_without_theirs()
+    {
+        // Arrange
+        await using var scenario = await CreateWithModulesAsync();
+        var deleted = await DeleteAsync(scenario, "A1");
+        Assert.Equal(HttpStatusCode.OK, (await scenario.AssignAsync("A", scenario.Module("M2"))).StatusCode);
+
+        // Act
+        await WorkItemScenario.ReadAsync<RestoredWorkItemsModel>(await RestoreAsync(scenario, deleted));
+
+        // Assert
+        await scenario.AssertDesignAsync("A", " A1", " A2");
+        await scenario.AssertOwnModulesAsync("A: M2");
+    }
+
+    [Fact]
+    public async Task Two_own_modules_on_one_way_get_400()
+    {
+        // Arrange
+        await using var scenario = await CreateWithModulesAsync();
+        var root = Guid.NewGuid();
+        var copy = new DeletedWorkItemsModel
+        {
+            AreaId = scenario.Design,
+            ParentWorkItemId = null,
+            PreviousSiblingIds = [],
+            Items = [Item(root, null, "Root", moduleId: scenario.Module("M1")), Item(Guid.NewGuid(), root, "Child", moduleId: scenario.Module("M2"))],
+            RiskLinks = [],
+        };
+
+        // Act
+        var response = await RestoreAsync(scenario, copy);
+
+        // Assert
+        await WorkItemScenario.AssertProblemAsync(response, HttpStatusCode.BadRequest, WorkItemErrorCodes.RestoreInvalid);
+        await scenario.AssertUnchangedAsync();
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _data.DisposeAsync();
 
-    private static DeletedWorkItemModel Item(Guid id, Guid? parentId, string name, ThreePointEstimateModel? estimate = null)
-        => new() { Id = id, ParentWorkItemId = parentId, Name = name, Description = string.Empty, Estimate = estimate };
+    private static DeletedWorkItemModel Item(Guid id, Guid? parentId, string name, ThreePointEstimateModel? estimate = null, Guid? moduleId = null)
+        => new() { Id = id, ParentWorkItemId = parentId, Name = name, Description = string.Empty, Estimate = estimate, ModuleId = moduleId };
 
     private static async Task<DeletedWorkItemsModel> DeleteAsync(WorkItemScenario scenario, string item)
         => await WorkItemScenario.ReadAsync<DeletedWorkItemsModel>(await scenario.SendAsync(HttpMethod.Delete, $"/{scenario[item].Id}"));
@@ -287,4 +361,11 @@ public sealed class RestoreProjectWorkItemsTests(ITestOutputHelper testOutputHel
 
     private static async Task<RestoredWorkItemsModel> RestoreAsync(RiskScenario scenario, DeletedWorkItemsModel deleted)
         => await WorkItemScenario.ReadAsync<RestoredWorkItemsModel>(await scenario.SendToProjectAsync(HttpMethod.Post, "/work-items/restore", deleted));
+
+    private Task<WorkItemScenario> CreateWithModulesAsync() => WorkItemScenario.CreateAsync(_data, ["A", " A1", " A2"], arrange: project =>
+    {
+        ProjectTestData.AddModules(project, "M1", "M2");
+        ProjectTestData.Assign(project, "M1", "A1");
+        ProjectTestData.Assign(project, "M2", "A2");
+    });
 }

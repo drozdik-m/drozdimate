@@ -1,5 +1,6 @@
 using Drozdimate.Domain.Projects.Boundaries;
 using Drozdimate.Domain.Projects.Documents;
+using Drozdimate.Domain.Projects.Variants;
 using Drozdimate.Infrastructure.Conversions;
 using Drozdimate.Infrastructure.Conversions.Projects;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +16,11 @@ namespace Drozdimate.Infrastructure.Configurations.Projects;
 /// </remarks>
 public sealed class ProjectBoundaryConfiguration : IEntityTypeConfiguration<ProjectBoundary>
 {
+    /// <summary>
+    /// The foreign key of the own module. A save breaks it when someone else deleted the module, or assigned a boundary to a module being deleted.
+    /// </summary>
+    public const string ModuleForeignKeyName = "FK_ProjectBoundary_ProjectModule_ModuleId";
+
     /// <inheritdoc />
     public void Configure(EntityTypeBuilder<ProjectBoundary> builder)
     {
@@ -50,6 +56,15 @@ public sealed class ProjectBoundaryConfiguration : IEntityTypeConfiguration<Proj
         builder.HasOne<ProjectDocument>()
                .WithMany()
                .HasForeignKey(x => x.SourceDocumentId)
+               .IsRequired(false)
+               .OnDelete(DeleteBehavior.ClientNoAction);
+
+        builder.Property(x => x.ModuleConcurrencyToken).IsConcurrencyToken();
+
+        // Tells EF to write a removed module before it deletes the module. The database has no cascade here, for the same reason as above
+        builder.HasOne<ProjectModule>()
+               .WithMany()
+               .HasForeignKey(x => x.ModuleId)
                .IsRequired(false)
                .OnDelete(DeleteBehavior.ClientNoAction);
     }

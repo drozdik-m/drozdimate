@@ -1,5 +1,7 @@
 using Drozdimate.Domain.Projects.Boundaries;
+using Drozdimate.Domain.Projects.Variants;
 using Drozdimate.Domain.Tests.Projects.Risks;
+using Drozdimate.Domain.Tests.Projects.Variants;
 using MartinDrozdik.DDD.Exceptions;
 
 namespace Drozdimate.Domain.Tests.Projects.Boundaries;
@@ -16,6 +18,8 @@ public class RestoreBoundaryTests
         var project = BoundarySamples.ProjectWithAllTypes();
         var boundary = BoundarySamples.SetSource(project, text, "Brief");
         project.DescribeBoundary(boundary.Id, BoundaryDescription.CreateOrThrow("Why"), boundary.ConcurrencyToken);
+        VariantSamples.AddModules(project, "M1");
+        VariantSamples.AssignBoundary(project, boundary, "M1");
         var deleted = project.RemoveBoundary(boundary.Id);
         var listVersion = BoundarySamples.ListOf(project).ConcurrencyToken;
 
@@ -23,11 +27,12 @@ public class RestoreBoundaryTests
         var restored = project.RestoreBoundary(deleted);
 
         // Assert
-        Assert.False(restored.SourceRemoved);
+        Assert.Equal((false, false), (restored.SourceRemoved, restored.ModuleRemoved));
         Assert.NotEqual(boundary.Id, restored.Boundary.Id);
+        Assert.NotEqual(boundary.ModuleConcurrencyToken, restored.Boundary.ModuleConcurrencyToken);
         Assert.Equal(
-            (boundary.Type, boundary.Position, boundary.Text, boundary.Description, boundary.SourceDocumentId),
-            (restored.Boundary.Type, restored.Boundary.Position, restored.Boundary.Text, restored.Boundary.Description, restored.Boundary.SourceDocumentId));
+            (boundary.Type, boundary.Position, boundary.Text, boundary.Description, boundary.SourceDocumentId, boundary.ModuleId),
+            (restored.Boundary.Type, restored.Boundary.Position, restored.Boundary.Text, restored.Boundary.Description, restored.Boundary.SourceDocumentId, restored.Boundary.ModuleId));
         Assert.NotEqual(listVersion, BoundarySamples.ListOf(project).ConcurrencyToken);
         BoundarySamples.AssertBoundaries(project, "C1 C2 C3", "A1 A2 A3", "E1 E2 E3");
     }
@@ -98,6 +103,32 @@ public class RestoreBoundaryTests
         BoundarySamples.AssertBoundaries(project, "C1 C2 C3", "A1 A2 A3", "E1 E2 E3");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_module_that_is_gone_or_of_another_project_is_left_out_and_reported(bool isFromAnotherProject)
+    {
+        // Arrange
+        var project = BoundarySamples.ProjectWithAllTypes();
+        VariantSamples.AddModules(project, "M1");
+        var deleted = project.RemoveBoundary(VariantSamples.AssignBoundary(project, BoundarySamples.Find(project, "C2"), "M1").Id);
+        if (isFromAnotherProject)
+        {
+            deleted = deleted with { ModuleId = VariantSamples.PlanOf(VariantSamples.TreeWithModules().Project).Modules.First().Id };
+        }
+        else
+        {
+            project.RemoveModule(VariantSamples.Module(project, "M1").Id, new ModuleEntryCounts(0, 0, 0));
+        }
+
+        // Act
+        var restored = project.RestoreBoundary(deleted);
+
+        // Assert
+        Assert.Equal((false, true), (restored.SourceRemoved, restored.ModuleRemoved));
+        Assert.Null(restored.Boundary.ModuleId);
+    }
+
     [Fact]
     public void At_the_limit_it_is_refused()
     {
@@ -117,8 +148,8 @@ public class RestoreBoundaryTests
     [Fact]
     public void The_copy_holds_every_property_of_a_boundary()
     {
-        // Arrange: the id and the version are new after a restore, and the position follows from the neighbors
-        string[] notCopied = [nameof(ProjectBoundary.Id), nameof(ProjectBoundary.ConcurrencyToken), nameof(ProjectBoundary.Position)];
+        // Arrange: the id and the versions are new after a restore, and the position follows from the neighbors
+        string[] notCopied = [nameof(ProjectBoundary.Id), nameof(ProjectBoundary.ConcurrencyToken), nameof(ProjectBoundary.ModuleConcurrencyToken), nameof(ProjectBoundary.Position)];
 
         // Act
         var copied = typeof(DeletedBoundary).GetProperties().Select(e => e.Name).Except([nameof(DeletedBoundary.PreviousBoundaryIds), nameof(DeletedBoundary.LinkedRiskIds)]);

@@ -39,6 +39,12 @@
   }
 }
 
+.Actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+}
+
 // The reserve stands beside the expected effort and in a box of its own, because it is not part of it (FR-016)
 .Summary {
   display: flex;

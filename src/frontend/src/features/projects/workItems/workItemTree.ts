@@ -1,8 +1,9 @@
 import type { WorkItem } from '../api';
+import { modulesOfWorkItems, ownModulesBelow, ownModulesLostByMove } from '../variants/entryModules';
 
 // Pure operations on a flat list of work items. Siblings follow each other in the order of the list; items of
 // different parents may be mixed. An operation whose item or target is missing returns the list unchanged, because
-// another member may have removed it. Unchanged items keep their identity, so their rows need not render again.
+// another member may have removed it. No item that follows a module keeps one of its own. Unchanged items keep their identity, so their rows need not render again.
 
 /** A place in the tree: under an item, or on the top level of an area */
 export interface WorkItemPlace {
@@ -162,7 +163,7 @@ export function addWorkItem(items: readonly WorkItem[], item: WorkItem): readonl
 export function editWorkItem(
   items: readonly WorkItem[],
   id: string,
-  values: Partial<Pick<WorkItem, 'name' | 'description' | 'version' | 'estimate' | 'estimateVersion'>>,
+  values: Partial<Pick<WorkItem, 'name' | 'description' | 'version' | 'estimate' | 'estimateVersion' | 'moduleId' | 'moduleVersion'>>,
 ): readonly WorkItem[] {
   return items.some((item) => item.id === id) ? items.map((item) => (item.id === id ? { ...item, ...values } : item)) : items;
 }
@@ -178,6 +179,27 @@ function insertAfter(items: readonly WorkItem[], added: readonly WorkItem[], aft
   return [...items.slice(0, index), ...added, ...items.slice(index)];
 }
 
+/** Items without their own modules */
+const withoutModules = (items: readonly WorkItem[], lost: readonly WorkItem[]): readonly WorkItem[] =>
+  lost.length === 0 ? items : items.map((item) => (lost.includes(item) ? { ...item, moduleId: null } : item));
+
+/** Gives an item a module of its own, or none. What is below it follows, and loses its own modules. An item that follows another one stays as it is */
+export function assignWorkItem(items: readonly WorkItem[], id: string, moduleId: string | null): readonly WorkItem[] {
+  const item = items.find((candidate) => candidate.id === id);
+  if (!item || item.moduleId === moduleId || modulesOfWorkItems(items).get(id)?.from) {
+    return items;
+  }
+  return editWorkItem(moduleId === null ? items : withoutModules(items, ownModulesBelow(items, id)), id, { moduleId });
+}
+
+/** Brings back own modules, for the items that follow nothing and that nothing with a module is below */
+export function restoreModules(items: readonly WorkItem[], former: readonly { id: string; moduleId: string | null }[]): readonly WorkItem[] {
+  return former.reduce(
+    (current, { id, moduleId }) => (moduleId !== null && ownModulesBelow(current, id).length > 0 ? current : assignWorkItem(current, id, moduleId)),
+    items,
+  );
+}
+
 /** Moves an item with its subtree, also into another area */
 export function moveWorkItem(items: readonly WorkItem[], id: string, place: WorkItemPlace, afterId: string | null): readonly WorkItem[] {
   const subtree = new Set(subtreeOf(items, id).map((item) => item.id));
@@ -187,7 +209,7 @@ export function moveWorkItem(items: readonly WorkItem[], id: string, place: Work
     return items;
   }
 
-  const inArea = items.map((item) => (subtree.has(item.id) && item.areaId !== place.areaId ? { ...item, areaId: place.areaId } : item));
+  const inArea = withoutModules(items, ownModulesLostByMove(items, id, place.parentWorkItemId)).map((item) => (subtree.has(item.id) && item.areaId !== place.areaId ? { ...item, areaId: place.areaId } : item));
   const moved = inArea.find((item) => item.id === id);
   return moved
     ? insertAfter(
@@ -207,6 +229,7 @@ export function duplicateWorkItem(items: readonly WorkItem[], id: string, copyId
     // Known once the copy is stored; the original's versions would make its first change conflict
     version: '',
     estimateVersion: '',
+    moduleVersion: '',
     parentWorkItemId: item.id === id || item.parentWorkItemId === null ? item.parentWorkItemId : copyOf(item.parentWorkItemId),
   }));
   return copies.length > 0 ? insertAfter(items, copies, id) : items;
@@ -235,5 +258,7 @@ export function restoreWorkItem(
   }
 
   const siblings = new Set(items.filter((item) => groupOf(item) === groupOf(root)).map((item) => item.id));
-  return insertAfter(items, subtree, previousSiblingIds.find((sibling) => siblings.has(sibling)) ?? null);
+  const follows = root.parentWorkItemId !== null && modulesOfWorkItems(items).has(root.parentWorkItemId);
+  const restored = follows ? withoutModules(subtree, subtree) : subtree;
+  return insertAfter(items, restored, previousSiblingIds.find((sibling) => siblings.has(sibling)) ?? null);
 }

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw/http';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,7 +44,7 @@ describe('SignInFailedPage', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
 
-    await vi.waitFor(() => expect(navigateTo).toHaveBeenCalledWith('https://idp.test/logout'));
+    await waitFor(() => expect(navigateTo).toHaveBeenCalledWith('https://idp.test/logout'));
   });
 
   it('says so when sign-out fails', async () => {

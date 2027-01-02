@@ -1,0 +1,85 @@
+@use 'mixins' as *;
+
+// handle | name | saving | (i) | variants | effort | actions, and what has the module on a line of its own, beside what is not estimated.
+// In a narrow list everything is under the name
+.Row {
+  grid-template-areas:
+    'handle text saving info actions'
+    'handle values values values values';
+  grid-template-columns:
+    var(--sortable-handle-size) minmax(0, 1fr) var(--icon-size-sm) auto
+    var(--text-row-actions-width);
+
+  @include container-up(md) {
+    grid-template-areas:
+      'handle text saving info variants effort actions'
+      'handle entries entries entries missing missing actions';
+
+    // Wide enough for "In 10 variants" and for a million man-hours
+    grid-template-columns:
+      var(--sortable-handle-size) minmax(0, 1fr) var(--icon-size-sm) var(--text-row-control)
+      calc(var(--space-8) * 2) calc(var(--space-8) * 2) var(--text-row-actions-width);
+  }
+}
+
+.Values {
+  display: flex;
+  flex-wrap: wrap;
+  grid-area: values;
+  gap: 0 var(--space-3);
+  align-items: center;
+  padding-block-end: var(--space-1);
+
+  // Under the name, which follows the dot
+  padding-inline: calc(var(--border-width) * 2 + var(--space-2) * 2 + var(--space-3)) var(--space-2);
+  font-variant-numeric: tabular-nums;
+
+  @include container-up(md) {
+    display: contents;
+  }
+}
+
+.quiet {
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-muted);
+}
+
+.Variants,
+.Effort {
+  @include container-up(md) {
+    align-self: center;
+    padding-inline-end: var(--space-3);
+  }
+}
+
+.Variants {
+  @include container-up(md) {
+    grid-area: variants;
+  }
+}
+
+.Effort {
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+
+  @include container-up(md) {
+    grid-area: effort;
+    text-align: end;
+  }
+}
+
+.Entries {
+  @include container-up(md) {
+    grid-area: entries;
+    padding-block-end: var(--space-1);
+    padding-inline-start: calc(var(--border-width) * 2 + var(--space-2) * 2 + var(--space-3));
+  }
+}
+
+.Missing {
+  @include container-up(md) {
+    grid-area: missing;
+    padding-inline-end: var(--space-3);
+    text-align: end;
+  }
+}

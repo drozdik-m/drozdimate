@@ -271,6 +271,30 @@ describe('the documents', () => {
   });
 });
 
+describe('a variant', () => {
+  const ofVariant: ProjectExport = {
+    ...emptyExport,
+    variant: { id: 'v1', name: 'Basic *portal*' },
+    leftOutModules: [{ name: 'Profile picture', description: 'No photos.' }],
+  };
+  const textOf = (from: ProjectExport) => toMarkdown(buildExport(from, new Set(['boundaries', 'left-out-modules']), 'mh', 'A note'));
+
+  it('stands below the name of the project, before everything else', () => {
+    const lines = textOf(ofVariant).split('\n').filter((line) => line !== '');
+
+    expect(lines[0]).toBe('# Project');
+    expect(lines[1]).toBe('Variant: Basic \\*portal\\*');
+    expect(textOf(ofVariant)).toMatch(/- \*{0,2}Profile picture\*{0,2}[\s\S]*No photos\./);
+  });
+
+  it('is not mentioned for all work', () => {
+    const text = textOf({ ...emptyExport, boundaries: [exportBoundary('A')] });
+
+    expect(text).not.toMatch(/variant|all work/i);
+    expect(text).not.toContain('\n\n\n');
+  });
+});
+
 describe('the Test Project', () => {
   it('has the values of FR-029 for a client', () => {
     const markdown = markdownOf(presetParts.client);

@@ -6,8 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routeTree } from '@/app/router/routes';
 import { currentUser, problem, projectList, server } from '@/test/msw';
 import { plainSpaces } from '@/test/plainSpaces';
+import { projectId as shopId, projectServers } from '@/test/projectServers';
 import { renderWithRouter } from '@/test/renderWithRouter';
 import { testProject, testProjectAnswers, testProjectExportAnswer } from '@/test/testProject';
+import { variantExample } from '@/test/variantExample';
 import { exportParts, partsToText, presetParts, type ExportPartId } from './export/exportParts';
 
 const projectId = testProject.project.id;
@@ -88,7 +90,7 @@ describe('"Export PDF"', () => {
     await waitFor(() => expect(print).toHaveBeenCalledOnce(), { timeout: 10_000 });
     expect(shownWhenPrinted).toEqual([documentCount]);
     expect(screen.queryByText('Loading preview')).not.toBeInTheDocument();
-  }, 15_000);
+  });
 
   it('keeps the ticks and the note for the way back, and does not print again in the history', async () => {
     const { router } = await exportPdf(async () => {
@@ -153,6 +155,50 @@ describe('the address of a report', () => {
     await open(addressOf(['boundaries']));
 
     expect(within(screen.getByRole('navigation', { name: 'Project sections' })).getByRole('link', { name: 'Export' })).toHaveAttribute('aria-current');
+  });
+});
+
+describe('the report of a variant', () => {
+  const parts = 'parts=boundaries,left-out-modules';
+  async function openShop(search: string, content = variantExample()) {
+    const fake = projectServers(content);
+    const app = renderWithRouter(routeTree, { initialPath: `/projects/${shopId}/export/report?${search}` });
+    await screen.findByRole('heading', { level: 1, name: 'Shop' });
+    return { ...app, fake };
+  }
+
+  it('shows the variant of the address, whatever this device has chosen', async () => {
+    const content = variantExample();
+    window.localStorage.setItem(`drozdimate.variant.${shopId}`, content.variants[1].id);
+    const { router } = await openShop(`${parts}&variant=${content.variants[0].id}`, content);
+
+    const text = plainSpaces((await report()).textContent);
+    expect(text).toMatch(/^ShopVariant: Basic user/);
+    expect(text).toContain('Profile picture');
+    expect(text).toContain('Uploading and storing a photo.');
+    expect(text).toContain('Single sign-on');
+    expect(text).not.toContain('No video');
+    expect(document.title).toMatch(/^Shop - Basic user - estimate - \d{4}-\d{2}-\d{2}$/);
+    expect(router.state.location.search).toEqual({ parts: 'boundaries,left-out-modules', variant: content.variants[0].id });
+  });
+
+  it('is of all work without one, and mentions no variant', async () => {
+    const { fake } = await openShop(parts);
+
+    const text = (await report()).textContent;
+    expect(fake.api.exported).toEqual([null]);
+    expect(text).toContain('No video');
+    expect(text).not.toMatch(/variant|all work/i);
+    expect(document.title).toMatch(/^Shop - estimate - /);
+  });
+
+  it.each(['01a00000-0000-7000-8000-00000000dead', 'nonsense'])('leads to Export when the variant "%s" is not there', async (id) => {
+    const { router } = await openShop(`${parts}&variant=${id}`);
+
+    expect(await screen.findByText('This variant no longer exists.')).toBeInTheDocument();
+    expect(await screen.findByRole('radiogroup', { name: 'Preset' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/projects/${shopId}/export`);
+    expect(print).not.toHaveBeenCalled();
   });
 });
 

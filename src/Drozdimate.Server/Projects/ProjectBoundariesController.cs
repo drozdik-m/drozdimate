@@ -1,5 +1,6 @@
 using System.Net.Mime;
 using Drozdimate.Business.Api.Projects.Boundaries;
+using Drozdimate.Business.Api.Projects.Variants;
 using Drozdimate.Business.Projects.Boundaries;
 using Drozdimate.Server.Authentication;
 using Drozdimate.Server.Idempotency;
@@ -231,4 +232,26 @@ public class ProjectBoundariesController(IMediator mediator) : ApiControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
     public Task<RestoredProjectBoundaryModel> RestoreAsync(Guid projectId, RestoreProjectBoundaryRequest request, CancellationToken cancellationToken)
         => mediator.SendCommand<RestoreProjectBoundaryCommand, RestoredProjectBoundaryModel>(new RestoreProjectBoundaryCommand(projectId, CurrentUserId, IdempotencyKeyHeader.Read(Request), request), cancellationToken);
+
+    /// <summary>
+    /// Sets or removes the own module of a boundary.
+    /// </summary>
+    /// <param name="projectId">The project id.</param>
+    /// <param name="boundaryId">The boundary id.</param>
+    /// <param name="request">The module, or none, and the version of the module it replaces.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The boundary, with the new version of its module.</returns>
+    [HttpPut("{boundaryId:guid}/module")]
+    [RequiresIdempotencyKey]
+    [EndpointName("AssignProjectBoundaryToModule")]
+    [EndpointSummary("Assign a boundary to a module")]
+    [ProducesResponseType<ProjectBoundaryModel>(StatusCodes.Status200OK, MediaTypeNames.Application.Json)]
+    [ProducesResponseType<HttpValidationProblemDetails>(StatusCodes.Status400BadRequest, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict, MediaTypeNames.Application.ProblemJson)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, MediaTypeNames.Application.ProblemJson)]
+    public Task<ProjectBoundaryModel> AssignAsync(Guid projectId, Guid boundaryId, AssignModuleRequest request, CancellationToken cancellationToken)
+        => mediator.SendCommand<AssignProjectBoundaryToModuleCommand, ProjectBoundaryModel>(new AssignProjectBoundaryToModuleCommand(projectId, boundaryId, CurrentUserId, IdempotencyKeyHeader.Read(Request), request), cancellationToken);
 }

@@ -15,6 +15,12 @@ describe('ReportHeader', () => {
     expect(plainSpaces(container.textContent)).toContain('Exported on 30 Dec 2026 by Jana Nováková · Effort in MD, 1 MD is 8 MH');
   });
 
+  it('names the variant below the project', () => {
+    const { container } = render(<ReportHeader {...header} variantName="Basic portal" />);
+
+    expect(plainSpaces(container.textContent)).toBe('Test projectVariant: Basic portalExported on 30 Dec 2026 · Effort in MH');
+  });
+
   it('leaves out a member without a name', () => {
     const { container } = render(<ReportHeader {...header} />);
 

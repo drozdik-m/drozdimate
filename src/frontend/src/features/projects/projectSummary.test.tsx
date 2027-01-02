@@ -309,8 +309,9 @@ describe('a part that cannot be loaded', () => {
     failing.clear();
     await userEvent.click(screen.getAllByRole('button', { name: 'Try again' })[0]);
     await waitFor(() => expect(alerts()).toEqual([]));
-    expect(finalNumbers()[0]).toBe('2,529.0 MH');
-    expect(todos()).toHaveLength(6);
+    // The messages leave when the loading starts, before the answer is there
+    await waitFor(() => expect(finalNumbers()[0]).toBe('2,529.0 MH'));
+    await waitFor(() => expect(todos()).toHaveLength(6));
   });
 
   it('says that it loads, while the others are ready', async () => {

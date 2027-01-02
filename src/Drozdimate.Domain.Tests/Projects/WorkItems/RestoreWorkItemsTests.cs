@@ -1,5 +1,7 @@
+using Drozdimate.Domain.Projects.Variants;
 using Drozdimate.Domain.Projects.WorkItems;
 using Drozdimate.Domain.Tests.Projects.Risks;
+using Drozdimate.Domain.Tests.Projects.Variants;
 using MartinDrozdik.DDD.Exceptions;
 
 namespace Drozdimate.Domain.Tests.Projects.WorkItems;
@@ -9,7 +11,7 @@ public class RestoreWorkItemsTests
     /// <summary>
     /// Gets copies that are not one subtree with each parent before its children.
     /// </summary>
-    public static TheoryData<string> InvalidCopies => ["empty", "duplicate id", "child before parent", "second root", "too deep"];
+    public static TheoryData<string> InvalidCopies => ["empty", "duplicate id", "child before parent", "second root", "too deep", "two own modules on one way"];
 
     [Theory]
     [InlineData("A")]
@@ -163,6 +165,7 @@ public class RestoreWorkItemsTests
             "duplicate id" => [Copy(ids[0], null), Copy(ids[1], ids[0]), Copy(ids[1], ids[0])],
             "child before parent" => [Copy(ids[0], null), Copy(ids[2], ids[1]), Copy(ids[1], ids[0])],
             "second root" => [Copy(ids[0], null), Copy(ids[1], null)],
+            "two own modules on one way" => [Copy(ids[0], null, ids[3]), Copy(ids[1], ids[0]), Copy(ids[2], ids[1], ids[4])],
             _ => [.. ids.Select((id, i) => Copy(id, i > 0 ? ids[i - 1] : null))],
         };
 
@@ -189,6 +192,55 @@ public class RestoreWorkItemsTests
         // Assert
         Assert.Equal([WorkItemTree.Estimate(10, 20, 30), WorkItemTree.Estimate(1, 2, 6), null], restored.Items.Select(e => e.Estimate));
         Assert.DoesNotContain(restored.Items, e => versions.Contains(e.EstimateConcurrencyToken));
+    }
+
+    [Fact]
+    public void An_undo_brings_every_own_module_back_with_new_versions()
+    {
+        // Arrange
+        var tree = TreeWithOwnModules();
+        var versions = tree.Breakdown.Items.Select(e => e.ModuleConcurrencyToken).ToHashSet();
+        var deleted = tree.Project.RemoveWorkItem(tree["A"].Id);
+
+        // Act
+        var restored = tree.Project.RestoreWorkItems(deleted);
+
+        // Assert
+        Assert.False(restored.ModuleRemoved);
+        Assert.Equal("A1=M1 A2=M2", VariantSamples.OwnModules(tree));
+        Assert.DoesNotContain(restored.Items, e => versions.Contains(e.ModuleConcurrencyToken));
+    }
+
+    [Fact]
+    public void A_module_that_is_gone_or_of_another_project_is_left_out_and_reported()
+    {
+        // Arrange
+        var tree = TreeWithOwnModules();
+        var deleted = tree.Project.RemoveWorkItem(tree["A"].Id);
+        tree.Project.RemoveModule(VariantSamples.Module(tree.Project, "M1").Id, new ModuleEntryCounts(0, 0, 0));
+
+        // Act
+        var restored = tree.Project.RestoreWorkItems(deleted);
+
+        // Assert
+        Assert.True(restored.ModuleRemoved);
+        Assert.Equal("A2=M2", VariantSamples.OwnModules(tree));
+    }
+
+    [Fact]
+    public void With_a_module_at_the_parent_the_items_follow_it_without_a_report()
+    {
+        // Arrange
+        var tree = TreeWithOwnModules();
+        var deleted = tree.Project.RemoveWorkItem(tree["A1"].Id);
+        VariantSamples.Assign(tree, "A", "M3");
+
+        // Act
+        var restored = tree.Project.RestoreWorkItems(deleted);
+
+        // Assert
+        Assert.False(restored.ModuleRemoved);
+        Assert.Equal("A=M3", VariantSamples.OwnModules(tree));
     }
 
     [Fact]
@@ -244,5 +296,14 @@ public class RestoreWorkItemsTests
         Assert.All(RiskSamples.ListOf(tree.Project).Risks, e => Assert.Null(e.WorkItemId));
     }
 
-    private static DeletedWorkItem Copy(Guid id, Guid? parentId) => new(id, parentId, WorkItemTree.Name("Copy"), WorkItemDescription.Empty, Estimate: null);
+    private static WorkItemTree TreeWithOwnModules()
+    {
+        var tree = VariantSamples.TreeWithModules();
+        VariantSamples.Assign(tree, "A1", "M1");
+        VariantSamples.Assign(tree, "A2", "M2");
+        return tree;
+    }
+
+    private static DeletedWorkItem Copy(Guid id, Guid? parentId, Guid? moduleId = null)
+        => new(id, parentId, WorkItemTree.Name("Copy"), WorkItemDescription.Empty, Estimate: null, moduleId);
 }

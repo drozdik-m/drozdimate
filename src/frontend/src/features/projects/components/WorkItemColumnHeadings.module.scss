@@ -1,6 +1,6 @@
 @use 'mixins' as *;
 
-// The tracks of the rows below: name | O | P | M | E | actions. A narrow list has the name, and E at the end
+// The tracks of the rows below: name | module | O | P | M | E | actions. A narrow list has the name, and E at the end
 .Row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -13,16 +13,28 @@
   color: var(--color-text-muted);
 
   @include container-up(sm) {
-    grid-template-columns: minmax(0, 1fr) repeat(4, var(--work-item-number-width)) var(--work-item-actions-width);
+    grid-template-columns: minmax(0, 1fr) var(--work-item-module-column) repeat(4, var(--work-item-number-width)) [actions] var(--work-item-actions-width);
   }
 }
 
 .Item {
+  grid-area: 1 / 1;
   align-self: end;
   padding-block-end: var(--space-1);
 
   // Where the block of a row on level 1 starts
   padding-inline-start: calc(var(--sortable-tree-start) + var(--border-width));
+}
+
+// Without a column it has no width, and stays there for screen readers, because the cells of the rows do
+.Module {
+  grid-area: var(--work-item-module-heading-area);
+  align-self: end;
+  inline-size: var(--work-item-module-heading-size);
+  padding-block-end: var(--space-1);
+  overflow: hidden;
+  text-indent: calc(var(--space-2) + var(--border-width) / 2);
+  white-space: nowrap;
 }
 
 .Number {

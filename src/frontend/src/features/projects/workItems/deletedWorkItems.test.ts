@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WorkItem } from '../api';
-import { describeDeleted, withDeletedSiblings, type DeletedPlace } from './deletedWorkItems';
+import { describeDeleted, restoredNote, withDeletedSiblings, type DeletedPlace } from './deletedWorkItems';
 import { previousSiblingsOf, removeWorkItem, restoreWorkItem, subtreeOf } from './workItemTree';
 
 const item = (id: string, parentWorkItemId: string | null = null): WorkItem => ({
@@ -12,6 +12,8 @@ const item = (id: string, parentWorkItemId: string | null = null): WorkItem => (
   version: 'v1',
   estimate: null,
   estimateVersion: 'e1',
+  moduleId: null,
+  moduleVersion: 'm1',
 });
 
 const names = ['a', 'b', 'c', 'd'];
@@ -49,12 +51,22 @@ describe('withDeletedSiblings', () => {
   });
 });
 
+it('says what is different about restored items', () => {
+  const place = 'Its former parent is gone or too deep, so it is now at the end of the top level of its area.';
+  const module = 'Restored without its module, which no longer exists.';
+
+  expect(restoredNote({ atTopLevel: false, moduleRemoved: false })).toBeUndefined();
+  expect(restoredNote({ atTopLevel: true, moduleRemoved: false })).toBe(place);
+  expect(restoredNote({ atTopLevel: false, moduleRemoved: true })).toBe(module);
+  expect(restoredNote({ atTopLevel: true, moduleRemoved: true })).toBe(`${place} ${module}`);
+});
+
 describe('describeDeleted', () => {
   it('names the item and counts what is under it', () => {
     const items = [item('Login'), item('Form', 'Login'), item('Fields', 'Form')];
 
-    expect(describeDeleted(subtreeOf(items, 'Fields'))).toBe('"Fields"');
-    expect(describeDeleted(subtreeOf(items, 'Form'))).toBe('"Form" and 1 item under it');
-    expect(describeDeleted(subtreeOf(items, 'Login'))).toBe('"Login" and 2 items under it');
+    expect(describeDeleted(subtreeOf(items, 'Fields'))).toBe('“Fields”');
+    expect(describeDeleted(subtreeOf(items, 'Form'))).toBe('“Form” and 1 item under it');
+    expect(describeDeleted(subtreeOf(items, 'Login'))).toBe('“Login” and 2 items under it');
   });
 });

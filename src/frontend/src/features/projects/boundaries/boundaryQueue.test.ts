@@ -1,7 +1,8 @@
+import { waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/api/errors';
 import { boundariesServer, boundary } from '@/test/boundariesServer';
 import { currentUser, server } from '@/test/msw';
+import { queueList } from '@/test/queueList';
 import { toBoundaries, type Boundary, type BoundaryType } from '../api';
 import type { QueueNotice } from '../changes/changeQueue';
 import { BoundaryQueue } from './boundaryQueue';
@@ -10,28 +11,16 @@ const projectId = '0193f0b6-0000-7000-8000-000000000001';
 const brief = '0193f0f0-0000-7000-8000-0000000000b1';
 const tooLong = 'x'.repeat(501);
 
-/** A queue on a fake server, with a plain variable in place of the query cache */
-function start(initial: readonly Boundary[], documentIds: string[] = [brief]) {
-  const fake = boundariesServer(initial, () => documentIds);
+/** A queue on a fake server, with its list in a query cache */
+function start(initial: readonly Boundary[], documentIds: string[] = [brief], moduleIds?: () => readonly string[]) {
+  const fake = boundariesServer(initial, () => documentIds, undefined, moduleIds);
   server.use(currentUser(), ...fake.handlers);
-  let cached = initial;
+  const list = queueList(`${projectId}/boundaries`, initial, toBoundaries);
   const notices: QueueNotice[] = [];
   const refetchDocuments = vi.fn();
   const queue = new BoundaryQueue({
     projectId,
-    read: () => cached,
-    write: (items) => {
-      cached = items;
-    },
-    refetch: async () => {
-      const response = await fetch(`${window.location.origin}/api/projects/${projectId}/boundaries`);
-      if (!response.ok) {
-        throw new ApiError(response.status);
-      }
-      cached = toBoundaries((await response.json()) as Parameters<typeof toBoundaries>[0]);
-      return cached;
-    },
-    cancelRefetch: () => Promise.resolve(),
+    ...list.access,
     refetchDocuments,
     notify: (notice) => notices.push(notice),
     delays: [0, 0],
@@ -56,12 +45,7 @@ function start(initial: readonly Boundary[], documentIds: string[] = [brief]) {
         .view()
         .items.filter((item) => item.type === type)
         .map((item) => item.text),
-    /** Everything is stored or failed */
-    idle: () =>
-      vi.waitFor(() => {
-        expect(queue.getState().operations.filter((operation) => operation.state !== 'failed')).toEqual([]);
-        expect(queue['isRunning']).toBe(false);
-      }),
+    idle: () => list.idle(queue),
     status: (key: string) => queue.view().statuses.get(key),
     lastNotice: () => notices[notices.length - 1],
   };
@@ -74,6 +58,9 @@ const sample = () => [
   boundary('assumption', 'Texts supplied'),
   boundary('assumption', 'One currency'),
 ];
+
+/** The last one of its group */
+const price = 'Fixed price';
 
 describe('BoundaryQueue', () => {
   let items: Boundary[];
@@ -314,7 +301,7 @@ describe('BoundaryQueue', () => {
       expect(app.itemOf('Two languages').sourceDocumentId).toBeNull();
       expect(app.lastNotice()).toEqual({
         tone: 'error',
-        title: 'The source of "Two languages" was not changed',
+        title: 'The source of “Two languages” was not changed',
         description: 'The document no longer exists.',
       });
       expect(app.refetchDocuments).toHaveBeenCalledOnce();
@@ -331,6 +318,135 @@ describe('BoundaryQueue', () => {
       expect(app.itemOf('Theirs').sourceDocumentId).toBeNull();
       expect(app.lastNotice()?.description).toBe('Someone changed the boundary. You see the latest version now.');
       expect(app.refetchDocuments).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('the module', () => {
+    it('is stored at once and shown while it is on its way', async () => {
+      const app = start(items);
+      const id = app.keyOf(price);
+      app.queue.assign(id, 'M1');
+
+      expect(app.itemOf(price).moduleId).toBe('M1');
+      expect(app.status(id)).toMatchObject({ isSaving: true });
+      await app.idle();
+      expect(app.fake.find(id)?.moduleId).toBe('M1');
+      expect(app.notices).toEqual([]);
+
+      app.queue.assign(id, null);
+      await app.idle();
+      expect(app.fake.find(id)?.moduleId).toBeNull();
+    });
+
+    it('sends nothing for the one it has already, and two that wait as one', async () => {
+      const app = start(items);
+      const id = app.keyOf(price);
+      const { moduleVersion, version } = app.itemOf(price);
+      app.queue.assign(id, null);
+      app.queue.describe(id, 'First in the line', version);
+      app.queue.assign(id, 'M1');
+      app.queue.assign(id, 'M2');
+      await app.idle();
+
+      expect(app.fake.actions()).toEqual(['describe', 'assign']);
+      expect(app.fake.state.sent[1].body).toEqual({ moduleId: 'M2', version: moduleVersion });
+    });
+
+    it('conflicts neither with its own earlier assignment nor with an edit', async () => {
+      const app = start(items);
+      const id = app.keyOf(price);
+      const { version } = app.itemOf(price);
+      const release = app.fake.hold();
+      app.queue.assign(id, 'M1');
+      await waitFor(() => expect(app.fake.actions()).toEqual(['assign']));
+      app.queue.changeText(id, 'Changed', version);
+      app.queue.assign(id, 'M2');
+      release();
+      await app.idle();
+
+      expect(app.queue.getState().operations).toEqual([]);
+      expect(app.fake.find(id)).toMatchObject({ text: 'Changed', moduleId: 'M2' });
+    });
+
+    it('is given to a boundary that is still being added', async () => {
+      const app = start(items);
+      const [key] = app.queue.add('constraint', ['New']);
+      app.queue.assign(key, 'M1');
+      await app.idle();
+
+      expect(app.fake.byText('New').moduleId).toBe('M1');
+    });
+
+    it('goes back when someone else was faster', async () => {
+      const app = start(items);
+      app.fake.byOther.assign(price, 'M1');
+      app.queue.assign(app.keyOf(price), 'M2');
+      await app.idle();
+
+      expect(app.itemOf(price).moduleId).toBe('M1');
+      expect(app.lastNotice()).toMatchObject({
+        tone: 'error',
+        title: `The module of “${price}” was not changed`,
+        description: 'Someone else has changed the module meanwhile.',
+      });
+    });
+
+    it('goes back when it is gone, and loads the modules again', async () => {
+      const app = start(items);
+      app.queue.modules = { nameOf: () => undefined, reload: vi.fn() };
+      app.fake.fail('assign', { status: 400, code: 'ModuleNotFound' });
+      app.queue.assign(app.keyOf(price), 'M1');
+      await app.idle();
+
+      expect(app.itemOf(price).moduleId).toBeNull();
+      expect(app.lastNotice().description).toBe('This module no longer exists.');
+      expect(app.queue.modules.reload).toHaveBeenCalledOnce();
+    });
+
+    it('says when a module was added for a boundary that did not get it, and tries again', async () => {
+      const app = start(items);
+      app.fake.fail('assign', { status: 409, code: 'ProjectBusy' });
+      app.queue.assign(app.keyOf(price), 'M1', 'Sign-in');
+      await app.idle();
+      expect(app.lastNotice()).toMatchObject({ tone: 'error', title: '“Sign-in” was added, but not assigned.' });
+
+      app.lastNotice().retry?.();
+      await app.idle();
+      expect(app.fake.byText(price).moduleId).toBe('M1');
+    });
+
+    it('is copied, deleted, restored and saved as new with the boundary', async () => {
+      const app = start(items);
+      const id = app.keyOf(price);
+      app.queue.assign(id, 'M1');
+      await app.idle();
+      const copyKey = app.queue.duplicate(id) as string;
+      app.queue.remove(id);
+      await app.idle();
+      app.queue.assign(copyKey, 'M2');
+      app.queue.undoDelete(app.queue.getState().deletes[0].id);
+      // Before the undo is stored
+      app.queue.assign(id, 'M3');
+      await app.idle();
+      expect(app.fake.state.items.filter((item) => item.text === price).map((item) => item.moduleId)).toEqual(['M3', 'M2']);
+
+      app.fake.byOther.remove(price);
+      app.queue.changeText(id, 'Changed', app.queue.view().items.find((item) => item.id === id)?.version);
+      await app.idle();
+      app.queue.saveAsNew(id);
+      await app.idle();
+      expect(app.fake.byText('Changed').moduleId).toBe('M3');
+    });
+
+    it('is lost by an undo when it is gone', async () => {
+      const app = start([{ ...items[0], moduleId: 'M1', sourceDocumentId: null }], [], () => []);
+      app.queue.remove(items[0].id);
+      await app.idle();
+      app.queue.undoDelete(app.queue.getState().deletes[0].id);
+      await app.idle();
+
+      expect(app.itemOf(items[0].text).moduleId).toBeNull();
+      expect(app.lastNotice().description).toBe('Restored without its module, which no longer exists.');
     });
   });
 
@@ -357,7 +473,7 @@ describe('BoundaryQueue', () => {
 
       expect(app.screen()).toEqual(['EU hosting', 'Two languages', 'Fixed price']);
       expect(app.screen('exclusion')).toEqual(['Texts supplied']);
-      expect(app.lastNotice()).toMatchObject({ tone: 'error', title: '"Fixed price" was not moved' });
+      expect(app.lastNotice()).toMatchObject({ tone: 'error', title: '“Fixed price” was not moved' });
       expect(app.lastNotice()?.key).toBeUndefined();
     });
 
@@ -369,9 +485,9 @@ describe('BoundaryQueue', () => {
       app.queue.changeType(app.keyOf('EU hosting'), 'exclusion');
 
       expect(app.notices.map(({ title, description, key }) => [title, description, key])).toEqual([
-        ['Moved to Constraints', '"Texts supplied"', 'move'],
-        ['Moved to Constraints', '"One currency"', 'move'],
-        ['Moved to Exclusions', '"EU hosting"', 'move'],
+        ['Moved to Constraints', '“Texts supplied”', 'move'],
+        ['Moved to Constraints', '“One currency”', 'move'],
+        ['Moved to Exclusions', '“EU hosting”', 'move'],
       ]);
       expect(app.queue.getState().reveal).toBeUndefined();
       await app.idle();
@@ -385,7 +501,7 @@ describe('BoundaryQueue', () => {
       app.fake.fail('type', { status: 409, code: 'ProjectBusy' });
       app.queue.changeType(app.keyOf('Texts supplied'), 'constraint');
       await app.idle();
-      expect(app.lastNotice()).toMatchObject({ tone: 'error', title: '"Texts supplied" was not moved', key: 'move' });
+      expect(app.lastNotice()).toMatchObject({ tone: 'error', title: '“Texts supplied” was not moved', key: 'move' });
       expect(app.screen('assumption')).toEqual(['Texts supplied', 'One currency']);
 
       app.fake.fail('type', { status: 409, code: 'ProjectBusy' });
@@ -393,7 +509,7 @@ describe('BoundaryQueue', () => {
       app.queue.changeType(app.keyOf('One currency'), 'constraint');
       await app.idle();
       const failure = app.notices.filter(({ tone }) => tone === 'error').pop();
-      expect(failure).toMatchObject({ title: '"Texts supplied" was not moved' });
+      expect(failure).toMatchObject({ title: '“Texts supplied” was not moved' });
       expect(failure?.key).toBeUndefined();
     });
 
@@ -434,7 +550,7 @@ describe('BoundaryQueue', () => {
       expect(app.fake.byText('EU backups')).toMatchObject({ description: 'Law', sourceDocumentId: brief });
       expect(app.itemOf('EU backups').id).toBe(copyKey);
       expect(app.fake.actions()).toEqual(['duplicate', 'text']);
-      expect(app.notices).toEqual([expect.objectContaining({ tone: 'success', title: 'Duplicated "EU hosting"' })]);
+      expect(app.notices).toEqual([expect.objectContaining({ tone: 'success', title: 'Duplicated “EU hosting”' })]);
 
       // Once it is stored, another one can follow
       app.queue.duplicate(original);
@@ -466,7 +582,7 @@ describe('BoundaryQueue', () => {
       await app.idle();
 
       expect(app.screen()).toEqual(['EU hosting', 'Two languages', 'Fixed price']);
-      expect(app.lastNotice()).toMatchObject({ tone: 'error', title: '"Two languages" was not duplicated', description, key: app.notices[0].key });
+      expect(app.lastNotice()).toMatchObject({ tone: 'error', title: '“Two languages” was not duplicated', description, key: app.notices[0].key });
       expect(app.notices[0].key).toBeDefined();
     });
 
@@ -528,7 +644,7 @@ describe('BoundaryQueue', () => {
       const copyKey = app.queue.duplicate(price.id);
       const copy = () => app.queue.view().items.find((item) => item.id === copyKey);
       expect(copy()).toMatchObject({ text: 'Fixed price', description: '' });
-      expect(app.lastNotice()).toMatchObject({ title: 'Duplicated "Fixed price"' });
+      expect(app.lastNotice()).toMatchObject({ title: 'Duplicated “Fixed price”' });
       release();
       await app.idle();
 
@@ -555,7 +671,7 @@ describe('BoundaryQueue', () => {
       const id = app.keyOf('EU hosting');
       app.queue.remove(id);
       expect(app.screen()).toEqual(['Two languages', 'Fixed price']);
-      expect(app.lastNotice()).toMatchObject({ title: 'Deleted "EU hosting"' });
+      expect(app.lastNotice()).toMatchObject({ title: 'Deleted “EU hosting”' });
 
       app.lastNotice()?.undo?.();
       expect(app.screen()).toEqual(['EU hosting', 'Two languages', 'Fixed price']);
@@ -564,7 +680,7 @@ describe('BoundaryQueue', () => {
       expect(app.fake.texts('constraint')).toEqual(['EU hosting', 'Two languages', 'Fixed price']);
       expect(app.fake.byText('EU hosting')).toMatchObject({ description: 'Law', sourceDocumentId: brief });
       expect(app.keyOf('EU hosting')).toBe(id);
-      expect(app.lastNotice()).toMatchObject({ title: 'Restored "EU hosting"', description: undefined });
+      expect(app.lastNotice()).toMatchObject({ title: 'Restored “EU hosting”', description: undefined });
       expect(app.queue.getState().deletes).toEqual([]);
     });
 
@@ -613,7 +729,7 @@ describe('BoundaryQueue', () => {
       app.queue.undoDelete(app.queue.getState().deletes[0].id);
       await app.idle();
 
-      expect(app.lastNotice()).toMatchObject({ tone: 'error', title: '"EU hosting" was not restored' });
+      expect(app.lastNotice()).toMatchObject({ tone: 'error', title: '“EU hosting” was not restored' });
       expect(app.lastNotice()?.description).toContain('A project can have at most 500 boundaries.');
       expect(app.queue.getState().deletes).toMatchObject([{ state: 'ready' }]);
     });

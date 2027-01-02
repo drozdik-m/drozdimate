@@ -28,6 +28,8 @@ internal static class ProjectRiskMapping
         WorkItemId = risk.WorkItemId,
         BoundaryId = risk.BoundaryId,
         Version = risk.ConcurrencyToken,
+        ModuleId = risk.ModuleId,
+        ModuleVersion = risk.ModuleConcurrencyToken,
     };
 
     /// <summary>
@@ -53,6 +55,7 @@ internal static class ProjectRiskMapping
         ResponseNote = deleted.ResponseNote.Value,
         WorkItemId = deleted.WorkItemId,
         BoundaryId = deleted.BoundaryId,
+        ModuleId = deleted.ModuleId,
     };
 
     /// <summary>
@@ -70,7 +73,8 @@ internal static class ProjectRiskMapping
         ToResponse(request.Response),
         RiskResponseNote.CreateOrThrow(request.ResponseNote),
         request.WorkItemId,
-        request.BoundaryId);
+        request.BoundaryId,
+        request.ModuleId);
 
     /// <summary>
     /// Maps a rating of a request.

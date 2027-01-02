@@ -41,6 +41,8 @@ export const workItem = (name: string, numbers: Numbers | null, values: Partial<
   version: 'v1',
   estimate: numbers && toThreePoints(numbers),
   estimateVersion: 'v1',
+  moduleId: null,
+  moduleVersion: 'v1',
   ...values,
 });
 
@@ -59,6 +61,8 @@ export const riskOf = (text: string, cell: readonly [RiskLikelihood, RiskImpact]
   workItemId: null,
   boundaryId: null,
   version: 'v1',
+  moduleId: null,
+  moduleVersion: 'v1',
   ...values,
 });
 
@@ -71,21 +75,25 @@ export interface SampleLists {
 
 /** Sources with the default settings and everything loaded. The lists are empty unless they are given */
 export const sourcesOf = ({ areas = areasWith(100), workItems = [], risks = [], warranty = 20 }: SampleLists): SummarySources => ({
+  variant: null,
   project: { estimation: { ...defaultEstimation, version: 'v1' }, warranty: { percent: warranty, version: 'v1' } },
   areas,
   workItems: { items: workItems, statuses: new Map(), idOf },
   risks: { items: risks, idOf },
   boundaries: { items: [], idOf },
   documents: [],
+  modules: [],
 });
 
 export const testProjectSources: SummarySources = {
+  variant: null,
   project: testProject.project,
   areas: testProject.areas,
   workItems: { items: testProject.workItems, statuses: new Map(), idOf },
   risks: { items: testProject.risks, idOf },
   boundaries: { items: testProject.boundaries, idOf },
   documents: testProject.documents.items,
+  modules: testProject.modules,
 };
 
 /** The numbers of FR-028 */

@@ -257,6 +257,26 @@ public sealed class DeleteProjectTests(ITestOutputHelper testOutputHelper) : IAs
         Assert.Null(await ProjectTestData.FindProjectAsync(scenario.App, scenario.Project.Id));
     }
 
+    [Fact]
+    public async Task A_delete_survives_a_change_at_the_same_moment()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = _data.AppFor(me);
+        var project = await ProjectTestData.CreateProjectAsync(app, "Garden", me);
+        await using var appWithRace = RaceInterceptor.AppWithRace(
+            testOutputHelper,
+            me,
+            () => ProjectTestData.ClientOf(app).PutAsJsonAsync($"/api/projects/{project.Id}/name", new { name = "Renamed", version = project.ConcurrencyToken }, TestContext.Current.CancellationToken));
+
+        // Act
+        var response = await DeleteAsync(appWithRace, project.Id);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Null(await ProjectTestData.FindProjectAsync(app, project.Id));
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _data.DisposeAsync();
 

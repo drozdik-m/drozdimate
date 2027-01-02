@@ -36,6 +36,7 @@ type Story = StoryObj<typeof meta>;
 
 /** With the final numbers below it, as every report for a colleague begins */
 export const WithNote: Story = { args: { note: 'Valid until 31 January 2027.\nPrices do not include travel.' } };
+export const OfVariant: Story = { args: { ...WithNote.args, variantName: 'Basic portal' } };
 export const WithoutNote: Story = {};
 
 /** A client gets one number, without a word about the warranty */

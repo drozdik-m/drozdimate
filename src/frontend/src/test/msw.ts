@@ -7,9 +7,13 @@ type ProjectListItem = components['schemas']['ProjectListModel'];
 
 /**
  * The network every unit test runs against.
- * It starts with no handlers: each test declares the responses it relies on with `server.use(...)`.
+ * Each test declares the responses it relies on with `server.use(...)`. Only the modules and variants are answered from the start, with none,
+ * because every page of a project asks for them and most projects have none (018 SC-004).
  */
-export const server = setupServer();
+export const server = setupServer(
+  http.get('*/api/projects/:id/modules', () => HttpResponse.json({ items: [] })),
+  http.get('*/api/projects/:id/variants', () => HttpResponse.json({ items: [] })),
+);
 
 /** A signed-in person with the `user` role, the common case for page tests. */
 export const defaultCurrentUser: CurrentUser = {

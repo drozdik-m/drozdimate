@@ -13,6 +13,15 @@ describe('RiskReserveSummary', () => {
     expect(container).toHaveTextContent(/^404\.6 MH risk reserve$/);
   });
 
+  it('names the variant, also without a reserve', () => {
+    const reserve = { state: 'loaded', riskCount: 1, notRatedCount: 0, withoutImpactCount: 0 } as const;
+    const { container, rerender } = render(<RiskReserveSummary reserve={{ ...reserve, effort: 280.6 }} variantName="Basic portal" note="The note" />);
+    expect(container).toHaveTextContent(/^280\.6 MH risk reserve in Basic portal$/);
+
+    rerender(<RiskReserveSummary reserve={{ ...reserve, effort: null }} variantName="Basic portal" note="The note" />);
+    expect(container).toHaveTextContent('No risk reserve in Basic portal yet.');
+  });
+
   it('says how many risks do not count, and why', () => {
     renderReserve({ effort: 48, riskCount: 11, notRatedCount: 2, withoutImpactCount: 3 });
 

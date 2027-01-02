@@ -5,7 +5,7 @@ import { MemoryRouter } from '@/test/MemoryRouter';
 import type { Boundary, ProjectDocumentListItem } from '../api';
 import { BoundaryDetailsPanel, type BoundaryDetailsPanelProps } from './BoundaryDetailsPanel';
 
-const boundary: Boundary = { id: 'one', type: 'constraint', text: 'Hosting', description: 'Old', sourceDocumentId: null, version: 'v1' };
+const boundary: Boundary = { id: 'one', type: 'constraint', text: 'Hosting', description: 'Old', sourceDocumentId: null, version: 'v1', moduleId: null, moduleVersion: 'm1' };
 const documents = [
   { id: 'brief', name: 'Project brief', state: 'current' },
   { id: 'notes', name: 'Notes', state: 'outdated' },

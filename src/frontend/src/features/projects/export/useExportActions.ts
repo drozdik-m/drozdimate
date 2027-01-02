@@ -4,25 +4,38 @@ import { useEffect, useRef, useState } from 'react';
 import { useToast } from '@/components/ui/Toast';
 import { ApiError } from '@/lib/api/errors';
 import { formatNumber } from '@/lib/numbers';
-import { projectExportQuery } from '../api';
+import { projectExportQuery, projectKeys } from '../api';
+import { isVariantGone } from '../api/errors';
 import { useBoundaryQueue } from '../boundaries/boundariesContext';
+import { NotStoredError } from '../changes/changeQueue';
 import { useRiskQueue } from '../risks/risksContext';
 import type { EffortUnit } from '../summary/effortUnit';
 import { wordFor } from '../summary/words';
+import type { ChosenVariant } from '../variants/useChosenVariant';
+import { useVariants } from '../variants/variantsContext';
 import { useWorkItemQueue } from '../workItems/workItemsContext';
 import { copyMarkdown, type CopyMarkdownResult, type MarkdownCopy } from './copyMarkdown';
 import { buildExport } from './exportContent';
 import { useExport } from './exportContext';
-import { partsToText } from './exportParts';
+import { partsToText, type ExportPartId } from './exportParts';
 import { exportTexts } from './exportTexts';
 import { settleChanges } from './settleChanges';
 import { toMarkdown } from './toMarkdown';
 
+export interface ExportActionsOptions {
+  projectId: string;
+  unit: EffortUnit;
+  /** Nothing can be exported while it is not known */
+  variant: ChosenVariant['variant'];
+  ticks: ReadonlySet<ExportPartId>;
+}
+
 /** The two ways to take an export out. While one runs, neither can start again (017 FR-017) */
-export function useExportActions(projectId: string, unit: EffortUnit) {
+export function useExportActions({ projectId, unit, variant, ticks }: ExportActionsOptions) {
   const queryClient = useQueryClient();
-  const queues = [useWorkItemQueue(), useRiskQueue(), useBoundaryQueue()];
-  const { choice, note, setPrintRequest } = useExport();
+  const { moduleQueue, variantQueue } = useVariants();
+  const queues = [useWorkItemQueue(), useRiskQueue(), useBoundaryQueue(), moduleQueue, variantQueue];
+  const { note, setPrintRequest } = useExport();
   const navigate = useNavigate();
   const toast = useToast();
   const [running, setRunning] = useState<'markdown' | 'pdf'>();
@@ -39,10 +52,25 @@ export function useExportActions(projectId: string, unit: EffortUnit) {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isProjectGone, setIsProjectGone] = useState(false);
 
-  const load = async (): Promise<MarkdownCopy | undefined> => {
+  /** Waits for the changes on their way. A new variant has its id only then, or `undefined` when it could not be stored */
+  const settle = async () => {
     const isEverythingStored = await settleChanges(queues, queryClient);
-    const answer = await queryClient.fetchQuery({ ...projectExportQuery(projectId, choice.ticks.has('documents')), staleTime: 0 });
-    const content = buildExport(answer, choice.ticks, unit, note);
+    return { isEverythingStored, variantId: variant ? variantQueue.idOf(variant.id) : null };
+  };
+
+  const load = async (): Promise<MarkdownCopy | undefined> => {
+    const { isEverythingStored, variantId } = await settle();
+    if (variantId === undefined) {
+      throw new NotStoredError(variantNotStored);
+    }
+    const answer = await queryClient.fetchQuery({ ...projectExportQuery(projectId, variantId, ticks.has('documents')), staleTime: 0 }).catch((error: unknown) => {
+      if (isVariantGone(error, variantId)) {
+        void queryClient.invalidateQueries({ queryKey: projectKeys.variants(projectId) });
+        throw new NotStoredError(exportTexts.variantGone);
+      }
+      throw error;
+    });
+    const content = buildExport(answer, ticks, unit, note);
     return content.sections.length === 0 ? undefined : { text: toMarkdown(content), outdatedCount: content.outdatedCount, isEverythingStored };
   };
 
@@ -90,16 +118,20 @@ export function useExportActions(projectId: string, unit: EffortUnit) {
       }
       isRunning.current = true;
       setRunning('pdf');
-      const isEverythingStored = await settleChanges(queues, queryClient);
+      const { isEverythingStored, variantId } = await settle();
       isRunning.current = false;
       setRunning(undefined);
+      if (variantId === undefined) {
+        toast.error({ title: nothingExported, description: variantNotStored });
+        return;
+      }
       // Whoever opened another page while changes were stored is not taken away from it
       if (isOpen.current) {
         setPrintRequest({ isEverythingStored });
         await navigate({
           to: '/projects/$projectId/export/report',
           params: { projectId },
-          search: { parts: partsToText(choice.ticks) },
+          search: { parts: partsToText(ticks), ...(variantId !== null && { variant: variantId }) },
           state: { focusHeading: true },
         });
       }
@@ -123,6 +155,7 @@ export function useExportActions(projectId: string, unit: EffortUnit) {
 }
 
 const nothingExported = 'Nothing was exported';
+const variantNotStored = 'The chosen variant is not stored.';
 
 const describeCopy = ({ text, outdatedCount, isEverythingStored }: MarkdownCopy): string =>
   [
@@ -134,6 +167,9 @@ const describeCopy = ({ text, outdatedCount, isEverythingStored }: MarkdownCopy)
   ].join(' ');
 
 function describeFailure(error: unknown): string {
+  if (error instanceof NotStoredError) {
+    return error.message;
+  }
   if (!(error instanceof ApiError)) {
     return 'The server could not be reached. Try again.';
   }

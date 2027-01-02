@@ -77,6 +77,8 @@ export const exportDocument = (id: string, values: Partial<ExportDocument> = {})
 export const emptyExport: ProjectExport = {
   exportedAt: '2026-12-30T12:00:00+00:00',
   name: 'Project',
+  variant: null,
+  leftOutModules: [],
   warranty: 20,
   rangeConfidence: 80,
   leafCount: 0,

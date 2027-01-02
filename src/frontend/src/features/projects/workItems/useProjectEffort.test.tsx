@@ -8,6 +8,7 @@ import { renderWithRouter } from '@/test/renderWithRouter';
 import { workItem, workItemsServer } from '@/test/workItemsServer';
 import { projectQuery, type WorkItem } from '../api';
 import { expectedEffortOf, useProjectEffort, type ProjectEffort } from './useProjectEffort';
+import { allWork } from '../variants/useChosenVariant';
 import type { WorkItemQueue } from './workItemQueue';
 import { WorkItemsProvider } from './WorkItemsProvider';
 import { useWorkItemQueue } from './workItemsContext';
@@ -30,7 +31,7 @@ async function start(items: readonly WorkItem[], { failing = false } = {}) {
   const seen: { efforts: ProjectEffort[]; queue?: WorkItemQueue } = { efforts: [] };
   function Probe() {
     seen.queue = useWorkItemQueue();
-    seen.efforts.push(useProjectEffort(projectId));
+    seen.efforts.push(useProjectEffort(projectId, allWork));
     return <p>Section</p>;
   }
   const rootRoute = createRootRoute({

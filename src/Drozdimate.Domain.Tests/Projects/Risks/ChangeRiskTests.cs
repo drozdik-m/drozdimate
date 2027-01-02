@@ -44,8 +44,8 @@ public class ChangeRiskTests
         // Arrange
         var risk = RiskSamples.Find(RiskSamples.TreeWithRisks().Project, "R1");
 
-        // Act & Assert
-        Assert.Equal(RiskSamples.ContentOf(risk).Keys.Order(), AllValues.Select(e => e.Data).Order());
+        // Act & Assert: the own module has a version and tests of its own
+        Assert.Equal(RiskSamples.ContentOf(risk).Keys.Except([nameof(ProjectRisk.ModuleId)]).Order(), AllValues.Select(e => e.Data).Order());
     }
 
     [Theory]

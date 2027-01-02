@@ -1,5 +1,6 @@
 using Drozdimate.Business.Api.Projects.WorkItems;
 using Drozdimate.Business.Idempotency;
+using Drozdimate.Business.Projects.Variants;
 using Drozdimate.Business.Requests;
 using Drozdimate.Infrastructure;
 using FluentValidation;
@@ -18,9 +19,9 @@ namespace Drozdimate.Business.Projects.WorkItems;
 /// <param name="UserId">The signed-in person's record id.</param>
 /// <param name="IdempotencyKey">The key of the action; a repeat with the same key returns the first answer.</param>
 /// <param name="Data">The content of the request.</param>
-/// <returns>The moved item. Items below it changed only their area, when the target is in another one.</returns>
+/// <returns>The moved item, and the own modules the move removed.</returns>
 public record MoveProjectWorkItemCommand(Guid ProjectId, Guid ItemId, Guid UserId, Guid IdempotencyKey, MoveWorkItemRequest Data)
-    : ICommand<ProjectWorkItemModel>, IValidatedMessage<MoveProjectWorkItemCommand>, IIdRequest<Guid>, IDataRequest<MoveWorkItemRequest>, IIdempotentProjectCommand
+    : ICommand<MovedWorkItemModel>, IValidatedMessage<MoveProjectWorkItemCommand>, IIdRequest<Guid>, IDataRequest<MoveWorkItemRequest>, IIdempotentProjectCommand
 {
     /// <inheritdoc />
     Guid IIdRequest<Guid>.Id => ProjectId;
@@ -37,19 +38,23 @@ public record MoveProjectWorkItemCommand(Guid ProjectId, Guid ItemId, Guid UserI
 /// Handles <see cref="MoveProjectWorkItemCommand"/>.
 /// </summary>
 /// <param name="context">The domain context.</param>
-public class MoveProjectWorkItemCommandHandler(AppDomainContext context) : ICommandHandler<MoveProjectWorkItemCommand, ProjectWorkItemModel>
+public class MoveProjectWorkItemCommandHandler(AppDomainContext context) : ICommandHandler<MoveProjectWorkItemCommand, MovedWorkItemModel>
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, the person is not a member, or the item or area does not exist.</exception>
     /// <exception cref="BusinessRuleValidationException">The target is the item itself or below it, or the tree would get too deep.</exception>
     /// <exception cref="BusinessConflictException">The parent or neighbor is no longer there.</exception>
-    public async Task<ProjectWorkItemModel> HandleAsync(MoveProjectWorkItemCommand command, CancellationToken cancellationToken)
+    public async Task<MovedWorkItemModel> HandleAsync(MoveProjectWorkItemCommand command, CancellationToken cancellationToken)
     {
         var project = await context.Projects
             .Include(e => e.WorkBreakdown)
             .GetProjectAsync(command.ProjectId, cancellationToken);
 
-        var item = project.MoveWorkItem(command.ItemId, command.Data.AreaId, command.Data.ParentWorkItemId, command.Data.AfterItemId);
-        return ProjectWorkItemMapping.ToModel(project, item);
+        var moved = project.MoveWorkItem(command.ItemId, command.Data.AreaId, command.Data.ParentWorkItemId, command.Data.AfterItemId);
+        return new MovedWorkItemModel
+        {
+            Item = ProjectWorkItemMapping.ToModel(project, moved.Item),
+            ModuleChanges = ProjectVariantMapping.ToModels(moved.ModuleChanges),
+        };
     }
 }

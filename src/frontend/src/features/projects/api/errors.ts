@@ -10,6 +10,11 @@ export function isProjectGone(error: unknown): boolean {
   return error instanceof ApiError && error.status === 404;
 }
 
+/** An export was asked for a variant that the project does not have. An address can hold any text, and one that is no id is refused with 400 as well */
+export function isVariantGone(error: unknown, variantId: string | null): boolean {
+  return variantId !== null && error instanceof ApiError && error.status === 400;
+}
+
 /** Someone changed the estimation settings after this page loaded them; nothing was stored */
 export function isEstimationSettingsChanged(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'EstimationSettingsChanged';

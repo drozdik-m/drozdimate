@@ -1,0 +1,10 @@
+// The three shades of each module color. Goes into the element with `data-module-color` and sets `--module-surface`, `--module-mark` and `--module-text`
+@mixin module-colors {
+  @each $color in 'violet', 'indigo', 'blue', 'cyan', 'teal', 'olive', 'orange', 'brown', 'pink', 'gray' {
+    &[data-module-color='#{$color}'] {
+      --module-surface: var(--color-module-#{$color}-surface);
+      --module-mark: var(--color-module-#{$color}-mark);
+      --module-text: var(--color-module-#{$color}-text);
+    }
+  }
+}

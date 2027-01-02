@@ -15,6 +15,12 @@
   white-space: nowrap;
 }
 
+// A long name breaks into lines
+.Variant {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .Details {
   display: flex;
   flex-wrap: wrap;

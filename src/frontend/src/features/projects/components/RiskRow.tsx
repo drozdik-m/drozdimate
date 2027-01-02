@@ -2,6 +2,7 @@ import { Link as RouterLink } from '@tanstack/react-router';
 import { memo, type ReactNode } from 'react';
 import { Badge } from '@/components/ui/Badge';
 import { Link } from '@/components/ui/Link';
+import { cx } from '@/lib/cx';
 import { withUnit } from '@/lib/numbers';
 import type { Risk } from '../api';
 import { effortText, expectedText } from '../estimation/effort';
@@ -10,8 +11,9 @@ import { levelOf, riskLevelNames, riskResponses } from '../risks/riskScales';
 import { riskTextSchema } from '../schemas';
 import { projectSections } from '../sections';
 import { shortText } from '../textList/shortText';
+import type { RowModule } from './ModuleChip';
 import styles from './RiskRow.module.scss';
-import { TextRow, type TextRowActions, type TextRowKind } from './TextRow';
+import { TextRow, TextRowModule, type TextRowActions, type TextRowKind } from './TextRow';
 
 export type RiskRowActions = TextRowActions<Risk, RiskField>;
 
@@ -29,6 +31,12 @@ export interface RiskRowProps {
   /** Pass the same object while the entry and its name stay the same */
   workItem: RiskLinkTarget | undefined;
   boundary: RiskLinkTarget | undefined;
+  /** The module of the risk, `null` for none. Missing in a project without modules, whose rows have no place for one. Pass the same object while nothing in it changes */
+  module?: RowModule | null;
+  /** Several entries are being assigned: the row is one button for that, instead of its controls. Only in a project with modules */
+  assigning?: boolean;
+  /** The name of the chosen variant when it does not contain the risk, which is then dimmed */
+  outsideOf?: string;
   status: RiskStatus;
   actions: RiskRowActions;
   /** The text is open because the page asked for it, as after a duplicate */
@@ -47,7 +55,7 @@ const kind: TextRowKind<RiskField> = {
 };
 
 /** One risk, with its level, expected extra effort, response and links (R-16) */
-export const RiskRow = memo(function RiskRow({ risk, projectId, effort, workItem, boundary, ...row }: RiskRowProps) {
+export const RiskRow = memo(function RiskRow({ risk, projectId, effort, workItem, boundary, module, ...row }: RiskRowProps) {
   const level = risk.rating && levelOf(risk.rating);
   const { impactMhFailure, responseNoteFailure, textFailure, descriptionFailure } = row.status;
 
@@ -56,10 +64,12 @@ export const RiskRow = memo(function RiskRow({ risk, projectId, effort, workItem
       {...row}
       item={risk}
       kind={kind}
-      className={styles.Row}
+      className={cx(styles.Row, module !== undefined && styles.withModules)}
+      hasModules={module !== undefined}
       columns={
         <>
           <div className={styles.Values}>
+            {module !== undefined && <TextRowModule id={risk.id} text={risk.text} module={module} onModule={row.actions.onModule} />}
             <span className={styles.Level} data-part="level">
               {level === null ? (
                 <Badge tone="muted">Not rated</Badge>

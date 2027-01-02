@@ -118,17 +118,19 @@ public sealed class UpdateProjectAreaTests(ITestOutputHelper testOutputHelper) :
         Assert.Equal(before!.AreasConcurrencyToken, stored.AreasConcurrencyToken);
     }
 
-    [Fact]
-    public async Task The_name_of_another_area_gets_400_ProjectAreaNameTaken()
+    [Theory]
+    [InlineData("Analysis", "ANALYSIS")]
+    [InlineData("Strasse", "Straße")] // Only the database takes these two for one name
+    public async Task The_name_of_another_area_gets_400_ProjectAreaNameTaken(string existing, string name)
     {
         // Arrange
         var me = await _data.CreateUserAsync();
         await using var app = _data.AppFor(me);
-        var project = await ProjectTestData.CreateProjectWithAreasAsync(app, "Garden", me, ("Analysis", 40), ("Design", 60));
+        var project = await ProjectTestData.CreateProjectWithAreasAsync(app, "Garden", me, (existing, 40), ("Design", 60));
         var design = project.Areas.ElementAt(1);
 
         // Act
-        var response = await PutAsync(app, project.Id, design.Id, "ANALYSIS", string.Empty, 60, design.ConcurrencyToken);
+        var response = await PutAsync(app, project.Id, design.Id, name, string.Empty, 60, design.ConcurrencyToken);
 
         // Assert
         await AssertRefusedAsync(app, project, response, ProjectAreaErrorCodes.NameTaken, "Name");
@@ -220,6 +222,25 @@ public sealed class UpdateProjectAreaTests(ITestOutputHelper testOutputHelper) :
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         var stored = await ProjectTestData.FindProjectAsync(app, project.Id);
         Assert.Equal("Design", stored!.Areas.ElementAt(0).Name.Value);
+    }
+
+    [Fact]
+    public async Task Of_two_people_saving_the_same_area_at_once_one_gets_409()
+    {
+        // Arrange
+        var me = await _data.CreateUserAsync();
+        await using var app = _data.AppFor(me);
+        var project = await ProjectTestData.CreateProjectWithAreasAsync(app, "Garden", me, ("Design", 100));
+        var design = project.Areas.Single();
+        await using var appWithRace = RaceInterceptor.AppWithRace(testOutputHelper, me, () => PutAsync(app, project.Id, design.Id, "Theirs", string.Empty, 100, design.ConcurrencyToken));
+
+        // Act
+        var response = await PutAsync(appWithRace, project.Id, design.Id, "Mine", string.Empty, 100, design.ConcurrencyToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal(ProjectAreaErrorCodes.AreaChanged, (await ProjectTestData.ReadProblemAsync(response)).Code);
+        Assert.Equal("Theirs", (await ProjectTestData.FindProjectAsync(app, project.Id))!.Areas.Single().Name.Value);
     }
 
     /// <inheritdoc />

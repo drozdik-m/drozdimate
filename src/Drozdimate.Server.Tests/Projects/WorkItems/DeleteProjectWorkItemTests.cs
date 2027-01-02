@@ -112,6 +112,23 @@ public sealed class DeleteProjectWorkItemTests(ITestOutputHelper testOutputHelpe
         await scenario.AssertUnchangedAsync();
     }
 
+    [Fact]
+    public async Task The_answer_holds_every_own_module()
+    {
+        // Arrange
+        await using var scenario = await WorkItemScenario.CreateAsync(_data, ["A", " A1", " A2"], arrange: project =>
+        {
+            ProjectTestData.AddModules(project, "M1");
+            ProjectTestData.Assign(project, "M1", "A2");
+        });
+
+        // Act
+        var deleted = await WorkItemScenario.ReadAsync<DeletedWorkItemsModel>(await DeleteAsync(scenario, "A"));
+
+        // Assert
+        Assert.Equal([null, null, scenario.Module("M1")], deleted.Items.Select(e => e.ModuleId));
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _data.DisposeAsync();
 

@@ -25,3 +25,12 @@
     outline: none;
   }
 }
+
+// Above the list, where "Assign several" starts
+.ListActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  justify-content: flex-end;
+}

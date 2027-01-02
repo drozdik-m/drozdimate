@@ -1,7 +1,8 @@
+import { waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiError } from '@/lib/api/errors';
 import { boundariesServer, boundary } from '@/test/boundariesServer';
 import { currentUser, server } from '@/test/msw';
+import { queueList } from '@/test/queueList';
 import { risk, risksServer, type RisksServerOptions } from '@/test/risksServer';
 import { workItem, workItemsServer } from '@/test/workItemsServer';
 import { toRisks, type Boundary, type Risk, type WorkItem } from '../api';
@@ -25,28 +26,16 @@ const complete = {
   boundaryId: hostingId,
 } as const satisfies Partial<Risk>;
 
-/** A queue on a fake server, with a plain variable in place of the query cache. The shared behavior is tested with the boundaries */
+/** A queue on a fake server, with its list in a query cache. The shared behavior is tested with the boundaries */
 function start(initial: readonly Risk[], options?: RisksServerOptions, fake = risksServer(initial, options)) {
   server.use(currentUser(), ...fake.handlers);
-  const workItems = { currentIdOf: vi.fn((id: string) => id), refetch: vi.fn() };
+  const workItems = { currentIdOf: vi.fn((id: string) => id), refetch: vi.fn(), moduleSourceOf: vi.fn((id: string) => Promise.resolve(id === planId ? 'Plan' : undefined)) };
   const boundaries = { currentIdOf: vi.fn((id: string) => id), refetch: vi.fn() };
-  let cached = initial;
+  const list = queueList(`${projectId}/risks`, initial, toRisks);
   const notices: QueueNotice[] = [];
   const queue = new RiskQueue({
     projectId,
-    read: () => cached,
-    write: (items) => {
-      cached = items;
-    },
-    refetch: async () => {
-      const response = await fetch(`${window.location.origin}/api/projects/${projectId}/risks`);
-      if (!response.ok) {
-        throw new ApiError(response.status);
-      }
-      cached = toRisks((await response.json()) as Parameters<typeof toRisks>[0]);
-      return cached;
-    },
-    cancelRefetch: () => Promise.resolve(),
+    ...list.access,
     notify: (notice) => notices.push(notice),
     delays: [0, 0],
     workItems,
@@ -69,16 +58,14 @@ function start(initial: readonly Risk[], options?: RisksServerOptions, fake = ri
     itemOf,
     keyOf: (text: string) => itemOf(text).id,
     screen: () => queue.view().items.map((item) => item.text),
-    /** Everything is stored or failed */
-    idle: () =>
-      vi.waitFor(() => {
-        expect(queue.getState().operations.filter((operation) => operation.state !== 'failed')).toEqual([]);
-        expect(queue['isRunning']).toBe(false);
-      }),
+    idle: () => list.idle(queue),
     status: (key: string) => queue.view().statuses.get(key),
     lastNotice: () => notices[notices.length - 1],
   };
 }
+
+/** A risk without links */
+const client = 'Client delays texts';
 
 describe('RiskQueue', () => {
   let items: Risk[];
@@ -133,7 +120,7 @@ describe('RiskQueue', () => {
     await app.idle();
     expect(app.lastNotice()).toMatchObject({
       tone: 'error',
-      title: '"Client delays texts" was not moved',
+      title: '“Client delays texts” was not moved',
       description: 'Someone changed the place it was moved to.',
     });
     expect(app.screen()).toEqual(['Client delays texts', 'Bank is late']);
@@ -147,7 +134,7 @@ describe('RiskQueue', () => {
 
     expect(app.fake.texts()).toEqual(['Bank is late', 'Tax office is late', 'Client delays texts', 'Developer leaves']);
     expect(app.fake.byText('Tax office is late')).toMatchObject(complete);
-    expect(app.lastNotice()?.title).toBe('Duplicated "Bank is late"');
+    expect(app.lastNotice()?.title).toBe('Duplicated “Bank is late”');
   });
 
   it('says why nothing was duplicated', async () => {
@@ -155,7 +142,7 @@ describe('RiskQueue', () => {
     app.fake.fail('duplicate', { status: 400, code: 'RiskLimitReached' });
     app.queue.duplicate(app.keyOf('Bank is late'));
     await app.idle();
-    expect(app.lastNotice()).toMatchObject({ title: '"Bank is late" was not duplicated', description: 'A project can have at most 500 risks.' });
+    expect(app.lastNotice()).toMatchObject({ title: '“Bank is late” was not duplicated', description: 'A project can have at most 500 risks.' });
     expect(app.screen()).toHaveLength(3);
   });
 
@@ -285,15 +272,15 @@ describe('RiskQueue', () => {
 
       expect(app.lastNotice()).toMatchObject({
         tone: 'error',
-        title: 'The rating of "Bank is late" was not changed',
+        title: 'The rating of “Bank is late” was not changed',
         description: 'Someone changed the risk. You see the latest version now.',
       });
       expect(app.itemOf('Bank is late').rating).toEqual(likely);
     });
 
     it.each([
-      ['linkWorkItem', 'workItems', 'The work item of "Developer leaves" was not changed', 'The work item no longer exists.'],
-      ['linkBoundary', 'boundaries', 'The boundary of "Developer leaves" was not changed', 'The boundary no longer exists.'],
+      ['linkWorkItem', 'workItems', 'The work item of “Developer leaves” was not changed', 'The work item no longer exists.'],
+      ['linkBoundary', 'boundaries', 'The boundary of “Developer leaves” was not changed', 'The boundary no longer exists.'],
     ] as const)('goes back when the entry of %s is gone, and loads the entries again', async (method, list, title, description) => {
       const app = start(items, { workItemIds: () => [], boundaryIds: () => [] });
       app.queue[method](app.keyOf('Developer leaves'), planId);
@@ -302,6 +289,144 @@ describe('RiskQueue', () => {
       expect(app.lastNotice()).toMatchObject({ title, description });
       expect(app.itemOf('Developer leaves')).toMatchObject({ workItemId: null, boundaryId: null });
       expect([app.workItems, app.boundaries].map(({ refetch }) => refetch.mock.calls.length)).toEqual(list === 'workItems' ? [1, 0] : [0, 1]);
+    });
+  });
+
+  describe('the module', () => {
+    it('is stored at once and shown while it is on its way', async () => {
+      const app = start(items);
+      const id = app.keyOf(client);
+      app.queue.assign(id, 'M1');
+
+      expect(app.itemOf(client).moduleId).toBe('M1');
+      expect(app.status(id)).toMatchObject({ isSaving: true });
+      await app.idle();
+      expect(app.fake.find(id)?.moduleId).toBe('M1');
+      expect(app.notices).toEqual([]);
+
+      app.queue.assign(id, null);
+      await app.idle();
+      expect(app.fake.find(id)?.moduleId).toBeNull();
+    });
+
+    it('sends nothing for the one it has already, and two that wait as one', async () => {
+      const app = start(items);
+      const id = app.keyOf(client);
+      const { moduleVersion, version } = app.itemOf(client);
+      app.queue.assign(id, null);
+      app.queue.describe(id, 'First in the line', version);
+      app.queue.assign(id, 'M1');
+      app.queue.assign(id, 'M2');
+      await app.idle();
+
+      expect(app.fake.actions()).toEqual(['describe', 'assign']);
+      expect(app.fake.state.sent[1].body).toEqual({ moduleId: 'M2', version: moduleVersion });
+    });
+
+    it('conflicts neither with its own earlier assignment nor with an edit', async () => {
+      const app = start(items);
+      const id = app.keyOf(client);
+      const { version } = app.itemOf(client);
+      const release = app.fake.hold();
+      app.queue.assign(id, 'M1');
+      await waitFor(() => expect(app.fake.actions()).toEqual(['assign']));
+      app.queue.changeText(id, 'Changed', version);
+      app.queue.assign(id, 'M2');
+      release();
+      await app.idle();
+
+      expect(app.queue.getState().operations).toEqual([]);
+      expect(app.fake.find(id)).toMatchObject({ text: 'Changed', moduleId: 'M2' });
+    });
+
+    it('is given to a risk that is still being added', async () => {
+      const app = start(items);
+      const [key] = app.queue.add(undefined, ['New']);
+      app.queue.assign(key, 'M1');
+      await app.idle();
+
+      expect(app.fake.byText('New').moduleId).toBe('M1');
+    });
+
+    it('goes back when someone else was faster', async () => {
+      const app = start(items);
+      app.fake.byOther.assign(client, 'M1');
+      app.queue.assign(app.keyOf(client), 'M2');
+      await app.idle();
+
+      expect(app.itemOf(client).moduleId).toBe('M1');
+      expect(app.lastNotice()).toMatchObject({
+        tone: 'error',
+        title: `The module of “${client}” was not changed`,
+        description: 'Someone else has changed the module meanwhile.',
+      });
+    });
+
+    it('goes back when it is gone, and loads the modules again', async () => {
+      const app = start(items);
+      app.queue.modules = { nameOf: () => undefined, reload: vi.fn() };
+      app.fake.fail('assign', { status: 400, code: 'ModuleNotFound' });
+      app.queue.assign(app.keyOf(client), 'M1');
+      await app.idle();
+
+      expect(app.itemOf(client).moduleId).toBeNull();
+      expect(app.lastNotice().description).toBe('This module no longer exists.');
+      expect(app.queue.modules.reload).toHaveBeenCalledOnce();
+    });
+
+    it('says when a module was added for a risk that did not get it, and tries again', async () => {
+      const app = start(items);
+      app.fake.fail('assign', { status: 409, code: 'ProjectBusy' });
+      app.queue.assign(app.keyOf(client), 'M1', 'Sign-in');
+      await app.idle();
+      expect(app.lastNotice()).toMatchObject({ tone: 'error', title: '“Sign-in” was added, but not assigned.' });
+
+      app.lastNotice().retry?.();
+      await app.idle();
+      expect(app.fake.byText(client).moduleId).toBe('M1');
+    });
+
+    it('is copied, deleted, restored and saved as new with the risk', async () => {
+      const app = start(items);
+      const id = app.keyOf(client);
+      app.queue.assign(id, 'M1');
+      await app.idle();
+      const copyKey = app.queue.duplicate(id) as string;
+      app.queue.remove(id);
+      await app.idle();
+      app.queue.assign(copyKey, 'M2');
+      app.queue.undoDelete(app.queue.getState().deletes[0].id);
+      // Before the undo is stored
+      app.queue.assign(id, 'M3');
+      await app.idle();
+      expect(app.fake.state.items.filter((item) => item.text === client).map((item) => item.moduleId)).toEqual(['M3', 'M2']);
+
+      app.fake.byOther.remove(client);
+      app.queue.changeText(id, 'Changed', app.queue.view().items.find((item) => item.id === id)?.version);
+      await app.idle();
+      app.queue.saveAsNew(id);
+      await app.idle();
+      expect(app.fake.byText('Changed').moduleId).toBe('M3');
+    });
+
+    it('says which work item it follows by then', async () => {
+      const app = start(items, { hasModule: () => true });
+      app.queue.assign(app.keyOf('Bank is late'), 'M1');
+      await app.idle();
+
+      await waitFor(() => expect(app.lastNotice().description).toBe('Its module now comes from “Plan”.'));
+      expect(app.itemOf('Bank is late').moduleId).toBeNull();
+    });
+
+    it('is lost by an undo when it is gone, like the links', async () => {
+      const app = start([{ ...items[0], moduleId: 'M1' }], { moduleIds: () => [], workItemIds: () => [] });
+      app.queue.remove(items[0].id);
+      await app.idle();
+      app.queue.undoDelete(app.queue.getState().deletes[0].id);
+      await app.idle();
+
+      expect(app.itemOf('Bank is late').moduleId).toBeNull();
+      expect(app.lastNotice().description).toBe('Its work item no longer exists. Restored without its module, which no longer exists.');
     });
   });
 
@@ -434,7 +559,7 @@ describe.each(['work item', 'boundary'] as const)('a risk and its %s, both delet
     app.boundaries.currentIdOf.mockImplementation((id) => boundaryQueue.currentIdOf(id));
 
     const entries: ChangeQueue<never> = (isWorkItem ? workItemQueue : boundaryQueue) as unknown as ChangeQueue<never>;
-    const idle = (queue: Pick<ChangeQueue<never>, 'isSettled'>) => vi.waitFor(() => expect(queue.isSettled && !(queue as RiskQueue)['isRunning']).toBe(true));
+    const idle = (queue: Pick<ChangeQueue<never>, 'isSettled'>) => waitFor(() => expect(queue.isSettled && !(queue as RiskQueue)['isRunning']).toBe(true));
     const steps = {
       deleteRisk: () => app.queue.remove(linked.id),
       deleteEntry: () => (isWorkItem ? workItemQueue.remove(plan.id) : boundaryQueue.remove(hosting.id)),

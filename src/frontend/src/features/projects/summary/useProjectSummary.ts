@@ -4,19 +4,23 @@ import { projectAreasQuery, projectDocumentsQuery, projectQuery } from '../api';
 import { loadableOf } from '../api/loadable';
 import { useBoundaryQueue } from '../boundaries/boundariesContext';
 import { useBoundariesView } from '../boundaries/useBoundariesView';
+import { presentRows } from '../changes/presentRows';
 import { useQueueState } from '../changes/useQueueState';
 import { useUnknownAreas } from '../hooks/useUnknownAreas';
 import { useRiskQueue } from '../risks/risksContext';
 import { useRisksView } from '../risks/useRisksView';
+import type { ChosenVariant } from '../variants/useChosenVariant';
+import { useModulesView } from '../variants/useModulesView';
+import { withItemKeys } from '../variants/useProjectLists';
 import { useWorkItemsView } from '../workItems/useWorkItemsView';
 import { useWorkItemQueue } from '../workItems/workItemsContext';
 import { summarize } from './projectSummary';
 
 /**
- * The parts of the Summary, calculated from the lists as they are on screen in their sections, with the changes on their way (015 FR-004).
+ * The parts of the Summary of a variant or of all work, calculated from the lists as they are on screen in their sections, with the changes on their way (015 FR-004).
  * Each part has a state of its own, so one that fails leaves the others alone (R-06).
  */
-export function useProjectSummary(projectId: string) {
+export function useProjectSummary(projectId: string, { variant, queries: variantQueries }: ChosenVariant) {
   const workItemQueue = useWorkItemQueue();
   const riskQueue = useRiskQueue();
   const boundaryQueue = useBoundaryQueue();
@@ -31,26 +35,27 @@ export function useProjectSummary(projectId: string) {
   const { query: workItems, view: workItemsView } = useWorkItemsView(projectId);
   const { query: risks, view: risksView } = useRisksView(projectId);
   const { query: boundaries, view: boundariesView } = useBoundariesView(projectId);
+  const { query: modules, view: modulesView } = useModulesView(projectId);
   useUnknownAreas(projectId, workItems.data, areas.data?.items);
 
   const areaData = areas.data;
   const documentItems = documents.data?.items;
   const summary = useMemo(() => {
-    // Rows of entries that are gone stay in their section for copying their text, but count no more
-    const present = <T extends { id: string }>(view: { items: readonly T[]; statuses: ReadonlyMap<string, { isGone: boolean }> }) =>
-      view.items.filter(({ id }) => !view.statuses.get(id)?.isGone);
-
     return summarize({
+      variant,
       project,
       areas: areaData,
       workItems: workItemsView && { ...workItemsView, idOf: (key) => workItemQueue.idOf(key) },
-      risks: risksView && { items: present(risksView), idOf: (key) => riskQueue.idOf(key) },
-      boundaries: boundariesView && { items: present(boundariesView), idOf: (key) => boundaryQueue.idOf(key) },
+      risks: risksView && { items: withItemKeys(presentRows(risksView), workItemQueue), idOf: (key) => riskQueue.idOf(key) },
+      boundaries: boundariesView && { items: presentRows(boundariesView), idOf: (key) => boundaryQueue.idOf(key) },
       documents: documentItems,
+      modules: modulesView && presentRows(modulesView),
     });
-  }, [project, areaData, documentItems, workItemsView, risksView, boundariesView, workItemQueue, riskQueue, boundaryQueue]);
+  }, [variant, project, areaData, documentItems, workItemsView, risksView, boundariesView, modulesView, workItemQueue, riskQueue, boundaryQueue]);
 
-  const unknown = [areas, workItems, risks, boundaries, documents].filter((query) => query.data === undefined);
+  // Which risks a variant has follows from the work items too
+  const riskQueries = variant === null ? [risks] : [workItems, risks];
+  const unknown = [...variantQueries, areas, workItems, risks, boundaries, documents, modules].filter((query) => query.data === undefined);
 
   return {
     project,
@@ -61,13 +66,13 @@ export function useProjectSummary(projectId: string) {
     /** Whether everything is there that the to-dos check */
     checks: loadableOf(unknown.length === 0 ? {} : undefined, unknown),
     isProjectGone: isWorkItemQueueGone || isRiskQueueGone || isBoundaryQueueGone,
-    estimate: loadableOf(summary.estimate, [workItems]),
-    riskRange: loadableOf(summary.riskRange, [workItems, risks]),
-    table: loadableOf(summary.table, [areas, workItems]),
-    workItemsThatStandOut: loadableOf(summary.workItemsThatStandOut, [areas, workItems]),
-    risksThatStandOut: loadableOf(summary.risksThatStandOut, [workItems, risks]),
-    risks: loadableOf(summary.risks, [risks]),
-    reserve: loadableOf(summary.reserve, [workItems, risks]),
-    boundaries: loadableOf(summary.boundaries && { items: summary.boundaries }, [boundaries]),
+    estimate: loadableOf(summary.estimate, [...variantQueries, workItems]),
+    riskRange: loadableOf(summary.riskRange, [...variantQueries, workItems, risks]),
+    table: loadableOf(summary.table, [...variantQueries, areas, workItems]),
+    workItemsThatStandOut: loadableOf(summary.workItemsThatStandOut, [...variantQueries, areas, workItems]),
+    risksThatStandOut: loadableOf(summary.risksThatStandOut, [...variantQueries, workItems, risks]),
+    risks: loadableOf(summary.risks, [...variantQueries, ...riskQueries]),
+    reserve: loadableOf(summary.reserve, [...variantQueries, workItems, risks]),
+    boundaries: loadableOf(summary.boundaries && { items: summary.boundaries }, [...variantQueries, boundaries]),
   };
 }

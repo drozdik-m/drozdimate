@@ -19,4 +19,9 @@ public class RestoredWorkItemsModel
     /// Gets a value indicating whether the items went to the end of the area's top level, because their former parent is gone or cannot hold them.
     /// </summary>
     public required bool AtTopLevel { get; init; }
+
+    /// <summary>
+    /// Gets a value indicating whether an item returned without its own module, because the module no longer exists.
+    /// </summary>
+    public required bool ModuleRemoved { get; init; }
 }

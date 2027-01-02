@@ -13,4 +13,11 @@ namespace Drozdimate.Domain.Projects.WorkItems;
 /// <param name="Name">The name.</param>
 /// <param name="Description">The description.</param>
 /// <param name="Estimate">The estimate, also when it was only kept on a branch; <see langword="null"/> when there was none.</param>
-public sealed record DeletedWorkItem(Guid Id, Guid? ParentWorkItemId, WorkItemName Name, WorkItemDescription Description, ThreePointEstimate? Estimate);
+/// <param name="ModuleId">The own module, or <see langword="null"/>.</param>
+public sealed record DeletedWorkItem(
+    Guid Id,
+    Guid? ParentWorkItemId,
+    WorkItemName Name,
+    WorkItemDescription Description,
+    ThreePointEstimate? Estimate,
+    Guid? ModuleId);

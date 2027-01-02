@@ -1,5 +1,7 @@
 using Drozdimate.Domain.Projects.Risks;
+using Drozdimate.Domain.Projects.Variants;
 using Drozdimate.Domain.Tests.Projects.Boundaries;
+using Drozdimate.Domain.Tests.Projects.Variants;
 using MartinDrozdik.DDD.Exceptions;
 
 namespace Drozdimate.Domain.Tests.Projects.Risks;
@@ -22,8 +24,9 @@ public class RestoreRiskTests
         var restored = tree.Project.RestoreRisk(deleted);
 
         // Assert
-        Assert.Equal((false, false), (restored.WorkItemRemoved, restored.BoundaryRemoved));
+        Assert.Equal((false, false, false), (restored.WorkItemRemoved, restored.BoundaryRemoved, restored.ModuleRemoved));
         Assert.NotEqual(risk.Id, restored.Risk.Id);
+        Assert.NotEqual(risk.ModuleConcurrencyToken, restored.Risk.ModuleConcurrencyToken);
         Assert.Equal(RiskSamples.ContentOf(risk), RiskSamples.ContentOf(restored.Risk));
         Assert.NotEqual(listVersion, RiskSamples.ListOf(tree.Project).ConcurrencyToken);
         RiskSamples.AssertRisks(tree.Project, "R1 R2 R3");
@@ -124,6 +127,49 @@ public class RestoreRiskTests
         RiskSamples.AssertRisks(project, "R1 R2 R3");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_module_that_is_gone_or_of_another_project_is_left_out_and_reported(bool isFromAnotherProject)
+    {
+        // Arrange
+        var tree = RiskSamples.TreeWithRisks();
+        var risk = RiskSamples.Complete(tree, "R2");
+        var moduleId = risk.ModuleId.GetValueOrDefault();
+        var deleted = tree.Project.RemoveRisk(risk.Id);
+        if (isFromAnotherProject)
+        {
+            deleted = deleted with { ModuleId = VariantSamples.PlanOf(VariantSamples.TreeWithModules().Project).Modules.First().Id };
+        }
+        else
+        {
+            tree.Project.RemoveModule(moduleId, new ModuleEntryCounts(0, 0, 0));
+        }
+
+        // Act
+        var restored = tree.Project.RestoreRisk(deleted);
+
+        // Assert
+        Assert.Equal((false, false, true), (restored.WorkItemRemoved, restored.BoundaryRemoved, restored.ModuleRemoved));
+        Assert.Null(restored.Risk.ModuleId);
+    }
+
+    [Fact]
+    public void An_own_module_returns_also_while_the_risk_follows_its_work_item()
+    {
+        // Arrange
+        var tree = RiskSamples.TreeWithRisks();
+        var risk = RiskSamples.Complete(tree, "R2");
+        VariantSamples.AddModules(tree.Project, "M1");
+        VariantSamples.Assign(tree, "A", "M1");
+
+        // Act
+        var restored = tree.Project.RestoreRisk(tree.Project.RemoveRisk(risk.Id));
+
+        // Assert: it applies again when the link is removed
+        Assert.Equal((risk.ModuleId, false), (restored.Risk.ModuleId, restored.ModuleRemoved));
+    }
+
     [Fact]
     public void At_the_limit_it_is_refused()
     {
@@ -143,8 +189,8 @@ public class RestoreRiskTests
     [Fact]
     public void The_copy_holds_every_property_of_a_risk()
     {
-        // Arrange: the id and the version are new after a restore, and the position follows from the neighbors
-        string[] notCopied = [nameof(ProjectRisk.Id), nameof(ProjectRisk.ConcurrencyToken), nameof(ProjectRisk.Position)];
+        // Arrange: the id and the versions are new after a restore, and the position follows from the neighbors
+        string[] notCopied = [nameof(ProjectRisk.Id), nameof(ProjectRisk.ConcurrencyToken), nameof(ProjectRisk.ModuleConcurrencyToken), nameof(ProjectRisk.Position)];
 
         // Act
         var copied = typeof(DeletedRisk).GetProperties().Select(e => e.Name).Except([nameof(DeletedRisk.PreviousRiskIds)]);

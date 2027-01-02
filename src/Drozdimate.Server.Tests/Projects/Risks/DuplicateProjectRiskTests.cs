@@ -113,6 +113,21 @@ public sealed class DuplicateProjectRiskTests(ITestOutputHelper testOutputHelper
         await scenario.AssertStoredAsync(copy, unlinked, unlinked, new TestRisk("B"), new TestRisk("C"));
     }
 
+    [Fact]
+    public async Task The_copy_has_the_own_module_with_a_version_of_its_own()
+    {
+        // Arrange
+        await using var scenario = await RiskScenario.CreateAsync(_data, RiskScenario.Of("A"), project => ProjectTestData.Assign(project, "M1", "A"));
+
+        // Act
+        var copy = await ReadAsync(await DuplicateAsync(scenario, "A"));
+
+        // Assert
+        Assert.Equal(scenario.Module("M1"), copy.ModuleId);
+        Assert.NotEqual(scenario["A"].ModuleConcurrencyToken, copy.ModuleVersion);
+        Assert.Equal(copy.ModuleVersion, (await scenario.ReadStoredAsync(copy.Id)).ModuleConcurrencyToken);
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync() => _data.DisposeAsync();
 

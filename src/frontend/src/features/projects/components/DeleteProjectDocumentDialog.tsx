@@ -47,7 +47,7 @@ export function DeleteProjectDocumentDialog({
       }}
     >
       <AlertDialog.Popup tone="danger">
-        <AlertDialog.Title>Delete the document &quot;{documentName}&quot;?</AlertDialog.Title>
+        <AlertDialog.Title>Delete the document “{documentName}”?</AlertDialog.Title>
         <AlertDialog.Description>
           The document is deleted permanently for every member of the project. It cannot be undone.
           {boundaryCount === 1 && ' 1 boundary will lose its source.'}

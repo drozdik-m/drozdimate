@@ -1,4 +1,5 @@
 import { Prose } from '@/components/ui/Prose';
+import { NameLabel } from '../components/NameLabel';
 import { SettingsLink } from '../components/SettingsLink';
 import { settingsText, type SettingsInUse } from './effort';
 import type { EstimateField } from './estimate';
@@ -59,15 +60,26 @@ export function ColumnNote({ column, projectId }: ColumnNoteProps) {
 
 export interface TotalNoteProps {
   of: 'area' | 'project';
+  /** The chosen variant. Left out for all work */
+  variantName?: string;
   projectId: string;
   settings: SettingsInUse;
 }
 
 /** What a total and its range mean, and which settings are in use */
-export function TotalNote({ of, projectId, settings }: TotalNoteProps) {
+export function TotalNote({ of, variantName, projectId, settings }: TotalNoteProps) {
   return (
     <Prose size="sm">
-      <p>The expected effort of {of === 'area' ? 'this area' : 'the project'}, and the target range.</p>
+      <p>
+        The expected effort of {of === 'area' ? 'this area' : 'the project'}
+        {variantName !== undefined && (
+          <>
+            {' '}
+            in <NameLabel>{variantName}</NameLabel>
+          </>
+        )}
+        , and the target range.
+      </p>
       <ul>
         <li>Only items without children are estimated and counted.</li>
         <li>Items without an estimate are not included.</li>

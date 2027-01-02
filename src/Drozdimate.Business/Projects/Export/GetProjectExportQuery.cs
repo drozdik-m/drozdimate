@@ -1,5 +1,6 @@
 using Drozdimate.Business.Api.Projects.Export;
 using Drozdimate.Domain.Projects.Documents;
+using Drozdimate.Domain.Projects.Variants;
 using Drozdimate.Infrastructure;
 using MartinDrozdik.DDD.Exceptions;
 using MartinDrozdik.DDD.Mediator.Queries;
@@ -12,8 +13,9 @@ namespace Drozdimate.Business.Projects.Export;
 /// </summary>
 /// <param name="ProjectId">The project id.</param>
 /// <param name="WithDocuments">Whether the current documents come with their contents, which can be large.</param>
+/// <param name="VariantId">The variant whose entries count, or <see langword="null"/> for all work.</param>
 /// <returns>The stored content with the numbers of the summary.</returns>
-public record GetProjectExportQuery(Guid ProjectId, bool WithDocuments) : IQuery<ProjectExportModel>;
+public record GetProjectExportQuery(Guid ProjectId, bool WithDocuments, Guid? VariantId) : IQuery<ProjectExportModel>;
 
 /// <summary>
 /// Handles <see cref="GetProjectExportQuery"/>.
@@ -24,6 +26,7 @@ public class GetProjectExportQueryHandler(AppDomainContext context, TimeProvider
 {
     /// <inheritdoc />
     /// <exception cref="BusinessNotFoundException">No such project, or the person is not a member: the same answer, so ids reveal nothing.</exception>
+    /// <exception cref="BusinessRuleValidationException">The project has no such variant: code <see cref="VariantPlan.ExportVariantNotFoundErrorCode"/>.</exception>
     public async Task<ProjectExportModel> HandleAsync(GetProjectExportQuery query, CancellationToken cancellationToken)
     {
         // The summary needs all lists. Outdated documents are read too, because a boundary can come from one
@@ -36,12 +39,15 @@ public class GetProjectExportQueryHandler(AppDomainContext context, TimeProvider
             .Include(e => e.BoundaryList!.Boundaries)
             .Include(e => e.RiskList!.Risks)
             .Include(e => e.Documents)
+            .Include(e => e.VariantPlan!.Modules)
+            .Include(e => e.VariantPlan!.Variants)
+            .ThenInclude(e => e.Modules)
             .Where(e => e.Id == query.ProjectId)
             .SingleOrDefaultAsync(cancellationToken)
             ?? throw ProjectMapping.NotFound();
 
         var contents = query.WithDocuments ? await ReadCurrentContentsAsync(query.ProjectId, cancellationToken) : [];
-        return ProjectExportMapping.ToModel(project, project.CalculateSummary(), contents, timeProvider.GetUtcNow());
+        return ProjectExportMapping.ToModel(project, project.CalculateSummary(query.VariantId), contents, timeProvider.GetUtcNow());
     }
 
     private Task<Dictionary<Guid, string>> ReadCurrentContentsAsync(Guid projectId, CancellationToken cancellationToken)

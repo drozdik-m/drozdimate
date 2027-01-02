@@ -17,7 +17,7 @@ namespace Drozdimate.Business.Projects.Boundaries;
 /// <param name="UserId">The signed-in person's record id.</param>
 /// <param name="IdempotencyKey">The key of the action; a repeat with the same key returns the first answer.</param>
 /// <param name="Data">The content of the request.</param>
-/// <returns>The new boundary, and whether its source is gone.</returns>
+/// <returns>The new boundary, and whether its source and its own module are gone.</returns>
 public record RestoreProjectBoundaryCommand(Guid ProjectId, Guid UserId, Guid IdempotencyKey, RestoreProjectBoundaryRequest Data)
     : ICommand<RestoredProjectBoundaryModel>, IValidatedMessage<RestoreProjectBoundaryCommand>, IIdRequest<Guid>, IDataRequest<RestoreProjectBoundaryRequest>, IIdempotentProjectCommand
 {
@@ -47,6 +47,7 @@ public class RestoreProjectBoundaryCommandHandler(AppDomainContext context) : IC
             .Include(e => e.BoundaryList)
             .Include(e => e.RiskList)
             .Include(e => e.Documents)
+            .Include(e => e.VariantPlan)
             .GetProjectAsync(command.ProjectId, cancellationToken);
 
         var restored = project.RestoreBoundary(ProjectBoundaryMapping.ToDeletedBoundary(command.Data));
@@ -54,6 +55,7 @@ public class RestoreProjectBoundaryCommandHandler(AppDomainContext context) : IC
         {
             Boundary = ProjectBoundaryMapping.ToModel(restored.Boundary),
             SourceRemoved = restored.SourceRemoved,
+            ModuleRemoved = restored.ModuleRemoved,
         };
     }
 }

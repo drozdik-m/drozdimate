@@ -6,7 +6,7 @@ import { riskRules, type RiskStatus } from '../risks/pendingRisks';
 import { RiskRow, type RiskRowActions, type RiskRowProps } from './RiskRow';
 import { RiskRows } from './RiskRows';
 
-const risk = { ...riskRules.create('r1', 'The bank may change', undefined), version: 'v1' };
+const risk = { ...riskRules.create('r1', 'The bank may change', undefined, []), version: 'v1' };
 const stored: RiskStatus = { isNew: false, isSaving: false, isGone: false };
 
 const actionsOf = () =>
@@ -23,6 +23,7 @@ const actionsOf = () =>
     onDiscard: vi.fn(),
     onLoadLatest: vi.fn(),
     onSaveAsNew: vi.fn(),
+    onModule: vi.fn(),
   }) satisfies RiskRowActions;
 
 function renderRow({ status, ...props }: Omit<Partial<RiskRowProps>, 'actions' | 'status'> & { status?: Partial<RiskStatus> } = {}) {
@@ -63,6 +64,27 @@ describe('RiskRow', () => {
     expect(actions.onDetails.mock.calls).toEqual([['r1']]);
     expect(actions.onDuplicate.mock.calls).toEqual([['r1']]);
     expect(actions.onDelete.mock.calls).toEqual([['r1']]);
+  });
+
+  it('has a place for the module only in a project with modules', async () => {
+    const { actions, partOf } = renderRow();
+    expect(partOf('module')).toBeNull();
+    await userEvent.click(button('Actions for The bank may change'));
+    expect(await screen.findByRole('menuitem', { name: 'Details' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Module' })).not.toBeInTheDocument();
+    expect(actions.onModule).not.toHaveBeenCalled();
+  });
+
+  it('opens the choice of the module beside the pressed button', async () => {
+    const { actions } = renderRow({ module: { name: 'Sign-in', color: 'violet', from: 'Login' } });
+    const chip = button('Module of The bank may change: Sign-in, from Login');
+    await userEvent.click(chip);
+    expect(actions.onModule).toHaveBeenLastCalledWith('r1', chip);
+
+    const menu = button('Actions for The bank may change');
+    await userEvent.click(menu);
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Module' }));
+    expect(actions.onModule).toHaveBeenLastCalledWith('r1', menu);
   });
 
   it('shows the level, the expected extra effort and the response, each with its meaning for screen readers', () => {

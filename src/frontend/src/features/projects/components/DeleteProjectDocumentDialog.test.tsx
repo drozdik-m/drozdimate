@@ -26,7 +26,7 @@ describe('DeleteProjectDocumentDialog', () => {
   it('names the document and says that it is deleted for everyone', async () => {
     render(<Harness />);
 
-    const dialog = await screen.findByRole('alertdialog', { name: 'Delete the document "Requirements v1"?' });
+    const dialog = await screen.findByRole('alertdialog', { name: 'Delete the document “Requirements v1”?' });
     expect(dialog).toHaveTextContent('The document is deleted permanently for every member of the project.');
   });
 

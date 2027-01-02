@@ -1,0 +1,21 @@
+@use './moduleColors' as *;
+
+.Dot {
+  @include module-colors;
+
+  display: inline-block;
+  flex-shrink: 0;
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  background-color: var(--module-mark);
+  border-radius: 50%;
+
+  // Printed and in high contrast too
+  forced-color-adjust: none;
+  print-color-adjust: exact;
+}
+
+.large {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+}

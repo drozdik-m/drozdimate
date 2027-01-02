@@ -39,6 +39,16 @@ export interface ChooseOperation<T extends TextListTypes> extends PendingOperati
   baseVersion: string | undefined;
 }
 
+/** Gives an entry a module of its own, or none. Like a choice, but with the version of the module, so it never conflicts with the content */
+export interface AssignOperation extends PendingOperation {
+  kind: 'assign';
+  moduleId: string | null;
+  /** The version of the module the choice was made from; `undefined` for an entry made here */
+  baseVersion: string | undefined;
+  /** The name of a module that was added for this entry */
+  addedModule?: string;
+}
+
 /** A drag, to a place next to a neighbor */
 export interface MoveOperation<T extends TextListTypes> extends PendingOperation {
   kind: 'move';
@@ -60,6 +70,7 @@ export type TypedOperation<T extends TextListTypes> = AddOperation<T> | EditOper
 export type SharedOperation<T extends TextListTypes> =
   | TypedOperation<T>
   | ChooseOperation<T>
+  | AssignOperation
   | MoveOperation<T>
   | DuplicateOperation
   | RemoveOperation
@@ -67,7 +78,7 @@ export type SharedOperation<T extends TextListTypes> =
 
 export type TextOperation<T extends TextListTypes> = SharedOperation<T> | T['own'];
 
-const sharedKinds: ReadonlySet<string> = new Set<SharedOperation<TextListTypes>['kind']>(['add', 'edit', 'choose', 'move', 'duplicate', 'remove', 'restore']);
+const sharedKinds: ReadonlySet<string> = new Set<SharedOperation<TextListTypes>['kind']>(['add', 'edit', 'choose', 'assign', 'move', 'duplicate', 'remove', 'restore']);
 
 export const isShared = <T extends TextListTypes>(operation: TextOperation<T>): operation is SharedOperation<T> => sharedKinds.has(operation.kind);
 
@@ -128,8 +139,8 @@ export interface TextListView<T extends TextListTypes> {
 /** What only one kind of list knows about its entries */
 export interface TextListRules<T extends TextListTypes> {
   grouping: Grouping<T['item'], T['group']>;
-  /** An entry that has only its text */
-  create: (key: string, text: string, group: T['group']) => T['item'];
+  /** An entry that has only its text. `items` are those that are there already */
+  create: (key: string, text: string, group: T['group'], items: readonly T['item'][]) => T['item'];
   applyOwn: (items: readonly T['item'][], operation: T['own']) => readonly T['item'][];
 }
 
@@ -147,11 +158,13 @@ function apply<T extends TextListTypes>(
     case 'add':
       return addItems(
         items,
-        operation.rows.map(({ key, text }) => create(key, text, operation.group)),
+        operation.rows.map(({ key, text }) => create(key, text, operation.group, items)),
       );
     case 'edit':
     case 'choose':
       return editItem(items, operation.key, operation.change);
+    case 'assign':
+      return editItem(items, operation.key, { moduleId: operation.moduleId } as Partial<T['item']>);
     case 'move':
       return moveItem(items, operation.key, operation.group, operation.afterKeys, grouping);
     case 'duplicate':
@@ -206,7 +219,7 @@ function applyOperations<T extends TextListTypes>(
     } else if (operation.kind === 'duplicate') {
       update(key, { isDuplicating: true });
       update(operation.copyKey, { isNew: true, isSaving: true });
-    } else if (operation.kind === 'choose' && present.has(key)) {
+    } else if ((operation.kind === 'choose' || operation.kind === 'assign') && present.has(key)) {
       update(key, { isSaving: true });
     } else if (operation.kind === 'add') {
       const { rows } = operation;

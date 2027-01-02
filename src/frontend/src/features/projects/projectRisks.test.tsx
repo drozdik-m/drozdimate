@@ -286,9 +286,9 @@ describe('User Story 1: listing risks', () => {
     await screen.findByRole('heading', { level: 2, name: 'Documents' });
     await goToSection('Risks');
     await screen.findByRole('button', { name: 'Undo delete (3)' });
-    await undo('"Someone leaves"');
-    await undo('"Bank is late"');
-    await undo('"Texts are late"');
+    await undo('“Someone leaves”');
+    await undo('“Bank is late”');
+    await undo('“Texts are late”');
 
     await waitFor(() => expect(fake.texts()).toEqual(['Bank is late', 'Texts are late', 'Someone leaves']));
     await waitFor(() => expect(handleOf('Texts are late')).toHaveFocus());
@@ -309,7 +309,7 @@ describe('User Story 1: listing risks', () => {
     await click('Delete Bank is late');
     await waitFor(() => expect(fake.actions()).toEqual(['remove']));
     fake.fail('restore', { status: 400, code: 'RiskLimitReached' });
-    await undo('"Bank is late"');
+    await undo('“Bank is late”');
 
     expect(await screen.findByText(/^A project can have at most 500 risks\./)).toBeInTheDocument();
     expect(shown()).toEqual(['Texts are late', 'Someone leaves']);
@@ -327,7 +327,7 @@ describe('User Story 1: listing risks', () => {
     await userEvent.keyboard('Office is late{Enter}');
 
     expect(shown()).toEqual(['Bank is late', 'Office is late', 'Texts are late', 'Someone leaves']);
-    expect(await screen.findByText('Duplicated "Bank is late"')).toBeInTheDocument();
+    expect(await screen.findByText('Duplicated “Bank is late”')).toBeInTheDocument();
     await waitFor(() => expect(fake.texts()).toEqual(shown()));
     expect(fake.byText('Office is late').description).toBe('They have one person.\n\nOn holiday in May.');
     expect(fake.actions()).toEqual(['duplicate', 'text']);
@@ -343,7 +343,7 @@ describe('User Story 1: listing risks', () => {
     const target = fake.byText('Someone leaves').id;
     fake.byOther.remove('Someone leaves');
     act(() => tree.root?.onMove({ id: fake.byText('Texts are late').id, groupId: 'risks', parentId: null, afterId: target }));
-    expect(await screen.findByText('"Texts are late" was not moved')).toBeInTheDocument();
+    expect(await screen.findByText('“Texts are late” was not moved')).toBeInTheDocument();
     await waitFor(() => expect(shown()).toEqual(['Texts are late', 'Bank is late']));
   });
 
@@ -521,7 +521,7 @@ describe('User Story 2: rating a risk in the matrix', () => {
     await click('Details of Bank is late');
     await userEvent.click(cell(/^Rare, Minor/));
 
-    expect(await screen.findByText('The rating of "Bank is late" was not changed')).toBeInTheDocument();
+    expect(await screen.findByText('The rating of “Bank is late” was not changed')).toBeInTheDocument();
     expect(partOfRow('Bank is late', 'level')).toBe('High');
     expect(cell(/^Possible, Major/)).toHaveAttribute('aria-pressed', 'true');
   });
@@ -720,7 +720,7 @@ describe('User Story 5: planning a response', () => {
     await click('Details of Bank is late');
     await userEvent.click(response('Bank is late'));
     await userEvent.click(await screen.findByRole('option', { name: /^Avoid/ }));
-    expect(await screen.findByText('The response of "Bank is late" was not changed')).toBeInTheDocument();
+    expect(await screen.findByText('The response of “Bank is late” was not changed')).toBeInTheDocument();
     expect(partOfRow('Bank is late', 'response')).toBe('Accept');
   });
 
@@ -797,7 +797,7 @@ describe('User Story 6: links to work items and boundaries', () => {
     items.state.items = [gateway];
     await userEvent.click(await screen.findByRole('option', { name: /^Repeat a payment/ }));
 
-    expect(await screen.findByText('The work item of "Bank is late" was not changed')).toBeInTheDocument();
+    expect(await screen.findByText('The work item of “Bank is late” was not changed')).toBeInTheDocument();
     expect(screen.getByText('The work item no longer exists.')).toBeInTheDocument();
     await waitFor(() => expect(within(rowOf('Bank is late')).queryByRole('link', { name: /^Linked work item/ })).not.toBeInTheDocument());
     await userEvent.click(await linkField('Work item'));
@@ -867,7 +867,7 @@ describe('User Story 6: links to work items and boundaries', () => {
     await click('Delete Bank is late');
     await screen.findByRole('region', { name: 'No risks yet' });
     items.state.items = [gateway];
-    await undo('"Bank is late"');
+    await undo('“Bank is late”');
     expect(await screen.findByText('Its work item no longer exists.')).toBeInTheDocument();
     expect(within(rowOf('Bank is late')).queryByRole('link', { name: /work item/ })).not.toBeInTheDocument();
     expect(await linkIn('Bank is late', 'Linked boundary: The gateway stays the same')).toBeInTheDocument();

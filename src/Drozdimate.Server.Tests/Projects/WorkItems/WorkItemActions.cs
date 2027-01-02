@@ -41,7 +41,7 @@ internal static class WorkItemActions
                 areaId = scenario.Design,
                 parentWorkItemId = (Guid?)null,
                 previousSiblingIds = new[] { item.Id },
-                items = new[] { new { id = Guid.NewGuid(), parentWorkItemId = (Guid?)null, name = "Restored", description = string.Empty, estimate = new { optimistic = 1, mostLikely = 2, pessimistic = 6 } } },
+                items = new[] { new { id = Guid.NewGuid(), parentWorkItemId = (Guid?)null, name = "Restored", description = string.Empty, estimate = new { optimistic = 1, mostLikely = 2, pessimistic = 6 }, moduleId = (Guid?)null } },
                 riskLinks = Array.Empty<object>(),
             }),
             _ => throw new ArgumentOutOfRangeException(nameof(action), action, "Unknown action."),

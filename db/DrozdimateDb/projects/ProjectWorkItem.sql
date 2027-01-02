@@ -21,9 +21,13 @@ CREATE TABLE [projects].[ProjectWorkItem]
     [EstimatePessimistic]    DECIMAL(6, 2)     NULL,
     [EstimateMostLikely]     DECIMAL(6, 2)     NULL,
 
+    -- The item's own module; an item that follows one above it has none here
+    [ModuleId]               UNIQUEIDENTIFIER  NULL,
+
     -- Concurrency tokens
     [ConcurrencyToken]       UNIQUEIDENTIFIER  NOT NULL,
     [EstimateConcurrencyToken] UNIQUEIDENTIFIER NOT NULL,
+    [ModuleConcurrencyToken] UNIQUEIDENTIFIER  NOT NULL,
 
     -- All three numbers or none. A check that is unknown passes, so each number is tested for NULL explicitly
     CONSTRAINT [CK_ProjectWorkItem_Estimate] CHECK (
@@ -33,9 +37,10 @@ CREATE TABLE [projects].[ProjectWorkItem]
             AND [EstimateMostLikely] <= [EstimatePessimistic] AND [EstimatePessimistic] <= 1000)),
     CONSTRAINT [CK_ProjectWorkItem_ParentWorkItemId] CHECK ([ParentWorkItemId] <> [Id]),
     CONSTRAINT [FK_ProjectWorkItem_WorkBreakdown_WorkBreakdownId] FOREIGN KEY ([WorkBreakdownId]) REFERENCES [projects].[WorkBreakdown] ([Id]) ON DELETE CASCADE,
-    -- No cascade on the next two: SQL Server allows only one cascade path from a project to its items (error 1785)
+    -- No cascade on the next three: SQL Server allows only one cascade path from a project to its items (error 1785)
     CONSTRAINT [FK_ProjectWorkItem_ProjectArea_AreaId] FOREIGN KEY ([AreaId]) REFERENCES [projects].[ProjectArea] ([Id]),
     CONSTRAINT [FK_ProjectWorkItem_ProjectWorkItem_ParentWorkItemId] FOREIGN KEY ([ParentWorkItemId]) REFERENCES [projects].[ProjectWorkItem] ([Id]),
+    CONSTRAINT [FK_ProjectWorkItem_ProjectModule_ModuleId] FOREIGN KEY ([ModuleId]) REFERENCES [projects].[ProjectModule] ([Id]),
 );
 GO
 
@@ -52,3 +57,8 @@ GO
 -- FK check when a parent item is deleted
 CREATE INDEX [IX_ProjectWorkItem_ParentWorkItemId]
     ON [projects].[ProjectWorkItem] ([ParentWorkItemId]);
+GO
+
+-- Serves the check of the FK when a module is deleted
+CREATE INDEX [IX_ProjectWorkItem_ModuleId]
+    ON [projects].[ProjectWorkItem] ([ModuleId]);
